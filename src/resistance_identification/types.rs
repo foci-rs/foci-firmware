@@ -1,6 +1,6 @@
 //! Public data types for the resistance-identification engine.
 
-use crate::autotune::Permille;
+use crate::permille::Permille;
 
 /// Electrical axis sampled by the resistance-identification profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]

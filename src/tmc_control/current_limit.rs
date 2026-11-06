@@ -1,6 +1,6 @@
 //! Checked conversion into the TMC4671 torque/flux current-limit domain.
 
-use crate::autotune::Permille;
+use crate::permille::Permille;
 use crate::state::tmc::TmcChannelState;
 use foci_tmc4671::current_limit::PidTorqueFluxLimit;
 
@@ -89,7 +89,7 @@ pub fn operational_limit_register(state: &TmcChannelState) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::autotune::Permille;
+    use crate::permille::Permille;
     use crate::state::tmc::TmcChannelState;
 
     #[test]

@@ -2,8 +2,9 @@
 //! carries the observations forward into the phase-wiring check.
 
 use super::{CoilCheckState, CoilObservation, CoilTestState, InnerPhase};
-use crate::autotune::{CommissionError, CommissionPhase, InnerSequence, Permille};
+use crate::autotune::{CommissionError, CommissionPhase, InnerSequence};
 use crate::commissioning::types::{CommissioningBackend, StepResult};
+use crate::permille::Permille;
 use crate::selftest::{CommissionDiagnostic, CommissionDiagnostics};
 use crate::tmc_register_values::{MOTION_STOPPED, MOTION_UQ_UD_EXT};
 

@@ -5,7 +5,7 @@ use core::sync::atomic::Ordering::Relaxed;
 
 use foci_tmc4671::registers::Register;
 
-use crate::autotune::Permille;
+use crate::permille::Permille;
 use crate::resistance_identification::{
     ResistanceAxisResult, ResistanceBackend, ResistanceBackendError, ResistanceCurrentEvidence,
     ResistanceError, ResistanceProfile, ResistanceRunMode, ResistanceRunResult,

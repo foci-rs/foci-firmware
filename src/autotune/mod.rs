@@ -4,12 +4,12 @@ mod buffer;
 mod current;
 mod hold;
 mod integral_gain;
-mod metrics;
 mod models;
 #[cfg(test)]
 mod test_support;
 mod types;
 
+pub use crate::permille::Permille;
 pub use buffer::{
     CaptureDirection, DelayTimestampOffsets, TRANSIENT_LEN, TransientBuffer,
     normalize_capture_sample,
@@ -43,7 +43,6 @@ pub use integral_gain::{
     CURRENT_I_Q4_12_DETUNED_NUMERATOR, IntegralGainError, integral_tau_us, round_positive_ratio,
     synthesize_i_gain, synthesize_i_gain_from_cycles,
 };
-pub use metrics::Permille;
 pub use models::{
     AXIS_SPLIT_SOURCE_NONE, CURRENT_AXIS_FLUX, CURRENT_AXIS_TORQUE,
     CURRENT_FLUX_VALIDATION_SAMPLE_COUNT, CURRENT_GAINS_SOURCE_DEFAULT,

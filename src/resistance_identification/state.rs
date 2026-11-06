@@ -9,8 +9,8 @@ use super::types::{
     ElectricalAxis, ResistanceAxisResult, ResistanceCurrentEvidence, ResistanceError,
     ResistancePoint, ResistanceRunResult, ResistanceWarningFlags, SignedAnchorEvidence,
 };
-use crate::autotune::Permille;
 use crate::commissioning::capture_timing::CaptureTiming;
+use crate::permille::Permille;
 
 const SAMPLES_PER_WINDOW: u8 = 8;
 const MAX_OPPORTUNITIES_PER_WINDOW: u8 = 9;

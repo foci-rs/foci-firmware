@@ -1,7 +1,7 @@
 use super::{
     AXIS_SPLIT_SOURCE_NONE, CURRENT_AXIS_FLUX, CURRENT_GAINS_TIER_PHYSICAL_SYMMETRIC,
     CommissionProfile, CurrentGainSynthesis, CurrentGainSynthesisError, CurrentGainSynthesisInput,
-    CurrentGains, CurrentLoopEvidence, ElectricalModel, Permille,
+    CurrentGains, CurrentLoopEvidence, ElectricalModel,
 };
 #[cfg(test)]
 use super::{
@@ -18,6 +18,7 @@ use super::{
     CURRENT_VALIDATION_AXIS_FLUX, CURRENT_VALIDATION_AXIS_TORQUE,
     CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS, ELECTRICAL_MODEL_RESISTANCE_SCALE,
 };
+use crate::permille::Permille;
 use foci_tmc4671::pid::PidPGain;
 
 use super::integral_gain::{

@@ -1,5 +1,5 @@
 use super::ElectricalCaptureSample;
-use crate::autotune::Permille;
+use crate::permille::Permille;
 
 const MICROS_PER_SECOND: i128 = 1_000_000;
 const TAU_MILLIRADIANS: u128 = 6_283;

@@ -10,8 +10,8 @@ pub const REFERENCE_BUS_MILLIVOLTS: u32 = 48_000;
 
 /// Diagnostic-current policy for the resistance sweep, as a permille fraction
 /// of the configured run-current limit.
-pub const RESISTANCE_DIAGNOSTIC_CURRENT_FRACTION: crate::autotune::Permille =
-    crate::autotune::Permille::new(600);
+pub const RESISTANCE_DIAGNOSTIC_CURRENT_FRACTION: crate::permille::Permille =
+    crate::permille::Permille::new(600);
 
 const _: () = assert!(
     RESISTANCE_DIAGNOSTIC_CURRENT_FRACTION.raw() >= 1

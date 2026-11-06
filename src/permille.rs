@@ -1,4 +1,4 @@
-//! Checked fixed-point ratios used by autotune acceptance decisions.
+//! Checked fixed-point ratios expressed in thousandths.
 
 /// A non-negative ratio in thousandths.
 #[repr(transparent)]

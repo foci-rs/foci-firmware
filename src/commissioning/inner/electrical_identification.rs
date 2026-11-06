@@ -2012,11 +2012,11 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::autotune::Permille;
     use crate::commission_dispatch::test_support::{MockBackend, SpiOp, current_limit};
     use crate::commissioning::backend::CommissionBoardConfig;
     use crate::commissioning::inner::ElectricalIdentificationData;
     use crate::commissioning::types::{INDUCTANCE_WARN_STATUS_FLAGS, StepResult};
+    use crate::permille::Permille;
     use crate::resistance_identification::{
         ElectricalAxis, ResistanceAxisResult, ResistanceRunResult, ResistanceWarningFlags,
         SignedAnchorEvidence,

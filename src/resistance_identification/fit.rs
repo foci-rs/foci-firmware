@@ -5,7 +5,7 @@ use super::types::{
     ElectricalAxis, ResistanceAxisResult, ResistanceCurrentEvidence, ResistanceError,
     ResistancePoint, ResistanceRunResult, ResistanceWarningFlags, SignedAnchorEvidence,
 };
-use crate::autotune::Permille;
+use crate::permille::Permille;
 
 /// Fits a single electrical axis to a count-space line using ordinary least
 /// squares restricted to the high-current linear region, then applies the
@@ -196,7 +196,7 @@ mod tests {
         ResistanceWarningFlags, SignedAnchorEvidence,
     };
     use super::{evaluate_resistance_result, fit_resistance_axis};
-    use crate::autotune::Permille;
+    use crate::permille::Permille;
 
     fn synthetic_axis_points(
         currents: [i32; 8],
