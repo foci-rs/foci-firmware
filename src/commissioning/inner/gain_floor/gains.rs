@@ -91,7 +91,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn live_rig_plant_lands_inside_the_autotuned_velocity_p_range() {
+    fn live_rig_plant_lands_inside_the_expected_velocity_p_range() {
         let velocity_p =
             compute_velocity_p(16.7, OUTER_FLOOR_REFERENCE_BANDWIDTH_HZ).expect("representable");
         assert!(

@@ -71,7 +71,7 @@ pub struct FociAdcVmOffsetResult {
     pub status: u8,
 }
 
-/// `foci_commission_phase` reply — emitted by the autotune cascade on
+/// `foci_commission_phase` reply — emitted by the commissioning engine on
 /// every phase transition.
 #[klipper_reply]
 pub struct FociCommissionPhase {
