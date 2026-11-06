@@ -65,11 +65,6 @@ where
     fn normal_tail(&self) -> TmcControlRequestTail;
     /// Return the board default current-filter cutoff for omitted host config.
     fn default_current_filter_hz(&self) -> u16;
-    /// Unused; kept with a default only so boards can drop their
-    /// implementations before the method is removed.
-    fn pwm_freq_hz(&self) -> u32 {
-        0
-    }
     /// Return whether the selected channel's physical step queue is empty.
     fn motion_scale_queue_empty(&self) -> bool;
     /// Install a freshly centered pulse mapper into the idle board P3 scheduler.
@@ -999,10 +994,6 @@ mod tests {
 
         fn default_current_filter_hz(&self) -> u16 {
             self.default_current_filter_hz
-        }
-
-        fn pwm_freq_hz(&self) -> u32 {
-            25_000
         }
 
         fn motion_scale_queue_empty(&self) -> bool {
