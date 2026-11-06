@@ -303,10 +303,9 @@ where
                     .tmc_state()
                     .commission_in_flight
                     .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_calibrate_failure::<Board, Spi>(
+                emit_failure::<Board, Spi>(
                     board,
-                    oid,
-                    CalibrationError::InternalError.status_code(),
+                    calibrate_failure_payload(oid, CalibrationError::InternalError.status_code()),
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
@@ -316,10 +315,9 @@ where
                     .tmc_state()
                     .commission_in_flight
                     .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_calibrate_failure::<Board, Spi>(
+                emit_failure::<Board, Spi>(
                     board,
-                    oid,
-                    CalibrationError::AlreadyEnabled.status_code(),
+                    calibrate_failure_payload(oid, CalibrationError::AlreadyEnabled.status_code()),
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
@@ -332,10 +330,9 @@ where
                     .tmc_state()
                     .commission_in_flight
                     .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_calibrate_failure::<Board, Spi>(
+                emit_failure::<Board, Spi>(
                     board,
-                    oid,
-                    CalibrationError::SpiError.status_code(),
+                    calibrate_failure_payload(oid, CalibrationError::SpiError.status_code()),
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
@@ -344,10 +341,12 @@ where
                     .tmc_state()
                     .commission_in_flight
                     .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_calibrate_failure::<Board, Spi>(
+                emit_failure::<Board, Spi>(
                     board,
-                    oid,
-                    CalibrationError::ChipResetDetected.status_code(),
+                    calibrate_failure_payload(
+                        oid,
+                        CalibrationError::ChipResetDetected.status_code(),
+                    ),
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
@@ -466,10 +465,12 @@ where
                     .tmc_state()
                     .commission_in_flight
                     .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_commission_phase_failure::<Board, Spi>(
+                emit_failure::<Board, Spi>(
                     board,
-                    oid,
-                    CommissionError::AlreadyRunning.status_code(),
+                    commission_phase_failure_payload(
+                        oid,
+                        CommissionError::AlreadyRunning.status_code(),
+                    ),
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
@@ -478,10 +479,12 @@ where
                     .tmc_state()
                     .commission_in_flight
                     .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_commission_phase_failure::<Board, Spi>(
+                emit_failure::<Board, Spi>(
                     board,
-                    oid,
-                    CommissionError::MotorEnabled.status_code(),
+                    commission_phase_failure_payload(
+                        oid,
+                        CommissionError::MotorEnabled.status_code(),
+                    ),
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
@@ -494,10 +497,9 @@ where
                     .tmc_state()
                     .commission_in_flight
                     .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_commission_phase_failure::<Board, Spi>(
+                emit_failure::<Board, Spi>(
                     board,
-                    oid,
-                    CommissionError::Spi.status_code(),
+                    commission_phase_failure_payload(oid, CommissionError::Spi.status_code()),
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
@@ -506,10 +508,12 @@ where
                     .tmc_state()
                     .commission_in_flight
                     .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_commission_phase_failure::<Board, Spi>(
+                emit_failure::<Board, Spi>(
                     board,
-                    oid,
-                    CommissionError::ChipResetDetected.status_code(),
+                    commission_phase_failure_payload(
+                        oid,
+                        CommissionError::ChipResetDetected.status_code(),
+                    ),
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
@@ -521,10 +525,9 @@ where
                     .tmc_state()
                     .commission_in_flight
                     .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_commission_phase_failure::<Board, Spi>(
+                emit_failure::<Board, Spi>(
                     board,
-                    oid,
-                    CommissionError::NoCurrent.status_code(),
+                    commission_phase_failure_payload(oid, CommissionError::NoCurrent.status_code()),
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
@@ -533,10 +536,9 @@ where
                     .tmc_state()
                     .commission_in_flight
                     .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_selftest_failure::<Board, Spi>(
+                emit_failure::<Board, Spi>(
                     board,
-                    oid,
-                    CommissionError::ChipResetDetected.status_code(),
+                    selftest_failure_payload(oid, CommissionError::ChipResetDetected.status_code()),
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
@@ -563,10 +565,9 @@ where
                     .tmc_state()
                     .commission_in_flight
                     .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_selftest_failure::<Board, Spi>(
+                emit_failure::<Board, Spi>(
                     board,
-                    oid,
-                    CommissionError::AlreadyRunning.status_code(),
+                    selftest_failure_payload(oid, CommissionError::AlreadyRunning.status_code()),
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
@@ -576,10 +577,9 @@ where
                     .tmc_state()
                     .commission_in_flight
                     .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_selftest_failure::<Board, Spi>(
+                emit_failure::<Board, Spi>(
                     board,
-                    oid,
-                    CommissionError::MotorEnabled.status_code(),
+                    selftest_failure_payload(oid, CommissionError::MotorEnabled.status_code()),
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
@@ -592,7 +592,10 @@ where
                     .tmc_state()
                     .commission_in_flight
                     .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_selftest_failure::<Board, Spi>(board, oid, CommissionError::Spi.status_code());
+                emit_failure::<Board, Spi>(
+                    board,
+                    selftest_failure_payload(oid, CommissionError::Spi.status_code()),
+                );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
             board
@@ -730,12 +733,13 @@ fn normal_outcome(tail: TmcControlRequestTail) -> TmcControlRequestOutcome {
     }
 }
 
-fn emit_calibrate_failure<Board, Spi>(board: &mut Board, oid: u8, status: u8)
+/// Emits a prebuilt failure reply on the board's channel.
+fn emit_failure<Board, Spi>(board: &mut Board, payload: ReplyPayload)
 where
     Spi: SpiDevice<u8>,
     Board: TmcRequestBoard<Spi>,
 {
-    board.emit_reply(board.channel(), calibrate_failure_payload(oid, status));
+    board.emit_reply(board.channel(), payload);
 }
 
 fn calibrate_failure_payload(oid: u8, status: u8) -> ReplyPayload {
@@ -758,17 +762,6 @@ fn calibrate_failure_payload(oid: u8, status: u8) -> ReplyPayload {
     }
 }
 
-fn emit_commission_phase_failure<Board, Spi>(board: &mut Board, oid: u8, status: u8)
-where
-    Spi: SpiDevice<u8>,
-    Board: TmcRequestBoard<Spi>,
-{
-    board.emit_reply(
-        board.channel(),
-        commission_phase_failure_payload(oid, status),
-    );
-}
-
 fn commission_phase_failure_payload(oid: u8, status: u8) -> ReplyPayload {
     ReplyPayload::CommissionPhase {
         oid,
@@ -776,14 +769,6 @@ fn commission_phase_failure_payload(oid: u8, status: u8) -> ReplyPayload {
         status,
         diagnostics: CommissionDiagnostics::default(),
     }
-}
-
-fn emit_selftest_failure<Board, Spi>(board: &mut Board, oid: u8, status: u8)
-where
-    Spi: SpiDevice<u8>,
-    Board: TmcRequestBoard<Spi>,
-{
-    board.emit_reply(board.channel(), selftest_failure_payload(oid, status));
 }
 
 fn selftest_failure_payload(oid: u8, status: u8) -> ReplyPayload {
