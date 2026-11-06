@@ -7,8 +7,8 @@ use embedded_hal_async::spi::SpiDevice;
 use foci_tmc4671::registers::STATUS_FLAGS;
 use foci_tmc4671::spi::Tmc4671Spi;
 
-use crate::autotune::CommissionError;
 use crate::commissioning::backend::{CommissionMotorControl, CommissionRegisterIo};
+use crate::commissioning::run_types::CommissionError;
 use crate::resistance_identification::{ResistanceBackend, ResistanceError};
 use crate::state::lifecycle::FAULT_ACTIVE;
 use crate::state::tmc::{TMC_DISABLE_SIGNAL, TmcChannelState};

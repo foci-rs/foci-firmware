@@ -1,8 +1,9 @@
 //! Shared commissioning reply emission.
 
 use crate::ankyra::replies::FociCommissionDone;
-use crate::autotune::{CURRENT_AXIS_FLUX, CURRENT_AXIS_TORQUE, CommissionPhase};
+use crate::autotune::{CURRENT_AXIS_FLUX, CURRENT_AXIS_TORQUE};
 use crate::commission_dispatch::ReplyPayload;
+use crate::commissioning::run_types::CommissionPhase;
 use crate::commissioning::types::{
     AdcCalResult, CommissionResult, CurrentValidationAxisEvidence, INDUCTANCE_SOURCE_NONE,
     InnerResult,
@@ -488,9 +489,10 @@ mod tests {
         CURRENT_GAINS_SOURCE_FAILED, CURRENT_GAINS_SOURCE_MEASURED,
         CURRENT_GAINS_TIER_MEASURED_SYMMETRIC, CURRENT_GAINS_TIER_NONE, CURRENT_LOOP_FAILURE_NONE,
         CURRENT_LOOP_FAILURE_SATURATION, CURRENT_VALIDATION_AXIS_FLUX,
-        CURRENT_VALIDATION_AXIS_TORQUE, CommissionError, CommissionPhase, CommissionStatus,
+        CURRENT_VALIDATION_AXIS_TORQUE,
     };
     use crate::commission_dispatch::ReplyPayload;
+    use crate::commissioning::run_types::{CommissionError, CommissionPhase, CommissionStatus};
     use crate::commissioning::types::{
         AdcCalResult, CommissionResult, CurrentValidationAxisEvidence,
         CurrentValidationSettledSampleEvidence, InductanceEvidence, InnerResult,
@@ -1054,7 +1056,7 @@ mod tests {
                 retry_budget_exhausted: 0,
                 current_loop_failure_reason: CURRENT_LOOP_FAILURE_NONE,
                 closed_loop_activation_status:
-                    crate::autotune::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
+                    crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
                 closed_loop_activation_position_1: 0,
                 closed_loop_activation_position_2: 0,
                 closed_loop_activation_drift_count: 0,
@@ -1181,7 +1183,8 @@ mod tests {
             },
             Event::ClosedLoopActivation {
                 oid,
-                entry_status: crate::autotune::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
+                entry_status:
+                    crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
                 position_1: 0,
                 position_2: 0,
                 drift_count: 0,

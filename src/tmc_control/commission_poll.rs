@@ -1,6 +1,6 @@
 //! Shared board policy for consuming explicit commissioning polls.
 
-use crate::autotune::CommissionError;
+use crate::commissioning::run_types::CommissionError;
 use crate::commissioning::schedule::CommissionPoll;
 use crate::tmc::TmcRequestKind;
 

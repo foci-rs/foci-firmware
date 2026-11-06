@@ -18,7 +18,7 @@ pub enum LifecycleFlag {
 
 pub(crate) async fn settle_closed_loop_hold_before_enable<B: CommissioningBackend>(
     backend: &mut B,
-) -> Result<(), crate::autotune::CommissionError> {
+) -> Result<(), crate::commissioning::run_types::CommissionError> {
     let mut step = ClosedLoopHoldSettleStep::start();
     loop {
         if let Some(result) = step.advance(backend).await {
@@ -40,21 +40,21 @@ pub(crate) async fn settle_closed_loop_hold_before_enable<B: CommissioningBacken
 ///
 /// # Errors
 ///
-/// Returns [`crate::autotune::CommissionError::SafeStateIncomplete`] if the
+/// Returns [`crate::commissioning::run_types::CommissionError::SafeStateIncomplete`] if the
 /// most recent safe-state restore pass had unresolved write failures.
-/// Returns [`crate::autotune::CommissionError::ChipResetDetected`] if the
+/// Returns [`crate::commissioning::run_types::CommissionError::ChipResetDetected`] if the
 /// sentinel is inactive or does not match the TMC4671 readback.
-/// Returns [`crate::autotune::CommissionError::InvalidCurrentLimit`] if the
+/// Returns [`crate::commissioning::run_types::CommissionError::InvalidCurrentLimit`] if the
 /// stored run-current limit is zero (unconfigured).
-/// Returns [`crate::autotune::CommissionError::Spi`] if the pending-config
+/// Returns [`crate::commissioning::run_types::CommissionError::Spi`] if the pending-config
 /// drain fails (the failed item is named in the log), if the torque-flux
 /// offset clear or limit rewrite fails, or if configuration was recorded after the drain.
-/// Returns [`crate::autotune::CommissionError::FaultInterlock`] if the fault
+/// Returns [`crate::commissioning::run_types::CommissionError::FaultInterlock`] if the fault
 /// interlock is tripped when the enable pin would be raised.
 pub async fn arm_motor_electrical<B: CommissioningBackend>(
     backend: &mut B,
     state: &mut DispatchState<'_>,
-) -> Result<(), crate::autotune::CommissionError> {
+) -> Result<(), crate::commissioning::run_types::CommissionError> {
     let mut step = ArmMotorElectricalStep::start();
     loop {
         if let Some(result) = step.advance(backend, state).await {
@@ -116,7 +116,7 @@ pub async fn apply_shutdown_safe_state<B: CommissioningBackend>(
                 backend,
                 tmc,
                 stepper,
-                crate::autotune::CommissionError::Shutdown,
+                crate::commissioning::run_types::CommissionError::Shutdown,
             )
             .await;
     }
@@ -152,8 +152,8 @@ impl ClosedLoopHoldSettleStep {
     pub(crate) async fn advance<B: CommissioningBackend>(
         &mut self,
         backend: &mut B,
-    ) -> Option<Result<(), crate::autotune::CommissionError>> {
-        use crate::autotune::CommissionError;
+    ) -> Option<Result<(), crate::commissioning::run_types::CommissionError>> {
+        use crate::commissioning::run_types::CommissionError;
 
         match self {
             Self::CheckMode => {
@@ -249,8 +249,8 @@ impl ArmMotorElectricalStep {
         &mut self,
         backend: &mut B,
         state: &mut DispatchState<'_>,
-    ) -> Option<Result<(), crate::autotune::CommissionError>> {
-        use crate::autotune::CommissionError;
+    ) -> Option<Result<(), crate::commissioning::run_types::CommissionError>> {
+        use crate::commissioning::run_types::CommissionError;
         use core::sync::atomic::Ordering::Relaxed;
 
         match self {
@@ -520,7 +520,10 @@ mod tests {
 
         let result = arm_motor_electrical(&mut backend, &mut state).await;
 
-        assert_eq!(result, Err(crate::autotune::CommissionError::Spi));
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::Spi)
+        );
         assert!(
             !backend.enable_pin,
             "must not energize against configuration recorded after the drain"
@@ -558,7 +561,10 @@ mod tests {
 
         let result = arm_motor_electrical(&mut backend, &mut state).await;
 
-        assert_eq!(result, Err(crate::autotune::CommissionError::Spi));
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::Spi)
+        );
         assert!(
             !backend.enable_pin,
             "the pending check must sit after every awaiting step, not just after the drain"
@@ -595,7 +601,10 @@ mod tests {
 
         let result = arm_motor_electrical(&mut backend, &mut state).await;
 
-        assert_eq!(result, Err(crate::autotune::CommissionError::Spi));
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::Spi)
+        );
         assert!(
             !backend.enable_pin,
             "must not energize while recorded configuration is unwritten"
@@ -633,7 +642,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::SafeStateIncomplete)
+            Err(crate::commissioning::run_types::CommissionError::SafeStateIncomplete)
         );
         assert_eq!(
             backend.spi_log.len(),
@@ -682,7 +691,7 @@ mod tests {
         let mismatched = arm_motor_electrical(&mut backend, &mut state).await;
         assert_eq!(
             mismatched,
-            Err(crate::autotune::CommissionError::ChipResetDetected)
+            Err(crate::commissioning::run_types::CommissionError::ChipResetDetected)
         );
         assert!(
             tmc_state().safe_state_incomplete.load(Ordering::Relaxed),
@@ -771,7 +780,7 @@ mod tests {
         let result = arm_motor_electrical(&mut backend, &mut state).await;
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::ChipResetDetected)
+            Err(crate::commissioning::run_types::CommissionError::ChipResetDetected)
         );
         assert!(
             !backend.enable_pin,
@@ -809,7 +818,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::ChipResetDetected)
+            Err(crate::commissioning::run_types::CommissionError::ChipResetDetected)
         );
         assert!(!backend.enable_pin);
         tmc_state()
@@ -968,7 +977,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::InvalidCurrentLimit)
+            Err(crate::commissioning::run_types::CommissionError::InvalidCurrentLimit)
         );
         assert!(
             !backend.enable_pin,
@@ -1196,7 +1205,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::FaultInterlock)
+            Err(crate::commissioning::run_types::CommissionError::FaultInterlock)
         );
         assert!(!backend.enable_pin);
         assert!(!*state.motor_enabled);
@@ -1219,7 +1228,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::FaultInterlock)
+            Err(crate::commissioning::run_types::CommissionError::FaultInterlock)
         );
         assert!(
             !backend.spi_log.iter().any(|op| matches!(
@@ -1437,7 +1446,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::SafeStateIncomplete)
+            Err(crate::commissioning::run_types::CommissionError::SafeStateIncomplete)
         );
         assert_eq!(
             backend.spi_log.len(),
@@ -1468,7 +1477,10 @@ mod tests {
             }
         };
 
-        assert_eq!(result, Err(crate::autotune::CommissionError::Spi));
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::Spi)
+        );
         assert!(!backend.enable_pin);
         assert_eq!(
             backend.spi_log.as_slice(),
@@ -1505,7 +1517,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::ChipResetDetected)
+            Err(crate::commissioning::run_types::CommissionError::ChipResetDetected)
         );
         assert!(!backend.enable_pin);
         tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
@@ -1538,7 +1550,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::InvalidCurrentLimit)
+            Err(crate::commissioning::run_types::CommissionError::InvalidCurrentLimit)
         );
         assert!(!backend.enable_pin);
         tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
@@ -1572,7 +1584,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::ChipResetDetected)
+            Err(crate::commissioning::run_types::CommissionError::ChipResetDetected)
         );
         assert!(!backend.enable_pin);
         tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
@@ -1608,7 +1620,10 @@ mod tests {
             }
         };
 
-        assert_eq!(result, Err(crate::autotune::CommissionError::Spi));
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::Spi)
+        );
         assert!(!backend.enable_pin);
         tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
     }
@@ -1648,7 +1663,10 @@ mod tests {
             }
         };
 
-        assert_eq!(result, Err(crate::autotune::CommissionError::Spi));
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::Spi)
+        );
         assert!(!backend.enable_pin);
         tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
     }
@@ -1688,7 +1706,10 @@ mod tests {
             }
         };
 
-        assert_eq!(result, Err(crate::autotune::CommissionError::Spi));
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::Spi)
+        );
         assert!(!backend.enable_pin);
         tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
     }
@@ -1732,7 +1753,10 @@ mod tests {
             }
         };
 
-        assert_eq!(result, Err(crate::autotune::CommissionError::Spi));
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::Spi)
+        );
         assert!(!backend.enable_pin);
         tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
     }
@@ -1772,7 +1796,10 @@ mod tests {
             }
         };
 
-        assert_eq!(result, Err(crate::autotune::CommissionError::Spi));
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::Spi)
+        );
         assert!(!backend.enable_pin);
         tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
     }
@@ -1814,7 +1841,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::FaultInterlock)
+            Err(crate::commissioning::run_types::CommissionError::FaultInterlock)
         );
         assert!(
             !backend
@@ -1872,7 +1899,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::FaultInterlock)
+            Err(crate::commissioning::run_types::CommissionError::FaultInterlock)
         );
         assert!(!backend.enable_pin);
         tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
@@ -1907,7 +1934,10 @@ mod tests {
             }
         };
 
-        assert_eq!(result, Err(crate::autotune::CommissionError::Spi));
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::Spi)
+        );
         assert!(
             !backend.enable_pin,
             "the pending check must sit after every awaiting step, not just after the drain"
@@ -1953,7 +1983,10 @@ mod tests {
             }
         };
 
-        assert_eq!(result, Err(crate::autotune::CommissionError::Spi));
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::Spi)
+        );
         assert!(
             !backend.enable_pin,
             "configuration recorded between two poll_step calls must still refuse the arm"

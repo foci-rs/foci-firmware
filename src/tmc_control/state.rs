@@ -2,9 +2,9 @@
 
 use core::sync::atomic::Ordering::Relaxed;
 
-use crate::autotune::CommissionError;
 use crate::commission_dispatch::{DispatchState, TerminalRestoreMachine};
 use crate::commissioning::CommissioningEngine;
+use crate::commissioning::run_types::CommissionError;
 use crate::commissioning::schedule::{CommissionPoll, CommissionTerminal, adapt_step_result};
 use crate::commissioning::types::CommissioningBackend;
 use crate::pid::InnerLoopGains;
@@ -796,7 +796,7 @@ impl TmcControlRuntime {
         backend: &mut B,
         tmc: &'static TmcChannelState,
         stepper: &'static StepperChannelState,
-        status_error: crate::autotune::CommissionError,
+        status_error: crate::commissioning::run_types::CommissionError,
     ) -> crate::commission_dispatch::RestoreStep
     where
         B: CommissioningBackend,
@@ -863,7 +863,7 @@ impl TmcControlRuntime {
                     backend,
                     tmc,
                     stepper,
-                    crate::autotune::CommissionError::Cancelled,
+                    crate::commissioning::run_types::CommissionError::Cancelled,
                 )
                 .await
             {

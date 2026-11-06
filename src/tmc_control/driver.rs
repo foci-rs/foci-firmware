@@ -162,7 +162,8 @@ pub struct ChannelDriver {
     #[cfg(test)]
     pub(crate) last_maintenance_homing_active: bool,
     /// Engine and phase currently sampled by the trace stream.
-    pub commission_trace_phase: Option<(EngineKind, crate::autotune::CommissionPhase)>,
+    pub commission_trace_phase:
+        Option<(EngineKind, crate::commissioning::run_types::CommissionPhase)>,
 }
 
 /// `STATUS_FLAGS` bits that are limiter warnings, not faults.
@@ -508,7 +509,9 @@ impl ChannelDriver {
             self.restore_attempts = 0;
             if let (false, Some(_)) = (restore_pending, engine_kind) {
                 self.runtime.begin_commissioning_terminal(
-                    CommissionTerminal::InnerFailed(crate::autotune::CommissionError::Spi),
+                    CommissionTerminal::InnerFailed(
+                        crate::commissioning::run_types::CommissionError::Spi,
+                    ),
                     ctx.config,
                 );
             }
@@ -687,9 +690,9 @@ pub fn commission_outcome(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::autotune::CommissionError;
     use crate::commission_dispatch::test_support::current_limit;
     use crate::commission_dispatch::{CommissionRetention, StepperPostAction};
+    use crate::commissioning::run_types::CommissionError;
     use crate::tmc_control::TmcControlConfig;
     use crate::tmc_control::scheduler::{ChannelMode, Unit, UnitClass};
     use crate::tmc_control::test_spi::{RuntimeMockSpi, TEST_CONFIG, TestBackend, TestPin};
@@ -951,7 +954,9 @@ mod tests {
             }),
             ("runtime.restore_machine", |driver| {
                 driver.runtime.begin_commissioning_terminal(
-                    CommissionTerminal::InnerFailed(crate::autotune::CommissionError::Spi),
+                    CommissionTerminal::InnerFailed(
+                        crate::commissioning::run_types::CommissionError::Spi,
+                    ),
                     &config(),
                 );
             }),
@@ -1266,7 +1271,7 @@ mod tests {
     fn phase_changed_event() -> CommissionEvent {
         CommissionEvent::PhaseChanged {
             oid: 3,
-            phase_id: crate::autotune::CommissionPhase::ClosedLoopActivation,
+            phase_id: crate::commissioning::run_types::CommissionPhase::ClosedLoopActivation,
             engine_kind: crate::commissioning::types::EngineKind::Commission,
         }
     }
@@ -1456,7 +1461,7 @@ mod tests {
             .runtime
             .set_planner_velocity_scale_for_test(84_000_000);
         rig.driver.runtime.begin_commissioning_terminal(
-            CommissionTerminal::InnerFailed(crate::autotune::CommissionError::Spi),
+            CommissionTerminal::InnerFailed(crate::commissioning::run_types::CommissionError::Spi),
             &rig.config,
         );
         assert_eq!(rig.driver.mode(), ChannelMode::Restore);
@@ -1601,7 +1606,7 @@ mod tests {
             .runtime
             .set_commission_engine(crate::commissioning::CommissioningEngine::new_calibrate(0));
         rig.driver.runtime.begin_commissioning_terminal(
-            CommissionTerminal::InnerFailed(crate::autotune::CommissionError::Spi),
+            CommissionTerminal::InnerFailed(crate::commissioning::run_types::CommissionError::Spi),
             &rig.config,
         );
         assert_eq!(rig.driver.mode(), ChannelMode::Restore);
@@ -1687,7 +1692,7 @@ mod tests {
             RuntimeMockSpi::default().echo_writes(),
             crate::commissioning::CommissioningEngine::new_commission(
                 23,
-                crate::autotune::CommissionProfile::Balanced,
+                crate::commissioning::run_types::CommissionProfile::Balanced,
             ),
         );
         rig.driver.runtime.begin_commissioning_terminal(
@@ -1841,7 +1846,7 @@ mod tests {
                 rig.driver.runtime.set_commission_engine(
                     crate::commissioning::CommissioningEngine::new_commission(
                         23,
-                        crate::autotune::CommissionProfile::Balanced,
+                        crate::commissioning::run_types::CommissionProfile::Balanced,
                     ),
                 );
                 rig.driver.runtime.begin_commissioning_terminal(

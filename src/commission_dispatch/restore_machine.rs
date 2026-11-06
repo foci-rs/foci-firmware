@@ -2,12 +2,12 @@
 
 use core::sync::atomic::Ordering::Relaxed;
 
-use crate::autotune::CommissionError;
 use crate::commission_dispatch::{
     CommissionOutcome, CommissionRetention, DispatchState, PostActions, ReplyPayload,
     StepperPostAction, restore, validate_outer_gains, zero_adc_cal_result, zero_commission_result,
 };
 use crate::commissioning::CommissioningEngine;
+use crate::commissioning::run_types::CommissionError;
 use crate::commissioning::types::{
     AdcCalResult, CommissionResult, CommissioningBackend, EngineKind, StepResult,
 };
@@ -434,7 +434,7 @@ impl TerminalRestoreMachine {
                     let status = commission_status_code(commission_result.inner.status);
                     if matches!(
                         commission_result.inner.status,
-                        crate::autotune::CommissionStatus::Failed(_)
+                        crate::commissioning::run_types::CommissionStatus::Failed(_)
                     ) {
                         state.tmc.motor_armed.store(false, Relaxed);
                         *state.calibrated = false;
@@ -658,12 +658,12 @@ impl TerminalRestoreMachine {
     }
 }
 
-fn commission_status_code(status: crate::autotune::CommissionStatus) -> u8 {
+fn commission_status_code(status: crate::commissioning::run_types::CommissionStatus) -> u8 {
     match status {
-        crate::autotune::CommissionStatus::Accepted => 0,
-        crate::autotune::CommissionStatus::AcceptedWithWarnings => 1,
-        crate::autotune::CommissionStatus::InnerOnly => 2,
-        crate::autotune::CommissionStatus::Failed(error) => error.status_code(),
+        crate::commissioning::run_types::CommissionStatus::Accepted => 0,
+        crate::commissioning::run_types::CommissionStatus::AcceptedWithWarnings => 1,
+        crate::commissioning::run_types::CommissionStatus::InnerOnly => 2,
+        crate::commissioning::run_types::CommissionStatus::Failed(error) => error.status_code(),
     }
 }
 

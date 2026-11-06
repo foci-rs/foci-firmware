@@ -38,7 +38,7 @@ pub fn current_limit(raw: u32) -> PidTorqueFluxLimit {
 pub fn in_flight_commission_engine() -> crate::commissioning::CommissioningEngine {
     crate::commissioning::CommissioningEngine::new_commission(
         0,
-        crate::autotune::CommissionProfile::Balanced,
+        crate::commissioning::run_types::CommissionProfile::Balanced,
     )
 }
 
@@ -777,7 +777,7 @@ pub fn dispatch_state<'a>(
 
 /// Build an accepted commissioning result with distinct gains and evidence.
 pub fn accepted_commission_result() -> crate::commissioning::types::CommissionResult {
-    use crate::autotune::CommissionStatus;
+    use crate::commissioning::run_types::CommissionStatus;
     use crate::commissioning::types::{CommissionResult, InnerResult};
 
     CommissionResult {
@@ -847,7 +847,8 @@ pub fn accepted_commission_result() -> crate::commissioning::types::CommissionRe
             current_validation_axes: crate::autotune::CURRENT_VALIDATION_AXIS_TORQUE,
             retry_budget_exhausted: 0,
             current_loop_failure_reason: crate::autotune::CURRENT_LOOP_FAILURE_NONE,
-            closed_loop_activation_status: crate::autotune::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
+            closed_loop_activation_status:
+                crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
             closed_loop_activation_position_1: 0,
             closed_loop_activation_position_2: 0,
             closed_loop_activation_drift_count: 0,

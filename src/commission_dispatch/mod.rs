@@ -17,7 +17,7 @@ pub use post_actions::{StepperTaskDirective, apply_stepper_post_action_state};
 pub use replies::{CommissionReplySink, emit_phase_reply, emit_terminal_reply};
 pub use restore_machine::{RestoreStep, TerminalRestoreMachine};
 
-use crate::autotune::CommissionPhase;
+use crate::commissioning::run_types::CommissionPhase;
 use crate::commissioning::types::{AdcCalResult, CommissionResult, EngineKind};
 #[cfg(test)]
 use crate::commissioning::{
@@ -180,8 +180,8 @@ fn zero_commission_result() -> CommissionResult {
     };
 
     let inner = InnerResult {
-        status: crate::autotune::CommissionStatus::Failed(
-            crate::autotune::CommissionError::Cancelled,
+        status: crate::commissioning::run_types::CommissionStatus::Failed(
+            crate::commissioning::run_types::CommissionError::Cancelled,
         ),
         r_count_milli: 0,
         l_count_micro: 0,
@@ -302,9 +302,11 @@ fn zero_commission_result() -> CommissionResult {
     }
 }
 
-fn calibration_status_from_commission_error(error: crate::autotune::CommissionError) -> u8 {
-    use crate::autotune::CommissionError;
+fn calibration_status_from_commission_error(
+    error: crate::commissioning::run_types::CommissionError,
+) -> u8 {
     use crate::calibration::CalibrationError;
+    use crate::commissioning::run_types::CommissionError;
 
     let calibration_error = match error {
         CommissionError::Spi => CalibrationError::SpiError,
@@ -376,7 +378,9 @@ mod unit_tests {
     #[test]
     fn calibration_status_from_commission_error_maps_cancelled() {
         assert_eq!(
-            calibration_status_from_commission_error(crate::autotune::CommissionError::Cancelled),
+            calibration_status_from_commission_error(
+                crate::commissioning::run_types::CommissionError::Cancelled
+            ),
             crate::calibration::CalibrationError::Cancelled.status_code(),
         );
     }

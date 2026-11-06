@@ -2,8 +2,8 @@ use super::test_support::{
     MockBackend, SpiOp, accepted_commission_result, dispatch_state, fresh_state_locals,
 };
 use super::*;
-use crate::autotune::CommissionProfile;
 use crate::commissioning::backend::CommissionMotorControl;
+use crate::commissioning::run_types::CommissionProfile;
 use crate::tmc_control::lifecycle::LifecycleFlag;
 use foci_firmware_macros::fixture_test;
 
@@ -309,7 +309,7 @@ async fn inner_failed_calibrate_uses_safe_state_restore_not_disarm_motor() {
     let mut engine = Some(CommissioningEngine::new_calibrate(2));
 
     let trace = run_variant(
-        StepResult::InnerFailed(crate::autotune::CommissionError::EncoderFault),
+        StepResult::InnerFailed(crate::commissioning::run_types::CommissionError::EncoderFault),
         &mut engine,
         &mut backend,
         &mut state,
@@ -455,8 +455,8 @@ async fn commission_done_failed_status_skips_disarm_motor_and_lifecycle_events()
         CommissionProfile::Balanced,
     ));
     let mut commission_result = accepted_commission_result();
-    commission_result.inner.status = crate::autotune::CommissionStatus::Failed(
-        crate::autotune::CommissionError::CurrentValidationFailed,
+    commission_result.inner.status = crate::commissioning::run_types::CommissionStatus::Failed(
+        crate::commissioning::run_types::CommissionError::CurrentValidationFailed,
     );
 
     let trace = run_variant(
@@ -478,7 +478,7 @@ async fn commission_done_failed_status_skips_disarm_motor_and_lifecycle_events()
     assert_eq!(
         trace.terminal_cause,
         Some(u16::from(
-            crate::autotune::CommissionError::CurrentValidationFailed.status_code()
+            crate::commissioning::run_types::CommissionError::CurrentValidationFailed.status_code()
         ))
     );
     assert!(trace.events.is_empty());
@@ -574,8 +574,8 @@ fn commission_engine() -> CommissioningEngine {
 
 fn failed_commission_result() -> StepResult {
     let mut result = accepted_commission_result();
-    result.inner.status = crate::autotune::CommissionStatus::Failed(
-        crate::autotune::CommissionError::CurrentValidationFailed,
+    result.inner.status = crate::commissioning::run_types::CommissionStatus::Failed(
+        crate::commissioning::run_types::CommissionError::CurrentValidationFailed,
     );
     StepResult::CommissionDone(result)
 }
@@ -622,7 +622,11 @@ fn all_terminal_variants() -> [TerminalVariant; 11] {
         },
         TerminalVariant {
             name: "inner_failed_calibrate",
-            result: || StepResult::InnerFailed(crate::autotune::CommissionError::EncoderFault),
+            result: || {
+                StepResult::InnerFailed(
+                    crate::commissioning::run_types::CommissionError::EncoderFault,
+                )
+            },
             engine: || CommissioningEngine::new_calibrate(2),
             entry_calibrated: true,
             entry_motor_enabled: true,
@@ -630,14 +634,18 @@ fn all_terminal_variants() -> [TerminalVariant; 11] {
         },
         TerminalVariant {
             name: "inner_failed_selftest",
-            result: || StepResult::InnerFailed(crate::autotune::CommissionError::Spi),
+            result: || {
+                StepResult::InnerFailed(crate::commissioning::run_types::CommissionError::Spi)
+            },
             engine: selftest_engine,
             stored_gains: saved_gains,
             ..BASE
         },
         TerminalVariant {
             name: "inner_failed_commission",
-            result: || StepResult::InnerFailed(crate::autotune::CommissionError::NoCurrent),
+            result: || {
+                StepResult::InnerFailed(crate::commissioning::run_types::CommissionError::NoCurrent)
+            },
             engine: commission_engine,
             ..BASE
         },

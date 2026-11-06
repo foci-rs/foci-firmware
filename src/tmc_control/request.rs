@@ -3,10 +3,10 @@
 use embedded_hal_async::spi::SpiDevice;
 use foci_tmc4671::spi::Tmc4671Spi;
 
-use crate::autotune::{CommissionError, CommissionProfile};
 use crate::calibration::CalibrationError;
 use crate::commission::CommissioningEngine;
 use crate::commission_dispatch::{ReplyPayload, StepperPostAction};
+use crate::commissioning::run_types::{CommissionError, CommissionProfile};
 use crate::pid::{InnerLoopGains, OuterLoopGains};
 use crate::selftest::{CommissionDiagnostics, SelftestResults};
 use crate::state::stepper::StepperChannelState;

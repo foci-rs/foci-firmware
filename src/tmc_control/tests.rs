@@ -597,8 +597,10 @@ fn scheduled_step_keeps_inductance_capture_inside_one_deadline_loop() {
         use crate::commissioning::inner::InductanceCaptureState;
 
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        let mut engine =
-            CommissioningEngine::new_commission(7, crate::autotune::CommissionProfile::Balanced);
+        let mut engine = CommissioningEngine::new_commission(
+            7,
+            crate::commissioning::run_types::CommissionProfile::Balanced,
+        );
         engine.set_inductance_capture_for_test(InductanceCaptureState {
             encoder_domain: EncoderDomain::new(4_000).unwrap(),
             encoder_start: 0,
@@ -654,8 +656,10 @@ fn scheduled_capture_shutdown_uses_canonical_engine_failure_path() {
         use crate::commissioning::inner::InductanceCaptureState;
 
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        let mut engine =
-            CommissioningEngine::new_commission(7, crate::autotune::CommissionProfile::Balanced);
+        let mut engine = CommissioningEngine::new_commission(
+            7,
+            crate::commissioning::run_types::CommissionProfile::Balanced,
+        );
         engine.set_inductance_capture_for_test(InductanceCaptureState {
             encoder_domain: EncoderDomain::new(4_000).unwrap(),
             encoder_start: 0,
@@ -689,7 +693,7 @@ fn scheduled_capture_shutdown_uses_canonical_engine_failure_path() {
             poll,
             crate::commissioning::schedule::CommissionPoll::Terminal {
                 result: crate::commissioning::schedule::CommissionTerminal::InnerFailed(
-                    crate::autotune::CommissionError::Shutdown
+                    crate::commissioning::run_types::CommissionError::Shutdown
                 )
             }
         ));
@@ -731,11 +735,11 @@ fn scheduled_classification_preserves_phase_event_context_without_delay() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     runtime.set_commission_engine(CommissioningEngine::new_commission(
         37,
-        crate::autotune::CommissionProfile::Balanced,
+        crate::commissioning::run_types::CommissionProfile::Balanced,
     ));
     let poll = crate::commissioning::schedule::adapt_step_result(
         crate::commissioning::types::StepResult::PhaseChanged(
-            crate::autotune::CommissionPhase::ElectricalIdentification,
+            crate::commissioning::run_types::CommissionPhase::ElectricalIdentification,
         ),
         81_250,
         Some((37, crate::commissioning::types::EngineKind::Commission)),
@@ -748,7 +752,8 @@ fn scheduled_classification_preserves_phase_event_context_without_delay() {
             event: Some(
                 crate::commissioning::schedule::CommissionEvent::PhaseChanged {
                     oid: 37,
-                    phase_id: crate::autotune::CommissionPhase::ElectricalIdentification,
+                    phase_id:
+                        crate::commissioning::run_types::CommissionPhase::ElectricalIdentification,
                     engine_kind: crate::commissioning::types::EngineKind::Commission,
                 }
             ),
@@ -765,7 +770,8 @@ fn scheduled_classification_preserves_phase_event_context_without_delay() {
             event: Some(
                 crate::commissioning::schedule::CommissionEvent::PhaseChanged {
                     oid: 37,
-                    phase_id: crate::autotune::CommissionPhase::ElectricalIdentification,
+                    phase_id:
+                        crate::commissioning::run_types::CommissionPhase::ElectricalIdentification,
                     engine_kind: crate::commissioning::types::EngineKind::Commission,
                 }
             ),
@@ -840,7 +846,7 @@ fn scheduled_dispatch_preserves_accepted_commission_reply_and_actions() {
         let config = commissioning_runtime_config();
         runtime.set_commission_engine(CommissioningEngine::new_commission(
             23,
-            crate::autotune::CommissionProfile::Balanced,
+            crate::commissioning::run_types::CommissionProfile::Balanced,
         ));
 
         let action = runtime
@@ -3449,7 +3455,7 @@ async fn assert_drain_reaches_safe_state(
             backend,
             tmc,
             stepper,
-            crate::autotune::CommissionError::Shutdown,
+            crate::commissioning::run_types::CommissionError::Shutdown,
         )
         .await;
 
@@ -3664,7 +3670,7 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
         runtime.set_motor_enabled_for_test(true);
         runtime.set_commission_engine(CommissioningEngine::new_commission(
             7,
-            crate::autotune::CommissionProfile::Balanced,
+            crate::commissioning::run_types::CommissionProfile::Balanced,
         ));
         assert!(runtime.is_commission_active());
         assert!(!runtime.is_restore_pending(), "no restore machine yet");
@@ -3680,7 +3686,7 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
                 crate::commission_dispatch::ReplyPayload::CommissionResult { status, .. } => {
                     assert_eq!(
                         status,
-                        crate::autotune::CommissionError::Cancelled.status_code()
+                        crate::commissioning::run_types::CommissionError::Cancelled.status_code()
                     );
                 }
                 _ => panic!("expected a CommissionResult reply from a Commission-kind engine"),
@@ -3922,12 +3928,12 @@ fn a_torn_down_restore_poll_keeps_both_slots_installed() {
         &mut backend,
         tmc,
         stepper,
-        crate::autotune::CommissionError::Shutdown,
+        crate::commissioning::run_types::CommissionError::Shutdown,
     ));
     runtime.set_commission_engine(CommissioningEngine::new_calibrate(0));
     runtime.begin_commissioning_terminal(
         crate::commissioning::schedule::CommissionTerminal::InnerFailed(
-            crate::autotune::CommissionError::EncoderFault,
+            crate::commissioning::run_types::CommissionError::EncoderFault,
         ),
         &commissioning_runtime_config(),
     );
@@ -3978,7 +3984,7 @@ fn a_torn_down_restore_cancel_keeps_the_slots_and_latch_and_stays_resumable() {
             &mut backend,
             tmc,
             stepper,
-            crate::autotune::CommissionError::Shutdown,
+            crate::commissioning::run_types::CommissionError::Shutdown,
         ));
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         matches!(future.as_mut().poll(&mut context), std::task::Poll::Pending)

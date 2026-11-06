@@ -2,7 +2,7 @@ use super::test_support::{
     MockBackend, SpiOp, accepted_commission_result as sample_commission_result, fresh_state_locals,
 };
 use super::*;
-use crate::autotune::CommissionProfile;
+use crate::commissioning::run_types::CommissionProfile;
 use foci_firmware_macros::fixture_test;
 
 fn dispatch_state<'a>(
@@ -335,7 +335,8 @@ async fn inner_failed_commission_emits_phase_reply() {
     ));
     engine.as_mut().expect("engine").diagnostics_mut().push(
         crate::selftest::CommissionDiagnostic {
-            phase: crate::autotune::CommissionPhase::ElectricalIdentification.to_u8(),
+            phase: crate::commissioning::run_types::CommissionPhase::ElectricalIdentification
+                .to_u8(),
             code: 28,
             status: 1,
             value0: 820,
@@ -343,7 +344,7 @@ async fn inner_failed_commission_emits_phase_reply() {
             value2: 0,
         },
     );
-    let err = crate::autotune::CommissionError::NoCurrent;
+    let err = crate::commissioning::run_types::CommissionError::NoCurrent;
     let outcome = drive_commission_result(
         crate::commissioning::types::StepResult::InnerFailed(err),
         &mut engine,
@@ -387,8 +388,9 @@ async fn inner_failed_commission_emits_phase_reply() {
 
 #[test]
 fn calibrate_inner_failure_preserves_encoder_fault_status() {
-    let status =
-        calibration_status_from_commission_error(crate::autotune::CommissionError::EncoderFault);
+    let status = calibration_status_from_commission_error(
+        crate::commissioning::run_types::CommissionError::EncoderFault,
+    );
 
     assert_eq!(status, 8);
     assert_ne!(
@@ -401,7 +403,7 @@ fn calibrate_inner_failure_preserves_encoder_fault_status() {
 fn safe_state_incomplete_maps_onto_its_own_calibration_status() {
     assert_eq!(
         super::calibration_status_from_commission_error(
-            crate::autotune::CommissionError::SafeStateIncomplete
+            crate::commissioning::run_types::CommissionError::SafeStateIncomplete
         ),
         crate::calibration::CalibrationError::SafeStateIncomplete.status_code()
     );
@@ -418,7 +420,7 @@ async fn inner_failed_calibrate_emits_calibrate_reply() {
     let mut engine = Some(CommissioningEngine::new_calibrate(2));
     engine.as_mut().expect("engine").diagnostics_mut().push(
         crate::selftest::CommissionDiagnostic {
-            phase: crate::autotune::CommissionPhase::EncoderCheck.to_u8(),
+            phase: crate::commissioning::run_types::CommissionPhase::EncoderCheck.to_u8(),
             code: 2,
             status: 1,
             value0: 123,
@@ -426,7 +428,7 @@ async fn inner_failed_calibrate_emits_calibrate_reply() {
             value2: 0,
         },
     );
-    let err = crate::autotune::CommissionError::Spi;
+    let err = crate::commissioning::run_types::CommissionError::Spi;
     let outcome = drive_commission_result(
         crate::commissioning::types::StepResult::InnerFailed(err),
         &mut engine,
@@ -455,7 +457,7 @@ async fn inner_failed_calibrate_emits_calibrate_reply() {
             assert_eq!(items.len(), 1);
             assert_eq!(
                 items[0].phase,
-                crate::autotune::CommissionPhase::EncoderCheck.to_u8()
+                crate::commissioning::run_types::CommissionPhase::EncoderCheck.to_u8()
             );
             assert_eq!(items[0].code, 2);
             assert_eq!(items[0].value0, 123);
@@ -481,7 +483,8 @@ async fn inner_failed_selftest_emits_selftest_pair() {
     let mut engine = Some(CommissioningEngine::new_selftest(8));
     engine.as_mut().expect("engine").diagnostics_mut().push(
         crate::selftest::CommissionDiagnostic {
-            phase: crate::autotune::CommissionPhase::ElectricalIdentification.to_u8(),
+            phase: crate::commissioning::run_types::CommissionPhase::ElectricalIdentification
+                .to_u8(),
             code: 27,
             status: 1,
             value0: 0,
@@ -489,7 +492,7 @@ async fn inner_failed_selftest_emits_selftest_pair() {
             value2: 0,
         },
     );
-    let err = crate::autotune::CommissionError::Spi;
+    let err = crate::commissioning::run_types::CommissionError::Spi;
     let outcome = drive_commission_result(
         crate::commissioning::types::StepResult::InnerFailed(err),
         &mut engine,
@@ -589,7 +592,7 @@ async fn inner_failed_selftest_restores_stored_current_gains() {
     let mut gains = Some(stored);
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
     let mut engine = Some(CommissioningEngine::new_selftest(8));
-    let err = crate::autotune::CommissionError::Spi;
+    let err = crate::commissioning::run_types::CommissionError::Spi;
     let _outcome = drive_commission_result(
         crate::commissioning::types::StepResult::InnerFailed(err),
         &mut engine,
@@ -635,7 +638,7 @@ async fn inner_failed_calibrate_restores_stored_current_gains() {
     let mut gains = Some(stored);
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
     let mut engine = Some(CommissioningEngine::new_calibrate(8));
-    let err = crate::autotune::CommissionError::Spi;
+    let err = crate::commissioning::run_types::CommissionError::Spi;
     let _outcome = drive_commission_result(
         crate::commissioning::types::StepResult::InnerFailed(err),
         &mut engine,
@@ -969,7 +972,8 @@ fn commission_result_maps_current_loop_evidence() {
                 sample_count: 0,
             },
             ReplyEvent::ClosedLoopActivation {
-                entry_status: crate::autotune::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
+                entry_status:
+                    crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
                 drift_count: 0,
             },
             ReplyEvent::CurrentLoopRun {
@@ -1080,8 +1084,8 @@ async fn commission_done_failed_inner_status_skips_persist_and_arm() {
         CommissionProfile::Balanced,
     ));
     let mut commission_result = sample_commission_result();
-    commission_result.inner.status = crate::autotune::CommissionStatus::Failed(
-        crate::autotune::CommissionError::CurrentValidationFailed,
+    commission_result.inner.status = crate::commissioning::run_types::CommissionStatus::Failed(
+        crate::commissioning::run_types::CommissionError::CurrentValidationFailed,
     );
     commission_result.inner.current_gains_source = crate::autotune::CURRENT_GAINS_SOURCE_FAILED;
     commission_result.inner.gains_tier = crate::autotune::CURRENT_GAINS_TIER_NONE;
@@ -1117,7 +1121,8 @@ async fn commission_done_failed_inner_status_skips_persist_and_arm() {
         } => {
             assert_eq!(
                 status,
-                crate::autotune::CommissionError::CurrentValidationFailed.status_code()
+                crate::commissioning::run_types::CommissionError::CurrentValidationFailed
+                    .status_code()
             );
             assert_eq!(
                 result.inner.current_loop_failure_reason,
@@ -1231,7 +1236,10 @@ async fn commission_done_current_limit_restore_failure_disarms() {
             reply: ReplyPayload::CommissionResult { status, .. },
             actions,
         } => {
-            assert_eq!(status, crate::autotune::CommissionError::Spi.status_code());
+            assert_eq!(
+                status,
+                crate::commissioning::run_types::CommissionError::Spi.status_code()
+            );
             assert!(actions.stop_trace);
             assert_eq!(actions.stepper, StepperPostAction::Stop);
         }
@@ -1291,7 +1299,7 @@ async fn commission_done_sentinel_failure_preserves_published_cache() {
         } => {
             assert_eq!(
                 status,
-                crate::autotune::CommissionError::ChipResetDetected.status_code()
+                crate::commissioning::run_types::CommissionError::ChipResetDetected.status_code()
             );
             assert!(actions.stop_trace);
             assert_eq!(actions.stepper, StepperPostAction::Stop);
