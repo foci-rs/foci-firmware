@@ -97,24 +97,14 @@ pub fn foci_calibrate(ctx: &mut dyn FociRuntimeHost, oid: u8) {
 /// If the queue is full the request is dropped silently.
 #[klipper_command]
 pub fn foci_dump_registers(ctx: &mut dyn FociRuntimeHost, oid: u8) {
-    let fault = crate::diagnostic::take_last_panic();
-    let breadcrumb = crate::diagnostic::take_last_boot_breakaway_breadcrumb();
-    if fault.is_some() || breadcrumb.is_some_and(|record| record.interrupted) {
-        let (fault_kind, line, pc, file_hash) = fault.map_or((0, 0, 0, 0), |record| {
-            (record.kind, record.line, record.pc, record.file_hash)
-        });
-        let (breakaway_checkpoint, breakaway_interrupted) = breadcrumb.map_or((0, 0), |record| {
-            (record.checkpoint as u8, u8::from(record.interrupted))
-        });
+    if let Some(fault) = crate::diagnostic::take_last_panic() {
         ::ankyra::klipper_reply!(
             crate::ankyra::replies::FociLastBootDiagnostic,
             oid: u8 = oid,
-            fault_kind: u8 = fault_kind,
-            line: u32 = line,
-            pc: u32 = pc,
-            file_hash: u32 = file_hash,
-            breakaway_checkpoint: u8 = breakaway_checkpoint,
-            breakaway_interrupted: u8 = breakaway_interrupted
+            fault_kind: u8 = fault.kind,
+            line: u32 = fault.line,
+            pc: u32 = fault.pc,
+            file_hash: u32 = fault.file_hash
         );
     }
     let Some((channel, _state)) = foci_tmc_state_or_shutdown(ctx, oid) else {
@@ -549,7 +539,6 @@ mod tests {
 
     fn prepare_dump_test() -> (MockCtx, MockSender) {
         while crate::diagnostic::take_last_panic().is_some() {}
-        crate::diagnostic::set_breakaway_breadcrumb_raw_for_test(0);
         let mut ctx = MockCtx::new(2);
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         (ctx, MockSender::new())
@@ -557,36 +546,24 @@ mod tests {
 
     fn run_dump_test(
         fault: Option<crate::diagnostic::LastPanic>,
-        breadcrumb: Option<(crate::diagnostic::BreakawayCheckpoint, bool)>,
     ) -> std::vec::Vec<crate::ankyra::replies::FociLastBootDiagnostic> {
         let (mut ctx, mut sender) = prepare_dump_test();
         if let Some(fault) = fault {
             crate::diagnostic::set_last_panic(fault);
         }
-        if let Some((checkpoint, interrupted)) = breadcrumb {
-            if interrupted {
-                crate::diagnostic::checkpoint_breakaway_campaign(checkpoint);
-            } else {
-                crate::diagnostic::complete_breakaway_campaign(checkpoint);
-            }
-        }
-        crate::diagnostic::recover_last_boot_breakaway_breadcrumb();
         foci_dump_registers(&mut ctx, &mut sender, 10);
         sender.last_boot_diagnostics
     }
 
     #[test]
-    fn foci_dump_registers_combines_fault_and_breadcrumb_by_actionability() {
+    fn foci_dump_registers_reports_a_recovered_fault() {
         let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.blocking_lock();
-        let replies = run_dump_test(
-            Some(crate::diagnostic::LastPanic {
-                kind: crate::diagnostic::last_panic_kind::RUST_PANIC,
-                line: 412,
-                pc: 0,
-                file_hash: 0x1234_5678,
-            }),
-            None,
-        );
+        let replies = run_dump_test(Some(crate::diagnostic::LastPanic {
+            kind: crate::diagnostic::last_panic_kind::RUST_PANIC,
+            line: 412,
+            pc: 0,
+            file_hash: 0x1234_5678,
+        }));
         let [reply] = replies.as_slice() else {
             panic!("panic must emit one diagnostic");
         };
@@ -598,60 +575,31 @@ mod tests {
                 0x1234_5678
             )
         );
-        assert_eq!(
-            (reply.breakaway_checkpoint, reply.breakaway_interrupted),
-            (0, 0)
-        );
 
-        let replies = run_dump_test(
-            None,
-            Some((crate::diagnostic::BreakawayCheckpoint::Capture, true)),
-        );
+        let replies = run_dump_test(Some(crate::diagnostic::LastPanic {
+            kind: crate::diagnostic::last_panic_kind::HARD_FAULT,
+            line: 0,
+            pc: 0x0801_2345,
+            file_hash: 0,
+        }));
         let [reply] = replies.as_slice() else {
-            panic!("interrupted campaign must emit one diagnostic");
-        };
-        assert_eq!((reply.fault_kind, reply.breakaway_checkpoint), (0, 5));
-        assert_eq!(reply.breakaway_interrupted, 1);
-
-        let replies = run_dump_test(
-            Some(crate::diagnostic::LastPanic {
-                kind: crate::diagnostic::last_panic_kind::HARD_FAULT,
-                line: 0,
-                pc: 0x0801_2345,
-                file_hash: 0,
-            }),
-            Some((
-                crate::diagnostic::BreakawayCheckpoint::IntegralHandedOff,
-                false,
-            )),
-        );
-        let [reply] = replies.as_slice() else {
-            panic!("fault must carry completed campaign context");
+            panic!("hard fault must emit one diagnostic");
         };
         assert_eq!((reply.fault_kind, reply.pc), (2, 0x0801_2345));
-        assert_eq!(
-            (reply.breakaway_checkpoint, reply.breakaway_interrupted),
-            (8, 0)
-        );
 
-        assert!(
-            run_dump_test(
-                None,
-                Some((
-                    crate::diagnostic::BreakawayCheckpoint::CampaignTerminalHandled,
-                    false,
-                )),
-            )
-            .is_empty()
-        );
+        assert!(run_dump_test(None).is_empty());
     }
 
     #[test]
     fn foci_dump_registers_consumes_last_boot_diagnostic_once() {
         let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.blocking_lock();
         let (mut ctx, mut sender) = prepare_dump_test();
-        crate::diagnostic::begin_breakaway_campaign();
-        crate::diagnostic::recover_last_boot_breakaway_breadcrumb();
+        crate::diagnostic::set_last_panic(crate::diagnostic::LastPanic {
+            kind: crate::diagnostic::last_panic_kind::RUST_PANIC,
+            line: 7,
+            pc: 0,
+            file_hash: 1,
+        });
 
         foci_dump_registers(&mut ctx, &mut sender, 10);
         foci_dump_registers(&mut ctx, &mut sender, 10);

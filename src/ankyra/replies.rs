@@ -339,10 +339,6 @@ pub struct FociLastBootDiagnostic {
     /// Faulting program counter of a captured HardFault, or 0.
     pub pc: u32,
     pub file_hash: u32,
-    /// Last validated [`crate::diagnostic::BreakawayCheckpoint`] code, or 0.
-    pub breakaway_checkpoint: u8,
-    /// Nonzero when reset interrupted an active breakaway campaign.
-    pub breakaway_interrupted: u8,
 }
 
 /// Best-effort detail before fatal shutdown.
