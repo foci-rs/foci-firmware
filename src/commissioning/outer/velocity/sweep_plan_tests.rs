@@ -13,6 +13,7 @@ use super::{
     representability_ceilings, travel_cap,
 };
 use crate::autotune::TmcMechanicalRpm;
+use crate::tmc_control::request::VELOCITY_LIMIT_EVIDENCE_CAPABILITY_UNSUPPORTED;
 use foci_tmc4671::pid::{PidIGain, PidPGain};
 
 fn request() -> VelocitySweepRequest {
@@ -43,6 +44,28 @@ fn live_recovery_request() -> VelocitySweepRequest {
         nomination_p_below: 0,
         max_accel_mrev_s2: 200_000,
     }
+}
+
+#[test]
+fn unsupported_limit_evidence_capability_is_rejected_by_both_planners() {
+    assert_eq!(
+        plan_velocity_sweep(
+            request(),
+            4_000,
+            2_816,
+            VELOCITY_LIMIT_EVIDENCE_CAPABILITY_UNSUPPORTED,
+        ),
+        Err(VelocityPlanError::InvalidRequest)
+    );
+    assert_eq!(
+        plan_proportional_velocity_sweep(
+            request(),
+            4_000,
+            2_816,
+            VELOCITY_LIMIT_EVIDENCE_CAPABILITY_UNSUPPORTED,
+        ),
+        Err(VelocityPlanError::InvalidRequest)
+    );
 }
 
 #[test]

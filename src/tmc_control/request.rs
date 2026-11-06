@@ -118,6 +118,12 @@ fn resume_robustness_cycle_ramp_us(
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
 pub struct MotionScaleMapperInstallError;
 
+/// Velocity-limit evidence capability value meaning the board declares no capability.
+///
+/// It is neither the best-effort nor the latched-flag wire value, so capability validation
+/// rejects it.
+pub const VELOCITY_LIMIT_EVIDENCE_CAPABILITY_UNSUPPORTED: u32 = u32::MAX;
+
 /// Reply-only capabilities for rejecting queued work during commissioning.
 pub trait CommissionBusyReplySink {
     /// Return the board's normal request-tail policy.
@@ -156,7 +162,13 @@ where
         0
     }
     /// Return the board-verified velocity-limit evidence capability.
-    fn velocity_limit_evidence_capability(&self) -> u32;
+    ///
+    /// The default is `VELOCITY_LIMIT_EVIDENCE_CAPABILITY_UNSUPPORTED`, which the velocity
+    /// sweep planner rejects, so a board that does not override this method cannot plan a
+    /// capability-gated run.
+    fn velocity_limit_evidence_capability(&self) -> u32 {
+        VELOCITY_LIMIT_EVIDENCE_CAPABILITY_UNSUPPORTED
+    }
     /// Return whether the selected channel's physical step queue is empty.
     fn motion_scale_queue_empty(&self) -> bool;
     /// Install a freshly centered pulse mapper into the idle board P3 scheduler.
