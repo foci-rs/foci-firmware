@@ -765,7 +765,7 @@ mod tests {
 
     use crate::commissioning::types::EngineKind;
     use crate::trace::events::{
-        CommissionTraceEvent, EVENT_COMMISSION_DIAGNOSTIC_WARNING, TraceEventLevel,
+        CommissionTraceEvent, EVENT_COMMISSION_PHASE_START, TraceEventLevel,
     };
 
     #[test]
@@ -1220,7 +1220,7 @@ mod tests {
             let mut enable_pin = RecordingPin::default();
             let trace_event = CommissionTraceEvent {
                 level: TraceEventLevel::Warn,
-                event_id: EVENT_COMMISSION_DIAGNOSTIC_WARNING,
+                event_id: EVENT_COMMISSION_PHASE_START,
                 engine_kind: EngineKind::Commission,
                 payload: [7, 8],
                 payload_count: 2,
@@ -1259,7 +1259,7 @@ mod tests {
             assert_eq!(LAST_TRACE_CHANNEL.load(Relaxed), 7);
             assert_eq!(
                 LAST_TRACE_EVENT_ID.load(Relaxed),
-                EVENT_COMMISSION_DIAGNOSTIC_WARNING
+                EVENT_COMMISSION_PHASE_START
             );
 
             let spi = tmc.into_inner();

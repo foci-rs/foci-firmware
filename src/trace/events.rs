@@ -43,142 +43,8 @@ pub const EVENT_COMMISSION_PHASE_END: u16 = 102;
 /// Engine lifecycle terminal event.
 pub const EVENT_COMMISSION_ENGINE_TERMINAL: u16 = 103;
 
-/// Reserved for historical decoding: the retired mechanical-ID phase's
-/// summary result fragment. No live phase emits this event.
-pub const EVENT_COMMISSION_MECHANICAL_ID_RESULT: u16 = 110;
-/// Reserved for historical decoding: the retired mechanical-ID phase's
-/// summary attempt fragment. No live phase emits this event.
-pub const EVENT_COMMISSION_MECHANICAL_ID_ATTEMPT: u16 = 111;
-/// Reserved for historical decoding: the retired mechanical-ID phase's
-/// summary response fragment. No live phase emits this event.
-pub const EVENT_COMMISSION_MECHANICAL_ID_RESPONSE: u16 = 112;
-/// Reserved for historical decoding: the retired mechanical-ID phase's
-/// summary classification fragment. No live phase emits this event.
-pub const EVENT_COMMISSION_MECHANICAL_ID_CLASSIFICATION: u16 = 113;
-
-/// Reserved for historical decoding: the retired velocity-validation summary result fragment.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_VELOCITY_VALIDATE_RESULT: u16 = 120;
-/// Reserved for historical decoding: the retired velocity-validation summary gain fragment.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_VELOCITY_VALIDATE_GAIN: u16 = 121;
-/// Reserved for historical decoding: the retired velocity-validation summary metrics fragment.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_VELOCITY_VALIDATE_METRICS: u16 = 122;
-/// Reserved for historical decoding: the retired velocity-validation summary limits fragment.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_VELOCITY_VALIDATE_LIMITS: u16 = 123;
-/// Reserved for historical decoding: the retired velocity-sweep plan.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_VELOCITY_SWEEP_PLAN: u16 = 124;
-/// Reserved for historical decoding: the retired velocity-sweep observation summary.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_VELOCITY_SWEEP_OBSERVATION: u16 = 125;
-/// Reserved for historical decoding: the retired velocity-sweep rung verdict.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_VELOCITY_SWEEP_RUNG: u16 = 126;
-/// Reserved for historical decoding: the retired Proportional boundary, region
-/// and handoff evidence.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_VELOCITY_SWEEP_DERIVED: u16 = 127;
-/// Reserved for historical decoding: the retired velocity-sweep terminal.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_VELOCITY_SWEEP_TERMINAL: u16 = 128;
-/// Reserved for historical decoding: the retired velocity-sweep complete marker.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_VELOCITY_SWEEP_COMPLETE: u16 = 129;
-
-/// Reserved for historical decoding: the retired position-tune summary result fragment.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_POSITION_TUNE_RESULT: u16 = 130;
-/// Reserved for historical decoding: the retired position-tune summary target fragment.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_POSITION_TUNE_TARGET: u16 = 131;
-/// Reserved for historical decoding: the retired position-tune summary metrics fragment.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_POSITION_TUNE_METRICS: u16 = 132;
-/// Reserved for historical decoding: the retired position-tune summary limits fragment.
-/// No live phase emits this event.
-pub const EVENT_COMMISSION_POSITION_TUNE_LIMITS: u16 = 133;
-
-/// Reserved for historical decoding: the retired velocity-integral plan
-/// event. No live phase emits this event.
-pub const EVENT_COMMISSION_VELOCITY_INTEGRAL_PLAN: u16 = 134;
-/// Velocity-integral observation summary.
-pub const EVENT_COMMISSION_VELOCITY_INTEGRAL_OBSERVATION: u16 = 135;
-/// Velocity-integral rung consensus.
-pub const EVENT_COMMISSION_VELOCITY_INTEGRAL_RUNG: u16 = 136;
-/// Velocity-integral derived curve and reproduction evidence.
-pub const EVENT_COMMISSION_VELOCITY_INTEGRAL_DERIVED: u16 = 137;
-/// Velocity-integral detailed terminal.
-pub const EVENT_COMMISSION_VELOCITY_INTEGRAL_TERMINAL: u16 = 138;
-/// Velocity-integral reproduced-complete marker.
-pub const EVENT_COMMISSION_VELOCITY_INTEGRAL_COMPLETE: u16 = 139;
-
-/// Restore summary result fragment.
-pub const EVENT_COMMISSION_RESTORE_RESULT: u16 = 140;
-/// Restore summary error/drift fragment.
-pub const EVENT_COMMISSION_RESTORE_ERROR_DRIFT: u16 = 141;
-/// Restore summary final disposition fragment.
-pub const EVENT_COMMISSION_RESTORE_DISPOSITION: u16 = 142;
-/// One bounded return to the immutable commissioning rung origin.
-pub const EVENT_COMMISSION_RUNG_ORIGIN_RECOVERY: u16 = 143;
-/// Final command-lifetime outer-safety observation-gap summary marker.
-pub const EVENT_COMMISSION_OUTER_SAFETY_TIMING: u16 = 144;
-/// Retired: focused velocity-output-limit persistence diagnostic. The id stays
-/// reserved (never reassigned) so historical captures still decode.
-pub const EVENT_COMMISSION_VELOCITY_LIMIT_LATCH_TEST: u16 = 145;
-/// Retired: fixed-gain-amplitude plan. The id stays reserved (never reassigned).
-pub const EVENT_COMMISSION_FIXED_GAIN_AMPLITUDE_PLAN: u16 = 146;
-/// Retired: fixed-gain-amplitude observation evidence. The id stays reserved (never
-/// reassigned).
-pub const EVENT_COMMISSION_FIXED_GAIN_AMPLITUDE_OBSERVATION: u16 = 147;
-/// Retired: fixed-gain-amplitude per-amplitude consensus. The id stays reserved (never
-/// reassigned).
-pub const EVENT_COMMISSION_FIXED_GAIN_AMPLITUDE_AMPLITUDE: u16 = 148;
-/// Retired: fixed-gain-amplitude terminal. The id stays reserved (never reassigned).
-pub const EVENT_COMMISSION_FIXED_GAIN_AMPLITUDE_TERMINAL: u16 = 149;
-/// Selected Proportional recovery lead-in and scored-rest evidence.
-pub const EVENT_COMMISSION_SELECTED_RECOVERY_REST: u16 = 150;
-/// Exact scored-rest suffix selection diagnostic.
-pub const EVENT_COMMISSION_REST_SELECTION_DIAGNOSTIC: u16 = 151;
-/// Breakaway-seeded campaign: immutable probe plan.
-pub const EVENT_COMMISSION_BREAKAWAY_PROBE_PLAN: u16 = 152;
-/// Breakaway-seeded campaign: resolved directional breakaway bracket.
-pub const EVENT_COMMISSION_BREAKAWAY_PROBE_RESULT: u16 = 153;
-/// Breakaway-seeded campaign: probe-campaign terminal.
-pub const EVENT_COMMISSION_BREAKAWAY_PROBE_TERMINAL: u16 = 154;
-/// Breakaway-seeded campaign: immutable additive discovery plan, its
-/// ceiling's binding source, and its resolved ladder.
-pub const EVENT_COMMISSION_BREAKAWAY_DISCOVERY_PLAN: u16 = 155;
-/// Breakaway-seeded campaign: discovery terminal and the rung-zero motion diagnostic.
-pub const EVENT_COMMISSION_BREAKAWAY_DISCOVERY_TERMINAL: u16 = 156;
-/// Breakaway-seeded campaign: immutable held-out confirmation plan.
-pub const EVENT_COMMISSION_BREAKAWAY_CONFIRMATION_PLAN: u16 = 157;
-/// Breakaway-seeded campaign: confirmation terminal and its fresh held-out
-/// stroke observations.
-pub const EVENT_COMMISSION_BREAKAWAY_CONFIRMATION_TERMINAL: u16 = 158;
-/// Breakaway-seeded campaign: canonical closure record.
-pub const EVENT_COMMISSION_BREAKAWAY_CAMPAIGN_TERMINAL: u16 = 159;
-/// Breakaway-seeded campaign: one observation's raw settled-rate evidence.
-/// Discovery and confirmation share this id; the record's `phase` field distinguishes them.
-pub const EVENT_COMMISSION_BREAKAWAY_RAW_OBSERVATION: u16 = 160;
-/// Breakaway-seeded campaign: one collected in-band rung's nomination margin.
-/// A non-nominatable rung produces no record, so gaps in `collected_index` are normal.
-pub const EVENT_COMMISSION_BREAKAWAY_DISCOVERY_MARGIN: u16 = 161;
-/// Breakaway-seeded campaign: one recovered probe decision committed to the
-/// adaptive cursor.
-pub const EVENT_COMMISSION_BREAKAWAY_PROBE_DECISION: u16 = 162;
-/// Breakaway-seeded campaign: one rejected recovery-rest scoring window.
-/// Accepted rest windows emit nothing.
-pub const EVENT_COMMISSION_BREAKAWAY_RECOVERY_REST_REJECTED: u16 = 163;
-/// Breakaway-seeded campaign: one recovery refused because its origin moved
-/// between the tick that captured it and the tick recovery began.
-pub const EVENT_COMMISSION_BREAKAWAY_RECOVERY_ORIGIN_MISMATCH: u16 = 164;
-
-/// Reserved single-frame commissioning diagnostic warning event. No live phase
-/// emits it.
-pub const EVENT_COMMISSION_DIAGNOSTIC_WARNING: u16 = 200;
+// Commissioning event IDs 110 through 164 and 200 are retired: no producer remains. Never
+// reassign them; historical captures still carry them.
 
 /// USB trace event severity level.
 #[repr(u8)]
@@ -257,16 +123,6 @@ impl Default for TraceClockExt {
     }
 }
 
-/// Pack two u16 values into one compact i32 trace argument.
-pub fn pack_u16_pair(low: u16, high: u16) -> i32 {
-    i32::from_ne_bytes(((low as u32) | ((high as u32) << 16)).to_ne_bytes())
-}
-
-/// Pack two i16 values into one compact i32 trace argument.
-pub fn pack_i16_pair(low: i16, high: i16) -> i32 {
-    pack_u16_pair(low as u16, high as u16)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -278,45 +134,6 @@ mod tests {
         assert_eq!(EVENT_COMMISSION_PHASE_START, 101);
         assert_eq!(EVENT_COMMISSION_PHASE_END, 102);
         assert_eq!(EVENT_COMMISSION_ENGINE_TERMINAL, 103);
-        assert_eq!(EVENT_COMMISSION_MECHANICAL_ID_RESULT, 110);
-        assert_eq!(EVENT_COMMISSION_VELOCITY_VALIDATE_RESULT, 120);
-        assert_eq!(EVENT_COMMISSION_VELOCITY_SWEEP_PLAN, 124);
-        assert_eq!(EVENT_COMMISSION_VELOCITY_SWEEP_OBSERVATION, 125);
-        assert_eq!(EVENT_COMMISSION_VELOCITY_SWEEP_RUNG, 126);
-        assert_eq!(EVENT_COMMISSION_VELOCITY_SWEEP_TERMINAL, 128);
-        assert_eq!(EVENT_COMMISSION_VELOCITY_SWEEP_COMPLETE, 129);
-        assert_eq!(EVENT_COMMISSION_POSITION_TUNE_RESULT, 130);
-        assert_eq!(EVENT_COMMISSION_VELOCITY_INTEGRAL_PLAN, 134);
-        assert_eq!(EVENT_COMMISSION_VELOCITY_INTEGRAL_OBSERVATION, 135);
-        assert_eq!(EVENT_COMMISSION_VELOCITY_INTEGRAL_RUNG, 136);
-        assert_eq!(EVENT_COMMISSION_VELOCITY_INTEGRAL_DERIVED, 137);
-        assert_eq!(EVENT_COMMISSION_VELOCITY_INTEGRAL_TERMINAL, 138);
-        assert_eq!(EVENT_COMMISSION_VELOCITY_INTEGRAL_COMPLETE, 139);
-        assert_eq!(EVENT_COMMISSION_RESTORE_RESULT, 140);
-        assert_eq!(EVENT_COMMISSION_VELOCITY_LIMIT_LATCH_TEST, 145);
-        assert_eq!(EVENT_COMMISSION_FIXED_GAIN_AMPLITUDE_PLAN, 146);
-        assert_eq!(EVENT_COMMISSION_FIXED_GAIN_AMPLITUDE_OBSERVATION, 147);
-        assert_eq!(EVENT_COMMISSION_FIXED_GAIN_AMPLITUDE_AMPLITUDE, 148);
-        assert_eq!(EVENT_COMMISSION_FIXED_GAIN_AMPLITUDE_TERMINAL, 149);
-        assert_eq!(EVENT_COMMISSION_SELECTED_RECOVERY_REST, 150);
-        assert_eq!(EVENT_COMMISSION_REST_SELECTION_DIAGNOSTIC, 151);
-        assert_eq!(EVENT_COMMISSION_BREAKAWAY_PROBE_PLAN, 152);
-        assert_eq!(EVENT_COMMISSION_BREAKAWAY_PROBE_RESULT, 153);
-        assert_eq!(EVENT_COMMISSION_BREAKAWAY_PROBE_TERMINAL, 154);
-        assert_eq!(EVENT_COMMISSION_BREAKAWAY_DISCOVERY_PLAN, 155);
-        assert_eq!(EVENT_COMMISSION_BREAKAWAY_DISCOVERY_TERMINAL, 156);
-        assert_eq!(EVENT_COMMISSION_BREAKAWAY_CONFIRMATION_PLAN, 157);
-        assert_eq!(EVENT_COMMISSION_BREAKAWAY_CONFIRMATION_TERMINAL, 158);
-        assert_eq!(EVENT_COMMISSION_BREAKAWAY_CAMPAIGN_TERMINAL, 159);
-        assert_eq!(EVENT_COMMISSION_BREAKAWAY_RAW_OBSERVATION, 160);
-        assert_eq!(EVENT_COMMISSION_BREAKAWAY_PROBE_DECISION, 162);
-        assert_eq!(EVENT_COMMISSION_DIAGNOSTIC_WARNING, 200);
-    }
-
-    #[test]
-    fn trace_event_ids_are_stable() {
-        assert_eq!(EVENT_COMMISSION_RUNG_ORIGIN_RECOVERY, 143);
-        assert_eq!(EVENT_COMMISSION_OUTER_SAFETY_TIMING, 144);
     }
 
     #[test]
