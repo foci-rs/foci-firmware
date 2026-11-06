@@ -2859,7 +2859,7 @@ fn robustness_reject_terminal(
 
 #[fixture_test]
 async fn robustness_pass_emits_tune_result_with_joined_gains() {
-    use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+    use crate::commissioning::integral_retention::IntegralRetentionSlot;
     use core::sync::atomic::Ordering::Relaxed;
 
     let mut backend = MockBackend::new();
@@ -2930,7 +2930,7 @@ async fn robustness_pass_emits_tune_result_with_joined_gains() {
 
 #[fixture_test]
 async fn robustness_pass_carries_cycle_evidence_on_the_tune_result() {
-    use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+    use crate::commissioning::integral_retention::IntegralRetentionSlot;
     use core::sync::atomic::Ordering::Relaxed;
 
     let mut backend = MockBackend::new();
@@ -2989,7 +2989,7 @@ async fn robustness_pass_carries_cycle_evidence_on_the_tune_result() {
 
 #[fixture_test]
 async fn robustness_pass_with_qualifier_bits_still_emits_accepted_status() {
-    use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+    use crate::commissioning::integral_retention::IntegralRetentionSlot;
     use core::sync::atomic::Ordering::Relaxed;
 
     let mut backend = MockBackend::new();
@@ -3040,7 +3040,7 @@ async fn robustness_pass_with_qualifier_bits_still_emits_accepted_status() {
 
 #[fixture_test]
 async fn robustness_reject_keeps_fault_terminal_and_does_not_deploy() {
-    use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+    use crate::commissioning::integral_retention::IntegralRetentionSlot;
 
     let mut backend = MockBackend::new();
     let (mut cal, mut en, mut gains) = fresh_state_locals();
@@ -3124,7 +3124,7 @@ fn assert_baseline_restored(
 
 #[fixture_test]
 async fn robustness_rejected_restores_entry_snapshot_before_disarm() {
-    use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+    use crate::commissioning::integral_retention::IntegralRetentionSlot;
 
     let mut backend = MockBackend::new();
     let (mut cal, mut en, mut gains) = fresh_state_locals();
@@ -3177,7 +3177,7 @@ async fn robustness_rejected_restores_entry_snapshot_before_disarm() {
 
 #[fixture_test]
 async fn robustness_inconclusive_restores_entry_snapshot_before_disarm() {
-    use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+    use crate::commissioning::integral_retention::IntegralRetentionSlot;
     use crate::commissioning::types::RobustnessOutcome;
 
     let mut backend = MockBackend::new();
@@ -3222,7 +3222,7 @@ async fn robustness_inconclusive_restores_entry_snapshot_before_disarm() {
 
 #[fixture_test]
 async fn robustness_restore_failure_maps_to_safety_fault() {
-    use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+    use crate::commissioning::integral_retention::IntegralRetentionSlot;
     use crate::commissioning::types::RobustnessOutcome;
 
     let mut backend = MockBackend::new();

@@ -709,7 +709,7 @@ mod tests {
     use crate::autotune::CommissionError;
     use crate::commission_dispatch::test_support::current_limit;
     use crate::commission_dispatch::{CommissionRetention, StepperPostAction};
-    use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+    use crate::commissioning::integral_retention::IntegralRetentionSlot;
     use crate::tmc_control::TmcControlConfig;
     use crate::tmc_control::scheduler::{ChannelMode, Unit, UnitClass};
     use crate::tmc_control::test_spi::{RuntimeMockSpi, TEST_CONFIG, TestBackend, TestPin};

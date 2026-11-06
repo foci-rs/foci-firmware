@@ -311,7 +311,7 @@ pub async fn handle_tmc_control_request_with_stages<Spi, Board>(
     req: TmcRequest,
     pre_request: TmcPreRequestDisposition,
     runtime: &mut TmcControlRuntime,
-    integral_candidate: &mut crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot,
+    integral_candidate: &mut crate::commissioning::integral_retention::IntegralRetentionSlot,
     tmc: &mut Tmc4671Spi<Spi>,
     board: &mut Board,
 ) -> TmcControlRequestOutcome
@@ -987,7 +987,7 @@ where
 #[inline(never)]
 fn compute_tune_route<Spi, Board>(
     board: &mut Board,
-    integral_candidate: &mut crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot,
+    integral_candidate: &mut crate::commissioning::integral_retention::IntegralRetentionSlot,
     autotune_action: crate::tmc::AutotuneAction,
     fields: TuneRequestFields,
 ) -> Result<(TuneRoute, u32), TmcControlRequestOutcome>
@@ -1455,7 +1455,7 @@ where
     Board: TmcRequestBoard<Spi>,
 {
     let mut integral_candidate =
-        crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot::new();
+        crate::commissioning::integral_retention::IntegralRetentionSlot::new();
     handle_tmc_control_request_with_stages(
         req,
         pre_request,
@@ -1641,7 +1641,7 @@ mod tests {
 
     #[fixture_test]
     fn trace_request_future_size_stays_bounded() {
-        use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+        use crate::commissioning::integral_retention::IntegralRetentionSlot;
 
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut integral = IntegralRetentionSlot::new();
@@ -2749,7 +2749,7 @@ mod tests {
 
     #[fixture_test]
     async fn robustness_discloses_worst_case_duration_before_motion() {
-        use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+        use crate::commissioning::integral_retention::IntegralRetentionSlot;
 
         let mut board = RecordingBoard::skip_tick_tail();
         tmc_channel0()
@@ -2821,7 +2821,7 @@ mod tests {
 
     #[fixture_test]
     async fn robustness_rejects_a_slow_ramp_rate_before_building_the_engine() {
-        use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+        use crate::commissioning::integral_retention::IntegralRetentionSlot;
 
         for max_accel in [8, 9] {
             let mut board = RecordingBoard::skip_tick_tail();
@@ -2871,7 +2871,7 @@ mod tests {
 
     #[fixture_test]
     async fn position_tune_action_installs_the_position_tune_phase() {
-        use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+        use crate::commissioning::integral_retention::IntegralRetentionSlot;
 
         let mut board = RecordingBoard::skip_tick_tail();
         tmc_channel0()
@@ -3022,7 +3022,7 @@ mod tests {
 
     #[fixture_test]
     async fn admitted_resume_discloses_exact_plan_before_engine_execution() {
-        use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+        use crate::commissioning::integral_retention::IntegralRetentionSlot;
 
         let mut board = RecordingBoard::skip_tick_tail();
         tmc_channel0()
@@ -3100,7 +3100,7 @@ mod tests {
 
     #[fixture_test]
     async fn resume_plan_mismatch_names_the_retained_plan_without_motion_writes() {
-        use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+        use crate::commissioning::integral_retention::IntegralRetentionSlot;
         use crate::commissioning::types::VelocityIntegralOutcome;
 
         let mut board = RecordingBoard::skip_tick_tail();
@@ -3262,7 +3262,7 @@ mod tests {
 
     #[fixture_test]
     async fn resume_of_an_unplannable_request_still_names_the_retained_plan() {
-        use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+        use crate::commissioning::integral_retention::IntegralRetentionSlot;
         use crate::commissioning::types::VelocityIntegralOutcome;
 
         let mut board = RecordingBoard::skip_tick_tail();
@@ -3580,7 +3580,7 @@ mod tests {
 
     #[fixture_test]
     async fn request_arms_that_install_an_engine_release_first() {
-        use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+        use crate::commissioning::integral_retention::IntegralRetentionSlot;
         let offset_addr = foci_tmc4671::registers::PID_TORQUE_FLUX_OFFSET.addr();
 
         let mut board = RecordingBoard::skip_tick_tail();

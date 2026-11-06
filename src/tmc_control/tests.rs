@@ -789,9 +789,7 @@ fn scheduled_dispatch_preserves_terminal_reply_and_actions() {
         let config = commissioning_runtime_config();
         runtime.set_commission_engine(CommissioningEngine::new_selftest_for_tmc(7, tmc));
 
-        let mut integral =
-            crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot::new(
-            );
+        let mut integral = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let action = runtime
             .drive_commissioning_terminal_for_test(
                 crate::commissioning::schedule::CommissionTerminal::SelftestDone,
@@ -847,9 +845,7 @@ fn scheduled_dispatch_preserves_accepted_commission_reply_and_actions() {
             crate::autotune::CommissionProfile::Balanced,
         ));
 
-        let mut integral =
-            crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot::new(
-            );
+        let mut integral = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let action = runtime
             .drive_commissioning_terminal_for_test(
                 crate::commissioning::schedule::CommissionTerminal::CommissionDone(
@@ -3622,7 +3618,7 @@ fn armed_runtime_with_restore_started(runtime: &mut TmcControlRuntime, backend: 
 async fn armed_runtime_mid_restore(
     runtime: &mut TmcControlRuntime,
     backend: &mut MockBackend,
-    slot: &mut crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot,
+    slot: &mut crate::commissioning::integral_retention::IntegralRetentionSlot,
 ) {
     let tmc = crate::state::tmc::tmc_channel0();
     let stepper = crate::state::stepper::stepper_channel0();
@@ -3643,7 +3639,7 @@ async fn armed_runtime_mid_restore(
 async fn assert_drain_reaches_safe_state(
     runtime: &mut TmcControlRuntime,
     backend: &mut MockBackend,
-    slot: &mut crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot,
+    slot: &mut crate::commissioning::integral_retention::IntegralRetentionSlot,
 ) {
     let tmc = crate::state::tmc::tmc_channel0();
     let stepper = crate::state::stepper::stepper_channel0();
@@ -3707,9 +3703,7 @@ fn shutdown_mid_restore_drains_to_safe_state_before_clearing_slots() {
             .await;
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
-        let mut slot =
-            crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot::new(
-            );
+        let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
         armed_runtime_mid_restore(&mut runtime, &mut backend, &mut slot).await;
@@ -3728,9 +3722,7 @@ fn shutdown_safe_state_drains_a_pending_restore_before_disarming() {
             .await;
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
-        let mut slot =
-            crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot::new(
-            );
+        let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
         armed_runtime_mid_restore(&mut runtime, &mut backend, &mut slot).await;
@@ -3761,9 +3753,7 @@ fn queue_flush_mid_restore_drains_to_safe_state_before_clearing_slots() {
             .await;
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
-        let mut slot =
-            crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot::new(
-            );
+        let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
         armed_runtime_mid_restore(&mut runtime, &mut backend, &mut slot).await;
@@ -3796,9 +3786,7 @@ fn lease_expiry_mid_restore_drains_to_safe_state_before_clearing_slots() {
             .await;
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
-        let mut slot =
-            crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot::new(
-            );
+        let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
         armed_runtime_mid_restore(&mut runtime, &mut backend, &mut slot).await;
@@ -3825,9 +3813,7 @@ fn cancelled_mid_restore_reports_cancelled_status_not_shutdown() {
             .await;
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
-        let mut slot =
-            crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot::new(
-            );
+        let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
         armed_runtime_mid_restore(&mut runtime, &mut backend, &mut slot).await;
@@ -4105,8 +4091,7 @@ fn a_torn_down_restore_poll_keeps_both_slots_installed() {
     let _guard = lock_and_reset_shared_state();
     let tmc = crate::state::tmc::tmc_channel0();
     let stepper = crate::state::stepper::stepper_channel0();
-    let mut slot =
-        crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot::new();
+    let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     let mut backend = MockBackend::new();
     armed_runtime_with_restore_started(&mut runtime, &mut backend);
@@ -4159,8 +4144,7 @@ fn a_torn_down_restore_cancel_keeps_the_slots_and_latch_and_stays_resumable() {
     let _guard = lock_and_reset_shared_state();
     let tmc = crate::state::tmc::tmc_channel0();
     let stepper = crate::state::stepper::stepper_channel0();
-    let mut slot =
-        crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot::new();
+    let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     let mut backend = MockBackend::new();
     pollster::block_on(armed_runtime_mid_restore(

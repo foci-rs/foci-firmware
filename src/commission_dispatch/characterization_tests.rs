@@ -1398,7 +1398,7 @@ async fn assert_staged_disarm_phase_one_op_per_poll(
     entry_motor_enabled: bool,
     stored_gains: fn() -> Option<crate::pid::InnerLoopGains>,
 ) {
-    use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+    use crate::commissioning::integral_retention::IntegralRetentionSlot;
 
     let mut backend = MockBackend::new();
     reset_channel0();
@@ -1520,7 +1520,7 @@ async fn assert_staged_single_op_arm_budget(
     entry_motor_enabled: bool,
     stored_gains: fn() -> Option<crate::pid::InnerLoopGains>,
 ) {
-    use crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot;
+    use crate::commissioning::integral_retention::IntegralRetentionSlot;
 
     let mut backend = MockBackend::new();
     reset_channel0();

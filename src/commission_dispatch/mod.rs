@@ -45,13 +45,12 @@ pub struct DispatchState<'a> {
 
 /// Mutable board-wide evidence retention passed through one dispatch call.
 pub struct CommissionRetention<'a> {
-    pub integral:
-        &'a mut crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot,
+    pub integral: &'a mut crate::commissioning::integral_retention::IntegralRetentionSlot,
 }
 
 impl<'a> CommissionRetention<'a> {
     pub fn new(
-        integral: &'a mut crate::commissioning::outer::velocity::integral_reproduction::IntegralRetentionSlot,
+        integral: &'a mut crate::commissioning::integral_retention::IntegralRetentionSlot,
     ) -> Self {
         Self { integral }
     }
