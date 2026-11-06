@@ -145,23 +145,6 @@ pub struct DriveCtx<'a> {
     pub config: &'a TmcControlConfig,
 }
 
-impl<'a> DriveCtx<'a> {
-    /// Start a context with homing inactive and no STATUS pin or mask.
-    ///
-    /// The board sets the homing, STATUS pin and mask fields it samples for the current tick.
-    pub fn new(now_us: u64, config: &'a TmcControlConfig) -> Self {
-        Self {
-            now_us,
-            homing_active: false,
-            homing_snapshot: 0,
-            homing_clock: HomingClockWindow { now: 0, start: 0 },
-            status_pin_asserted: false,
-            status_mask: 0,
-            config,
-        }
-    }
-}
-
 /// Per-channel state machine driven one unit at a time.
 pub struct ChannelDriver {
     /// Board-agnostic channel runtime; request handling reaches it directly.
