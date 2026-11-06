@@ -210,8 +210,11 @@ async fn pi_representation_available<Spi: SpiDevice<u8>>(
         .is_ok()
 }
 
+/// Former name of [`handle_tmc_control_request`]; boards migrate off it, then it is removed.
+pub use handle_tmc_control_request as handle_tmc_control_request_without_retention;
+
 /// Handle one board-routed request.
-pub async fn handle_tmc_control_request_without_retention<Spi, Board>(
+pub async fn handle_tmc_control_request<Spi, Board>(
     req: TmcRequest,
     pre_request: TmcPreRequestDisposition,
     runtime: &mut TmcControlRuntime,
@@ -902,7 +905,7 @@ mod tests {
         let mut board = RecordingBoard::skip_tick_tail();
         let request = TmcRequest::new(0, TmcRequestKind::SetEnable(false));
 
-        let future = handle_tmc_control_request_without_retention(
+        let future = handle_tmc_control_request(
             request,
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1318,7 +1321,7 @@ mod tests {
         };
 
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(
                 0,
                 TmcRequestKind::SetMotionScale {
@@ -1357,7 +1360,7 @@ mod tests {
         let before = motion_scale_snapshot();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default().fail_writes_to(failed_register));
 
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(
                 0,
                 TmcRequestKind::SetMotionScale {
@@ -1469,7 +1472,7 @@ mod tests {
         set_auto_calibrate_on_enable_allowed(0, true);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(0, TmcRequestKind::SetEnable(true)),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1496,7 +1499,7 @@ mod tests {
         let mut board = RecordingBoard::fall_through();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(0, TmcRequestKind::Calibrate { oid: 9 }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1523,7 +1526,7 @@ mod tests {
         set_auto_calibrate_on_enable_allowed(0, true);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(0, TmcRequestKind::SetEnable(true)),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1557,7 +1560,7 @@ mod tests {
             board.commissioning_blocked = true;
             let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-            let _outcome = handle_tmc_control_request_without_retention(
+            let _outcome = handle_tmc_control_request(
                 req,
                 TmcPreRequestDisposition::ContinueRequest,
                 &mut runtime,
@@ -1599,7 +1602,7 @@ mod tests {
         board.tmc_state().clear_pi_representation_established();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(0, TmcRequestKind::Commission { oid: 2, profile: 0 }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1638,7 +1641,7 @@ mod tests {
         board.tmc_state().cancel_requested.store(true, Relaxed);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(0, TmcRequestKind::Commission { oid: 2, profile: 0 }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1681,7 +1684,7 @@ mod tests {
         let mut board = RecordingBoard::fall_through();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(0, TmcRequestKind::Calibrate { oid: 9 }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1704,7 +1707,7 @@ mod tests {
         let mut board = RecordingBoard::fall_through();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(
                 0,
                 TmcRequestKind::SetMotionScale {
@@ -1740,7 +1743,7 @@ mod tests {
         board.mapper_install_result = Err(MotionScaleMapperInstallError);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(
                 0,
                 TmcRequestKind::SetMotionScale {
@@ -1847,7 +1850,7 @@ mod tests {
         board.register_result = Err(crate::tmc_control::dispatch::RegisterRequestError::Other);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(0, TmcRequestKind::SetCurrent { run_ma: 1000 }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1872,7 +1875,7 @@ mod tests {
             Err(crate::tmc_control::dispatch::RegisterRequestError::CurrentLimitInvalid);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(0, TmcRequestKind::SetCurrent { run_ma: u32::MAX }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1893,7 +1896,7 @@ mod tests {
         let mut board = RecordingBoard::fall_through();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(0, TmcRequestKind::ResistanceTest { oid: 7, detail: 1 }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1938,7 +1941,7 @@ mod tests {
         let mut board = RecordingBoard::fall_through();
         let (mut runtime, limit) = held_headroom_runtime();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-        handle_tmc_control_request_without_retention(
+        handle_tmc_control_request(
             crate::tmc::tmc_position_torque_offset_sample_test(0, 5, 100, 10, 1_000),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1954,7 +1957,7 @@ mod tests {
         let mut board = RecordingBoard::fall_through();
         let (mut runtime, _) = held_headroom_runtime();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default().fail_writes_to(offset_addr));
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             crate::tmc::tmc_position_torque_offset_sample_test(0, 5, 100, 10, 1_000),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1982,7 +1985,7 @@ mod tests {
             let mut board = RecordingBoard::skip_tick_tail();
             let (mut runtime, limit) = held_headroom_runtime();
             let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-            handle_tmc_control_request_without_retention(
+            handle_tmc_control_request(
                 TmcRequest::new(0, kind.clone()),
                 TmcPreRequestDisposition::ContinueRequest,
                 &mut runtime,
@@ -1997,7 +2000,7 @@ mod tests {
             let mut board = RecordingBoard::skip_tick_tail();
             let (mut runtime, _) = held_headroom_runtime();
             let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default().fail_writes_to(offset_addr));
-            let outcome = handle_tmc_control_request_without_retention(
+            let outcome = handle_tmc_control_request(
                 TmcRequest::new(0, kind.clone()),
                 TmcPreRequestDisposition::ContinueRequest,
                 &mut runtime,
@@ -2032,7 +2035,7 @@ mod tests {
         let mut board = RecordingBoard::skip_tick_tail();
         let mut runtime = held_auto_calibrate_runtime();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-        handle_tmc_control_request_without_retention(
+        handle_tmc_control_request(
             enable.clone(),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -2052,7 +2055,7 @@ mod tests {
         let mut board = RecordingBoard::skip_tick_tail();
         let mut runtime = held_auto_calibrate_runtime();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default().fail_writes_to(offset_addr));
-        handle_tmc_control_request_without_retention(
+        handle_tmc_control_request(
             enable,
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -2074,7 +2077,7 @@ mod tests {
         board.arm_result = Err(CommissionError::Spi);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request_without_retention(
+        let outcome = handle_tmc_control_request(
             TmcRequest::new(0, TmcRequestKind::SetEnable(true)),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -2099,7 +2102,7 @@ mod tests {
             let mut board = RecordingBoard::new(normal_tail);
             let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-            let outcome = handle_tmc_control_request_without_retention(
+            let outcome = handle_tmc_control_request(
                 TmcRequest::new(0, TmcRequestKind::SetCurrent { run_ma: 1000 }),
                 TmcPreRequestDisposition::ContinueRequest,
                 &mut runtime,
@@ -2122,7 +2125,7 @@ mod tests {
         let mut board = RecordingBoard::fall_through();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        pollster::block_on(handle_tmc_control_request_without_retention(
+        pollster::block_on(handle_tmc_control_request(
             TmcRequest::new(0, TmcRequestKind::SetEnable(false)),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
