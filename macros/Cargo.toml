@@ -3,7 +3,7 @@ name = "foci-firmware-macros"
 version = "0.4.2"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-description = "Proc-macros for foci-firmware: host-side test fixtures and CommissionReplySink manifest codegen"
+description = "Proc-macros for foci-firmware host-side test fixtures"
 repository = "https://github.com/foci-rs/foci-firmware"
 publish = false
 
