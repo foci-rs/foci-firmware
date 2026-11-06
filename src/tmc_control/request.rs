@@ -185,7 +185,7 @@ where
             selftest_failure_payload(oid, CommissionError::AlreadyRunning.status_code()),
         ),
         TmcRequest {
-            kind: TmcRequestKind::Commission { oid, .. } | TmcRequestKind::Tune { oid, .. },
+            kind: TmcRequestKind::Commission { oid, .. },
             ..
         } => sink.emit_reply(
             channel,
@@ -223,8 +223,6 @@ async fn pi_representation_available<Spi: SpiDevice<u8>>(
 }
 
 /// Handle one board-routed request.
-///
-/// Tune requests are refused with `IntegralAuthorityDenied` before any engine starts.
 pub async fn handle_tmc_control_request_without_retention<Spi, Board>(
     req: TmcRequest,
     pre_request: TmcPreRequestDisposition,
@@ -585,21 +583,6 @@ where
             );
         }
         TmcRequest {
-            kind: TmcRequestKind::Tune { oid, .. },
-            ..
-        } => {
-            board
-                .tmc_state()
-                .commission_in_flight
-                .store(false, core::sync::atomic::Ordering::Relaxed);
-            emit_commission_phase_failure::<Board, Spi>(
-                board,
-                oid,
-                CommissionError::IntegralAuthorityDenied.status_code(),
-            );
-            return TmcControlRequestOutcome::skip_tick_tail();
-        }
-        TmcRequest {
             kind: TmcRequestKind::SelfTest { oid },
             ..
         } => {
@@ -847,7 +830,6 @@ mod tests {
 
     use embedded_hal_async::spi::{ErrorKind, ErrorType, Operation};
 
-    use crate::autotune::CommissionProfile;
     use crate::calibration::CalibrationError;
     use crate::commission_dispatch::test_support::current_limit;
     use crate::commission_dispatch::test_support::in_flight_commission_engine;
@@ -1185,44 +1167,6 @@ mod tests {
         }
     }
 
-    fn tune_request() -> TmcRequest {
-        TmcRequest::new(
-            0,
-            TmcRequestKind::Tune {
-                oid: 4,
-                profile: CommissionProfile::Balanced as u8,
-                mode: 1,
-                inner_lambda_us: 100,
-                theta_e_us: 20,
-                current_bandwidth_hz: 1_000,
-                inner_warning_flags: 0,
-                requested_velocity_mrev_s: 6000,
-                machine_velocity_ceiling_mrev_s: 10_000,
-                max_stroke_travel_mrev: 2500,
-                settle_travel_reserve_mrev: 250,
-                negative_position_headroom_mrev: 7025,
-                positive_position_headroom_mrev: 7025,
-                max_duration_ms: 3000,
-                homing_speed_mrev_s: 4_375,
-                max_accel_mrev_s2: 200_000,
-                nomination_p_below: 0,
-            },
-        )
-    }
-
-    fn tune_request_with_action(action: crate::tmc::AutotuneAction, ceiling: u16) -> TmcRequest {
-        let mut request = tune_request();
-        request.autotune_action = action;
-        let TmcRequestKind::Tune {
-            nomination_p_below, ..
-        } = &mut request.kind
-        else {
-            unreachable!()
-        };
-        *nomination_p_below = ceiling;
-        request
-    }
-
     #[fixture_test]
     async fn commission_wait_reject_preserves_active_run_and_emits_busy_reply() {
         enum ExpectedReply {
@@ -1269,7 +1213,6 @@ mod tests {
                 TmcRequest::new(0, TmcRequestKind::Commission { oid: 6, profile: 1 }),
                 ExpectedReply::Commission(6),
             ),
-            (tune_request(), ExpectedReply::Commission(4)),
         ];
 
         for (request, expected) in cases {
@@ -1782,34 +1725,6 @@ mod tests {
     }
 
     #[fixture_test]
-    async fn retention_free_handler_refuses_tune_before_any_engine_or_write() {
-        let mut board = RecordingBoard::skip_tick_tail();
-        let (mut runtime, _) = held_tune_runtime();
-        tmc_channel0().commission_in_flight.store(true, Relaxed);
-        let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-
-        let outcome = handle_tmc_control_request_without_retention(
-            tune_request_with_action(crate::tmc::AutotuneAction::PositionTune, 0),
-            TmcPreRequestDisposition::ContinueRequest,
-            &mut runtime,
-            &mut tmc,
-            &mut board,
-        )
-        .await;
-
-        let spi = tmc.into_inner();
-        assert!(spi.write_attempts.is_empty(), "{:?}", spi.write_attempts);
-        assert!(!runtime.is_commission_active(), "the run must not start");
-        assert!(!tmc_channel0().commission_in_flight.load(Relaxed));
-        assert!(matches!(
-            board.replies.as_slice(),
-            [ReplyPayload::CommissionPhase { oid: 4, status, .. }]
-                if *status == CommissionError::IntegralAuthorityDenied.status_code()
-        ));
-        assert_eq!(outcome.tail, TmcControlRequestTail::SkipTickTail);
-    }
-
-    #[fixture_test]
     async fn set_motion_scale_success_uses_board_tail() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut board = RecordingBoard::fall_through();
@@ -2018,7 +1933,8 @@ mod tests {
         assert_eq!(outcome.tail, TmcControlRequestTail::FallThrough);
     }
 
-    fn held_tune_runtime() -> (TmcControlRuntime, u32) {
+    #[cfg(any(feature = "diagnostics", feature = "dev"))]
+    fn held_headroom_runtime() -> (TmcControlRuntime, u32) {
         tmc_channel0()
             .configure_motion_scale(stepper_channel0(), 1_000, 3_200)
             .expect("valid motion scale");
@@ -2046,7 +1962,7 @@ mod tests {
         let offset_addr = foci_tmc4671::registers::PID_TORQUE_FLUX_OFFSET.addr();
 
         let mut board = RecordingBoard::fall_through();
-        let (mut runtime, limit) = held_tune_runtime();
+        let (mut runtime, limit) = held_headroom_runtime();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
         handle_tmc_control_request_without_retention(
             crate::tmc::tmc_position_torque_offset_sample_test(0, 5, 100, 10, 1_000),
@@ -2062,7 +1978,7 @@ mod tests {
         assert!(!runtime.offset_headroom_engaged());
 
         let mut board = RecordingBoard::fall_through();
-        let (mut runtime, _) = held_tune_runtime();
+        let (mut runtime, _) = held_headroom_runtime();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default().fail_writes_to(offset_addr));
         let outcome = handle_tmc_control_request_without_retention(
             crate::tmc::tmc_position_torque_offset_sample_test(0, 5, 100, 10, 1_000),
@@ -2090,7 +2006,7 @@ mod tests {
             TmcRequestKind::TestSpin { revolutions: 1 },
         ] {
             let mut board = RecordingBoard::skip_tick_tail();
-            let (mut runtime, limit) = held_tune_runtime();
+            let (mut runtime, limit) = held_headroom_runtime();
             let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
             handle_tmc_control_request_without_retention(
                 TmcRequest::new(0, kind.clone()),
@@ -2105,7 +2021,7 @@ mod tests {
             assert!(!runtime.offset_headroom_engaged());
 
             let mut board = RecordingBoard::skip_tick_tail();
-            let (mut runtime, _) = held_tune_runtime();
+            let (mut runtime, _) = held_headroom_runtime();
             let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default().fail_writes_to(offset_addr));
             let outcome = handle_tmc_control_request_without_retention(
                 TmcRequest::new(0, kind.clone()),

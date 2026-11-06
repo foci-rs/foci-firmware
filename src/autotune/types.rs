@@ -1050,7 +1050,7 @@ mod tests {
     #[test]
     fn declaration_order_is_frozen() {
         use crate::commissioning::vocabulary_generated::{
-            AutotuneAction, BreakawayPhase, VelocityAutotuneWorkflowKind,
+            BreakawayPhase, VelocityAutotuneWorkflowKind,
         };
 
         assert_eq!(
@@ -1088,15 +1088,6 @@ mod tests {
                 ("BreakawaySeededProportionalThenIntegral", 3),
                 ("ReversalStandstillRobustnessGate", 4),
                 ("PositionTune", 5),
-            ]
-        );
-        assert_eq!(
-            AutotuneAction::DECLARATION_ORDER,
-            &[
-                ("BreakawaySeeded", 7),
-                ("IntegralResume", 8),
-                ("RobustnessReversal", 9),
-                ("PositionTune", 10),
             ]
         );
     }

@@ -6,32 +6,13 @@ use core::sync::atomic::Ordering;
 #[derive(Debug, Clone, PartialEq, Eq, defmt::Format)]
 pub struct TmcRequest {
     pub channel: u8,
-    /// Firmware-owned autotune selector; ignored by non-tune requests.
-    pub autotune_action: AutotuneAction,
     pub kind: TmcRequestKind,
 }
 
 impl TmcRequest {
     /// Build a TMC request for `channel`.
     pub const fn new(channel: u8, kind: TmcRequestKind) -> Self {
-        Self {
-            channel,
-            autotune_action: AutotuneAction::BreakawaySeeded,
-            kind,
-        }
-    }
-
-    /// Build a TMC request with an explicit firmware-owned autotune selector.
-    pub const fn new_with_autotune_action(
-        channel: u8,
-        autotune_action: AutotuneAction,
-        kind: TmcRequestKind,
-    ) -> Self {
-        Self {
-            channel,
-            autotune_action,
-            kind,
-        }
+        Self { channel, kind }
     }
 }
 
@@ -133,39 +114,6 @@ pub enum TmcRequestKind {
     Commission {
         oid: u8,
         profile: u8,
-    },
-    /// Start installed tuning (mechanical ID + velocity/position + filters).
-    /// Profile: 0=Conservative, 1=Balanced, 2=Stiff.
-    /// Mode: 0=Unloaded, 1=Nominal, 2=HighInertia.
-    Tune {
-        oid: u8,
-        profile: u8,
-        mode: u8,
-        inner_lambda_us: u32,
-        theta_e_us: u32,
-        /// Current-loop effective bandwidth Hz from inner commissioning.
-        current_bandwidth_hz: u32,
-        inner_warning_flags: u8,
-        /// Requested mechanical velocity amplitude in milli-revolutions/s.
-        requested_velocity_mrev_s: u32,
-        /// Kinematics-derived absolute machine velocity ceiling.
-        machine_velocity_ceiling_mrev_s: u32,
-        /// Full local displacement window spanning moving and settle.
-        max_stroke_travel_mrev: u32,
-        /// Host planning reserve for braking and settle drift.
-        settle_travel_reserve_mrev: u32,
-        /// Negative absolute-position headroom from installed-tuning entry.
-        negative_position_headroom_mrev: u32,
-        /// Positive absolute-position headroom from installed-tuning entry.
-        positive_position_headroom_mrev: u32,
-        /// Host-computed max primitive duration in milliseconds.
-        max_duration_ms: u16,
-        /// Axis homing speed, mrev/s; the homing bound's speed.
-        homing_speed_mrev_s: u32,
-        /// Machine acceleration, mrev/s^2; the stroke ramp rate.
-        max_accel_mrev_s2: u32,
-        /// Nominate only rungs with P strictly below this raw gain; 0 is unconstrained.
-        nomination_p_below: u16,
     },
     /// 0 = disabled, 10..1000 Hz = enabled.
     SetVelocityFilter {
@@ -282,8 +230,6 @@ pub enum TmcRequestKind {
     },
 }
 
-pub use crate::commissioning::vocabulary_generated::AutotuneAction;
-
 /// Build a `SetCurrent` request.
 pub fn tmc_set_current(channel: u8, run_ma: u32) -> TmcRequest {
     TmcRequest::new(channel, TmcRequestKind::SetCurrent { run_ma })
@@ -350,93 +296,6 @@ pub fn tmc_set_pid_gains(
 /// Build a `Commission` request (diagnostics + current tune + closed-loop entry).
 pub fn tmc_commission(channel: u8, oid: u8, profile: u8) -> TmcRequest {
     TmcRequest::new(channel, TmcRequestKind::Commission { oid, profile })
-}
-
-/// Parameters of a `Tune` request beyond its channel, OID and acquisition action.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub struct TuneParameters {
-    /// Tuning profile: 0=Conservative, 1=Balanced, 2=Stiff.
-    pub profile: u8,
-    /// Plant mode: 0=Unloaded, 1=Nominal, 2=HighInertia.
-    pub mode: u8,
-    /// Inner-loop lambda from inner commissioning, in microseconds.
-    pub inner_lambda_us: u32,
-    /// Electrical-model `theta_e` from inner commissioning, in microseconds.
-    pub theta_e_us: u32,
-    /// Current-loop effective bandwidth Hz from inner commissioning.
-    pub current_bandwidth_hz: u32,
-    /// Warning flags from inner commissioning.
-    pub inner_warning_flags: u8,
-    /// Requested mechanical velocity amplitude in milli-revolutions/s.
-    pub requested_velocity_mrev_s: u32,
-    /// Kinematics-derived absolute machine velocity ceiling.
-    pub machine_velocity_ceiling_mrev_s: u32,
-    /// Full local displacement window spanning moving and settle.
-    pub max_stroke_travel_mrev: u32,
-    /// Host planning reserve for braking and settle drift.
-    pub settle_travel_reserve_mrev: u32,
-    /// Negative absolute-position headroom from installed-tuning entry.
-    pub negative_position_headroom_mrev: u32,
-    /// Positive absolute-position headroom from installed-tuning entry.
-    pub positive_position_headroom_mrev: u32,
-    /// Host-computed max primitive duration in milliseconds.
-    pub max_duration_ms: u16,
-    /// Axis homing speed, mrev/s; the homing bound's speed.
-    pub homing_speed_mrev_s: u32,
-    /// Machine acceleration, mrev/s^2; the stroke ramp rate.
-    pub max_accel_mrev_s2: u32,
-    /// Nominate only rungs with P strictly below this raw gain; 0 is unconstrained.
-    pub nomination_p_below: u16,
-}
-
-/// Build a `Tune` request with an explicit firmware-owned acquisition action.
-pub fn tmc_tune_with_action(
-    channel: u8,
-    oid: u8,
-    action: AutotuneAction,
-    parameters: TuneParameters,
-) -> TmcRequest {
-    let TuneParameters {
-        profile,
-        mode,
-        inner_lambda_us,
-        theta_e_us,
-        current_bandwidth_hz,
-        inner_warning_flags,
-        requested_velocity_mrev_s,
-        machine_velocity_ceiling_mrev_s,
-        max_stroke_travel_mrev,
-        settle_travel_reserve_mrev,
-        negative_position_headroom_mrev,
-        positive_position_headroom_mrev,
-        max_duration_ms,
-        homing_speed_mrev_s,
-        max_accel_mrev_s2,
-        nomination_p_below,
-    } = parameters;
-    TmcRequest::new_with_autotune_action(
-        channel,
-        action,
-        TmcRequestKind::Tune {
-            oid,
-            profile,
-            mode,
-            inner_lambda_us,
-            theta_e_us,
-            current_bandwidth_hz,
-            inner_warning_flags,
-            requested_velocity_mrev_s,
-            machine_velocity_ceiling_mrev_s,
-            max_stroke_travel_mrev,
-            settle_travel_reserve_mrev,
-            negative_position_headroom_mrev,
-            positive_position_headroom_mrev,
-            max_duration_ms,
-            homing_speed_mrev_s,
-            max_accel_mrev_s2,
-            nomination_p_below,
-        },
-    )
 }
 
 /// Build a `SetVelocityFilter` request.
@@ -915,40 +774,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn autotune_action_admission_is_frozen() {
-        for code in [0u8, 1, 2, 3, 4, 5, 6] {
-            assert!(
-                AutotuneAction::from_u8(code).is_none(),
-                "reserved {code} decoded"
-            );
-        }
-        for code in [7u8, 8, 9, 10] {
-            assert!(
-                AutotuneAction::from_u8(code).is_some(),
-                "live {code} rejected"
-            );
-        }
-    }
-
-    #[test]
-    fn integral_resume_decodes_and_carries_no_amplitude_order() {
-        assert_eq!(
-            AutotuneAction::from_u8(8),
-            Some(AutotuneAction::IntegralResume)
-        );
-        assert_eq!(
-            AutotuneAction::from_u8(9),
-            Some(AutotuneAction::RobustnessReversal)
-        );
-        assert_eq!(
-            AutotuneAction::from_u8(10),
-            Some(AutotuneAction::PositionTune)
-        );
-        assert_eq!(AutotuneAction::from_u8(11), None);
-        assert_eq!(AutotuneAction::IntegralResume as u8, 8);
-    }
-
-    #[test]
     fn tmc_set_current_includes_channel() {
         let req = tmc_set_current(1, 800);
 
@@ -957,12 +782,6 @@ mod tests {
             req.kind,
             TmcRequestKind::SetCurrent { run_ma: 800 }
         ));
-    }
-
-    #[test]
-    fn default_request_uses_breakaway_seeded_action() {
-        let req = TmcRequest::new(0, TmcRequestKind::SetEncoderDir { invert: true });
-        assert_eq!(req.autotune_action, AutotuneAction::BreakawaySeeded);
     }
 
     #[test]
@@ -1344,32 +1163,5 @@ mod tests {
         let offset =
             compute_planner_accel_torque_offset(scale, 84_000_000, 2800, -90, false, 1000, 1200);
         assert_eq!(offset, 1200);
-    }
-
-    #[test]
-    fn action_codes_and_invalid_values_are_exact() {
-        assert_eq!(AutotuneAction::BreakawaySeeded as u8, 7);
-        assert_eq!(AutotuneAction::IntegralResume as u8, 8);
-        for byte in [0u8, 1, 2, 3, 4, 5, 6, 11] {
-            assert_eq!(AutotuneAction::from_u8(byte), None);
-        }
-        assert_eq!(
-            AutotuneAction::from_u8(7),
-            Some(AutotuneAction::BreakawaySeeded)
-        );
-        assert_eq!(
-            AutotuneAction::from_u8(8),
-            Some(AutotuneAction::IntegralResume)
-        );
-        assert_eq!(
-            AutotuneAction::from_u8(9),
-            Some(AutotuneAction::RobustnessReversal)
-        );
-        assert_eq!(AutotuneAction::RobustnessReversal as u8, 9);
-        assert_eq!(
-            AutotuneAction::from_u8(10),
-            Some(AutotuneAction::PositionTune)
-        );
-        assert_eq!(AutotuneAction::PositionTune as u8, 10);
     }
 }

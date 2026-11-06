@@ -116,28 +116,6 @@ mod tests {
         let requests = [
             TmcRequest::new(0, TmcRequestKind::Calibrate { oid: 1 }),
             TmcRequest::new(0, TmcRequestKind::Commission { oid: 2, profile: 1 }),
-            TmcRequest::new(
-                0,
-                TmcRequestKind::Tune {
-                    oid: 3,
-                    profile: 1,
-                    mode: 1,
-                    inner_lambda_us: 20,
-                    theta_e_us: 30,
-                    current_bandwidth_hz: 1000,
-                    inner_warning_flags: 0,
-                    requested_velocity_mrev_s: 6000,
-                    machine_velocity_ceiling_mrev_s: 10_000,
-                    max_stroke_travel_mrev: 1000,
-                    settle_travel_reserve_mrev: 100,
-                    negative_position_headroom_mrev: 2000,
-                    positive_position_headroom_mrev: 2000,
-                    max_duration_ms: 3000,
-                    homing_speed_mrev_s: 4_375,
-                    max_accel_mrev_s2: 200_000,
-                    nomination_p_below: 0,
-                },
-            ),
             TmcRequest::new(0, TmcRequestKind::SelfTest { oid: 4 }),
             TmcRequest::new(0, TmcRequestKind::SetEnable(true)),
         ];
@@ -147,7 +125,7 @@ mod tests {
             assert_eq!(enqueue_tmc_request(&board, req), Ok(()));
         }
 
-        assert_eq!(board.send_count.get(), 5);
+        assert_eq!(board.send_count.get(), 4);
     }
 
     #[test]

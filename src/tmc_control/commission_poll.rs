@@ -140,8 +140,7 @@ pub fn classify_wait_request(kind: &TmcRequestKind) -> CommissionWaitRequestDisp
         | TmcRequestKind::Calibrate { .. }
         | TmcRequestKind::SelfTest { .. }
         | TmcRequestKind::DumpRegisters { .. }
-        | TmcRequestKind::Commission { .. }
-        | TmcRequestKind::Tune { .. } => CommissionWaitRequestDisposition::RejectBusy,
+        | TmcRequestKind::Commission { .. } => CommissionWaitRequestDisposition::RejectBusy,
         #[cfg(feature = "diagnostics")]
         TmcRequestKind::CurrentStepTest { .. }
         | TmcRequestKind::CurrentVectorStepTest { .. }
