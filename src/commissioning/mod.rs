@@ -801,11 +801,11 @@ mod tests {
     fn sample_commission_result(status: crate::autotune::CommissionStatus) -> CommissionResult {
         CommissionResult {
             inner: sample_inner_result(status),
-            fallback_velocity_p: 1152,
-            fallback_velocity_i: 0,
-            fallback_position_p: 640,
-            fallback_position_i: 0,
-            fallback_velocity_limit: 500_000,
+            velocity_p: 1152,
+            velocity_i: 0,
+            position_p: 640,
+            position_i: 0,
+            velocity_limit: 500_000,
             velocity_filter_hz: 0,
             torque_filter_hz: 0,
             position_filter_hz: 0,

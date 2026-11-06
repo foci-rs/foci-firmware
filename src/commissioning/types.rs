@@ -547,15 +547,16 @@ pub struct AdcCalResult {
 #[derive(Debug, Clone, defmt::Format)]
 pub struct CommissionResult {
     pub inner: InnerResult,
-    /// Fallback velocity P gain (Q8.8) written during closed-loop entry.
-    pub fallback_velocity_p: u16,
-    /// Fallback velocity I gain (Q4.12) written during closed-loop entry.
-    pub fallback_velocity_i: u16,
-    /// Fallback position P gain (Q8.8) written during closed-loop entry.
-    pub fallback_position_p: u16,
-    /// Fallback position I gain (Q4.12) written during closed-loop entry.
-    pub fallback_position_i: u16,
-    pub fallback_velocity_limit: u32,
+    /// Velocity P gain (Q8.8) written during closed-loop entry.
+    pub velocity_p: u16,
+    /// Velocity I gain (Q4.12) written during closed-loop entry.
+    pub velocity_i: u16,
+    /// Position P gain (Q8.8) written during closed-loop entry.
+    pub position_p: u16,
+    /// Position I gain (Q4.12) written during closed-loop entry.
+    pub position_i: u16,
+    /// Velocity limit published during closed-loop entry.
+    pub velocity_limit: u32,
     /// Applied velocity-filter cutoff in Hz (0 = disabled).
     pub velocity_filter_hz: u16,
     /// Applied torque-filter cutoff in Hz (0 = disabled).

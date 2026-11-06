@@ -1017,25 +1017,13 @@ async fn commission_done_finalize_path() {
         })
     );
     let published = state.tmc.load_outer_gains(Ordering::Relaxed).unwrap();
-    assert_eq!(
-        published.position_p.raw(),
-        commission_result.fallback_position_p
-    );
-    assert_eq!(
-        published.position_i.raw(),
-        commission_result.fallback_position_i
-    );
-    assert_eq!(
-        published.velocity_p.raw(),
-        commission_result.fallback_velocity_p
-    );
-    assert_eq!(
-        published.velocity_i.raw(),
-        commission_result.fallback_velocity_i
-    );
+    assert_eq!(published.position_p.raw(), commission_result.position_p);
+    assert_eq!(published.position_i.raw(), commission_result.position_i);
+    assert_eq!(published.velocity_p.raw(), commission_result.velocity_p);
+    assert_eq!(published.velocity_i.raw(), commission_result.velocity_i);
     assert_eq!(
         state.tmc.velocity_limit_cfg.load(Ordering::Relaxed),
-        commission_result.fallback_velocity_limit
+        commission_result.velocity_limit
     );
     assert!(*state.calibrated);
     assert!(backend.enable_pin);

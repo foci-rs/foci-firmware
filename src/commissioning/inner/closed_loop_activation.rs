@@ -150,7 +150,7 @@ fn copy_hold_metrics(inner: &mut InnerResult, metrics: HoldGateMetrics) {
 }
 
 #[derive(Clone, Copy)]
-struct FallbackTerminalState {
+struct TerminalState {
     velocity_p: PidPGain,
     velocity_i: PidIGain,
     position_p: PidPGain,
@@ -162,14 +162,14 @@ struct FallbackTerminalState {
     flux_filter_hz: u16,
 }
 
-fn finish_commission(inner: InnerResult, terminal: FallbackTerminalState) -> StepResult {
+fn finish_commission(inner: InnerResult, terminal: TerminalState) -> StepResult {
     StepResult::CommissionDone(CommissionResult {
         inner,
-        fallback_velocity_p: terminal.velocity_p.raw(),
-        fallback_velocity_i: terminal.velocity_i.raw(),
-        fallback_position_p: terminal.position_p.raw(),
-        fallback_position_i: terminal.position_i.raw(),
-        fallback_velocity_limit: terminal.velocity_limit,
+        velocity_p: terminal.velocity_p.raw(),
+        velocity_i: terminal.velocity_i.raw(),
+        position_p: terminal.position_p.raw(),
+        position_i: terminal.position_i.raw(),
+        velocity_limit: terminal.velocity_limit,
         velocity_filter_hz: terminal.velocity_filter_hz,
         torque_filter_hz: terminal.torque_filter_hz,
         position_filter_hz: terminal.position_filter_hz,
@@ -181,7 +181,7 @@ async fn fail_sustained_hold<B: CommissioningBackend>(
     mut inner: InnerResult,
     backend: &mut B,
     failure_reason: u8,
-    terminal: FallbackTerminalState,
+    terminal: TerminalState,
 ) -> StepResult {
     crate::tmc_safe_state::restore_safe_state_via_backend(backend).await;
     inner.status = CommissionStatus::Failed(CommissionError::CurrentHoldFailed);
@@ -218,7 +218,7 @@ async fn fail_closed_loop_activation<B: CommissioningBackend>(
     inner_result: &mut Option<InnerResult>,
     backend: &mut B,
     metrics: ActivationFailureMetrics,
-    terminal: FallbackTerminalState,
+    terminal: TerminalState,
 ) -> Option<StepResult> {
     let mut inner = inner_result.take()?;
 
@@ -727,7 +727,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
                             drift,
                             runaway: true,
                         },
-                        FallbackTerminalState {
+                        TerminalState {
                             velocity_p,
                             velocity_i,
                             position_p,
@@ -815,7 +815,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
                             drift,
                             runaway: false,
                         },
-                        FallbackTerminalState {
+                        TerminalState {
                             velocity_p,
                             velocity_i,
                             position_p,
@@ -974,7 +974,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
                     inner,
                     backend,
                     failure_reason,
-                    FallbackTerminalState {
+                    TerminalState {
                         velocity_p,
                         velocity_i,
                         position_p,
@@ -991,7 +991,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
 
             finish_commission(
                 inner,
-                FallbackTerminalState {
+                TerminalState {
                     velocity_p,
                     velocity_i,
                     position_p,

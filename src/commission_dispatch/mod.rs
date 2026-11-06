@@ -290,11 +290,11 @@ fn zero_commission_result() -> CommissionResult {
 
     CommissionResult {
         inner,
-        fallback_velocity_p: 0,
-        fallback_velocity_i: 0,
-        fallback_position_p: 0,
-        fallback_position_i: 0,
-        fallback_velocity_limit: 0,
+        velocity_p: 0,
+        velocity_i: 0,
+        position_p: 0,
+        position_i: 0,
+        velocity_limit: 0,
         velocity_filter_hz: 0,
         torque_filter_hz: 0,
         position_filter_hz: 0,

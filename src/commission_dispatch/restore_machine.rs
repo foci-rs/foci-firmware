@@ -457,10 +457,10 @@ impl TerminalRestoreMachine {
                     }
 
                     match validate_outer_gains(
-                        commission_result.fallback_position_p,
-                        commission_result.fallback_position_i,
-                        commission_result.fallback_velocity_p,
-                        commission_result.fallback_velocity_i,
+                        commission_result.position_p,
+                        commission_result.position_i,
+                        commission_result.velocity_p,
+                        commission_result.velocity_i,
                     ) {
                         Ok(gains) => {
                             self.cursor = RestoreCursor::CommissionWriteCurrentLimit(gains);
@@ -494,7 +494,7 @@ impl TerminalRestoreMachine {
                     }
                     return RestoreStep::Pending;
                 }
-                RestoreCursor::CommissionArm(fallback_outer_gains, step) => {
+                RestoreCursor::CommissionArm(outer_gains, step) => {
                     #[cfg(test)]
                     {
                         self.entered_single_op_arm_this_poll = true;
@@ -503,8 +503,7 @@ impl TerminalRestoreMachine {
                     let mut step = step.unwrap_or_else(ArmMotorElectricalStep::start);
                     match step.advance(backend, state).await {
                         None => {
-                            self.cursor =
-                                RestoreCursor::CommissionArm(fallback_outer_gains, Some(step));
+                            self.cursor = RestoreCursor::CommissionArm(outer_gains, Some(step));
                         }
                         Some(Err(error)) => {
                             defmt::error!("CommissionDone: arm sentinel verify failed: {}", error);
@@ -530,11 +529,11 @@ impl TerminalRestoreMachine {
                                 torque_i: foci_tmc4671::pid::PidIGain::new(inner.torque_i)
                                     .expect("commissioned torque I must be valid"),
                             });
-                            state.tmc.store_outer_gains(fallback_outer_gains, Relaxed);
+                            state.tmc.store_outer_gains(outer_gains, Relaxed);
                             state
                                 .tmc
                                 .velocity_limit_cfg
-                                .store(commission_result.fallback_velocity_limit, Relaxed);
+                                .store(commission_result.velocity_limit, Relaxed);
                             state.tmc.commission_in_flight.store(false, Relaxed);
 
                             let status = commission_status_code(inner.status);
