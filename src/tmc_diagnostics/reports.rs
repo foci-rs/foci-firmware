@@ -371,7 +371,7 @@ pub struct ResistanceAxisReport {
 }
 
 /// Run-level current-loop commissioning evidence emitted before the terminal
-/// `foci_commission_result` reply.
+/// `foci_commission_done` reply.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CurrentLoopRunReport {
     /// Object id of the FOCI endpoint.
@@ -500,7 +500,7 @@ pub struct CurrentLoopHoldReport {
 }
 
 /// Run-level production inductance evidence emitted before the terminal
-/// `foci_commission_result` reply.
+/// `foci_commission_done` reply.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InductanceRunReport {
     /// Object id of the FOCI endpoint.
@@ -574,7 +574,7 @@ pub struct InductanceEstimateReport {
 }
 
 /// Per-axis, per-delay current validation evidence emitted before the terminal
-/// `foci_commission_result` reply. One reply represents the positive and
+/// `foci_commission_done` reply. One reply represents the positive and
 /// negative samples at one delay for one axis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CurrentValidationAxisReport {

@@ -49,9 +49,6 @@ pub trait CommissionReplySink {
 
     fn foci_commission_phase(&mut self, oid: u8, phase: u8, status: u8);
 
-    /// Retired terminal reply, kept as a no-op until every board stops implementing it.
-    fn foci_commission_result(&mut self, _oid: u8, _status: u8, _result: &CommissionResult) {}
-
     crate::__commission_reply_manifest!(foci_firmware_macros::commission_reply_trait_methods);
 
     /// Emit resistance-identification per-run evidence.

@@ -66,12 +66,12 @@ fn trait_method_terminators(source: &str) -> Vec<(String, char)> {
 }
 
 #[test]
-fn hand_written_region_has_only_the_retired_result_method_defaulted() {
+fn hand_written_region_has_no_default_bodied_methods() {
     let methods = trait_method_terminators(TRAIT_SOURCE);
     assert_eq!(
         methods.len(),
-        16,
-        "expected exactly the 16 bespoke required methods in the trait's \
+        15,
+        "expected exactly the 15 bespoke required methods in the trait's \
          hand-written region; found {}: {methods:?}. If this changed on \
          purpose, update this count -- otherwise something didn't migrate \
          into __commission_reply_manifest! as expected.",
@@ -83,17 +83,14 @@ fn hand_written_region_has_only_the_retired_result_method_defaulted() {
         .filter(|(_, term)| *term == '{')
         .map(|(name, _)| name.clone())
         .collect();
-    assert_eq!(
-        defaults,
-        ["foci_commission_result"],
+    assert!(
+        defaults.is_empty(),
         "found default-bodied CommissionReplySink method(s) outside the \
          manifest, silently droppable by any \
          board sink that doesn't override them: {defaults:?}. Add them to \
          __commission_reply_manifest! in replies.rs instead of hand-typing \
          a default body -- an unmanifested default body is exactly how a \
-         reply gets silently dropped by every board sink at once. Only the \
-         retired foci_commission_result keeps a default body, until the \
-         contract step deletes it."
+         reply gets silently dropped by every board sink at once."
     );
 }
 

@@ -508,7 +508,7 @@ impl CommissionError {
 
 /// Overall outcome of a commissioning run.
 ///
-/// Reported in the `foci_commission_result` or `foci_tune_result` message.
+/// Reported in the `foci_commission_done` message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
 pub enum CommissionStatus {
     /// All phases passed; gains are reliable.
