@@ -10,7 +10,6 @@ extern crate self as foci_firmware;
 pub mod adc_vm;
 pub mod analog_in;
 pub mod ankyra;
-pub mod autotune;
 pub mod biquad;
 pub mod calibration;
 pub mod commission_dispatch;
