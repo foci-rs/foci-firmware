@@ -1,5 +1,6 @@
 //! Shared commissioning reply emission.
 
+use crate::ankyra::replies::FociCommissionDone;
 use crate::autotune::{CURRENT_AXIS_FLUX, CURRENT_AXIS_TORQUE, CommissionPhase};
 use crate::commission_dispatch::ReplyPayload;
 use crate::commissioning::types::{
@@ -48,7 +49,8 @@ pub trait CommissionReplySink {
 
     fn foci_commission_phase(&mut self, oid: u8, phase: u8, status: u8);
 
-    fn foci_commission_result(&mut self, oid: u8, status: u8, result: &CommissionResult);
+    /// Retired terminal reply, kept as a no-op until every board stops implementing it.
+    fn foci_commission_result(&mut self, _oid: u8, _status: u8, _result: &CommissionResult) {}
 
     crate::__commission_reply_manifest!(foci_firmware_macros::commission_reply_trait_methods);
 
@@ -130,7 +132,7 @@ pub fn emit_terminal_reply<S: CommissionReplySink>(
             for (method, summary) in inner.timing.iter().copied().enumerate() {
                 sink.foci_commission_timing(commission_timing_report(oid, method as u8, summary));
             }
-            sink.foci_commission_result(oid, status, &result);
+            sink.foci_commission_done(commission_done_reply(oid, status, &result));
         }
         ReplyPayload::Selftest {
             oid,
@@ -453,6 +455,29 @@ fn commission_closed_loop_activation_report(
     }
 }
 
+fn commission_done_reply(oid: u8, status: u8, result: &CommissionResult) -> FociCommissionDone {
+    let inner = &result.inner;
+    FociCommissionDone {
+        oid,
+        status,
+        r_count_milli: inner.r_count_milli,
+        l_count_micro: inner.l_count_micro,
+        flux_p: inner.flux_p,
+        flux_i: inner.flux_i,
+        torque_p: inner.torque_p,
+        torque_i: inner.torque_i,
+        lambda_us: inner.lambda_us,
+        theta_e_us: inner.theta_e_us,
+        theta_source: inner.theta_source,
+        bandwidth_hz: u16::try_from(inner.bandwidth_hz).unwrap_or(u16::MAX),
+        velocity_p: result.fallback_velocity_p,
+        velocity_i: result.fallback_velocity_i,
+        position_p: result.fallback_position_p,
+        inner_warning_flags: inner.inner_warning_flags,
+        timing_summary: inner.timing_summary,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::vec;
@@ -506,7 +531,9 @@ mod tests {
             status: u8,
             r_count_milli: u32,
             l_count_micro: u32,
-            fallback_velocity_limit: u32,
+            velocity_p: u16,
+            velocity_i: u16,
+            position_p: u16,
         },
         CommissionTiming {
             oid: u8,
@@ -673,13 +700,15 @@ mod tests {
             self.events.push(Event::Phase { oid, phase, status });
         }
 
-        fn foci_commission_result(&mut self, oid: u8, status: u8, result: &CommissionResult) {
+        fn foci_commission_done(&mut self, report: FociCommissionDone) {
             self.events.push(Event::Commission {
-                oid,
-                status,
-                r_count_milli: result.inner.r_count_milli,
-                l_count_micro: result.inner.l_count_micro,
-                fallback_velocity_limit: result.fallback_velocity_limit,
+                oid: report.oid,
+                status: report.status,
+                r_count_milli: report.r_count_milli,
+                l_count_micro: report.l_count_micro,
+                velocity_p: report.velocity_p,
+                velocity_i: report.velocity_i,
+                position_p: report.position_p,
             });
         }
 
@@ -1241,6 +1270,24 @@ mod tests {
     }
 
     #[test]
+    fn commission_done_reply_carries_the_gains_firmware_publishes() {
+        let mut result = commission_result();
+        result.inner.bandwidth_hz = u32::from(u16::MAX) + 1;
+
+        let reply = commission_done_reply(6, 7, &result);
+
+        assert_eq!(
+            (reply.velocity_p, reply.velocity_i, reply.position_p),
+            (31, 32, 33)
+        );
+        assert_eq!(reply.bandwidth_hz, u16::MAX);
+        assert_eq!(
+            (reply.oid, reply.status, reply.flux_p, reply.torque_i),
+            (6, 7, result.inner.flux_p, result.inner.torque_i)
+        );
+    }
+
+    #[test]
     fn commission_result_emits_current_loop_evidence_before_terminal_result() {
         let mut sink = RecordingSink::default();
         emit_terminal_reply(
@@ -1315,7 +1362,9 @@ mod tests {
             status: 7,
             r_count_milli: 11,
             l_count_micro: 12,
-            fallback_velocity_limit: 35,
+            velocity_p: 31,
+            velocity_i: 32,
+            position_p: 33,
         });
 
         assert_eq!(sink.events, expected);
@@ -1903,7 +1952,9 @@ mod tests {
                 status: 7,
                 r_count_milli: 11,
                 l_count_micro: 12,
-                fallback_velocity_limit: 35,
+                velocity_p: 31,
+                velocity_i: 32,
+                position_p: 33,
             },
         ]);
 
