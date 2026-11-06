@@ -169,18 +169,6 @@ pub enum CaptureDirection {
     Reverse,
 }
 
-/// Normalize a raw torque-actual reading by capture direction.
-///
-///
-/// Reverse captures are negated; negative normalized values are clamped to zero.
-pub fn normalize_capture_sample(torque_actual: i16, direction: CaptureDirection) -> u32 {
-    let normalized = match direction {
-        CaptureDirection::Forward => torque_actual as i32,
-        CaptureDirection::Reverse => -(torque_actual as i32),
-    };
-    normalized.max(0) as u32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -259,31 +247,5 @@ mod tests {
             offsets.push(159),
             Err(crate::commissioning::capture_timing::TimingReject::NonMonotonicTime)
         );
-    }
-
-    #[test]
-    fn normalize_forward_positive_current() {
-        assert_eq!(
-            normalize_capture_sample(367, CaptureDirection::Forward),
-            367
-        );
-    }
-
-    #[test]
-    fn normalize_reverse_negative_current() {
-        assert_eq!(
-            normalize_capture_sample(-367, CaptureDirection::Reverse),
-            367
-        );
-    }
-
-    #[test]
-    fn normalize_reverse_wrong_sign_clamps_to_zero() {
-        assert_eq!(normalize_capture_sample(367, CaptureDirection::Reverse), 0);
-    }
-
-    #[test]
-    fn normalize_forward_wrong_sign_clamps_to_zero() {
-        assert_eq!(normalize_capture_sample(-367, CaptureDirection::Forward), 0);
     }
 }
