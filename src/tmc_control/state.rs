@@ -389,8 +389,8 @@ impl TmcControlRuntime {
         self.commission_engine.is_some()
     }
 
-    pub(crate) fn planner_paths_allowed(&self, refs: TmcControlStateRefs<'_>) -> bool {
-        self.commission_engine.is_none() || refs.tmc.commission_stimulus_active.load(Relaxed)
+    pub(crate) fn planner_paths_allowed(&self) -> bool {
+        self.commission_engine.is_none()
     }
 
     pub(crate) fn feedforward_restoration_pending(&self) -> bool {
@@ -1020,7 +1020,7 @@ impl TmcControlRuntime {
         let reference = match self.planner_velocity_scale {
             Some(scale)
                 if self.motor_enabled
-                    && self.planner_paths_allowed(refs)
+                    && self.planner_paths_allowed()
                     && !homing_active
                     && !reset =>
             {
@@ -1055,11 +1055,11 @@ impl TmcControlRuntime {
         let ff_active = self.motor_enabled
             && self.planner_rpm_scale.is_some()
             && refs.tmc.velocity_feedforward.load(Relaxed)
-            && self.planner_paths_allowed(refs);
+            && self.planner_paths_allowed();
         let accel_ff_active = self.motor_enabled
             && self.planner_velocity_scale.is_some()
             && refs.tmc.accel_feedforward.load(Relaxed)
-            && self.planner_paths_allowed(refs);
+            && self.planner_paths_allowed();
 
         if ff_active {
             let interval = refs.stepper.interval.load(Relaxed);
@@ -1509,8 +1509,8 @@ impl TmcControlRuntime {
     ///
     /// Returns [`crate::tmc::CONTROL_PERIOD_IDLE_US`] when the motor is disabled or
     /// `Self::planner_paths_allowed` is false, otherwise [`crate::tmc::CONTROL_PERIOD_ACTIVE_US`].
-    pub fn control_period_us(&self, refs: TmcControlStateRefs<'_>) -> u32 {
-        if !self.motor_enabled || !self.planner_paths_allowed(refs) {
+    pub fn control_period_us(&self) -> u32 {
+        if !self.motor_enabled || !self.planner_paths_allowed() {
             return crate::tmc::CONTROL_PERIOD_IDLE_US;
         }
         crate::tmc::CONTROL_PERIOD_ACTIVE_US
@@ -1714,12 +1714,9 @@ mod tests {
     #[test]
     fn control_period_us_returns_idle_period_when_disabled() {
         let runtime = TmcControlRuntime::new_for_channel(0);
-        let tmc = crate::state::tmc::TmcChannelState::new();
-        let stepper = crate::state::stepper::StepperChannelState::new();
-        let refs = TmcControlStateRefs::new(&tmc, &stepper);
 
         assert_eq!(
-            runtime.control_period_us(refs),
+            runtime.control_period_us(),
             crate::tmc::CONTROL_PERIOD_IDLE_US
         );
     }
@@ -1728,12 +1725,9 @@ mod tests {
     fn control_period_us_returns_active_period_when_enabled() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         runtime.set_motor_enabled_for_test(true);
-        let tmc = crate::state::tmc::TmcChannelState::new();
-        let stepper = crate::state::stepper::StepperChannelState::new();
-        let refs = TmcControlStateRefs::new(&tmc, &stepper);
 
         assert_eq!(
-            runtime.control_period_us(refs),
+            runtime.control_period_us(),
             crate::tmc::CONTROL_PERIOD_ACTIVE_US
         );
     }

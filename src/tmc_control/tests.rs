@@ -2578,7 +2578,7 @@ fn feedforward_tick_writes_velocity_offset_and_marks_active() {
 }
 
 #[test]
-fn feedforward_tick_stays_suppressed_while_commissioning_without_the_stimulus_opt_in() {
+fn feedforward_tick_stays_suppressed_while_commissioning() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         runtime.set_motor_enabled_for_test(true);
@@ -2612,161 +2612,6 @@ fn feedforward_tick_stays_suppressed_while_commissioning_without_the_stimulus_op
         assert!(!runtime.feedforward_was_active());
         assert!(tmc_state.feedforward_surfaces_idle.load(Relaxed));
     });
-}
-
-#[test]
-fn feedforward_tick_runs_under_commissioning_when_the_stimulus_opt_in_is_set() {
-    pollster::block_on(async {
-        let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
-        runtime.set_commission_engine(in_flight_commission_engine());
-        let tmc_state = crate::state::tmc::TmcChannelState::new();
-        let stepper_state = crate::state::stepper::StepperChannelState::new();
-        let config = commissioning_runtime_config();
-        tmc_state.commission_stimulus_active.store(true, Relaxed);
-        tmc_state.velocity_feedforward.store(true, Relaxed);
-        tmc_state
-            .velocity_feedforward_gain_permille
-            .store(1_000, Relaxed);
-        stepper_state.interval.store(2_800, Relaxed);
-        stepper_state.direction.store(false, Relaxed);
-        let expected = crate::tmc::compute_planner_command_rpm_reference(
-            crate::motion_scale::PlannerRpmScale::from_reduced(84_000_000, 1),
-            2_800,
-            false,
-        ) as u32;
-        let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-
-        assert_eq!(
-            runtime
-                .apply_feedforward_tick(
-                    &mut tmc,
-                    TmcControlStateRefs::new(&tmc_state, &stepper_state),
-                    &config,
-                    false,
-                    false,
-                    true,
-                )
-                .await,
-            Ok(())
-        );
-
-        assert_eq!(
-            tmc.into_inner().writes,
-            std::vec![(PID_VELOCITY_OFFSET.addr(), expected)]
-        );
-        assert!(runtime.feedforward_was_active());
-        assert!(!tmc_state.feedforward_surfaces_idle.load(Relaxed));
-    });
-}
-
-#[test]
-fn clearing_the_stimulus_opt_in_restores_the_velocity_offset_and_raises_the_idle_mirror() {
-    pollster::block_on(async {
-        let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
-        runtime.set_commission_engine(in_flight_commission_engine());
-        let tmc_state = crate::state::tmc::TmcChannelState::new();
-        let stepper_state = crate::state::stepper::StepperChannelState::new();
-        let config = commissioning_runtime_config();
-        tmc_state.commission_stimulus_active.store(true, Relaxed);
-        tmc_state.velocity_feedforward.store(true, Relaxed);
-        tmc_state
-            .velocity_feedforward_gain_permille
-            .store(1_000, Relaxed);
-        stepper_state.interval.store(2_800, Relaxed);
-        let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-        let refs = TmcControlStateRefs::new(&tmc_state, &stepper_state);
-        runtime
-            .apply_feedforward_tick(&mut tmc, refs, &config, false, false, true)
-            .await
-            .unwrap();
-        assert!(!tmc_state.feedforward_surfaces_idle.load(Relaxed));
-
-        tmc_state.commission_stimulus_active.store(false, Relaxed);
-        runtime
-            .apply_feedforward_tick(&mut tmc, refs, &config, false, false, true)
-            .await
-            .unwrap();
-
-        let writes = tmc.into_inner().writes;
-        assert_eq!(writes.last(), Some(&(PID_VELOCITY_OFFSET.addr(), 0)));
-        assert!(!runtime.feedforward_was_active());
-        assert!(tmc_state.feedforward_surfaces_idle.load(Relaxed));
-    });
-}
-
-#[test]
-fn torque_flux_offset_stays_zero_under_stimulus_and_clears_after_the_opt_in_clears() {
-    pollster::block_on(async {
-        let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
-        runtime.set_commission_engine(in_flight_commission_engine());
-        let tmc_state = crate::state::tmc::TmcChannelState::new();
-        let stepper_state = crate::state::stepper::StepperChannelState::new();
-        let config = commissioning_runtime_config();
-        tmc_state.commission_stimulus_active.store(true, Relaxed);
-        tmc_state.accel_feedforward.store(true, Relaxed);
-        tmc_state
-            .accel_feedforward_accel_gain_permille
-            .store(1_000, Relaxed);
-        tmc_state
-            .accel_feedforward_decel_gain_permille
-            .store(1_000, Relaxed);
-        tmc_state.store_current_limit(current_limit(10_000), Relaxed);
-        stepper_state.interval.store(2_800, Relaxed);
-        stepper_state.interval_add.store(-10, Relaxed);
-        let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-        let refs = TmcControlStateRefs::new(&tmc_state, &stepper_state);
-
-        runtime
-            .apply_feedforward_tick(&mut tmc, refs, &config, false, false, true)
-            .await
-            .unwrap();
-        assert!(runtime.torque_flux_offset_was_active_for_test());
-        assert!(runtime.feedforward_restoration_pending());
-        assert!(!tmc_state.feedforward_surfaces_idle.load(Relaxed));
-
-        tmc_state.commission_stimulus_active.store(false, Relaxed);
-        runtime
-            .apply_feedforward_tick(&mut tmc, refs, &config, false, false, true)
-            .await
-            .unwrap();
-
-        let writes = tmc.into_inner().writes;
-        assert!(
-            writes
-                .iter()
-                .all(|write| *write == (PID_TORQUE_FLUX_OFFSET.addr(), 0)),
-            "commissioning keeps the accel offset at zero and never reserves: {writes:?}"
-        );
-        assert_eq!(writes.last(), Some(&(PID_TORQUE_FLUX_OFFSET.addr(), 0)));
-        assert!(!runtime.torque_flux_offset_was_active_for_test());
-        assert!(!runtime.feedforward_restoration_pending());
-        assert!(tmc_state.feedforward_surfaces_idle.load(Relaxed));
-    });
-}
-
-#[test]
-fn control_period_goes_fast_under_commissioning_only_with_the_stimulus_opt_in() {
-    let mut runtime = TmcControlRuntime::new_for_channel(0);
-    runtime.set_motor_enabled_for_test(true);
-    runtime.set_planner_velocity_scale_for_test(84_000_000);
-    runtime.set_commission_engine(in_flight_commission_engine());
-    let tmc_state = crate::state::tmc::TmcChannelState::new();
-    let stepper_state = crate::state::stepper::StepperChannelState::new();
-    let refs = TmcControlStateRefs::new(&tmc_state, &stepper_state);
-
-    assert_eq!(
-        runtime.control_period_us(refs),
-        crate::tmc::CONTROL_PERIOD_IDLE_US
-    );
-
-    tmc_state.commission_stimulus_active.store(true, Relaxed);
-    assert_eq!(runtime.control_period_us(refs), 1_000);
 }
 
 #[test]
@@ -4735,9 +4580,6 @@ fn no_engagement_while_a_commissioning_engine_or_restore_is_pending() {
         ("commissioning engine", |rig| {
             rig.runtime
                 .set_commission_engine(in_flight_commission_engine());
-            rig.tmc_state
-                .commission_stimulus_active
-                .store(true, Relaxed);
         }),
         ("restore pending", |rig| {
             let config = rig.config;

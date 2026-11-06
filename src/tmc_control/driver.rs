@@ -155,7 +155,7 @@ pub struct ChannelDriver {
     poll_driver: CommissionPollDriver,
     reset_for_fast: bool,
     reset_for_maintenance: bool,
-    stimulus_restore_attempts: u8,
+    restore_attempts: u8,
     /// Sequence number for commission trace engine events.
     pub commission_trace_engine_seq: u32,
     /// Homing state the last maintenance unit acted on, for tests only.
@@ -170,7 +170,7 @@ pub const PID_LIMIT_MASK: u32 = 0x0000_FFFF;
 /// `STATUS_FLAGS` PWM saturation bits.
 pub const PWM_LIMIT_MASK: u32 = (1 << 24) | (1 << 25);
 
-pub(crate) const STIMULUS_RESTORE_ATTEMPT_LIMIT: u8 = 8;
+pub(crate) const RESTORE_ATTEMPT_LIMIT: u8 = 8;
 
 impl ChannelDriver {
     /// Create a driver for `channel`, starting at the first bootstrap step.
@@ -181,7 +181,7 @@ impl ChannelDriver {
             poll_driver: CommissionPollDriver::new(),
             reset_for_fast: false,
             reset_for_maintenance: false,
-            stimulus_restore_attempts: 0,
+            restore_attempts: 0,
             commission_trace_engine_seq: 0,
             #[cfg(test)]
             last_maintenance_homing_active: false,
@@ -387,7 +387,7 @@ impl ChannelDriver {
             defmt::warn!("TMC feedforward tick failed");
         }
         UnitOutcome::Reschedule {
-            fast_period_us: self.runtime.control_period_us(refs),
+            fast_period_us: self.runtime.control_period_us(),
         }
     }
 
@@ -484,9 +484,6 @@ impl ChannelDriver {
         if !restore_pending && engine_kind.is_none() {
             return UnitOutcome::Idle;
         }
-        if restore_pending {
-            tmc_state.commission_stimulus_active.store(false, Relaxed);
-        }
         let released = self
             .runtime
             .release_offset_headroom(backend.tmc_spi(), tmc_state)
@@ -497,18 +494,18 @@ impl ChannelDriver {
                 .await;
         }
         if !released || (restore_pending && self.runtime.feedforward_restoration_pending()) {
-            self.stimulus_restore_attempts = self.stimulus_restore_attempts.saturating_add(1);
-            if self.stimulus_restore_attempts < STIMULUS_RESTORE_ATTEMPT_LIMIT {
+            self.restore_attempts = self.restore_attempts.saturating_add(1);
+            if self.restore_attempts < RESTORE_ATTEMPT_LIMIT {
                 return UnitOutcome::Commission {
                     event: None,
                     next: CommissionNext::PollNow,
                 };
             }
             defmt::error!(
-                "offset headroom or stimulus surfaces unrestored after retry budget; \
+                "offset headroom or feedforward surfaces unrestored after retry budget; \
                  forcing safe terminal"
             );
-            self.stimulus_restore_attempts = 0;
+            self.restore_attempts = 0;
             if let (false, Some(_)) = (restore_pending, engine_kind) {
                 self.runtime.begin_commissioning_terminal(
                     CommissionTerminal::InnerFailed(crate::autotune::CommissionError::Spi),
@@ -538,7 +535,7 @@ impl ChannelDriver {
                 }
             };
         }
-        self.stimulus_restore_attempts = 0;
+        self.restore_attempts = 0;
 
         if restore_pending {
             return match self
@@ -571,9 +568,7 @@ impl ChannelDriver {
         let Some(mut poll) = self.runtime.step_commissioning_scheduled(backend).await else {
             return UnitOutcome::Idle;
         };
-        if tmc_state.commission_stimulus_active.load(Relaxed)
-            || self.runtime.feedforward_restoration_pending()
-        {
+        if self.runtime.feedforward_restoration_pending() {
             self.carry_feedforward_ticks_while_commissioning(backend, &ctx)
                 .await;
         }
@@ -650,7 +645,7 @@ impl ChannelDriver {
             .await
             .is_err()
         {
-            defmt::warn!("stimulus feedforward tick failed");
+            defmt::warn!("commissioning feedforward restore tick failed");
         }
         self.runtime.publish_feedforward_surfaces_idle(refs);
     }
@@ -1102,15 +1097,7 @@ mod tests {
         let UnitOutcome::Reschedule { fast_period_us } = outcome else {
             panic!("fast unit must reschedule");
         };
-        assert_eq!(
-            fast_period_us,
-            rig.driver
-                .runtime
-                .control_period_us(crate::tmc_control::TmcControlStateRefs::new(
-                    tmc_state,
-                    crate::state::stepper::stepper_channel0(),
-                ))
-        );
+        assert_eq!(fast_period_us, rig.driver.runtime.control_period_us());
         assert_eq!(
             tmc_state
                 .config_apply_pending
@@ -1409,7 +1396,7 @@ mod tests {
         assert!(rig.spi().writes.len() >= writes_before);
     }
 
-    fn stimulus_rig() -> Rig {
+    fn commissioning_rig() -> Rig {
         let mut rig = ready_rig(RuntimeMockSpi::default().echo_writes());
         rig.driver.runtime.set_commission_engine(
             crate::commission_dispatch::test_support::in_flight_commission_engine(),
@@ -1422,10 +1409,9 @@ mod tests {
         rig
     }
 
-    fn clear_stimulus_atomics() {
+    fn clear_feedforward_atomics() {
         let tmc_state = crate::state::tmc::tmc_channel0();
         let stepper_state = crate::state::stepper::stepper_channel0();
-        tmc_state.commission_stimulus_active.store(false, Relaxed);
         tmc_state.velocity_feedforward.store(false, Relaxed);
         tmc_state.accel_feedforward.store(false, Relaxed);
         stepper_state.interval.store(0, Relaxed);
@@ -1433,77 +1419,17 @@ mod tests {
     }
 
     #[fixture_test]
-    async fn commission_unit_runs_the_feedforward_tick_while_a_stimulus_is_active() {
-        let mut rig = stimulus_rig();
+    async fn commission_unit_keeps_ticking_until_every_carried_surface_is_restored() {
+        let mut rig = commissioning_rig();
         let tmc_state = crate::state::tmc::tmc_channel0();
-        let stepper_state = crate::state::stepper::stepper_channel0();
-        tmc_state.velocity_feedforward.store(true, Relaxed);
-        tmc_state
-            .velocity_feedforward_gain_permille
-            .store(1_000, Relaxed);
-        stepper_state.interval.store(2_800, Relaxed);
-        stepper_state.direction.store(false, Relaxed);
-        tmc_state.commission_stimulus_active.store(true, Relaxed);
-
-        let _ = rig.drive(UnitClass::Commission).await;
-
-        let expected = crate::tmc::compute_planner_command_rpm_reference(
-            crate::motion_scale::PlannerRpmScale::from_reduced(84_000_000, 1),
-            2_800,
-            false,
-        ) as u32;
-        assert!(
-            rig.spi()
-                .writes
-                .iter()
-                .any(|(addr, value)| *addr == PID_VELOCITY_OFFSET.addr() && *value == expected),
-            "the commission unit must apply the velocity feedforward offset"
-        );
-        assert!(!tmc_state.feedforward_surfaces_idle.load(Relaxed));
-        clear_stimulus_atomics();
-    }
-
-    #[fixture_test]
-    async fn commission_unit_keeps_ticking_after_the_opt_in_clears_until_every_surface_is_restored()
-    {
-        let mut rig = stimulus_rig();
-        let tmc_state = crate::state::tmc::tmc_channel0();
-        let stepper_state = crate::state::stepper::stepper_channel0();
-        tmc_state.velocity_feedforward.store(true, Relaxed);
-        tmc_state
-            .velocity_feedforward_gain_permille
-            .store(1_000, Relaxed);
-        tmc_state.accel_feedforward.store(true, Relaxed);
-        tmc_state
-            .accel_feedforward_accel_gain_permille
-            .store(1_000, Relaxed);
-        tmc_state
-            .accel_feedforward_decel_gain_permille
-            .store(1_000, Relaxed);
-        tmc_state.store_current_limit(current_limit(10_000), Relaxed);
-        stepper_state.interval.store(2_800, Relaxed);
-        stepper_state.interval_add.store(-10, Relaxed);
-        tmc_state.commission_stimulus_active.store(true, Relaxed);
-
-        let _ = rig.drive(UnitClass::Commission).await;
+        rig.driver.runtime.set_feedforward_was_active(true);
         assert!(rig.driver.runtime.feedforward_restoration_pending());
-        assert!(
-            rig.spi()
-                .writes
-                .iter()
-                .any(|(addr, _)| *addr == PID_TORQUE_FLUX_OFFSET.addr())
-        );
-
-        tmc_state.commission_stimulus_active.store(false, Relaxed);
-        stepper_state.interval.store(0, Relaxed);
-        stepper_state.interval_add.store(0, Relaxed);
         let writes_before = rig.spi().writes.len();
 
         let _ = rig.drive(UnitClass::Commission).await;
 
         let tail = &rig.spi().writes[writes_before..];
         assert!(tail.contains(&(PID_VELOCITY_OFFSET.addr(), 0)));
-        assert!(tail.contains(&(PID_TORQUE_FLUX_OFFSET.addr(), 0)));
         assert!(!rig.driver.runtime.feedforward_restoration_pending());
         assert!(tmc_state.feedforward_surfaces_idle.load(Relaxed));
 
@@ -1516,7 +1442,7 @@ mod tests {
                     || *addr == PID_TORQUE_FLUX_OFFSET.addr()),
             "once restored, the commission unit stops touching the offsets"
         );
-        clear_stimulus_atomics();
+        clear_feedforward_atomics();
     }
 
     fn terminal_rig(spi: RuntimeMockSpi) -> Rig {
@@ -1538,10 +1464,9 @@ mod tests {
     }
 
     #[fixture_test]
-    async fn restore_branch_clears_the_opt_in_and_restores_before_polling_the_machine() {
+    async fn restore_branch_restores_feedforward_before_polling_the_machine() {
         let mut rig = terminal_rig(RuntimeMockSpi::default().echo_writes());
         let tmc_state = crate::state::tmc::tmc_channel0();
-        tmc_state.commission_stimulus_active.store(true, Relaxed);
         rig.driver.runtime.set_feedforward_was_active(true);
         let writes_before = rig.spi().writes.len();
 
@@ -1554,7 +1479,6 @@ mod tests {
                 next: CommissionNext::PollNow
             }
         ));
-        assert!(!tmc_state.commission_stimulus_active.load(Relaxed));
         let tail = &rig.spi().writes[writes_before..];
         assert!(tail.contains(&(PID_VELOCITY_OFFSET.addr(), 0)));
         assert!(!rig.driver.runtime.feedforward_restoration_pending());
@@ -1567,7 +1491,7 @@ mod tests {
             rig.driver.runtime.restore_status_error_for_test(),
             Some(CommissionError::Spi)
         );
-        clear_stimulus_atomics();
+        clear_feedforward_atomics();
     }
 
     #[fixture_test]
@@ -1579,7 +1503,7 @@ mod tests {
         );
         rig.driver.runtime.set_feedforward_was_active(true);
 
-        for attempt in 1..STIMULUS_RESTORE_ATTEMPT_LIMIT {
+        for attempt in 1..RESTORE_ATTEMPT_LIMIT {
             let outcome = rig.drive(UnitClass::Restore).await;
             assert!(
                 matches!(
@@ -1604,7 +1528,7 @@ mod tests {
                 .iter()
                 .filter(|(addr, _)| *addr == PID_VELOCITY_OFFSET.addr())
                 .count()
-                >= usize::from(STIMULUS_RESTORE_ATTEMPT_LIMIT - 1),
+                >= usize::from(RESTORE_ATTEMPT_LIMIT - 1),
             "every restore drive retried the velocity offset clear"
         );
 
@@ -1633,12 +1557,12 @@ mod tests {
                 .feedforward_surfaces_idle
                 .load(Relaxed)
         );
-        clear_stimulus_atomics();
+        clear_feedforward_atomics();
     }
 
     #[fixture_test]
-    async fn commission_unit_leaves_feedforward_alone_without_a_stimulus() {
-        let mut rig = stimulus_rig();
+    async fn commission_unit_leaves_feedforward_alone_while_commissioning() {
+        let mut rig = commissioning_rig();
         let tmc_state = crate::state::tmc::tmc_channel0();
         let stepper_state = crate::state::stepper::stepper_channel0();
         tmc_state.velocity_feedforward.store(true, Relaxed);
@@ -1651,33 +1575,9 @@ mod tests {
                 .writes
                 .iter()
                 .any(|(addr, _)| *addr == PID_VELOCITY_OFFSET.addr()),
-            "no stimulus, no feedforward write from the commission unit"
+            "no feedforward write from the commission unit while commissioning"
         );
-        clear_stimulus_atomics();
-    }
-
-    #[fixture_test]
-    async fn commission_unit_suppresses_feedforward_terms_while_homing_is_active() {
-        let mut rig = stimulus_rig();
-        let tmc_state = crate::state::tmc::tmc_channel0();
-        let stepper_state = crate::state::stepper::stepper_channel0();
-        tmc_state.velocity_feedforward.store(true, Relaxed);
-        tmc_state
-            .velocity_feedforward_gain_permille
-            .store(1_000, Relaxed);
-        stepper_state.interval.store(2_800, Relaxed);
-        tmc_state.commission_stimulus_active.store(true, Relaxed);
-
-        let _ = rig.drive_with_homing(UnitClass::Commission, true, 1).await;
-
-        assert!(
-            !rig.spi()
-                .writes
-                .iter()
-                .any(|(addr, value)| *addr == PID_VELOCITY_OFFSET.addr() && *value != 0),
-            "homing suppresses the velocity offset exactly as production does"
-        );
-        clear_stimulus_atomics();
+        clear_feedforward_atomics();
     }
 
     #[fixture_test]
@@ -1843,7 +1743,7 @@ mod tests {
                 UnitClass::Commission
             };
 
-            for attempt in 1..STIMULUS_RESTORE_ATTEMPT_LIMIT {
+            for attempt in 1..RESTORE_ATTEMPT_LIMIT {
                 let outcome = rig.drive(class).await;
 
                 assert!(

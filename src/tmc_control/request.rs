@@ -73,10 +73,6 @@ where
     fn default_current_filter_hz(&self) -> u16;
     /// Return the configured PWM frequency that defines the Integral I ladder.
     fn pwm_freq_hz(&self) -> u32;
-    /// Return the step-queue stimulus timer frequency in Hz; 0 means the board ships no step stimulus.
-    fn stimulus_step_timer_hz(&self) -> u32 {
-        0
-    }
     /// Return the board-verified velocity-limit evidence capability.
     ///
     /// The default is `VELOCITY_LIMIT_EVIDENCE_CAPABILITY_UNSUPPORTED`, which the velocity
@@ -1029,10 +1025,6 @@ mod tests {
 
         fn pwm_freq_hz(&self) -> u32 {
             25_000
-        }
-
-        fn stimulus_step_timer_hz(&self) -> u32 {
-            260_000_000
         }
 
         fn motion_scale_queue_empty(&self) -> bool {
