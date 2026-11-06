@@ -39,19 +39,6 @@ pub struct DispatchState<'a> {
     pub stored_gains: &'a mut Option<InnerLoopGains>,
 }
 
-/// Board-facing placeholder for the retired Integral evidence retention.
-///
-/// It carries nothing. Boards still build it with [`CommissionRetention::none`] for
-/// `DriveCtx::retention`; the field goes with the retention contract step.
-pub struct CommissionRetention;
-
-impl CommissionRetention {
-    /// Retain nothing.
-    pub const fn none() -> Self {
-        Self
-    }
-}
-
 impl<'a> DispatchState<'a> {
     pub fn new(
         channel: u8,
@@ -349,7 +336,7 @@ pub(crate) async fn drive_commission_result<B: CommissioningBackend>(
         | StepResult::CalibrateDone(_)
         | StepResult::CommissionDone(_)) => {
             let mut machine = TerminalRestoreMachine::start(terminal, state.channel, pwm_maxcnt);
-            drive_restore_machine(&mut machine, engine, backend, state, None).await
+            drive_restore_machine(&mut machine, engine, backend, state).await
         }
     }
 }
@@ -360,11 +347,9 @@ async fn drive_restore_machine<B: CommissioningBackend>(
     engine: &mut Option<CommissioningEngine>,
     backend: &mut B,
     state: &mut DispatchState<'_>,
-    mut retention: Option<&mut CommissionRetention>,
 ) -> CommissionOutcome {
     loop {
-        let retention = retention.as_deref_mut();
-        match machine.poll_step(engine, backend, state, retention).await {
+        match machine.poll_step(engine, backend, state).await {
             RestoreStep::Pending => {}
             RestoreStep::Done(outcome) => return outcome,
         }

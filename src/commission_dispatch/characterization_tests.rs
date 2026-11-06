@@ -794,7 +794,7 @@ async fn run_variant_via_machine(variant: &TerminalVariant) -> TraceSummary {
         );
         let mut state = dispatch_state(&mut calibrated, &mut motor_enabled, &mut gains);
         match machine
-            .poll_step(&mut engine, &mut backend, &mut state, None)
+            .poll_step(&mut engine, &mut backend, &mut state)
             .await
         {
             RestoreStep::Pending => {}
@@ -833,7 +833,7 @@ async fn assert_disarm_phase_one_op_per_poll(variant: &TerminalVariant) {
         );
         let mut state = dispatch_state(&mut calibrated, &mut motor_enabled, &mut gains);
         let outcome = machine
-            .poll_step(&mut engine, &mut backend, &mut state, None)
+            .poll_step(&mut engine, &mut backend, &mut state)
             .await;
         let delta = &backend.spi_log[previous_len..];
         if !disarm_phase && delta.iter().any(|op| matches!(op, SpiOp::EnablePin(false))) {
@@ -895,7 +895,7 @@ async fn assert_single_op_arm_budget(variant: &TerminalVariant) {
         );
         let mut state = dispatch_state(&mut calibrated, &mut motor_enabled, &mut gains);
         let outcome = machine
-            .poll_step(&mut engine, &mut backend, &mut state, None)
+            .poll_step(&mut engine, &mut backend, &mut state)
             .await;
         if machine.entered_single_op_arm_this_poll() {
             saw_target_arm = true;
@@ -1006,7 +1006,7 @@ async fn assert_gain_restore_phase_one_op_per_poll(variant: &TerminalVariant) {
         );
         let mut state = dispatch_state(&mut calibrated, &mut motor_enabled, &mut gains);
         let outcome = machine
-            .poll_step(&mut engine, &mut backend, &mut state, None)
+            .poll_step(&mut engine, &mut backend, &mut state)
             .await;
         let delta = &backend.spi_log[previous_len..];
         if !gain_phase

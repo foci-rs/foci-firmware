@@ -726,7 +726,6 @@ impl TmcControlRuntime {
     async fn poll_restore_outcome<B>(
         &mut self,
         backend: &mut B,
-        retention: &mut crate::commission_dispatch::CommissionRetention,
         tmc: &'static TmcChannelState,
         stepper: &'static StepperChannelState,
     ) -> Option<crate::commission_dispatch::CommissionOutcome>
@@ -744,12 +743,7 @@ impl TmcControlRuntime {
                 &mut self.stored_gains,
             );
             machine
-                .poll_step(
-                    &mut self.commission_engine,
-                    backend,
-                    &mut dispatch,
-                    Some(retention),
-                )
+                .poll_step(&mut self.commission_engine, backend, &mut dispatch)
                 .await
         };
         match step {
@@ -768,16 +762,13 @@ impl TmcControlRuntime {
     pub async fn poll_commissioning_terminal<B>(
         &mut self,
         backend: &mut B,
-        retention: &mut crate::commission_dispatch::CommissionRetention,
         tmc: &'static TmcChannelState,
         stepper: &'static StepperChannelState,
     ) -> Option<ScheduledCommissionTickAction>
     where
         B: CommissioningBackend,
     {
-        let outcome = self
-            .poll_restore_outcome(backend, retention, tmc, stepper)
-            .await?;
+        let outcome = self.poll_restore_outcome(backend, tmc, stepper).await?;
         match outcome {
             crate::commission_dispatch::CommissionOutcome::Terminal { reply, actions } => {
                 Some(ScheduledCommissionTickAction::Terminal { reply, actions })
@@ -888,7 +879,7 @@ impl TmcControlRuntime {
                 &mut self.stored_gains,
             );
             match machine
-                .poll_step(&mut self.commission_engine, backend, &mut dispatch, None)
+                .poll_step(&mut self.commission_engine, backend, &mut dispatch)
                 .await
             {
                 crate::commission_dispatch::RestoreStep::Done(outcome) => Some(outcome),
@@ -1519,7 +1510,6 @@ impl TmcControlRuntime {
         &mut self,
         result: CommissionTerminal,
         backend: &mut B,
-        retention: &mut crate::commission_dispatch::CommissionRetention,
         config: &TmcControlConfig,
     ) -> ScheduledCommissionTickAction
     where
@@ -1530,7 +1520,7 @@ impl TmcControlRuntime {
         self.begin_commissioning_terminal(result, config);
         loop {
             if let Some(action) = self
-                .poll_commissioning_terminal(backend, retention, tmc, stepper)
+                .poll_commissioning_terminal(backend, tmc, stepper)
                 .await
             {
                 return action;

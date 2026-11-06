@@ -2,7 +2,7 @@
 
 use core::sync::atomic::Ordering::Relaxed;
 
-use crate::commission_dispatch::{CommissionRetention, PostActions, ReplyPayload};
+use crate::commission_dispatch::{PostActions, ReplyPayload};
 use crate::commissioning::backend::{
     CommissionTmcSpiAccess, CommissionTmcStateAccess, CommissioningBackend,
 };
@@ -143,8 +143,6 @@ pub struct DriveCtx<'a> {
     pub status_mask: u32,
     /// Board constants.
     pub config: &'a TmcControlConfig,
-    /// Integral retention; build it with `CommissionRetention::none()` on a retention-free board.
-    pub retention: CommissionRetention,
 }
 
 impl<'a> DriveCtx<'a> {
@@ -160,7 +158,6 @@ impl<'a> DriveCtx<'a> {
             status_pin_asserted: false,
             status_mask: 0,
             config,
-            retention: CommissionRetention::none(),
         }
     }
 }
@@ -490,7 +487,7 @@ impl ChannelDriver {
         UnitOutcome::Audit(result)
     }
 
-    async fn drive_commission<B>(&mut self, backend: &mut B, mut ctx: DriveCtx<'_>) -> UnitOutcome
+    async fn drive_commission<B>(&mut self, backend: &mut B, ctx: DriveCtx<'_>) -> UnitOutcome
     where
         B: CommissioningBackend + CommissionTmcSpiAccess + CommissionTmcStateAccess,
     {
@@ -561,7 +558,7 @@ impl ChannelDriver {
         if restore_pending {
             return match self
                 .runtime
-                .poll_commissioning_terminal(backend, &mut ctx.retention, tmc_state, stepper)
+                .poll_commissioning_terminal(backend, tmc_state, stepper)
                 .await
             {
                 None => UnitOutcome::Commission {
@@ -708,8 +705,8 @@ pub fn commission_outcome(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::commission_dispatch::StepperPostAction;
     use crate::commission_dispatch::test_support::current_limit;
-    use crate::commission_dispatch::{CommissionRetention, StepperPostAction};
     use crate::commissioning::run_types::CommissionError;
     use crate::tmc_control::TmcControlConfig;
     use crate::tmc_control::scheduler::{ChannelMode, Unit, UnitClass};
@@ -793,7 +790,6 @@ mod tests {
                 status_pin_asserted,
                 status_mask: 1 << 26,
                 config: &self.config,
-                retention: CommissionRetention::none(),
             };
             self.driver.drive(unit(class), &mut backend, ctx).await
         }
@@ -1932,7 +1928,6 @@ mod tests {
             status_pin_asserted: false,
             status_mask: 1 << 26,
             config: &config,
-            retention: CommissionRetention::none(),
         };
         let future = driver.drive(unit(UnitClass::Fast), &mut backend, ctx);
         let size = size_of_future(&future);

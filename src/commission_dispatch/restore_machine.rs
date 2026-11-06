@@ -3,8 +3,8 @@
 use core::sync::atomic::Ordering::Relaxed;
 
 use crate::commission_dispatch::{
-    CommissionOutcome, CommissionRetention, DispatchState, PostActions, ReplyPayload,
-    StepperPostAction, restore, validate_outer_gains, zero_adc_cal_result, zero_commission_result,
+    CommissionOutcome, DispatchState, PostActions, ReplyPayload, StepperPostAction, restore,
+    validate_outer_gains, zero_adc_cal_result, zero_commission_result,
 };
 use crate::commissioning::CommissioningEngine;
 use crate::commissioning::run_types::CommissionError;
@@ -179,7 +179,6 @@ impl TerminalRestoreMachine {
         engine: &mut Option<CommissioningEngine>,
         backend: &mut B,
         state: &mut DispatchState<'_>,
-        _retention: Option<&mut CommissionRetention>,
     ) -> RestoreStep {
         assert_eq!(
             self.channel, state.channel,
@@ -608,7 +607,7 @@ impl TerminalRestoreMachine {
         state: &mut DispatchState<'_>,
     ) -> CommissionOutcome {
         self.cursor = RestoreCursor::ForceSafeDisarm;
-        match self.poll_step(engine, backend, state, None).await {
+        match self.poll_step(engine, backend, state).await {
             RestoreStep::Done(outcome) => outcome,
             RestoreStep::Pending => {
                 unreachable!("forced safe terminal must complete in one step")

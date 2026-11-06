@@ -798,7 +798,6 @@ fn scheduled_dispatch_preserves_terminal_reply_and_actions() {
             .drive_commissioning_terminal_for_test(
                 crate::commissioning::schedule::CommissionTerminal::SelftestDone,
                 &mut backend,
-                &mut crate::commission_dispatch::CommissionRetention::none(),
                 &config,
             )
             .await;
@@ -855,7 +854,6 @@ fn scheduled_dispatch_preserves_accepted_commission_reply_and_actions() {
                     accepted_commission_result(),
                 ),
                 &mut backend,
-                &mut crate::commission_dispatch::CommissionRetention::none(),
                 &config,
             )
             .await;
@@ -3421,11 +3419,9 @@ async fn armed_runtime_mid_restore(runtime: &mut TmcControlRuntime, backend: &mu
     let tmc = crate::state::tmc::tmc_channel0();
     let stepper = crate::state::stepper::stepper_channel0();
     armed_runtime_with_restore_started(runtime, backend);
-
-    let mut retention = crate::commission_dispatch::CommissionRetention::none();
     assert!(
         runtime
-            .poll_commissioning_terminal(backend, &mut retention, tmc, stepper)
+            .poll_commissioning_terminal(backend, tmc, stepper)
             .await
             .is_none(),
         "the calibrate restore must need more than one poll"
@@ -3472,10 +3468,9 @@ async fn assert_drain_reaches_safe_state(
     assert!(!runtime.restore_cancel_pending());
 
     let before = backend.spi_log.len();
-    let mut retention = crate::commission_dispatch::CommissionRetention::none();
     assert!(
         runtime
-            .poll_commissioning_terminal(backend, &mut retention, tmc, stepper)
+            .poll_commissioning_terminal(backend, tmc, stepper)
             .await
             .is_none()
     );
@@ -3941,13 +3936,8 @@ fn a_torn_down_restore_poll_keeps_both_slots_installed() {
     backend.pend_next_op = true;
     let ops_before = backend.spi_log.len();
     let suspended = {
-        let mut retention = crate::commission_dispatch::CommissionRetention::none();
-        let mut future = std::boxed::Box::pin(runtime.poll_commissioning_terminal(
-            &mut backend,
-            &mut retention,
-            tmc,
-            stepper,
-        ));
+        let mut future =
+            std::boxed::Box::pin(runtime.poll_commissioning_terminal(&mut backend, tmc, stepper));
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         matches!(future.as_mut().poll(&mut context), std::task::Poll::Pending)
     };
