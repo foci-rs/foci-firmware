@@ -600,30 +600,25 @@ impl ChannelDriver {
                 None => return UnitOutcome::Idle,
             },
         };
-        if let ScheduledCommissionTickAction::ReadyNow { event: Some(event) }
-        | ScheduledCommissionTickAction::At {
-            event: Some(event), ..
-        } = &action
-        {
-            match event {
-                CommissionEvent::VelocityIntegralPlan { plan, .. } => {
-                    if let Some(integral) = ctx.retention.integral.as_deref_mut() {
-                        crate::commission_dispatch::integral::install_authority_from_plan(
-                            self.channel(),
-                            integral,
-                            *plan,
-                        );
-                    }
-                }
-                CommissionEvent::PhaseChanged {
+        if let ScheduledCommissionTickAction::ReadyNow {
+            event:
+                Some(CommissionEvent::PhaseChanged {
                     phase_id,
                     engine_kind,
                     ..
-                } => {
-                    self.commission_trace_phase = Some((*engine_kind, *phase_id));
-                }
-                _ => {}
-            }
+                }),
+        }
+        | ScheduledCommissionTickAction::At {
+            event:
+                Some(CommissionEvent::PhaseChanged {
+                    phase_id,
+                    engine_kind,
+                    ..
+                }),
+            ..
+        } = &action
+        {
+            self.commission_trace_phase = Some((*engine_kind, *phase_id));
         }
         let (outcome, _phase_changed) = commission_outcome(action, driver_action);
         outcome
