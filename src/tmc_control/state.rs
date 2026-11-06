@@ -6,7 +6,7 @@ use crate::autotune::CommissionError;
 use crate::commission_dispatch::{DispatchState, TerminalRestoreMachine};
 use crate::commissioning::CommissioningEngine;
 use crate::commissioning::schedule::{CommissionPoll, CommissionTerminal, adapt_step_result};
-use crate::commissioning::types::{CommissioningBackend, EngineKind};
+use crate::commissioning::types::CommissioningBackend;
 use crate::pid::InnerLoopGains;
 use crate::state::stepper::StepperChannelState;
 use crate::state::tmc::TmcChannelState;
@@ -606,21 +606,11 @@ impl TmcControlRuntime {
         self.applied_torque_flux_offset = None;
     }
 
-    /// Remove and return the active commissioning engine without completing a
-    /// breakaway-campaign breadcrumb.
+    /// Remove and return the active commissioning engine.
     pub fn take_commission_engine(&mut self) -> Option<CommissioningEngine> {
         self.applied_velocity_offset = None;
         self.applied_torque_flux_offset = None;
         self.commission_engine.take()
-    }
-
-    /// Complete a retained active breakaway cancellation, then remove its engine.
-    ///
-    /// Callers must first restore their path-specific safe state.
-    pub fn take_commission_engine_after_handled_stop(&mut self) -> Option<CommissioningEngine> {
-        self.applied_velocity_offset = None;
-        self.applied_torque_flux_offset = None;
-        CommissioningEngine::take_after_handled_stop(&mut self.commission_engine)
     }
 
     /// Clear the calibrated flag before launching a (re)calibration run.
@@ -652,11 +642,7 @@ impl TmcControlRuntime {
         Some(
             adapt_step_result(result, now_us, Some((oid, engine_kind))).unwrap_or_else(|error| {
                 CommissionPoll::Terminal {
-                    result: if matches!(engine_kind, EngineKind::OuterTune) {
-                        CommissionTerminal::OuterFailed(error)
-                    } else {
-                        CommissionTerminal::InnerFailed(error)
-                    },
+                    result: CommissionTerminal::InnerFailed(error),
                 }
             }),
         )
@@ -706,9 +692,7 @@ impl TmcControlRuntime {
             "a terminal restore is already in flight on this channel"
         );
         let status_error = match &result {
-            CommissionTerminal::InnerFailed(error) | CommissionTerminal::OuterFailed(error) => {
-                Some(*error)
-            }
+            CommissionTerminal::InnerFailed(error) => Some(*error),
             _ => None,
         };
         let mut machine = TerminalRestoreMachine::start(
@@ -742,7 +726,7 @@ impl TmcControlRuntime {
     async fn poll_restore_outcome<B>(
         &mut self,
         backend: &mut B,
-        retention: &mut crate::commission_dispatch::CommissionRetention<'_>,
+        retention: &mut crate::commission_dispatch::CommissionRetention,
         tmc: &'static TmcChannelState,
         stepper: &'static StepperChannelState,
     ) -> Option<crate::commission_dispatch::CommissionOutcome>
@@ -784,7 +768,7 @@ impl TmcControlRuntime {
     pub async fn poll_commissioning_terminal<B>(
         &mut self,
         backend: &mut B,
-        retention: &mut crate::commission_dispatch::CommissionRetention<'_>,
+        retention: &mut crate::commission_dispatch::CommissionRetention,
         tmc: &'static TmcChannelState,
         stepper: &'static StepperChannelState,
     ) -> Option<ScheduledCommissionTickAction>
@@ -1537,7 +1521,7 @@ impl TmcControlRuntime {
         &mut self,
         result: CommissionTerminal,
         backend: &mut B,
-        retention: &mut crate::commission_dispatch::CommissionRetention<'_>,
+        retention: &mut crate::commission_dispatch::CommissionRetention,
         config: &TmcControlConfig,
     ) -> ScheduledCommissionTickAction
     where

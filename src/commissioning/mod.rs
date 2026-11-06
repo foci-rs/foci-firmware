@@ -5,112 +5,39 @@ pub mod capture_timing;
 pub(crate) mod encoder_domain;
 pub mod helpers;
 pub mod inner;
-pub mod integral_retention;
-// The outer tuning tree is deleted in a later unit; its items lost their callers.
-#[allow(dead_code, unused_imports)]
-pub mod outer;
 pub mod schedule;
-pub(crate) mod stimulus;
 pub mod types;
 
 #[cfg(test)]
 #[path = "phase_emission_tests.rs"]
 mod phase_emission_tests;
 
+// Generated; its outer-only enums lost their users and are pruned when the vocabulary is regenerated.
+#[allow(dead_code)]
 pub(crate) mod vocabulary_generated;
 
 use crate::autotune::{
     CommissionError, CommissionPhase, CommissionProfile, CommissionStatus, InnerSequence,
-    OperatingMode, TransientBuffer,
+    TransientBuffer,
 };
 use crate::commissioning::inner::InnerPhase;
-use crate::commissioning::outer::{
-    OuterMotionBudget, OuterPhase, OuterSafetyLimits, TraceSummarySeqs,
-};
-use crate::commissioning::outer::{VelocityIntegralRuntime, VelocityIntegralState};
 use crate::commissioning::types::{AdcCalResult, EngineKind, StepResult};
 use crate::pid::InnerLoopGains;
 use crate::state::tmc::TmcChannelState;
 use crate::trace::events::{
     CommissionTraceEvent, EVENT_COMMISSION_ENGINE_START, EVENT_COMMISSION_ENGINE_TERMINAL,
-    EVENT_COMMISSION_PHASE_END, EVENT_COMMISSION_PHASE_START,
-    EVENT_COMMISSION_REST_SELECTION_DIAGNOSTIC, EVENT_COMMISSION_RUNG_ORIGIN_RECOVERY,
-    EVENT_COMMISSION_SELECTED_RECOVERY_REST, EVENT_COMMISSION_VELOCITY_INTEGRAL_DERIVED,
-    EVENT_COMMISSION_VELOCITY_INTEGRAL_OBSERVATION, EVENT_COMMISSION_VELOCITY_INTEGRAL_RUNG,
-    TraceEventLevel, u32_arg,
+    EVENT_COMMISSION_PHASE_END, EVENT_COMMISSION_PHASE_START, TraceEventLevel, u32_arg,
 };
-use crate::trace::events::{
-    EVENT_COMMISSION_BREAKAWAY_CAMPAIGN_TERMINAL, EVENT_COMMISSION_BREAKAWAY_CONFIRMATION_PLAN,
-    EVENT_COMMISSION_BREAKAWAY_CONFIRMATION_TERMINAL, EVENT_COMMISSION_BREAKAWAY_DISCOVERY_MARGIN,
-    EVENT_COMMISSION_BREAKAWAY_DISCOVERY_PLAN, EVENT_COMMISSION_BREAKAWAY_DISCOVERY_TERMINAL,
-    EVENT_COMMISSION_BREAKAWAY_PROBE_DECISION, EVENT_COMMISSION_BREAKAWAY_PROBE_PLAN,
-    EVENT_COMMISSION_BREAKAWAY_PROBE_RESULT, EVENT_COMMISSION_BREAKAWAY_PROBE_TERMINAL,
-    EVENT_COMMISSION_BREAKAWAY_RAW_OBSERVATION,
-    EVENT_COMMISSION_BREAKAWAY_RECOVERY_ORIGIN_MISMATCH,
-    EVENT_COMMISSION_BREAKAWAY_RECOVERY_REST_REJECTED, EVENT_COMMISSION_OUTER_SAFETY_TIMING,
-    EVENT_COMMISSION_VELOCITY_INTEGRAL_COMPLETE, EVENT_COMMISSION_VELOCITY_INTEGRAL_TERMINAL,
-};
-use foci_tmc4671::pid::{PidIGain, PidPGain};
 
 pub use crate::commissioning::backend::{
     CommissionBoardConfig, CommissionEncoderRead, CommissionMotorControl, CommissionRegisterIo,
     CommissionTiming, CommissionTrace, CommissioningBackend, CommissioningBackend as Backend,
 };
 pub use crate::commissioning::types::{
-    AdcCalResult as AdcCalResultExport, CommissionResult, InnerResult, OuterResult,
-    StepResult as Step,
+    AdcCalResult as AdcCalResultExport, CommissionResult, InnerResult, StepResult as Step,
 };
 
 const PHASE_END_OK: u8 = 0;
-/// Promotion-diagnostic acceptance-source code for a breakaway-confirmed Integral plan.
-/// Code 2, the non-breakaway acceptance source, is reserved and must never be reused.
-#[allow(dead_code)] // removed in a later unit with the outer engine
-const PROMOTION_SOURCE_BREAKAWAY: u8 = 1;
-
-/// Parameters for outer (mechanical) commissioning engine construction.
-#[derive(Debug, Clone, Copy, defmt::Format)]
-pub struct OuterAutotuneInputs {
-    pub profile: CommissionProfile,
-    pub mode: OperatingMode,
-    pub inner_lambda_us: u32,
-    pub theta_e_us: u32,
-    pub current_bandwidth_hz: u32,
-    pub inner_warning_flags: u8,
-    pub requested_velocity_mrev_s: u32,
-    pub machine_velocity_ceiling_mrev_s: u32,
-    pub requested_velocity_source:
-        crate::commissioning::outer::velocity::sweep_plan::RequestedVelocitySource,
-    pub max_stroke_travel_mrev: u32,
-    pub settle_travel_reserve_mrev: u32,
-    /// Negative absolute-position headroom from the installed-tuning entry anchor.
-    pub negative_position_headroom_mrev: u32,
-    pub positive_position_headroom_mrev: u32,
-    pub max_duration_ms: u16,
-    /// Axis homing speed, mrev/s; the homing bound's speed.
-    pub homing_speed_mrev_s: u32,
-    /// Machine acceleration, mrev/s^2; the stroke ramp rate.
-    pub max_accel_mrev_s2: u32,
-    pub slot_order: crate::commissioning::outer::velocity::integral_plan::IntegralSlotOrder,
-}
-
-/// Snapshot of outer gains at installed-tuning entry, for soft-failure restoration.
-#[derive(Debug, Clone, Copy, defmt::Format)]
-pub struct OuterGainRollbackSnapshot {
-    pub velocity_p: PidPGain,
-    pub velocity_i: PidIGain,
-    pub position_p: PidPGain,
-    pub position_i: PidIGain,
-    pub velocity_limit: u32,
-    pub voltage_limit: u32,
-    /// Velocity biquad filter cutoff (Hz), 0 = disabled.
-    pub velocity_filter_hz: u16,
-    /// Torque biquad filter cutoff (Hz), 0 = disabled.
-    pub torque_filter_hz: u16,
-    /// Position biquad filter cutoff (Hz), 0 = disabled.
-    pub position_filter_hz: u16,
-    /// Flux biquad filter cutoff (Hz), 0 = disabled.
-    pub flux_filter_hz: u16,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
 pub(crate) struct CalibrateEntryGains {
@@ -160,16 +87,6 @@ pub(crate) enum EngineMode {
         adc_cal: Option<AdcCalResult>,
         calibrate_entry_gains: Option<CalibrateEntryGains>,
     },
-    Outer {
-        phase: OuterPhase,
-        profile: CommissionProfile,
-        mode: OperatingMode,
-        inner_lambda_us: u32,
-        theta_e_us: u32,
-        current_bandwidth_hz: u32,
-        inner_warning_flags: u8,
-        entry_snapshot: OuterGainRollbackSnapshot,
-    },
 }
 
 #[derive(Debug, Clone, Copy, defmt::Format)]
@@ -202,22 +119,6 @@ pub struct CommissioningEngine {
     selftest_results: crate::selftest::SelftestResults,
     diagnostics: crate::selftest::CommissionDiagnostics,
     trace_run: TraceRunState,
-    trace_summary_seqs: TraceSummarySeqs,
-    last_emitted_phase: Option<CommissionPhase>,
-}
-
-struct OuterScaffold {
-    oid: u8,
-    tmc_state: &'static TmcChannelState,
-    profile: CommissionProfile,
-    mode: OperatingMode,
-    inner_lambda_us: u32,
-    theta_e_us: u32,
-    current_bandwidth_hz: u32,
-    inner_warning_flags: u8,
-    entry_snapshot: OuterGainRollbackSnapshot,
-    trace_engine_seq: u32,
-    safety: OuterSafetyLimits,
 }
 
 impl CommissioningEngine {
@@ -289,8 +190,6 @@ impl CommissioningEngine {
             selftest_results: crate::selftest::SelftestResults::default(),
             diagnostics: crate::selftest::CommissionDiagnostics::default(),
             trace_run: TraceRunState::new(trace_engine_seq),
-            trace_summary_seqs: TraceSummarySeqs::new(),
-            last_emitted_phase: None,
         }
     }
 
@@ -336,8 +235,6 @@ impl CommissioningEngine {
             selftest_results: crate::selftest::SelftestResults::default(),
             diagnostics: crate::selftest::CommissionDiagnostics::default(),
             trace_run: TraceRunState::new(trace_engine_seq),
-            trace_summary_seqs: TraceSummarySeqs::new(),
-            last_emitted_phase: None,
         }
     }
 
@@ -383,290 +280,12 @@ impl CommissioningEngine {
             selftest_results: crate::selftest::SelftestResults::default(),
             diagnostics: crate::selftest::CommissionDiagnostics::default(),
             trace_run: TraceRunState::new(trace_engine_seq),
-            trace_summary_seqs: TraceSummarySeqs::new(),
-            last_emitted_phase: None,
         }
-    }
-
-    fn outer_scaffold(
-        oid: u8,
-        tmc_state: &'static TmcChannelState,
-        params: OuterAutotuneInputs,
-        entry_snapshot: OuterGainRollbackSnapshot,
-        trace_engine_seq: u32,
-    ) -> OuterScaffold {
-        let OuterAutotuneInputs {
-            profile,
-            mode,
-            inner_lambda_us,
-            theta_e_us,
-            current_bandwidth_hz,
-            inner_warning_flags,
-            requested_velocity_mrev_s,
-            machine_velocity_ceiling_mrev_s,
-            requested_velocity_source,
-            slot_order: _,
-            max_stroke_travel_mrev,
-            settle_travel_reserve_mrev,
-            negative_position_headroom_mrev,
-            positive_position_headroom_mrev,
-            max_duration_ms,
-            homing_speed_mrev_s,
-            max_accel_mrev_s2,
-        } = params;
-        let budget = OuterMotionBudget {
-            requested_velocity_mrev_s,
-            machine_velocity_ceiling_mrev_s,
-            requested_velocity_source,
-            max_stroke_travel_mrev,
-            settle_travel_reserve_mrev,
-            negative_position_headroom_mrev,
-            positive_position_headroom_mrev,
-            max_duration_ms,
-            homing_speed_mrev_s,
-            max_accel_mrev_s2,
-        };
-        let safety = OuterSafetyLimits::new(0, budget);
-        OuterScaffold {
-            oid,
-            tmc_state,
-            profile,
-            mode,
-            inner_lambda_us,
-            theta_e_us,
-            current_bandwidth_hz,
-            inner_warning_flags,
-            entry_snapshot,
-            trace_engine_seq,
-            safety,
-        }
-    }
-
-    fn assemble_outer(scaffold: OuterScaffold, phase: OuterPhase) -> Self {
-        let OuterScaffold {
-            oid,
-            tmc_state,
-            profile,
-            mode,
-            inner_lambda_us,
-            theta_e_us,
-            current_bandwidth_hz,
-            inner_warning_flags,
-            entry_snapshot,
-            trace_engine_seq,
-            safety: _,
-        } = scaffold;
-        Self {
-            oid,
-            tmc_state,
-            engine_mode: EngineMode::Outer {
-                phase,
-                profile,
-                mode,
-                inner_lambda_us,
-                theta_e_us,
-                current_bandwidth_hz,
-                inner_warning_flags,
-                entry_snapshot,
-            },
-            buf: TransientBuffer::new(),
-            selftest_results: crate::selftest::SelftestResults::default(),
-            diagnostics: crate::selftest::CommissionDiagnostics::default(),
-            trace_run: TraceRunState::new(trace_engine_seq),
-            trace_summary_seqs: TraceSummarySeqs::new(),
-            last_emitted_phase: None,
-        }
-    }
-
-    /// Create a breakaway-campaign engine from an admitted, pre-planned campaign.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`CommissionError::EncoderFault`] when the campaign's frozen encoder
-    /// domain is invalid, [`CommissionError::VelocityEnvelopeCeilingZero`] when
-    /// the independent safety envelope's effective ceiling is zero, and
-    /// [`CommissionError::VelocityEnvelopeExceedsCeiling`] when its planned
-    /// velocity's derived envelope exceeds that ceiling.
-    #[allow(dead_code)] // removed in a later unit with the outer engine
-    pub(crate) fn new_outer_for_tmc_with_breakaway_campaign(
-        oid: u8,
-        tmc_state: &'static TmcChannelState,
-        params: OuterAutotuneInputs,
-        entry_snapshot: OuterGainRollbackSnapshot,
-        campaign: crate::commissioning::outer::velocity::breakaway_campaign::BreakawayCampaign,
-    ) -> Result<Self, CommissionError> {
-        let run_sequence = campaign.run_sequence();
-        let mut scaffold =
-            Self::outer_scaffold(oid, tmc_state, params, entry_snapshot, run_sequence);
-        scaffold
-            .safety
-            .configure_velocity_sweep_encoder_resolution(campaign.encoder_counts_per_rev())
-            .map_err(|_| CommissionError::EncoderFault)?;
-        scaffold
-            .safety
-            .configure_velocity_envelope_with_settle_ceiling(
-                campaign.planned_velocity_mrev_s(),
-                campaign.effective_ceiling_mrev_s(),
-            )?;
-        let phase = OuterPhase::BreakawayCampaign {
-            campaign,
-            workspace:
-                crate::commissioning::outer::velocity::breakaway_campaign::BreakawayProbeWorkspace::new(),
-            safety: scaffold.safety,
-        };
-        Ok(Self::assemble_outer(scaffold, phase))
-    }
-
-    #[allow(dead_code)] // removed in a later unit with the outer engine
-    pub(crate) fn breakaway_integral_execution_plan(
-        &self,
-    ) -> Option<crate::commissioning::outer::velocity::integral_plan::VelocityIntegralExecutionPlan>
-    {
-        let EngineMode::Outer {
-            phase: OuterPhase::VelocityIntegral { data, .. },
-            ..
-        } = &self.engine_mode
-        else {
-            return None;
-        };
-        Some(data.plan)
-    }
-
-    #[allow(dead_code)] // removed in a later unit with the outer engine
-    pub(crate) fn integral_promotion_source_diagnostic(&self) -> (u8, bool) {
-        let EngineMode::Outer {
-            phase: OuterPhase::VelocityIntegral { .. },
-            ..
-        } = &self.engine_mode
-        else {
-            return (0, false);
-        };
-        (PROMOTION_SOURCE_BREAKAWAY, true)
-    }
-
-    /// Create a direct Integral resume engine from a preflighted exact plan.
-    pub fn new_outer_for_tmc_with_integral_preflight(
-        oid: u8,
-        tmc_state: &'static TmcChannelState,
-        params: OuterAutotuneInputs,
-        entry_snapshot: OuterGainRollbackSnapshot,
-        preflight: crate::commission_dispatch::integral::IntegralPreflight,
-    ) -> Self {
-        let scaffold = Self::outer_scaffold(
-            oid,
-            tmc_state,
-            params,
-            entry_snapshot,
-            preflight.run_sequence,
-        );
-        let phase = OuterPhase::VelocityIntegral {
-            state: VelocityIntegralState::Setup,
-            data: VelocityIntegralRuntime::new(
-                preflight.run_sequence,
-                preflight.plan.execution_plan(),
-            ),
-            safety: scaffold.safety,
-        };
-        Self::assemble_outer(scaffold, phase)
-    }
-
-    /// Create a reversal-standstill robustness engine from a preflighted point whose leg
-    /// targets ramp at `ramp_rate`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`CommissionError::EncoderFault`] for an invalid encoder domain,
-    /// [`CommissionError::InvalidSchedule`] when the probe velocity is zero or
-    /// its rpm-to-mrev/s conversion overflows, and
-    /// [`CommissionError::TargetRateInvalid`] when the envelope's
-    /// proportional-margin arithmetic overflows.
-    #[allow(dead_code)] // removed in a later unit with the outer engine
-    pub(crate) fn new_outer_for_tmc_with_robustness(
-        oid: u8,
-        tmc_state: &'static TmcChannelState,
-        params: OuterAutotuneInputs,
-        entry_snapshot: OuterGainRollbackSnapshot,
-        preflight: crate::commission_dispatch::robustness::RobustnessPreflight,
-        encoder_counts_per_rev: u32,
-        ramp_rate: crate::commissioning::outer::velocity::target_ramp::RampRate,
-    ) -> Result<Self, CommissionError> {
-        use crate::commissioning::outer::velocity::robustness_reversal::{
-            RobustnessReversalSession, RobustnessReversalState, RobustnessReversalWorkspace,
-        };
-
-        let mut scaffold = Self::outer_scaffold(
-            oid,
-            tmc_state,
-            params,
-            entry_snapshot,
-            preflight.run_sequence,
-        );
-        scaffold
-            .safety
-            .configure_robustness_encoder_resolution(encoder_counts_per_rev)
-            .map_err(|_| CommissionError::EncoderFault)?;
-        let probe_velocity_mrev_s = preflight
-            .point
-            .target_velocity_rpm
-            .unsigned_abs()
-            .checked_mul(1_000)
-            .map(|value| value / 60)
-            .ok_or(CommissionError::InvalidSchedule)?;
-        scaffold
-            .safety
-            .configure_velocity_envelope(probe_velocity_mrev_s)?;
-        let phase = OuterPhase::RobustnessReversal {
-            state: RobustnessReversalState::Setup,
-            workspace: RobustnessReversalWorkspace::new(),
-            session: RobustnessReversalSession::new(
-                preflight.point,
-                preflight.run_sequence,
-                encoder_counts_per_rev,
-                ramp_rate,
-            ),
-            safety: scaffold.safety,
-        };
-        Ok(Self::assemble_outer(scaffold, phase))
-    }
-
-    #[allow(dead_code)] // removed in a later unit with the outer engine
-    pub(crate) fn new_outer_for_tmc_with_position_tune(
-        oid: u8,
-        tmc_state: &'static TmcChannelState,
-        params: OuterAutotuneInputs,
-        entry_snapshot: OuterGainRollbackSnapshot,
-        run_sequence: u32,
-    ) -> Self {
-        let scaffold = Self::outer_scaffold(oid, tmc_state, params, entry_snapshot, run_sequence);
-        let phase = OuterPhase::PositionTune {
-            state: crate::commissioning::outer::position_tune::PositionTuneState::new(
-                entry_snapshot,
-                params.profile,
-            ),
-            safety: scaffold.safety,
-        };
-        Self::assemble_outer(scaffold, phase)
     }
 
     /// The OID this engine was started for.
     pub fn oid(&self) -> u8 {
         self.oid
-    }
-
-    pub(crate) fn take_after_handled_stop(slot: &mut Option<Self>) -> Option<Self> {
-        if matches!(
-            slot.as_ref().map(|engine| &engine.engine_mode),
-            Some(EngineMode::Outer {
-                phase: OuterPhase::BreakawayCampaign { .. },
-                ..
-            })
-        ) {
-            crate::diagnostic::complete_breakaway_campaign(
-                crate::diagnostic::BreakawayCheckpoint::CampaignTerminalHandled,
-            );
-        }
-
-        slot.take()
     }
 
     /// Identify which constructor produced this engine.
@@ -684,37 +303,6 @@ impl CommissioningEngine {
                 sequence: InnerSequence::Selftest,
                 ..
             } => EngineKind::Selftest,
-            EngineMode::Outer { .. } => EngineKind::OuterTune,
-        }
-    }
-
-    #[allow(dead_code)] // removed in a later unit with the outer engine
-    pub(crate) fn velocity_operational_torque_limit(&self) -> Option<u16> {
-        let EngineMode::Outer { phase, .. } = &self.engine_mode else {
-            return None;
-        };
-        match phase {
-            OuterPhase::VelocityIntegral { data, .. }
-                if data.plan.plan_digest != 0 && data.plan.hard_torque_limit != 0 =>
-            {
-                Some(data.plan.hard_torque_limit)
-            }
-            OuterPhase::BreakawayCampaign { campaign, .. } if campaign.hard_torque_limit() != 0 => {
-                Some(campaign.hard_torque_limit())
-            }
-            _ => None,
-        }
-    }
-
-    #[allow(dead_code)] // removed in a later unit with the outer engine
-    pub(crate) fn mark_velocity_limit_restored(&mut self) {
-        let EngineMode::Outer { phase, .. } = &mut self.engine_mode else {
-            return;
-        };
-        match phase {
-            OuterPhase::VelocityIntegral { data, .. } => data.plan.hard_torque_limit = 0,
-            OuterPhase::BreakawayCampaign { .. } => {}
-            _ => {}
         }
     }
 
@@ -737,9 +325,7 @@ impl CommissioningEngine {
         &mut self,
         capture: inner::InductanceCaptureState,
     ) {
-        let EngineMode::Inner { phase, .. } = &mut self.engine_mode else {
-            panic!("inductance capture fixture requires an inner engine");
-        };
+        let EngineMode::Inner { phase, .. } = &mut self.engine_mode;
         *phase = InnerPhase::ElectricalIdentification {
             state: inner::ElectricalIdentificationState::InductanceSample { capture },
             data: inner::ElectricalIdentificationData::new(
@@ -747,56 +333,6 @@ impl CommissioningEngine {
                 crate::commission_dispatch::test_support::current_limit(2816),
             ),
         };
-    }
-
-    /// Return the entry snapshot for the outer engine, if active.
-    pub fn entry_snapshot(&self) -> Option<OuterGainRollbackSnapshot> {
-        match &self.engine_mode {
-            EngineMode::Outer { entry_snapshot, .. } => Some(*entry_snapshot),
-            _ => None,
-        }
-    }
-
-    /// Return retained installed-tuning safety-envelope evidence for a safety terminal state.
-    pub fn outer_safety_fault(&self) -> Option<crate::commissioning::types::OuterSafetyFault> {
-        match &self.engine_mode {
-            EngineMode::Outer {
-                phase: OuterPhase::FailedWithSafety { safety_fault, .. },
-                ..
-            } => Some(*safety_fault),
-            _ => None,
-        }
-    }
-
-    /// Wire code of the position-P sweep's specific failure outcome, or `0`
-    /// when this run is not a failed position-P sweep.
-    pub fn position_tune_outcome_code(&self) -> u8 {
-        match &self.engine_mode {
-            EngineMode::Outer {
-                phase: OuterPhase::PositionTuneFailed { outcome, .. },
-                ..
-            } => outcome.map_or(0, crate::autotune::PositionTuneOutcome::to_wire_code),
-            _ => 0,
-        }
-    }
-
-    /// The position-P sweep's evidence at the moment of failure, from either
-    /// `PositionTuneFailed` or `FailedWithSafety`; `Default` (all-zero)
-    /// otherwise.
-    pub fn position_tune_failure_provenance(
-        &self,
-    ) -> crate::commissioning::types::PositionTuneProvenance {
-        match &self.engine_mode {
-            EngineMode::Outer {
-                phase: OuterPhase::PositionTuneFailed { provenance, .. },
-                ..
-            } => *provenance,
-            EngineMode::Outer {
-                phase: OuterPhase::FailedWithSafety { position_tune, .. },
-                ..
-            } => *position_tune,
-            _ => Default::default(),
-        }
     }
 
     /// Consume the engine's collected selftest results.
@@ -817,123 +353,10 @@ impl CommissioningEngine {
         core::mem::take(&mut self.diagnostics)
     }
 
-    #[allow(dead_code)] // removed in a later unit with the outer engine
-    pub(crate) fn trace_summary_seqs_mut(&mut self) -> &mut TraceSummarySeqs {
-        &mut self.trace_summary_seqs
-    }
-
-    #[allow(dead_code)] // removed in a later unit with the outer engine
-    pub(crate) fn emit_outer_safety_timing_trace<B: CommissioningBackend>(
-        &mut self,
-        backend: &mut B,
-        run_sequence: u32,
-    ) {
-        let summary = self.trace_summary_seqs.take_outer_safety_timing();
-        backend.record_velocity_sweep_trace_record(
-            crate::ankyra::velocity_sweep_encoding::encode_outer_safety_timing_record(
-                self.trace_run.engine_seq,
-                run_sequence,
-                summary,
-            ),
-        );
-        backend.record_commission_trace_event(self.trace_event(
-            TraceEventLevel::Info,
-            EVENT_COMMISSION_OUTER_SAFETY_TIMING,
-            [
-                u32_arg(self.trace_run.engine_seq),
-                u32_arg(summary.max_gap_us),
-            ],
-            2,
-        ));
-    }
-
-    #[allow(dead_code)] // removed in a later unit with the outer engine
-    pub(crate) fn trace_velocity_run_sequence(&self) -> Option<u32> {
-        match &self.engine_mode {
-            EngineMode::Outer {
-                phase: OuterPhase::VelocityIntegral { data, .. },
-                ..
-            } => Some(data.integrity.run_sequence()),
-            EngineMode::Outer {
-                phase: OuterPhase::BreakawayCampaign { campaign, .. },
-                ..
-            } => Some(campaign.run_sequence()),
-            EngineMode::Inner { .. }
-            | EngineMode::Outer {
-                phase:
-                    OuterPhase::Failed(_)
-                    | OuterPhase::PositionTune { .. }
-                    | OuterPhase::PositionTuneFailed { .. }
-                    | OuterPhase::FailedWithSafety { .. }
-                    | OuterPhase::RobustnessReversal { .. },
-                ..
-            } => None,
-        }
-    }
-
-    #[allow(dead_code)] // removed in a later unit with the outer engine
-    pub(crate) fn attach_integral_rest_boundary(
-        &self,
-        terminal: &mut crate::commissioning::types::VelocityIntegralTerminal,
-    ) -> Option<crate::ankyra::velocity_sweep_encoding::VelocitySweepCanonicalRecord> {
-        let EngineMode::Outer {
-            phase: OuterPhase::VelocityIntegral { data, .. },
-            ..
-        } = &self.engine_mode
-        else {
-            return None;
-        };
-        let boundary = data.positive_i_rest_boundary?;
-        if terminal.rest_boundary_rung_plus_one != 0 || terminal.rest_boundary_slot_plus_one != 0 {
-            return None;
-        }
-        let record =
-            crate::commissioning::outer::velocity::integral_reporting::encode_velocity_integral_rest_boundary(
-                terminal.run_sequence,
-                terminal.evidence_sequence,
-                terminal.plan_digest,
-                boundary,
-            );
-        let mut integrity = data.integrity;
-        integrity.record_terminal_boundary(&record);
-        terminal.digest = integrity.digest();
-        terminal.rest_boundary_rung_plus_one = boundary.rung_index;
-        terminal.rest_boundary_slot_plus_one = boundary
-            .slot
-            .checked_add(1)
-            .expect("Integral boundary slot fits its one-based terminal field");
-        Some(record)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_integral_rest_boundary_for_test(
-        &mut self,
-        boundary: crate::commissioning::outer::PositiveIRestBoundary,
-    ) {
-        let EngineMode::Outer {
-            phase: OuterPhase::VelocityIntegral { data, .. },
-            ..
-        } = &mut self.engine_mode
-        else {
-            panic!("test requires an Integral engine");
-        };
-        data.positive_i_rest_boundary = Some(boundary);
-    }
-
     pub(crate) fn current_phase_id(&self) -> Option<CommissionPhase> {
         match &self.engine_mode {
             EngineMode::Inner { phase, .. } => phase.current_phase_id(),
-            EngineMode::Outer { phase, .. } => phase.current_phase_id(),
         }
-    }
-
-    fn unreported_outer_phase(&self) -> Option<CommissionPhase> {
-        let EngineMode::Outer { phase, .. } = &self.engine_mode else {
-            return None;
-        };
-        phase
-            .current_phase_id()
-            .filter(|active| Some(*active) != self.last_emitted_phase)
     }
 
     fn trace_profile_or_mode(&self) -> i32 {
@@ -943,7 +366,6 @@ impl CommissioningEngine {
                 sequence: InnerSequence::Commission,
                 ..
             } => i32::from(profile.to_u8()),
-            EngineMode::Outer { profile, .. } => i32::from(profile.to_u8()),
             EngineMode::Inner { .. } => 0,
         }
     }
@@ -1049,64 +471,6 @@ impl CommissioningEngine {
         }
     }
 
-    #[allow(dead_code)] // removed in a later unit with the outer engine
-    #[inline(never)]
-    pub(crate) fn emit_integral_terminal_trace<B: CommissioningBackend>(
-        &mut self,
-        backend: &mut B,
-        terminal: &crate::commissioning::types::VelocityIntegralTerminal,
-        reproduction: Option<crate::commission_dispatch::integral::IntegralReproductionReport>,
-    ) {
-        self.emit_outer_safety_timing_trace(backend, terminal.run_sequence);
-        backend.record_velocity_sweep_trace_record(
-            crate::commissioning::outer::velocity::integral_reporting::encode_velocity_integral_terminal(
-                terminal,
-            ),
-        );
-        if reproduction.is_some() {
-            backend.record_commission_trace_event(CommissionTraceEvent {
-                level: TraceEventLevel::Info,
-                event_id: EVENT_COMMISSION_VELOCITY_INTEGRAL_DERIVED,
-                engine_kind: EngineKind::OuterTune,
-                payload: [i32::from(terminal.evidence_sequence), 0],
-                payload_count: 1,
-            });
-        }
-        let level = match terminal.outcome {
-            crate::commissioning::types::VelocityIntegralOutcome::FirstRunRetained
-            | crate::commissioning::types::VelocityIntegralOutcome::RepeatabilityConfirmed => {
-                TraceEventLevel::Info
-            }
-            crate::commissioning::types::VelocityIntegralOutcome::Inconclusive
-            | crate::commissioning::types::VelocityIntegralOutcome::RejectedPlanMismatch
-            | crate::commissioning::types::VelocityIntegralOutcome::Failed => TraceEventLevel::Warn,
-            crate::commissioning::types::VelocityIntegralOutcome::Fault => TraceEventLevel::Error,
-        };
-        self.emit_trace_phase_end(backend, PHASE_END_OK, TraceEventLevel::Info);
-        backend.record_commission_trace_event(CommissionTraceEvent {
-            level,
-            event_id: EVENT_COMMISSION_VELOCITY_INTEGRAL_TERMINAL,
-            engine_kind: EngineKind::OuterTune,
-            payload: [
-                i32::from(terminal.cause.raw_value()),
-                terminal.digest as i32,
-            ],
-            payload_count: 2,
-        });
-        if terminal.outcome
-            == crate::commissioning::types::VelocityIntegralOutcome::RepeatabilityConfirmed
-        {
-            backend.record_commission_trace_event(CommissionTraceEvent {
-                level: TraceEventLevel::Info,
-                event_id: EVENT_COMMISSION_VELOCITY_INTEGRAL_COMPLETE,
-                engine_kind: EngineKind::OuterTune,
-                payload: [terminal.digest as i32, (terminal.digest >> 32) as i32],
-                payload_count: 2,
-            });
-        }
-        self.trace_run.terminal = true;
-    }
-
     fn emit_trace_after_step<B: CommissioningBackend>(
         &mut self,
         backend: &mut B,
@@ -1121,260 +485,21 @@ impl CommissioningEngine {
                     self.emit_trace_phase_start(backend, *phase);
                 }
             }
-            StepResult::VelocityIntegralEvent(event) => {
-                backend.record_velocity_sweep_trace_record(
-                    crate::commissioning::outer::velocity::integral_reporting::encode_velocity_integral_event(
-                        *event,
-                    ),
-                );
-                let (event_id, sequence) = match event {
-                    crate::commissioning::types::VelocityIntegralEvent::Observation(report) => (
-                        EVENT_COMMISSION_VELOCITY_INTEGRAL_OBSERVATION,
-                        report.evidence_sequence,
-                    ),
-                    crate::commissioning::types::VelocityIntegralEvent::Rung(report) => (
-                        EVENT_COMMISSION_VELOCITY_INTEGRAL_RUNG,
-                        report.evidence_sequence,
-                    ),
-                    crate::commissioning::types::VelocityIntegralEvent::Recovery(report) => (
-                        EVENT_COMMISSION_RUNG_ORIGIN_RECOVERY,
-                        report.evidence_sequence,
-                    ),
-                    crate::commissioning::types::VelocityIntegralEvent::RecoveryRest(report) => (
-                        EVENT_COMMISSION_SELECTED_RECOVERY_REST,
-                        report.evidence_sequence,
-                    ),
-                    crate::commissioning::types::VelocityIntegralEvent::RestSelection(report) => (
-                        EVENT_COMMISSION_REST_SELECTION_DIAGNOSTIC,
-                        report.evidence_sequence,
-                    ),
-                    crate::commissioning::types::VelocityIntegralEvent::Current(report) => (
-                        EVENT_COMMISSION_VELOCITY_INTEGRAL_DERIVED,
-                        report.evidence_sequence,
-                    ),
-                };
-                backend.record_commission_trace_event(CommissionTraceEvent {
-                    level: TraceEventLevel::Info,
-                    event_id,
-                    engine_kind: EngineKind::OuterTune,
-                    payload: [i32::from(sequence), 0],
-                    payload_count: 1,
-                });
-            }
-            StepResult::VelocityIntegralTerminal(_) => {}
-            StepResult::RobustnessReversalTerminal(terminal) => {
-                crate::commissioning::outer::velocity::robustness_trace::emit_late_tracking_records(
-                    backend, terminal,
-                );
-            }
-            StepResult::BreakawayCampaignEvent(event) => {
-                self.emit_breakaway_campaign_trace(backend, *event);
-            }
-            StepResult::BreakawayIntegralPlanReady { run_sequence, plan } => {
-                for record in
-                    crate::commissioning::outer::velocity::integral_reporting::encode_velocity_integral_plan_trace(
-                        *run_sequence,
-                        *plan,
-                    )
-                {
-                    backend.record_velocity_sweep_trace_record(record);
-                }
-            }
             StepResult::CommissionDone(result) => {
                 self.emit_trace_phase_end(backend, PHASE_END_OK, TraceEventLevel::Info);
                 let level = Self::status_level(result.inner.status);
                 self.emit_trace_terminal(backend, result.inner.status.to_u8(), level);
             }
-            StepResult::OuterDone(result) => {
-                self.emit_trace_phase_end(backend, PHASE_END_OK, TraceEventLevel::Info);
-                let level = Self::status_level(result.status);
-                self.emit_trace_terminal(backend, result.status.to_u8(), level);
-            }
             StepResult::CalibrateDone(_) | StepResult::SelftestDone => {
                 self.emit_trace_phase_end(backend, PHASE_END_OK, TraceEventLevel::Info);
                 self.emit_trace_terminal(backend, PHASE_END_OK, TraceEventLevel::Info);
             }
-            StepResult::InnerFailed(err) | StepResult::OuterFailed(err) => {
+            StepResult::InnerFailed(err) => {
                 let status = err.status_code();
                 self.emit_trace_phase_end(backend, status, TraceEventLevel::Error);
                 self.emit_trace_terminal(backend, status, TraceEventLevel::Error);
             }
         }
-    }
-
-    fn emit_breakaway_campaign_trace<B: CommissioningBackend>(
-        &mut self,
-        backend: &mut B,
-        event: crate::commissioning::types::BreakawayCampaignEvent,
-    ) {
-        use crate::commissioning::outer::velocity::breakaway_reporting::confirmation_observation_report;
-        use crate::commissioning::outer::velocity::breakaway_trace_reporting::{
-            encode_campaign_terminal, encode_ceiling_source, encode_confirmation_observation,
-            encode_confirmation_planned, encode_confirmation_terminal, encode_discovery_planned,
-            encode_discovery_rung_margin, encode_discovery_terminal, encode_probe_decision,
-            encode_probe_planned, encode_probe_resolved, encode_probe_terminal,
-            encode_raw_observation, encode_recovery_origin_mismatch, encode_recovery_rest_rejected,
-            encode_rung_zero_diagnostic,
-        };
-        use crate::commissioning::types::BreakawayCampaignEvent;
-
-        let sequence = match &event {
-            BreakawayCampaignEvent::ProbePlanned(report) => report.evidence_sequence,
-            BreakawayCampaignEvent::ProbeResolved(report) => report.evidence_sequence,
-            BreakawayCampaignEvent::ProbeTerminal(report) => report.evidence_sequence,
-            BreakawayCampaignEvent::DiscoveryPlanned { planned, .. } => planned.evidence_sequence,
-            BreakawayCampaignEvent::RawObservation(report) => report.evidence_sequence,
-            BreakawayCampaignEvent::ProbeDecision(report) => report.evidence_sequence,
-            BreakawayCampaignEvent::DiscoveryRungMargin(report) => report.evidence_sequence,
-            BreakawayCampaignEvent::DiscoveryTerminal { terminal, .. } => {
-                terminal.evidence_sequence
-            }
-            BreakawayCampaignEvent::ConfirmationPlanned(report) => report.evidence_sequence,
-            BreakawayCampaignEvent::ConfirmationTerminal { terminal, .. } => {
-                terminal.evidence_sequence
-            }
-            BreakawayCampaignEvent::CampaignTerminal(report) => report.evidence_sequence,
-            BreakawayCampaignEvent::RecoveryRestRejected(report) => report.evidence_sequence,
-            BreakawayCampaignEvent::RecoveryOriginMismatch(report) => report.evidence_sequence,
-        };
-        let event_id = match &event {
-            BreakawayCampaignEvent::ProbePlanned(_) => EVENT_COMMISSION_BREAKAWAY_PROBE_PLAN,
-            BreakawayCampaignEvent::ProbeResolved(_) => EVENT_COMMISSION_BREAKAWAY_PROBE_RESULT,
-            BreakawayCampaignEvent::ProbeTerminal(_) => EVENT_COMMISSION_BREAKAWAY_PROBE_TERMINAL,
-            BreakawayCampaignEvent::DiscoveryPlanned { .. } => {
-                EVENT_COMMISSION_BREAKAWAY_DISCOVERY_PLAN
-            }
-            BreakawayCampaignEvent::RawObservation(_) => EVENT_COMMISSION_BREAKAWAY_RAW_OBSERVATION,
-            BreakawayCampaignEvent::ProbeDecision(_) => EVENT_COMMISSION_BREAKAWAY_PROBE_DECISION,
-            BreakawayCampaignEvent::DiscoveryRungMargin(_) => {
-                EVENT_COMMISSION_BREAKAWAY_DISCOVERY_MARGIN
-            }
-            BreakawayCampaignEvent::DiscoveryTerminal { .. } => {
-                EVENT_COMMISSION_BREAKAWAY_DISCOVERY_TERMINAL
-            }
-            BreakawayCampaignEvent::ConfirmationPlanned(_) => {
-                EVENT_COMMISSION_BREAKAWAY_CONFIRMATION_PLAN
-            }
-            BreakawayCampaignEvent::ConfirmationTerminal { .. } => {
-                EVENT_COMMISSION_BREAKAWAY_CONFIRMATION_TERMINAL
-            }
-            BreakawayCampaignEvent::CampaignTerminal(_) => {
-                EVENT_COMMISSION_BREAKAWAY_CAMPAIGN_TERMINAL
-            }
-            BreakawayCampaignEvent::RecoveryRestRejected(_) => {
-                EVENT_COMMISSION_BREAKAWAY_RECOVERY_REST_REJECTED
-            }
-            BreakawayCampaignEvent::RecoveryOriginMismatch(_) => {
-                EVENT_COMMISSION_BREAKAWAY_RECOVERY_ORIGIN_MISMATCH
-            }
-        };
-
-        match event {
-            BreakawayCampaignEvent::ProbePlanned(report) => {
-                backend.record_velocity_sweep_trace_record(encode_probe_planned(report));
-            }
-            BreakawayCampaignEvent::ProbeResolved(report) => {
-                backend.record_velocity_sweep_trace_record(encode_probe_resolved(report));
-            }
-            BreakawayCampaignEvent::ProbeTerminal(report) => {
-                backend.record_velocity_sweep_trace_record(encode_probe_terminal(report));
-            }
-            BreakawayCampaignEvent::DiscoveryPlanned {
-                planned,
-                ceiling_source,
-            } => {
-                backend.record_velocity_sweep_trace_record(encode_discovery_planned(planned));
-                backend.record_velocity_sweep_trace_record(encode_ceiling_source(ceiling_source));
-            }
-            BreakawayCampaignEvent::RawObservation(report) => {
-                backend.record_velocity_sweep_trace_record(encode_raw_observation(report));
-            }
-            BreakawayCampaignEvent::ProbeDecision(report) => {
-                backend.record_velocity_sweep_trace_record(encode_probe_decision(report));
-            }
-            BreakawayCampaignEvent::DiscoveryRungMargin(report) => {
-                backend.record_velocity_sweep_trace_record(encode_discovery_rung_margin(report));
-            }
-            BreakawayCampaignEvent::DiscoveryTerminal {
-                terminal,
-                rung_zero,
-            } => {
-                if let Some(diagnostic) = rung_zero {
-                    backend.record_velocity_sweep_trace_record(encode_rung_zero_diagnostic(
-                        diagnostic,
-                    ));
-                }
-                backend.record_velocity_sweep_trace_record(encode_discovery_terminal(terminal));
-            }
-            BreakawayCampaignEvent::ConfirmationPlanned(report) => {
-                backend.record_velocity_sweep_trace_record(encode_confirmation_planned(report));
-            }
-            BreakawayCampaignEvent::ConfirmationTerminal {
-                terminal,
-                forward,
-                reverse,
-            } => {
-                let run_sequence = terminal.run_sequence;
-                let evidence_sequence = terminal.evidence_sequence;
-                let plan_digest = terminal.plan_digest;
-                for (slot_index, atom) in forward
-                    .observations
-                    .into_iter()
-                    .enumerate()
-                    .flat_map(|(slot_index, atom)| atom.map(|atom| (slot_index, atom)))
-                {
-                    if let Some(report) = confirmation_observation_report(
-                        plan_digest,
-                        slot_index as u8,
-                        crate::autotune::velocity_measurement::VelocityDirection::Forward,
-                        atom,
-                        run_sequence,
-                        evidence_sequence,
-                    ) {
-                        backend.record_velocity_sweep_trace_record(
-                            encode_confirmation_observation(report),
-                        );
-                    }
-                }
-                for (slot_index, atom) in reverse
-                    .observations
-                    .into_iter()
-                    .enumerate()
-                    .flat_map(|(slot_index, atom)| atom.map(|atom| (slot_index, atom)))
-                {
-                    if let Some(report) = confirmation_observation_report(
-                        plan_digest,
-                        slot_index as u8 + 4,
-                        crate::autotune::velocity_measurement::VelocityDirection::Reverse,
-                        atom,
-                        run_sequence,
-                        evidence_sequence,
-                    ) {
-                        backend.record_velocity_sweep_trace_record(
-                            encode_confirmation_observation(report),
-                        );
-                    }
-                }
-                backend.record_velocity_sweep_trace_record(encode_confirmation_terminal(terminal));
-            }
-            BreakawayCampaignEvent::CampaignTerminal(report) => {
-                backend.record_velocity_sweep_trace_record(encode_campaign_terminal(report));
-            }
-            BreakawayCampaignEvent::RecoveryRestRejected(report) => {
-                backend.record_velocity_sweep_trace_record(encode_recovery_rest_rejected(report));
-            }
-            BreakawayCampaignEvent::RecoveryOriginMismatch(report) => {
-                backend.record_velocity_sweep_trace_record(encode_recovery_origin_mismatch(report));
-            }
-        }
-
-        backend.record_commission_trace_event(CommissionTraceEvent {
-            level: TraceEventLevel::Info,
-            event_id,
-            engine_kind: EngineKind::OuterTune,
-            payload: [i32::from(sequence), 0],
-            payload_count: 1,
-        });
     }
 
     /// Advance the state machine by one tick (max 1ms).
@@ -1383,12 +508,11 @@ impl CommissioningEngine {
     /// a phase transition, or finalize.
     pub async fn step<B: CommissioningBackend>(&mut self, backend: &mut B) -> StepResult {
         if backend.is_shutdown_requested() {
-            if let EngineMode::Inner { phase, .. } = &self.engine_mode {
-                inner::electrical_identification::push_active_electrical_diagnostics(
-                    phase,
-                    &mut self.diagnostics,
-                );
-            }
+            let EngineMode::Inner { phase, .. } = &self.engine_mode;
+            inner::electrical_identification::push_active_electrical_diagnostics(
+                phase,
+                &mut self.diagnostics,
+            );
             crate::tmc_control::stimulus_abort::abort_stimulus(backend);
             self.tmc_state
                 .motor_armed
@@ -1399,46 +523,29 @@ impl CommissioningEngine {
 
         self.emit_trace_start(backend);
 
-        let result = if let Some(phase) = self.unreported_outer_phase() {
-            self.last_emitted_phase = Some(phase);
-            StepResult::PhaseChanged(phase)
-        } else {
-            let selftest_results = &mut self.selftest_results;
-            let diagnostics = &mut self.diagnostics;
-            let trace_summary_seqs = &mut self.trace_summary_seqs;
-            let result = match &mut self.engine_mode {
-                EngineMode::Inner {
-                    phase,
-                    profile,
-                    sequence,
-                    adc_cal,
-                    calibrate_entry_gains,
-                } => {
-                    inner::step_inner(
-                        phase,
-                        *profile,
-                        *sequence,
-                        inner::InnerStepContext {
-                            buf: &mut self.buf,
-                            adc_cal,
-                            calibrate_entry_gains: *calibrate_entry_gains,
-                            selftest_results,
-                            diagnostics,
-                        },
-                        backend,
-                    )
-                    .await
-                }
-                EngineMode::Outer { phase, .. } => {
-                    outer::step_outer_with_trace(phase, &mut self.buf, trace_summary_seqs, backend)
-                        .await
-                }
-            };
-            if let StepResult::PhaseChanged(phase) = &result {
-                self.last_emitted_phase = Some(*phase);
-            }
-            result
-        };
+        let selftest_results = &mut self.selftest_results;
+        let diagnostics = &mut self.diagnostics;
+        let EngineMode::Inner {
+            phase,
+            profile,
+            sequence,
+            adc_cal,
+            calibrate_entry_gains,
+        } = &mut self.engine_mode;
+        let result = inner::step_inner(
+            phase,
+            *profile,
+            *sequence,
+            inner::InnerStepContext {
+                buf: &mut self.buf,
+                adc_cal,
+                calibrate_entry_gains: *calibrate_entry_gains,
+                selftest_results,
+                diagnostics,
+            },
+            backend,
+        )
+        .await;
         self.emit_trace_after_step(backend, &result);
         result
     }
@@ -1461,17 +568,13 @@ impl CommissioningEngine {
         backend: &mut B,
     ) -> StepResult {
         loop {
-            let capture_result = match &mut self.engine_mode {
-                EngineMode::Inner { phase, .. } => {
-                    inner::electrical_identification::drive_deadline_capture(
-                        phase,
-                        &mut self.diagnostics,
-                        backend,
-                    )
-                    .await
-                }
-                EngineMode::Outer { .. } => None,
-            };
+            let EngineMode::Inner { phase, .. } = &mut self.engine_mode;
+            let capture_result = inner::electrical_identification::drive_deadline_capture(
+                phase,
+                &mut self.diagnostics,
+                backend,
+            )
+            .await;
             if let Some(result) = capture_result {
                 self.emit_trace_after_step(backend, &result);
                 return result;
@@ -1488,10 +591,7 @@ impl CommissioningEngine {
     }
 
     fn abort(&mut self, error: CommissionError) -> StepResult {
-        match &self.engine_mode {
-            EngineMode::Inner { .. } => StepResult::InnerFailed(error),
-            EngineMode::Outer { .. } => StepResult::OuterFailed(error),
-        }
+        StepResult::InnerFailed(error)
     }
 }
 
@@ -1514,28 +614,26 @@ mod tests {
 
         let mut engine =
             CommissioningEngine::new_commission(0, crate::autotune::CommissionProfile::Balanced);
-        let step_inner = match &mut engine.engine_mode {
-            EngineMode::Inner {
-                phase,
-                profile,
-                sequence,
+        let EngineMode::Inner {
+            phase,
+            profile,
+            sequence,
+            adc_cal,
+            calibrate_entry_gains,
+        } = &mut engine.engine_mode;
+        let step_inner = size_of_val(&inner::step_inner(
+            phase,
+            *profile,
+            *sequence,
+            inner::InnerStepContext {
+                buf: &mut engine.buf,
                 adc_cal,
-                calibrate_entry_gains,
-            } => size_of_val(&inner::step_inner(
-                phase,
-                *profile,
-                *sequence,
-                inner::InnerStepContext {
-                    buf: &mut engine.buf,
-                    adc_cal,
-                    calibrate_entry_gains: *calibrate_entry_gains,
-                    selftest_results: &mut engine.selftest_results,
-                    diagnostics: &mut engine.diagnostics,
-                },
-                &mut backend,
-            )),
-            EngineMode::Outer { .. } => unreachable!(),
-        };
+                calibrate_entry_gains: *calibrate_entry_gains,
+                selftest_results: &mut engine.selftest_results,
+                diagnostics: &mut engine.diagnostics,
+            },
+            &mut backend,
+        ));
 
         let mut phase = inner::InnerPhase::ElectricalIdentification {
             state: inner::ElectricalIdentificationState::ResistanceStart,
@@ -1560,36 +658,18 @@ mod tests {
         let scheduled_step = size_of_val(&runtime.step_commissioning_scheduled(&mut backend));
 
         assert_eq!(size_of::<TraceRunState>(), 12);
-        assert_eq!(size_of::<TraceSummarySeqs>(), 16);
-        assert_eq!(
-            size_of::<crate::commissioning::outer::VelocityIntegralRuntime>(),
-            2_912
-        );
-        assert!(
-            size_of::<crate::commissioning::outer::velocity::sweep_plan::VelocitySweepExecutionPlan>(
-            ) == 32
-        );
-        assert_eq!(
-            size_of::<crate::commissioning::types::VelocityIntegralEvent>(),
-            288
-        );
-        assert_eq!(
-            size_of::<crate::commissioning::types::RestSelectionDiagnostic>(),
-            80
-        );
         assert_eq!(
             size_of::<crate::ankyra::velocity_sweep_encoding::VelocitySweepCanonicalRecord>(),
             129
         );
-        assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 928);
+        assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 920);
         assert_eq!(
             size_of::<inner::InnerPhase>(),
             3_392,
             "the gain-floor capture buffer must stay inside the existing variant slack"
         );
-        assert_eq!(size_of::<crate::commissioning::types::OuterResult>(), 92);
-        assert_eq!(size_of::<CommissioningEngine>(), 5_968);
-        assert!(size_of::<CommissioningEngine>() <= 5_968);
+        assert_eq!(size_of::<CommissioningEngine>(), 4_928);
+        assert!(size_of::<CommissioningEngine>() <= 4_928);
         assert!(size_of::<CommissioningEngine>() <= 6_144);
         assert!(size_of::<capture_timing::CaptureTiming>() <= 64);
         assert!(size_of::<capture_timing::CaptureTimingEvidence>() <= 32);
@@ -1608,45 +688,6 @@ mod tests {
 
     fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {
         crate::state::tmc::tmc_channel0()
-    }
-
-    fn sample_outer_params() -> OuterAutotuneInputs {
-        OuterAutotuneInputs {
-            slot_order:
-                crate::commissioning::outer::velocity::integral_plan::IntegralSlotOrder::ForwardFirst,
-            profile: crate::autotune::CommissionProfile::Balanced,
-            mode: crate::autotune::OperatingMode::Nominal,
-            inner_lambda_us: 100,
-            theta_e_us: 50,
-            current_bandwidth_hz: 1000,
-            inner_warning_flags: 0,
-            requested_velocity_mrev_s: 6000,
-            machine_velocity_ceiling_mrev_s: 10_000,
-            requested_velocity_source:
-                crate::commissioning::outer::velocity::sweep_plan::RequestedVelocitySource::Defaulted,
-            max_stroke_travel_mrev: 1000,
-            settle_travel_reserve_mrev: 100,
-            negative_position_headroom_mrev: 2000,
-            positive_position_headroom_mrev: 2000,
-            max_duration_ms: 3000,
-            homing_speed_mrev_s: 4_375,
-            max_accel_mrev_s2: 200_000,
-        }
-    }
-
-    fn sample_entry_snapshot() -> OuterGainRollbackSnapshot {
-        OuterGainRollbackSnapshot {
-            velocity_p: crate::pid::p_gain(1152),
-            velocity_i: crate::pid::i_gain(0),
-            position_p: crate::pid::p_gain(640),
-            position_i: crate::pid::i_gain(0),
-            velocity_limit: 500_000,
-            voltage_limit: crate::state::tmc::DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT,
-            velocity_filter_hz: 0,
-            torque_filter_hz: 0,
-            position_filter_hz: 0,
-            flux_filter_hz: 0,
-        }
     }
 
     fn sample_inner_result(status: crate::autotune::CommissionStatus) -> InnerResult {
@@ -1789,9 +830,7 @@ mod tests {
                 0,
                 crate::autotune::CommissionProfile::Balanced,
             );
-            let EngineMode::Inner { phase, .. } = &mut engine.engine_mode else {
-                unreachable!();
-            };
+            let EngineMode::Inner { phase, .. } = &mut engine.engine_mode;
             *phase = InnerPhase::ClosedLoopActivation {
                 state: crate::autotune::ClosedLoopActivationState::WriteGains,
                 flux_p: crate::pid::p_gain(100),
@@ -1851,26 +890,6 @@ mod tests {
         });
     }
 
-    fn sample_outer_result(status: crate::autotune::CommissionStatus) -> OuterResult {
-        OuterResult {
-            status,
-            velocity_p: 1152,
-            velocity_i: 0,
-            velocity_limit: 500_000,
-            position_p: 640,
-            position_i: 0,
-            velocity_filter_hz: 0,
-            position_filter_hz: 0,
-            flux_filter_hz: 0,
-            torque_filter_hz: 0,
-            warning_code: 0,
-            provenance: crate::commissioning::types::TuneProvenance::default(),
-            position_tune: crate::commissioning::types::PositionTuneProvenance::default(),
-            position_tune_outcome_code: 0,
-            motor_disarmed: false,
-        }
-    }
-
     fn sample_adc_cal_result() -> AdcCalResult {
         AdcCalResult {
             adc_i0: 11,
@@ -1884,10 +903,6 @@ mod tests {
             adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
             adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
         }
-    }
-
-    fn initial_outer_phase_id() -> CommissionPhase {
-        CommissionPhase::BreakawayProportionalAcquisition
     }
 
     fn assert_trace_event(
@@ -1990,399 +1005,6 @@ mod tests {
             CommissioningEngine::new_selftest(0).kind(),
             EngineKind::Selftest
         );
-        assert_eq!(breakaway_safety_engine(42).kind(), EngineKind::OuterTune,);
-    }
-
-    #[test]
-    fn new_outer_seeds_host_motion_budget() {
-        use crate::commissioning::outer::velocity::breakaway_campaign::plan_breakaway_campaign_command;
-        use crate::commissioning::outer::velocity::sweep_plan::VelocitySweepRequest;
-
-        let params = OuterAutotuneInputs {
-            requested_velocity_mrev_s: 4_500,
-            max_stroke_travel_mrev: 750,
-            settle_travel_reserve_mrev: 75,
-            negative_position_headroom_mrev: 900,
-            positive_position_headroom_mrev: 1_100,
-            max_duration_ms: 2_500,
-            ..sample_outer_params()
-        };
-        let request = VelocitySweepRequest {
-            requested_velocity_mrev_s: params.requested_velocity_mrev_s,
-            machine_velocity_ceiling_mrev_s: params.machine_velocity_ceiling_mrev_s,
-            requested_velocity_source: params.requested_velocity_source,
-            max_stroke_travel_mrev: params.max_stroke_travel_mrev,
-            settle_travel_reserve_mrev: params.settle_travel_reserve_mrev,
-            negative_position_headroom_mrev: params.negative_position_headroom_mrev,
-            positive_position_headroom_mrev: params.positive_position_headroom_mrev,
-            max_duration_ms: params.max_duration_ms,
-            nomination_p_below: 0,
-            max_accel_mrev_s2: 200_000,
-        };
-        let (campaign, _workflow) =
-            plan_breakaway_campaign_command(request, 4_000, 2_816, 0, 25_000, 0, 43)
-                .expect("valid breakaway campaign");
-        let engine = CommissioningEngine::new_outer_for_tmc_with_breakaway_campaign(
-            0,
-            tmc_state(),
-            params,
-            sample_entry_snapshot(),
-            campaign,
-        )
-        .expect("valid safety configuration");
-
-        let EngineMode::Outer { phase, .. } = engine.engine_mode else {
-            panic!("breakaway constructor should create an outer engine");
-        };
-        let safety = match phase {
-            OuterPhase::BreakawayCampaign { safety, .. } => safety,
-            _ => panic!("breakaway constructor should enter the campaign phase"),
-        };
-
-        assert_eq!(safety.budget.max_stroke_travel_mrev, 750);
-        assert_eq!(safety.budget.requested_velocity_mrev_s, 4_500);
-        assert_eq!(safety.budget.settle_travel_reserve_mrev, 75);
-        assert_eq!(safety.budget.negative_position_headroom_mrev, 900);
-        assert_eq!(safety.budget.positive_position_headroom_mrev, 1_100);
-        assert_eq!(safety.budget.max_duration_ms, 2_500);
-    }
-
-    fn breakaway_safety_engine(run_sequence: u32) -> CommissioningEngine {
-        use crate::commissioning::outer::velocity::breakaway_campaign::plan_breakaway_campaign_command;
-        use crate::commissioning::outer::velocity::sweep_plan::VelocitySweepRequest;
-
-        let params = sample_outer_params();
-        let request = VelocitySweepRequest {
-            requested_velocity_mrev_s: params.requested_velocity_mrev_s,
-            machine_velocity_ceiling_mrev_s: params.machine_velocity_ceiling_mrev_s,
-            requested_velocity_source: params.requested_velocity_source,
-            max_stroke_travel_mrev: params.max_stroke_travel_mrev,
-            settle_travel_reserve_mrev: params.settle_travel_reserve_mrev,
-            negative_position_headroom_mrev: params.negative_position_headroom_mrev,
-            positive_position_headroom_mrev: params.positive_position_headroom_mrev,
-            max_duration_ms: params.max_duration_ms,
-            nomination_p_below: 0,
-            max_accel_mrev_s2: 200_000,
-        };
-        let (campaign, _workflow) =
-            plan_breakaway_campaign_command(request, 4_000, 2_816, 0, 25_000, 0, run_sequence)
-                .expect("valid breakaway campaign");
-        CommissioningEngine::new_outer_for_tmc_with_breakaway_campaign(
-            0,
-            tmc_state(),
-            params,
-            sample_entry_snapshot(),
-            campaign,
-        )
-        .expect("valid safety configuration")
-    }
-
-    fn backend_has_register_write(
-        backend: &crate::commission_dispatch::test_support::MockBackend,
-    ) -> bool {
-        backend
-            .spi_log
-            .iter()
-            .any(|operation| matches!(operation, SpiOp::Write(_, _)))
-    }
-
-    #[test]
-    fn breakaway_planning_rejects_zero_encoder_resolution_before_motion() {
-        use crate::autotune::TmcMechanicalRpm;
-        use crate::commissioning::outer::velocity::breakaway_campaign::{
-            BreakawayCampaign, BreakawayCampaignRequest,
-        };
-        use crate::commissioning::outer::velocity::velocity_clamp::VelocityLimitEvidenceCapability;
-
-        let result = BreakawayCampaign::new(BreakawayCampaignRequest {
-            target_velocity_rpm: TmcMechanicalRpm::from_register(100),
-            planned_velocity_mrev_s: 4_394,
-            ramp_milli_rpm_per_ms: 60_000,
-            effective_ceiling_mrev_s: 10_000,
-            hard_torque_limit: 2_816,
-            limit_evidence_capability: VelocityLimitEvidenceCapability::BestEffortPolling,
-            max_duration_ms: 3_000,
-            nominal_workflow_ms: 400_000,
-            maximum_workflow_ms: 450_000,
-            channel: 0,
-            run_sequence: 42,
-            pwm_hz: 25_000,
-            encoder_counts_per_rev: 0,
-            nomination_p_below: 0,
-        });
-
-        assert!(matches!(result, Err(CommissionError::CampaignPlanInvalid)));
-    }
-
-    #[fixture_test]
-    fn breakaway_safety_constructor_rejects_velocity_envelope_overflow() {
-        use crate::autotune::TmcMechanicalRpm;
-        use crate::commissioning::outer::velocity::breakaway_campaign::{
-            BreakawayCampaign, BreakawayCampaignRequest,
-        };
-        use crate::commissioning::outer::velocity::velocity_clamp::VelocityLimitEvidenceCapability;
-
-        let campaign = BreakawayCampaign::new(BreakawayCampaignRequest {
-            target_velocity_rpm: TmcMechanicalRpm::from_register(100),
-            planned_velocity_mrev_s: u32::MAX / 3 + 1,
-            ramp_milli_rpm_per_ms: 60_000,
-            effective_ceiling_mrev_s: u32::MAX,
-            hard_torque_limit: 2_816,
-            limit_evidence_capability: VelocityLimitEvidenceCapability::BestEffortPolling,
-            max_duration_ms: 3_000,
-            nominal_workflow_ms: 400_000,
-            maximum_workflow_ms: 450_000,
-            channel: 0,
-            run_sequence: 42,
-            pwm_hz: 25_000,
-            encoder_counts_per_rev: 4_000,
-            nomination_p_below: 0,
-        })
-        .expect("campaign planning does not consume the runtime velocity envelope");
-
-        let result = CommissioningEngine::new_outer_for_tmc_with_breakaway_campaign(
-            0,
-            tmc_state(),
-            sample_outer_params(),
-            sample_entry_snapshot(),
-            campaign,
-        );
-
-        assert!(matches!(result, Err(CommissionError::TargetRateInvalid)));
-    }
-
-    #[test]
-    fn breakaway_safety_is_configured_and_armed_before_the_first_gain_write() {
-        use crate::commissioning::outer::velocity::breakaway_campaign::{
-            BreakawayCampaignPhase, BreakawayProbeState,
-        };
-        use crate::commissioning::types::{BreakawayCampaignEvent, StepResult};
-
-        pollster::block_on(async {
-            let mut engine = breakaway_safety_engine(42);
-            let EngineMode::Outer {
-                phase: OuterPhase::BreakawayCampaign { campaign, .. },
-                ..
-            } = &engine.engine_mode
-            else {
-                panic!("breakaway constructor must install the campaign")
-            };
-            assert!(matches!(
-                campaign.phase(),
-                BreakawayCampaignPhase::Probe {
-                    state: BreakawayProbeState::PlannedProbe,
-                    ..
-                }
-            ));
-
-            let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
-            backend.current_limit_value = current_limit(2_816);
-            backend.mechanical_encoder_position_counts_value = 1_234;
-
-            let entry = engine.step(&mut backend).await;
-            assert!(matches!(
-                entry,
-                StepResult::PhaseChanged(CommissionPhase::BreakawayProportionalAcquisition)
-            ));
-
-            let first = engine.step(&mut backend).await;
-            assert!(matches!(
-                first,
-                StepResult::BreakawayCampaignEvent(BreakawayCampaignEvent::ProbePlanned(_))
-            ));
-            assert!(!backend_has_register_write(&backend));
-
-            let second = engine.step(&mut backend).await;
-            assert!(matches!(second, StepResult::ReadyNow));
-            assert!(!backend_has_register_write(&backend));
-
-            let EngineMode::Outer {
-                phase:
-                    OuterPhase::BreakawayCampaign {
-                        campaign, safety, ..
-                    },
-                ..
-            } = &engine.engine_mode
-            else {
-                panic!("safety setup must retain the breakaway campaign")
-            };
-            assert!(matches!(
-                campaign.phase(),
-                BreakawayCampaignPhase::Probe {
-                    state: BreakawayProbeState::WriteGain,
-                    ..
-                }
-            ));
-            assert_eq!(safety.torque_cap, 2_816);
-            assert_eq!(safety.counts_per_rev(), 4_000);
-            assert!(safety.next_safety_deadline().is_some());
-        });
-    }
-
-    async fn assert_breakaway_safety_context_change_fails_before_write(
-        change_backend: impl FnOnce(&mut crate::commission_dispatch::test_support::MockBackend),
-    ) {
-        use crate::commissioning::types::{BreakawayCampaignEvent, StepResult};
-
-        let mut engine = breakaway_safety_engine(42);
-        let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
-        backend.current_limit_value = current_limit(2_816);
-
-        let entry = engine.step(&mut backend).await;
-        assert!(matches!(
-            entry,
-            StepResult::PhaseChanged(CommissionPhase::BreakawayProportionalAcquisition)
-        ));
-        let planned = engine.step(&mut backend).await;
-        assert!(matches!(
-            planned,
-            StepResult::BreakawayCampaignEvent(BreakawayCampaignEvent::ProbePlanned(_))
-        ));
-        change_backend(&mut backend);
-
-        for _ in 0..4 {
-            let step = engine.step(&mut backend).await;
-            assert!(!backend_has_register_write(&backend));
-            if matches!(
-                step,
-                StepResult::OuterFailed(CommissionError::PlanContractChanged)
-            ) {
-                return;
-            }
-        }
-        panic!("changed breakaway context must terminate with PlanContractChanged");
-    }
-
-    #[test]
-    fn breakaway_safety_rejects_changed_encoder_resolution_before_write() {
-        pollster::block_on(assert_breakaway_safety_context_change_fails_before_write(
-            |backend| backend.mechanical_encoder_quadrature_counts_per_rev_value = 8_000,
-        ));
-    }
-
-    #[test]
-    fn breakaway_safety_rejects_changed_current_limit_before_write() {
-        pollster::block_on(assert_breakaway_safety_context_change_fails_before_write(
-            |backend| backend.current_limit_value = current_limit(2_448),
-        ));
-    }
-
-    #[fixture_test]
-    fn breakaway_command_enters_the_campaign_and_reports_its_torque_limit() {
-        use crate::commissioning::outer::velocity::breakaway_campaign::plan_breakaway_campaign_command;
-        use crate::commissioning::outer::velocity::sweep_plan::VelocitySweepRequest;
-        use crate::commissioning::outer::velocity::workflow_plan::VelocityAutotuneWorkflowKind;
-
-        let params = sample_outer_params();
-        let request = VelocitySweepRequest {
-            requested_velocity_mrev_s: params.requested_velocity_mrev_s,
-            machine_velocity_ceiling_mrev_s: params.machine_velocity_ceiling_mrev_s,
-            requested_velocity_source: params.requested_velocity_source,
-            max_stroke_travel_mrev: params.max_stroke_travel_mrev,
-            settle_travel_reserve_mrev: params.settle_travel_reserve_mrev,
-            negative_position_headroom_mrev: params.negative_position_headroom_mrev,
-            positive_position_headroom_mrev: params.positive_position_headroom_mrev,
-            max_duration_ms: params.max_duration_ms,
-            nomination_p_below: 0,
-            max_accel_mrev_s2: 200_000,
-        };
-        let (campaign, workflow) =
-            plan_breakaway_campaign_command(request, 4_000, 2_816, 0, 25_000, 0, 42)
-                .expect("a valid host request must admit a breakaway campaign");
-
-        assert_eq!(
-            workflow.shape,
-            VelocityAutotuneWorkflowKind::BreakawaySeededProportionalThenIntegral
-        );
-        assert_eq!(workflow.run_sequence, 42);
-        assert!(workflow.nominal_workflow_ms > 0);
-        assert!(workflow.nominal_workflow_ms <= workflow.maximum_workflow_ms);
-        assert_eq!(campaign.hard_torque_limit(), 2_816);
-
-        let engine = CommissioningEngine::new_outer_for_tmc_with_breakaway_campaign(
-            0,
-            tmc_state(),
-            params,
-            sample_entry_snapshot(),
-            campaign,
-        )
-        .expect("valid breakaway safety configuration");
-        assert!(matches!(
-            engine.engine_mode,
-            EngineMode::Outer {
-                phase: OuterPhase::BreakawayCampaign { .. },
-                ..
-            }
-        ));
-        assert_eq!(engine.velocity_operational_torque_limit(), Some(2_816));
-    }
-
-    #[fixture_test]
-    async fn a_live_campaign_emits_its_probe_plan_onto_the_ftrc_trace_stream() {
-        use crate::commissioning::outer::velocity::breakaway_campaign::plan_breakaway_campaign_command;
-        use crate::commissioning::outer::velocity::sweep_plan::VelocitySweepRequest;
-
-        let params = sample_outer_params();
-        let request = VelocitySweepRequest {
-            requested_velocity_mrev_s: params.requested_velocity_mrev_s,
-            machine_velocity_ceiling_mrev_s: params.machine_velocity_ceiling_mrev_s,
-            requested_velocity_source: params.requested_velocity_source,
-            max_stroke_travel_mrev: params.max_stroke_travel_mrev,
-            settle_travel_reserve_mrev: params.settle_travel_reserve_mrev,
-            negative_position_headroom_mrev: params.negative_position_headroom_mrev,
-            positive_position_headroom_mrev: params.positive_position_headroom_mrev,
-            max_duration_ms: params.max_duration_ms,
-            max_accel_mrev_s2: params.max_accel_mrev_s2,
-            nomination_p_below: 0,
-        };
-        let (campaign, _workflow) =
-            plan_breakaway_campaign_command(request, 4_000, 2_816, 0, 25_000, 0, 42)
-                .expect("a valid host request must admit a breakaway campaign");
-        let mut engine = CommissioningEngine::new_outer_for_tmc_with_breakaway_campaign(
-            0,
-            tmc_state(),
-            params,
-            sample_entry_snapshot(),
-            campaign,
-        )
-        .expect("valid breakaway safety configuration");
-        let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
-
-        let entry = engine.step(&mut backend).await;
-        assert!(
-            matches!(
-                entry,
-                StepResult::PhaseChanged(CommissionPhase::BreakawayProportionalAcquisition)
-            ),
-            "expected the workflow-entry phase change first, got {entry:?}"
-        );
-        let result = engine.step(&mut backend).await;
-        assert!(
-            matches!(
-                result,
-                StepResult::BreakawayCampaignEvent(
-                    crate::commissioning::types::BreakawayCampaignEvent::ProbePlanned(_)
-                )
-            ),
-            "expected the probe-planned event after the phase change, got {result:?}"
-        );
-
-        assert!(
-            backend
-                .trace_events
-                .iter()
-                .any(|event| event.event_id == EVENT_COMMISSION_BREAKAWAY_PROBE_PLAN),
-            "no EVENT_COMMISSION_BREAKAWAY_PROBE_PLAN marker reached the FTRC trace stream: {:?}",
-            backend.trace_events
-        );
-        let detail = backend
-            .velocity_sweep_trace_records
-            .iter()
-            .find(|record| record.as_bytes().first() == Some(&0))
-            .expect(
-                "no tag-0 (breakaway probe-planned) canonical record reached the FTRC trace stream",
-            );
-        assert_eq!(detail.as_bytes().len(), 53);
     }
 
     #[test]
@@ -2475,17 +1097,6 @@ mod tests {
             TraceEventLevel::Info,
         );
         assert_terminal_trace(
-            breakaway_safety_engine(0),
-            StepResult::OuterDone(sample_outer_result(
-                crate::autotune::CommissionStatus::Accepted,
-            )),
-            EngineKind::OuterTune,
-            initial_outer_phase_id(),
-            0,
-            TraceEventLevel::Info,
-            TraceEventLevel::Info,
-        );
-        assert_terminal_trace(
             CommissioningEngine::new_calibrate(0),
             StepResult::CalibrateDone(sample_adc_cal_result()),
             EngineKind::Calibrate,
@@ -2503,282 +1114,6 @@ mod tests {
             TraceEventLevel::Info,
             TraceEventLevel::Info,
         );
-    }
-
-    #[test]
-    fn complete_integral_uses_dedicated_terminal_and_complete_events() {
-        use crate::commissioning::outer::velocity::integral_evidence::{
-            ExactRateInterval, IntegralRunEvidence,
-        };
-        use crate::commissioning::types::{
-            IntegralOutcomeCause, VelocityIntegralOutcome, VelocityIntegralTerminal,
-        };
-
-        let mut engine = breakaway_safety_engine(9);
-        let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
-        let terminal = VelocityIntegralTerminal {
-            run_sequence: 9,
-            evidence_sequence: 57,
-            plan_digest: 0x1111_2222_3333_4444,
-            digest: 0x0123_4567_89ab_cdef,
-            outcome: VelocityIntegralOutcome::RepeatabilityConfirmed,
-            cause: IntegralOutcomeCause::Engine(0),
-            breakaway_acceptance: false,
-            fixed_p: 0,
-            candidate_i: None,
-            recovery_unavailable: false,
-            recovered_with_current_headroom: false,
-            recovery_quantization_exposed: false,
-            probe_constrained_test_point: false,
-            rest_boundary_rung_plus_one: 0,
-            rest_boundary_slot_plus_one: 0,
-            evidence: IntegralRunEvidence::new([
-                ExactRateInterval::new(100, 120).unwrap(),
-                ExactRateInterval::new(-120, -100).unwrap(),
-            ]),
-            expected_observations: 56,
-            emitted_observations: 56,
-            expected_rungs: 7,
-            emitted_rungs: 7,
-            run_started_us: 1_000,
-            run_completed_us: 2_000,
-            safety_fault: None,
-            rest_rejection_after_sufficiency: false,
-            rest_rejection_owner: None,
-        };
-
-        engine.emit_trace_start(&mut backend);
-        engine.emit_integral_terminal_trace(&mut backend, &terminal, None);
-
-        assert_eq!(backend.velocity_sweep_trace_records.len(), 2);
-        let ids: std::vec::Vec<_> = backend
-            .trace_events
-            .iter()
-            .map(|event| event.event_id)
-            .collect();
-        assert_eq!(
-            &ids[2..],
-            &[
-                crate::trace::events::EVENT_COMMISSION_OUTER_SAFETY_TIMING,
-                crate::trace::events::EVENT_COMMISSION_PHASE_END,
-                crate::trace::events::EVENT_COMMISSION_VELOCITY_INTEGRAL_TERMINAL,
-                crate::trace::events::EVENT_COMMISSION_VELOCITY_INTEGRAL_COMPLETE,
-            ]
-        );
-        assert!(engine.trace_run.terminal);
-    }
-
-    fn integral_engine_at_rest_boundary_for_test() -> (
-        CommissioningEngine,
-        crate::commissioning::types::VelocityIntegralTerminal,
-        crate::commissioning::outer::PositiveIRestBoundary,
-    ) {
-        use crate::autotune::velocity_measurement::{
-            StationarityExclusion, StationarityResult, VelocityDirection,
-        };
-        use crate::commission_dispatch::integral::IntegralPreflight;
-        use crate::commissioning::outer::velocity::band_confirmation::{
-            ConfirmationDirectionalInput, DiscoveryObservationAtom, evaluate_band_confirmation,
-            plan_band_confirmation,
-        };
-        use crate::commissioning::outer::velocity::integral_evidence::{
-            ExactRateInterval, IntegralRunEvidence,
-        };
-        use crate::commissioning::outer::velocity::integral_plan::{
-            AcquisitionContext, BreakawayIntegralEvidence, IntegralPlanPhysics,
-            bind_breakaway_integral_authority, plan_breakaway_velocity_integral_response,
-        };
-        use crate::commissioning::outer::velocity::integral_reproduction::IntegralPlanIdentity;
-        use crate::commissioning::outer::velocity::sweep_consensus::{
-            CONSENSUS_OBSERVATIONS_PER_DIRECTION, DirectionalConsensus, DirectionalConsensusClass,
-        };
-        use crate::commissioning::outer::velocity::sweep_evidence::VelocityObservationClass;
-        use crate::commissioning::outer::velocity::velocity_clamp::{
-            VelocityCurrentContact, VelocityCurrentPhaseEvidence, VelocityLimitEvidenceCapability,
-        };
-        use crate::commissioning::outer::{
-            OuterMotionBudget, PositiveIRestBoundary, VelocitySettleMetrics,
-        };
-        use crate::commissioning::types::{
-            IntegralOutcomeCause, VelocityIntegralOutcome, VelocityIntegralTerminal,
-        };
-        use foci_tmc4671::pid::PidPGain;
-
-        let nominated_p = PidPGain::new(512).expect("raw gain within PidPGain range");
-        let confirmation_plan = plan_band_confirmation(0x1111_2222_3333_4444, nominated_p)
-            .expect("valid confirmation plan");
-
-        let consensus = || DirectionalConsensus {
-            classification: DirectionalConsensusClass::EligibleConsensus,
-            components: [[0, 0]; 2],
-            component_count: 1,
-            collected_mask: 0b1111,
-            eligible_mask: 0b1111,
-            included_mask: 0b1111,
-        };
-        let mean_rate_q: i64 = 750_000;
-        let variance_of_mean_q2: u128 = 58_752_225;
-        let target_rate_q: i64 = 1_000_000;
-        let forward = ConfirmationDirectionalInput {
-            consensus: consensus(),
-            classes: [VelocityObservationClass::Eligible; CONSENSUS_OBSERVATIONS_PER_DIRECTION],
-            observations: [Some(DiscoveryObservationAtom {
-                mean_rate_q,
-                variance_of_mean_q2,
-                target_rate_q,
-                direction: VelocityDirection::Forward,
-            }); CONSENSUS_OBSERVATIONS_PER_DIRECTION],
-        };
-        let reverse = ConfirmationDirectionalInput {
-            consensus: consensus(),
-            classes: [VelocityObservationClass::Eligible; CONSENSUS_OBSERVATIONS_PER_DIRECTION],
-            observations: [Some(DiscoveryObservationAtom {
-                mean_rate_q: -mean_rate_q,
-                variance_of_mean_q2,
-                target_rate_q,
-                direction: VelocityDirection::Reverse,
-            }); CONSENSUS_OBSERVATIONS_PER_DIRECTION],
-        };
-        let acceptance = evaluate_band_confirmation(nominated_p, forward, reverse)
-            .expect("accepted confirmation");
-        let intervals = acceptance.held_out_response_intervals_q;
-        let token = bind_breakaway_integral_authority(
-            confirmation_plan.plan_digest,
-            confirmation_plan,
-            Ok(acceptance),
-        )
-        .expect("bound breakaway authority");
-
-        let context = AcquisitionContext {
-            planned_velocity_mrev_s: 2_929,
-            target_velocity_rpm: 176,
-            hard_torque_limit: 2_816,
-            usable_torque_limit: 2_534,
-            limit_evidence_capability: VelocityLimitEvidenceCapability::BestEffortPolling,
-            channel: 0,
-            plan_time_pwm_hz: 25_000,
-            plan_time_encoder_counts_per_rev: 4_000,
-        };
-        let plan = plan_breakaway_velocity_integral_response(
-            token,
-            confirmation_plan,
-            context,
-            BreakawayIntegralEvidence {
-                held_out_response_intervals_q: intervals,
-                confidence_q: acceptance.confidence_q,
-                band_position_q: acceptance.band_position_q,
-            },
-            IntegralPlanPhysics {
-                motion_budget: OuterMotionBudget {
-                    requested_velocity_mrev_s: 2_929,
-                    machine_velocity_ceiling_mrev_s: 10_000,
-                    requested_velocity_source:
-                        crate::commissioning::outer::velocity::sweep_plan::RequestedVelocitySource::Defaulted,
-                    max_stroke_travel_mrev: 2_000,
-                    settle_travel_reserve_mrev: 250,
-                    negative_position_headroom_mrev: 50_000,
-                    positive_position_headroom_mrev: 50_000,
-                    max_duration_ms: 60_000,
-                    homing_speed_mrev_s: 4_375,
-                    max_accel_mrev_s2: 200_000,
-                },
-                pwm_hz: 25_000,
-                encoder_counts_per_rev: 4_000,
-            },
-        )
-        .unwrap();
-
-        let preflight = IntegralPreflight {
-            plan,
-            identity: IntegralPlanIdentity {
-                channel: 0,
-                build_features: 0,
-                schema_revision: plan.schema_revision,
-                plan_digest: plan.digest(),
-            },
-            run_sequence: 9,
-        };
-
-        let mut engine = CommissioningEngine::new_outer_for_tmc_with_integral_preflight(
-            0,
-            tmc_state(),
-            sample_outer_params(),
-            sample_entry_snapshot(),
-            preflight,
-        );
-
-        let boundary = PositiveIRestBoundary {
-            rung_index: 4,
-            slot: 5,
-            i_raw: 4,
-            direction: -1,
-            active_stationarity: StationarityResult::Excluded(
-                StationarityExclusion::StructuredResidual,
-            ),
-            active_settle: VelocitySettleMetrics::EMPTY,
-            zero_phase_current: VelocityCurrentPhaseEvidence {
-                clamp_limit: 2_534,
-                moving_pid_output_peak: 2_000,
-                zero_pid_output_peak: 2_100,
-                moving_status_flags: 0,
-                zero_status_flags: 0,
-                capability: VelocityLimitEvidenceCapability::BestEffortPolling,
-                contact: VelocityCurrentContact::None,
-            },
-            cleanup_confirmed: true,
-        };
-        engine.set_integral_rest_boundary_for_test(boundary);
-
-        let terminal = VelocityIntegralTerminal {
-            run_sequence: 9,
-            evidence_sequence: 57,
-            plan_digest: plan.digest(),
-            digest: 0,
-            outcome: VelocityIntegralOutcome::RepeatabilityConfirmed,
-            cause: IntegralOutcomeCause::Engine(0),
-            breakaway_acceptance: false,
-            fixed_p: 0,
-            candidate_i: None,
-            recovery_unavailable: false,
-            recovered_with_current_headroom: false,
-            recovery_quantization_exposed: false,
-            probe_constrained_test_point: false,
-            rest_boundary_rung_plus_one: 0,
-            rest_boundary_slot_plus_one: 0,
-            evidence: IntegralRunEvidence::new([
-                ExactRateInterval::new(100, 120).unwrap(),
-                ExactRateInterval::new(-120, -100).unwrap(),
-            ]),
-            expected_observations: 56,
-            emitted_observations: 56,
-            expected_rungs: 7,
-            emitted_rungs: 7,
-            run_started_us: 1_000,
-            run_completed_us: 2_000,
-            safety_fault: None,
-            rest_rejection_after_sufficiency: false,
-            rest_rejection_owner: None,
-        };
-
-        (engine, terminal, boundary)
-    }
-
-    #[fixture_test]
-    async fn integral_terminal_digest_is_independent_of_emission_sink() {
-        let (engine, mut terminal, boundary) = integral_engine_at_rest_boundary_for_test();
-        let record = engine
-            .attach_integral_rest_boundary(&mut terminal)
-            .expect("a boundary record is produced");
-        assert_ne!(terminal.digest, 0);
-        assert_eq!(terminal.rest_boundary_rung_plus_one, boundary.rung_index);
-        assert_eq!(
-            terminal.rest_boundary_slot_plus_one,
-            boundary.slot.checked_add(1).unwrap()
-        );
-        let folded_digest = terminal.digest;
-        let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
-        backend.record_velocity_sweep_trace_record(record);
-        assert_eq!(terminal.digest, folded_digest);
     }
 
     #[test]
@@ -2820,37 +1155,6 @@ mod tests {
     }
 
     #[test]
-    fn failure_trace_ends_active_outer_phase_and_is_idempotent() {
-        let mut engine = breakaway_safety_engine(22);
-        let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
-        let err = crate::autotune::CommissionError::VelocityValidationFailed;
-
-        engine.emit_trace_start(&mut backend);
-        engine.emit_trace_after_step(&mut backend, &StepResult::OuterFailed(err));
-
-        let status = err.status_code();
-        let events = &backend.trace_events;
-        assert_eq!(events.len(), 4);
-        assert_trace_event(
-            &events[2],
-            crate::trace::events::EVENT_COMMISSION_PHASE_END,
-            EngineKind::OuterTune,
-            TraceEventLevel::Error,
-            [initial_outer_phase_id().to_u8() as i32, i32::from(status)],
-        );
-        assert_trace_event(
-            &events[3],
-            crate::trace::events::EVENT_COMMISSION_ENGINE_TERMINAL,
-            EngineKind::OuterTune,
-            TraceEventLevel::Error,
-            [i32::from(status), 22],
-        );
-
-        engine.emit_trace_after_step(&mut backend, &StepResult::OuterFailed(err));
-        assert_eq!(backend.trace_events.len(), 4);
-    }
-
-    #[test]
     fn calibrate_and_selftest_trace_start_use_zero_profile_or_mode() {
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
         let mut calibrate = CommissioningEngine::new_calibrate_with_trace_seq(0, 31);
@@ -2888,17 +1192,6 @@ mod tests {
             TraceEventLevel::Info,
             TraceEventLevel::Warn,
         );
-        assert_terminal_trace(
-            breakaway_safety_engine(0),
-            StepResult::OuterDone(sample_outer_result(
-                crate::autotune::CommissionStatus::InnerOnly,
-            )),
-            EngineKind::OuterTune,
-            initial_outer_phase_id(),
-            crate::autotune::CommissionStatus::InnerOnly.to_u8(),
-            TraceEventLevel::Info,
-            TraceEventLevel::Warn,
-        );
     }
 
     #[fixture_test]
@@ -2906,7 +1199,8 @@ mod tests {
         use core::sync::atomic::Ordering;
         let mut engine =
             CommissioningEngine::new_commission(0, crate::autotune::CommissionProfile::Balanced);
-        if let EngineMode::Inner { phase, .. } = &mut engine.engine_mode {
+        {
+            let EngineMode::Inner { phase, .. } = &mut engine.engine_mode;
             let data = inner::ElectricalIdentificationData::new(
                 512,
                 crate::commission_dispatch::test_support::current_limit(2816),
@@ -2951,7 +1245,8 @@ mod tests {
             let profile = backend
                 .tmc_config
                 .resistance_profile(backend.tmc_config.resistance_scale_metadata_validated);
-            if let EngineMode::Inner { phase, .. } = &mut engine.engine_mode {
+            {
+                let EngineMode::Inner { phase, .. } = &mut engine.engine_mode;
                 *phase = InnerPhase::ElectricalIdentification {
                     state: inner::ElectricalIdentificationState::ResistanceIdentify {
                         runner: crate::resistance_identification::ResistanceRunner::new(
@@ -3010,7 +1305,8 @@ mod tests {
                 max_poll_wall_us: 15,
                 max_spi_wall_us: 8,
             };
-            if let EngineMode::Inner { phase, .. } = &mut engine.engine_mode {
+            {
+                let EngineMode::Inner { phase, .. } = &mut engine.engine_mode;
                 let mut data = inner::ElectricalIdentificationData::new(
                     512,
                     crate::commission_dispatch::test_support::current_limit(2816),

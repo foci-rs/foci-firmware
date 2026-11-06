@@ -128,7 +128,6 @@ mod tests {
                     inner_warning_flags: 0,
                     requested_velocity_mrev_s: 6000,
                     machine_velocity_ceiling_mrev_s: 10_000,
-                    requested_velocity_source: crate::commissioning::outer::velocity::sweep_plan::RequestedVelocitySource::Defaulted,
                     max_stroke_travel_mrev: 1000,
                     settle_travel_reserve_mrev: 100,
                     negative_position_headroom_mrev: 2000,

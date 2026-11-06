@@ -222,57 +222,13 @@ async fn pi_representation_available<Spi: SpiDevice<u8>>(
         .is_ok()
 }
 
-/// Handle one board-routed request with board-wide Integral retention.
+/// Handle one board-routed request.
 ///
-/// Retention-free boards call [`handle_tmc_control_request_without_retention`] instead.
-pub async fn handle_tmc_control_request_with_stages<Spi, Board>(
-    req: TmcRequest,
-    pre_request: TmcPreRequestDisposition,
-    runtime: &mut TmcControlRuntime,
-    integral_candidate: &mut crate::commissioning::integral_retention::IntegralRetentionSlot,
-    tmc: &mut Tmc4671Spi<Spi>,
-    board: &mut Board,
-) -> TmcControlRequestOutcome
-where
-    Spi: SpiDevice<u8>,
-    Board: TmcRequestBoard<Spi>,
-{
-    handle_tmc_control_request_inner(
-        req,
-        pre_request,
-        runtime,
-        Some(integral_candidate),
-        tmc,
-        board,
-    )
-    .await
-}
-
-/// Handle one board-routed request without any Integral retention.
-///
-/// No slot is read or written. Outer tune requests need retention, so they are refused with
-/// `IntegralAuthorityDenied` before any engine starts.
+/// Tune requests are refused with `IntegralAuthorityDenied` before any engine starts.
 pub async fn handle_tmc_control_request_without_retention<Spi, Board>(
     req: TmcRequest,
     pre_request: TmcPreRequestDisposition,
     runtime: &mut TmcControlRuntime,
-    tmc: &mut Tmc4671Spi<Spi>,
-    board: &mut Board,
-) -> TmcControlRequestOutcome
-where
-    Spi: SpiDevice<u8>,
-    Board: TmcRequestBoard<Spi>,
-{
-    handle_tmc_control_request_inner(req, pre_request, runtime, None, tmc, board).await
-}
-
-async fn handle_tmc_control_request_inner<Spi, Board>(
-    req: TmcRequest,
-    pre_request: TmcPreRequestDisposition,
-    runtime: &mut TmcControlRuntime,
-    mut integral_candidate: Option<
-        &mut crate::commissioning::integral_retention::IntegralRetentionSlot,
-    >,
     tmc: &mut Tmc4671Spi<Spi>,
     board: &mut Board,
 ) -> TmcControlRequestOutcome
@@ -329,9 +285,6 @@ where
                         .cancel_requested
                         .store(false, core::sync::atomic::Ordering::Relaxed);
                     defmt::info!("Auto-calibrating on enable");
-                    if let Some(slot) = integral_candidate.as_deref_mut() {
-                        slot.preserve_for_same_channel_calibration(board.channel());
-                    }
                     runtime.set_commission_engine(
                         CommissioningEngine::new_calibrate_for_tmc_with_gains_and_trace_seq(
                             0,
@@ -366,7 +319,7 @@ where
                 board.disarm_motor(runtime, tmc).await;
                 board.emit_motor_disarm_event();
 
-                runtime.take_commission_engine_after_handled_stop();
+                runtime.take_commission_engine();
                 defmt::info!("TMC4671 motor disabled");
             }
         }
@@ -427,9 +380,6 @@ where
                     CalibrationError::ChipResetDetected.status_code(),
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            if let Some(slot) = integral_candidate.as_deref_mut() {
-                slot.preserve_for_same_channel_calibration(board.channel());
             }
             runtime.clear_calibrated();
             board
@@ -620,9 +570,6 @@ where
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
-            if let Some(slot) = integral_candidate.as_deref_mut() {
-                slot.invalidate_for_unrelated_commissioning();
-            }
             runtime.clear_calibrated();
             board
                 .tmc_state()
@@ -692,9 +639,6 @@ where
                     .store(false, core::sync::atomic::Ordering::Relaxed);
                 emit_selftest_failure::<Board, Spi>(board, oid, CommissionError::Spi.status_code());
                 return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            if let Some(slot) = integral_candidate {
-                slot.invalidate_for_unrelated_commissioning();
             }
             board
                 .tmc_state()
@@ -811,31 +755,6 @@ where
     normal_outcome(board.normal_tail())
 }
 
-/// Handle one request with a throwaway Integral candidate slot; retains no Integral state across calls.
-pub async fn handle_tmc_control_request<Spi, Board>(
-    req: TmcRequest,
-    pre_request: TmcPreRequestDisposition,
-    runtime: &mut TmcControlRuntime,
-    tmc: &mut Tmc4671Spi<Spi>,
-    board: &mut Board,
-) -> TmcControlRequestOutcome
-where
-    Spi: SpiDevice<u8>,
-    Board: TmcRequestBoard<Spi>,
-{
-    let mut integral_candidate =
-        crate::commissioning::integral_retention::IntegralRetentionSlot::new();
-    handle_tmc_control_request_with_stages(
-        req,
-        pre_request,
-        runtime,
-        &mut integral_candidate,
-        tmc,
-        board,
-    )
-    .await
-}
-
 pub(super) fn live_gain_failure_outcome(
     status: LiveGainWriteStatus,
 ) -> Option<TmcControlRequestOutcome> {
@@ -931,9 +850,7 @@ mod tests {
     use crate::autotune::CommissionProfile;
     use crate::calibration::CalibrationError;
     use crate::commission_dispatch::test_support::current_limit;
-    use crate::commission_dispatch::test_support::{
-        breakaway_acquisition_for_test, breakaway_campaign_engine,
-    };
+    use crate::commission_dispatch::test_support::in_flight_commission_engine;
     use crate::commissioning::types::{AdcCalResult, EngineKind};
     use crate::state::stepper::{reset_all_stepper_channels, stepper_channel0};
     use crate::state::tmc::{reset_all_tmc_channels, tmc_channel0};
@@ -1010,19 +927,15 @@ mod tests {
 
     #[fixture_test]
     fn trace_request_future_size_stays_bounded() {
-        use crate::commissioning::integral_retention::IntegralRetentionSlot;
-
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        let mut integral = IntegralRetentionSlot::new();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
         let mut board = RecordingBoard::skip_tick_tail();
         let request = TmcRequest::new(0, TmcRequestKind::SetEnable(false));
 
-        let future = handle_tmc_control_request_with_stages(
+        let future = handle_tmc_control_request_without_retention(
             request,
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
-            &mut integral,
             &mut tmc,
             &mut board,
         );
@@ -1035,7 +948,6 @@ mod tests {
         commissioning_blocked: bool,
         normal_tail: TmcControlRequestTail,
         default_current_filter_hz: u16,
-        velocity_limit_evidence_capability: u32,
         motion_scale_queue_empty: bool,
         mapper_install_result: Result<(), MotionScaleMapperInstallError>,
         mapper_install_calls: u8,
@@ -1069,8 +981,6 @@ mod tests {
                 commissioning_blocked: false,
                 normal_tail,
                 default_current_filter_hz: 6000,
-                velocity_limit_evidence_capability:
-                    crate::commissioning::outer::velocity::VELOCITY_LIMIT_EVIDENCE_CAPABILITY_BEST_EFFORT,
                 motion_scale_queue_empty: true,
                 mapper_install_result: Ok(()),
                 mapper_install_calls: 0,
@@ -1141,10 +1051,6 @@ mod tests {
 
         fn stimulus_step_timer_hz(&self) -> u32 {
             260_000_000
-        }
-
-        fn velocity_limit_evidence_capability(&self) -> u32 {
-            self.velocity_limit_evidence_capability
         }
 
         fn motion_scale_queue_empty(&self) -> bool {
@@ -1279,47 +1185,6 @@ mod tests {
         }
     }
 
-    fn retained_integral_authority()
-    -> crate::commissioning::outer::velocity::integral_reproduction::IntegralAuthoritySummary {
-        use crate::commissioning::outer::velocity::integral_reproduction::{
-            IntegralAuthoritySummary, IntegralPlanIdentity,
-        };
-
-        IntegralAuthoritySummary {
-            identity: IntegralPlanIdentity {
-                channel: 0,
-                build_features: 1,
-                schema_revision: crate::commissioning::outer::velocity::integral_plan::INTEGRAL_EVIDENCE_SCHEMA_REVISION,
-                plan_digest: 2,
-            },
-            acquisition: breakaway_acquisition_for_test(),
-            fixed_p: 724,
-            directional_memberships: [0x001c_0000; 2],
-            proportional_joint_membership: 0x001c_0000,
-            joint_membership: 0x0004_0000,
-            directional_validity: [
-                crate::commissioning::outer::velocity::reproduction::ProportionalDirectionalValidity::ReproducedRegionCoversFinalP;
-                2
-            ],
-            reduced_margin: true,
-            hard_torque_limit: 2_816,
-            usable_torque_limit: 2_534,
-            limit_evidence_capability:
-                crate::commissioning::outer::velocity::velocity_clamp::VelocityLimitEvidenceCapability::BestEffortPolling,
-            directional_pooled_intervals: [[100, 120], [-130, -100]],
-            confidence_q: 0,
-            band_position_q: 0,
-            planned_velocity_mrev_s: 2_929,
-            target_velocity_rpm: 176,
-            pwm_hz: 25_000,
-            encoder_counts_per_rev: 4_000,
-            positive_rung_count: 5,
-            family_size: 28,
-            maximum_workflow_ms: 90_888,
-            probe_constrained_test_point: true,
-        }
-    }
-
     fn tune_request() -> TmcRequest {
         TmcRequest::new(
             0,
@@ -1333,7 +1198,6 @@ mod tests {
                 inner_warning_flags: 0,
                 requested_velocity_mrev_s: 6000,
                 machine_velocity_ceiling_mrev_s: 10_000,
-                requested_velocity_source: crate::commissioning::outer::velocity::sweep_plan::RequestedVelocitySource::Defaulted,
                 max_stroke_travel_mrev: 2500,
                 settle_travel_reserve_mrev: 250,
                 negative_position_headroom_mrev: 7025,
@@ -1537,7 +1401,7 @@ mod tests {
         };
 
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(
                 0,
                 TmcRequestKind::SetMotionScale {
@@ -1576,7 +1440,7 @@ mod tests {
         let before = motion_scale_snapshot();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default().fail_writes_to(failed_register));
 
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(
                 0,
                 TmcRequestKind::SetMotionScale {
@@ -1688,7 +1552,7 @@ mod tests {
         set_auto_calibrate_on_enable_allowed(0, true);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(0, TmcRequestKind::SetEnable(true)),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1715,7 +1579,7 @@ mod tests {
         let mut board = RecordingBoard::fall_through();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(0, TmcRequestKind::Calibrate { oid: 9 }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1742,7 +1606,7 @@ mod tests {
         set_auto_calibrate_on_enable_allowed(0, true);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(0, TmcRequestKind::SetEnable(true)),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1776,7 +1640,7 @@ mod tests {
             board.commissioning_blocked = true;
             let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-            let _outcome = handle_tmc_control_request(
+            let _outcome = handle_tmc_control_request_without_retention(
                 req,
                 TmcPreRequestDisposition::ContinueRequest,
                 &mut runtime,
@@ -1818,7 +1682,7 @@ mod tests {
         board.tmc_state().clear_pi_representation_established();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(0, TmcRequestKind::Commission { oid: 2, profile: 0 }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1900,7 +1764,7 @@ mod tests {
         let mut board = RecordingBoard::fall_through();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(0, TmcRequestKind::Calibrate { oid: 9 }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -1946,42 +1810,12 @@ mod tests {
     }
 
     #[fixture_test]
-    async fn same_channel_explicit_calibration_preserves_integral_authority() {
-        use crate::commissioning::outer::velocity::integral_reproduction::{
-            IntegralRetentionSlot, IntegralRetentionSlotState,
-        };
-
-        let mut runtime = TmcControlRuntime::new_for_channel(0);
-        let mut integral = IntegralRetentionSlot::new();
-        integral.install_authority(retained_integral_authority());
-        let mut board = RecordingBoard::skip_tick_tail();
-        let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-
-        handle_tmc_control_request_with_stages(
-            TmcRequest::new(0, TmcRequestKind::Calibrate { oid: 7 }),
-            TmcPreRequestDisposition::ContinueRequest,
-            &mut runtime,
-            &mut integral,
-            &mut tmc,
-            &mut board,
-        )
-        .await;
-
-        assert_eq!(integral.state(), IntegralRetentionSlotState::AuthorityOnly);
-        assert_eq!(integral.authority(), Some(retained_integral_authority()));
-        assert_eq!(
-            runtime.pending_commission_kind(),
-            Some(EngineKind::Calibrate)
-        );
-    }
-
-    #[fixture_test]
     async fn set_motion_scale_success_uses_board_tail() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut board = RecordingBoard::fall_through();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(
                 0,
                 TmcRequestKind::SetMotionScale {
@@ -2017,7 +1851,7 @@ mod tests {
         board.mapper_install_result = Err(MotionScaleMapperInstallError);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(
                 0,
                 TmcRequestKind::SetMotionScale {
@@ -2124,7 +1958,7 @@ mod tests {
         board.register_result = Err(crate::tmc_control::dispatch::RegisterRequestError::Other);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(0, TmcRequestKind::SetCurrent { run_ma: 1000 }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -2149,7 +1983,7 @@ mod tests {
             Err(crate::tmc_control::dispatch::RegisterRequestError::CurrentLimitInvalid);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(0, TmcRequestKind::SetCurrent { run_ma: u32::MAX }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -2170,7 +2004,7 @@ mod tests {
         let mut board = RecordingBoard::fall_through();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(0, TmcRequestKind::ResistanceTest { oid: 7, detail: 1 }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -2214,7 +2048,7 @@ mod tests {
         let mut board = RecordingBoard::fall_through();
         let (mut runtime, limit) = held_tune_runtime();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-        handle_tmc_control_request(
+        handle_tmc_control_request_without_retention(
             crate::tmc::tmc_position_torque_offset_sample_test(0, 5, 100, 10, 1_000),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -2230,7 +2064,7 @@ mod tests {
         let mut board = RecordingBoard::fall_through();
         let (mut runtime, _) = held_tune_runtime();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default().fail_writes_to(offset_addr));
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             crate::tmc::tmc_position_torque_offset_sample_test(0, 5, 100, 10, 1_000),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -2258,7 +2092,7 @@ mod tests {
             let mut board = RecordingBoard::skip_tick_tail();
             let (mut runtime, limit) = held_tune_runtime();
             let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-            handle_tmc_control_request(
+            handle_tmc_control_request_without_retention(
                 TmcRequest::new(0, kind.clone()),
                 TmcPreRequestDisposition::ContinueRequest,
                 &mut runtime,
@@ -2273,7 +2107,7 @@ mod tests {
             let mut board = RecordingBoard::skip_tick_tail();
             let (mut runtime, _) = held_tune_runtime();
             let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default().fail_writes_to(offset_addr));
-            let outcome = handle_tmc_control_request(
+            let outcome = handle_tmc_control_request_without_retention(
                 TmcRequest::new(0, kind.clone()),
                 TmcPreRequestDisposition::ContinueRequest,
                 &mut runtime,
@@ -2308,7 +2142,7 @@ mod tests {
         let mut board = RecordingBoard::skip_tick_tail();
         let mut runtime = held_auto_calibrate_runtime();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-        handle_tmc_control_request(
+        handle_tmc_control_request_without_retention(
             enable.clone(),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -2328,7 +2162,7 @@ mod tests {
         let mut board = RecordingBoard::skip_tick_tail();
         let mut runtime = held_auto_calibrate_runtime();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default().fail_writes_to(offset_addr));
-        handle_tmc_control_request(
+        handle_tmc_control_request_without_retention(
             enable,
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -2350,7 +2184,7 @@ mod tests {
         board.arm_result = Err(CommissionError::Spi);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(0, TmcRequestKind::SetEnable(true)),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -2365,53 +2199,6 @@ mod tests {
         assert_eq!(outcome.tail, TmcControlRequestTail::SkipTickTail);
     }
 
-    #[test]
-    fn explicit_disable_breakaway_cancellation_completes_after_disarm() {
-        let _guard =
-            pollster::block_on(crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.lock());
-        let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_commission_engine(breakaway_campaign_engine());
-        let mut board = RecordingBoard::fall_through();
-        let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-        crate::diagnostic::set_breakaway_breadcrumb_raw_for_test(0);
-        crate::diagnostic::begin_breakaway_campaign();
-        crate::diagnostic::panic_after_breakaway_completion_for_test();
-
-        let reset = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            pollster::block_on(handle_tmc_control_request(
-                TmcRequest::new(0, TmcRequestKind::SetEnable(false)),
-                TmcPreRequestDisposition::ContinueRequest,
-                &mut runtime,
-                &mut tmc,
-                &mut board,
-            ));
-        }));
-
-        assert!(reset.is_err(), "completion must reach the reset injection");
-        assert_eq!(board.disarm_calls, 1, "disarm must precede completion");
-        assert!(
-            runtime.is_commission_active(),
-            "engine removal must follow completion"
-        );
-        assert_eq!(
-            crate::diagnostic::current_breakaway_breadcrumb_for_test(),
-            Some(crate::diagnostic::BreakawayBreadcrumb {
-                checkpoint: crate::diagnostic::BreakawayCheckpoint::CampaignTerminalHandled,
-                interrupted: false,
-            })
-        );
-
-        pollster::block_on(handle_tmc_control_request(
-            TmcRequest::new(0, TmcRequestKind::SetEnable(false)),
-            TmcPreRequestDisposition::ContinueRequest,
-            &mut runtime,
-            &mut tmc,
-            &mut board,
-        ));
-        assert!(!runtime.is_commission_active());
-        assert_eq!(board.disarm_calls, 2);
-    }
-
     #[fixture_test]
     async fn success_paths_preserve_both_normal_tail_policies() {
         for normal_tail in [
@@ -2422,7 +2209,7 @@ mod tests {
             let mut board = RecordingBoard::new(normal_tail);
             let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-            let outcome = handle_tmc_control_request(
+            let outcome = handle_tmc_control_request_without_retention(
                 TmcRequest::new(0, TmcRequestKind::SetCurrent { run_ma: 1000 }),
                 TmcPreRequestDisposition::ContinueRequest,
                 &mut runtime,
@@ -2434,5 +2221,26 @@ mod tests {
             assert_eq!(outcome.tail, normal_tail);
             assert_eq!(outcome.shutdown, None);
         }
+    }
+
+    #[test]
+    fn explicit_disable_removes_the_engine_in_flight_after_disarm() {
+        let _guard =
+            pollster::block_on(crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.lock());
+        let mut runtime = TmcControlRuntime::new_for_channel(0);
+        runtime.set_commission_engine(in_flight_commission_engine());
+        let mut board = RecordingBoard::fall_through();
+        let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
+
+        pollster::block_on(handle_tmc_control_request_without_retention(
+            TmcRequest::new(0, TmcRequestKind::SetEnable(false)),
+            TmcPreRequestDisposition::ContinueRequest,
+            &mut runtime,
+            &mut tmc,
+            &mut board,
+        ));
+
+        assert_eq!(board.disarm_calls, 1);
+        assert!(!runtime.is_commission_active());
     }
 }

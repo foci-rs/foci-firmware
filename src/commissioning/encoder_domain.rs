@@ -26,10 +26,6 @@ impl EncoderDomain {
         Ok(Self { counts_per_rev })
     }
 
-    pub(crate) const fn counts_per_rev(self) -> u32 {
-        self.counts_per_rev
-    }
-
     pub(crate) fn count(self, raw_counts: u32) -> EncoderCount {
         EncoderCount(raw_counts % self.counts_per_rev)
     }
@@ -102,7 +98,7 @@ mod tests {
     fn largest_supported_domain_is_accepted() {
         let domain = EncoderDomain::new(i32::MAX as u32).unwrap();
 
-        assert_eq!(domain.counts_per_rev(), i32::MAX as u32);
+        assert_eq!(domain.count(i32::MAX as u32), domain.count(0));
     }
 
     #[test]

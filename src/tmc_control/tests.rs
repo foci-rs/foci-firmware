@@ -1,8 +1,7 @@
 use super::*;
-use crate::commission_dispatch::test_support::breakaway_campaign_engine;
+use crate::commission_dispatch::test_support::in_flight_commission_engine;
 use crate::commission_dispatch::test_support::{
     MockBackend, MockEvent, SpiOp, StimulusOp, accepted_commission_result, current_limit,
-    sample_entry_snapshot, sample_outer_params,
 };
 use crate::commission_dispatch::{PostActions, ReplyPayload, StepperPostAction};
 use crate::commissioning::CommissioningEngine;
@@ -71,7 +70,7 @@ fn runtime_starts_disarmed_and_uncalibrated() {
 
 #[test]
 fn channel_runtime_size_stays_bounded() {
-    assert_eq!(core::mem::size_of::<TmcControlRuntime>(), 7_456);
+    assert_eq!(core::mem::size_of::<TmcControlRuntime>(), 6_416);
 }
 
 #[test]
@@ -789,12 +788,11 @@ fn scheduled_dispatch_preserves_terminal_reply_and_actions() {
         let config = commissioning_runtime_config();
         runtime.set_commission_engine(CommissioningEngine::new_selftest_for_tmc(7, tmc));
 
-        let mut integral = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let action = runtime
             .drive_commissioning_terminal_for_test(
                 crate::commissioning::schedule::CommissionTerminal::SelftestDone,
                 &mut backend,
-                &mut crate::commission_dispatch::CommissionRetention::new(&mut integral),
+                &mut crate::commission_dispatch::CommissionRetention::none(),
                 &config,
             )
             .await;
@@ -845,14 +843,13 @@ fn scheduled_dispatch_preserves_accepted_commission_reply_and_actions() {
             crate::autotune::CommissionProfile::Balanced,
         ));
 
-        let mut integral = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let action = runtime
             .drive_commissioning_terminal_for_test(
                 crate::commissioning::schedule::CommissionTerminal::CommissionDone(
                     accepted_commission_result(),
                 ),
                 &mut backend,
-                &mut crate::commission_dispatch::CommissionRetention::new(&mut integral),
+                &mut crate::commission_dispatch::CommissionRetention::none(),
                 &config,
             )
             .await;
@@ -2439,52 +2436,6 @@ fn take_commission_engine_is_none_when_idle() {
 }
 
 #[test]
-fn raw_take_preserves_breakaway_cancellation_interrupted_state() {
-    let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.blocking_lock();
-    let mut runtime = TmcControlRuntime::new_for_channel(0);
-    runtime.set_commission_engine(breakaway_campaign_engine());
-    crate::diagnostic::set_breakaway_breadcrumb_raw_for_test(0);
-    crate::diagnostic::begin_breakaway_campaign();
-
-    assert!(runtime.take_commission_engine().is_some());
-
-    assert!(!runtime.is_commission_active());
-    assert_eq!(
-        crate::diagnostic::current_breakaway_breadcrumb_for_test(),
-        Some(crate::diagnostic::BreakawayBreadcrumb {
-            checkpoint: crate::diagnostic::BreakawayCheckpoint::CampaignInstalled,
-            interrupted: true,
-        })
-    );
-}
-
-#[test]
-fn non_breakaway_handled_stop_preserves_completed_integral_breadcrumb() {
-    let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.blocking_lock();
-    let mut runtime = TmcControlRuntime::new_for_channel(0);
-    runtime.set_commission_engine(CommissioningEngine::new_calibrate(8));
-    crate::diagnostic::set_breakaway_breadcrumb_raw_for_test(0);
-    crate::diagnostic::complete_breakaway_campaign(
-        crate::diagnostic::BreakawayCheckpoint::IntegralHandedOff,
-    );
-
-    assert!(
-        runtime
-            .take_commission_engine_after_handled_stop()
-            .is_some()
-    );
-
-    assert!(!runtime.is_commission_active());
-    assert_eq!(
-        crate::diagnostic::current_breakaway_breadcrumb_for_test(),
-        Some(crate::diagnostic::BreakawayBreadcrumb {
-            checkpoint: crate::diagnostic::BreakawayCheckpoint::IntegralHandedOff,
-            interrupted: false,
-        })
-    );
-}
-
-#[test]
 fn clear_calibrated_resets_flag() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     runtime.set_calibrated_for_test(true);
@@ -2632,7 +2583,7 @@ fn feedforward_tick_stays_suppressed_while_commissioning_without_the_stimulus_op
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         runtime.set_motor_enabled_for_test(true);
         runtime.set_planner_velocity_scale_for_test(84_000_000);
-        runtime.set_commission_engine(breakaway_campaign_engine());
+        runtime.set_commission_engine(in_flight_commission_engine());
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -2669,7 +2620,7 @@ fn feedforward_tick_runs_under_commissioning_when_the_stimulus_opt_in_is_set() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         runtime.set_motor_enabled_for_test(true);
         runtime.set_planner_velocity_scale_for_test(84_000_000);
-        runtime.set_commission_engine(breakaway_campaign_engine());
+        runtime.set_commission_engine(in_flight_commission_engine());
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -2716,7 +2667,7 @@ fn clearing_the_stimulus_opt_in_restores_the_velocity_offset_and_raises_the_idle
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         runtime.set_motor_enabled_for_test(true);
         runtime.set_planner_velocity_scale_for_test(84_000_000);
-        runtime.set_commission_engine(breakaway_campaign_engine());
+        runtime.set_commission_engine(in_flight_commission_engine());
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -2753,7 +2704,7 @@ fn torque_flux_offset_stays_zero_under_stimulus_and_clears_after_the_opt_in_clea
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         runtime.set_motor_enabled_for_test(true);
         runtime.set_planner_velocity_scale_for_test(84_000_000);
-        runtime.set_commission_engine(breakaway_campaign_engine());
+        runtime.set_commission_engine(in_flight_commission_engine());
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -2804,7 +2755,7 @@ fn control_period_goes_fast_under_commissioning_only_with_the_stimulus_opt_in() 
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     runtime.set_motor_enabled_for_test(true);
     runtime.set_planner_velocity_scale_for_test(84_000_000);
-    runtime.set_commission_engine(breakaway_campaign_engine());
+    runtime.set_commission_engine(in_flight_commission_engine());
     let tmc_state = crate::state::tmc::TmcChannelState::new();
     let stepper_state = crate::state::stepper::StepperChannelState::new();
     let refs = TmcControlStateRefs::new(&tmc_state, &stepper_state);
@@ -3615,16 +3566,12 @@ fn armed_runtime_with_restore_started(runtime: &mut TmcControlRuntime, backend: 
     assert!(runtime.is_commission_active());
 }
 
-async fn armed_runtime_mid_restore(
-    runtime: &mut TmcControlRuntime,
-    backend: &mut MockBackend,
-    slot: &mut crate::commissioning::integral_retention::IntegralRetentionSlot,
-) {
+async fn armed_runtime_mid_restore(runtime: &mut TmcControlRuntime, backend: &mut MockBackend) {
     let tmc = crate::state::tmc::tmc_channel0();
     let stepper = crate::state::stepper::stepper_channel0();
     armed_runtime_with_restore_started(runtime, backend);
 
-    let mut retention = crate::commission_dispatch::CommissionRetention::new(slot);
+    let mut retention = crate::commission_dispatch::CommissionRetention::none();
     assert!(
         runtime
             .poll_commissioning_terminal(backend, &mut retention, tmc, stepper)
@@ -3639,7 +3586,6 @@ async fn armed_runtime_mid_restore(
 async fn assert_drain_reaches_safe_state(
     runtime: &mut TmcControlRuntime,
     backend: &mut MockBackend,
-    slot: &mut crate::commissioning::integral_retention::IntegralRetentionSlot,
 ) {
     let tmc = crate::state::tmc::tmc_channel0();
     let stepper = crate::state::stepper::stepper_channel0();
@@ -3675,7 +3621,7 @@ async fn assert_drain_reaches_safe_state(
     assert!(!runtime.restore_cancel_pending());
 
     let before = backend.spi_log.len();
-    let mut retention = crate::commission_dispatch::CommissionRetention::new(slot);
+    let mut retention = crate::commission_dispatch::CommissionRetention::none();
     assert!(
         runtime
             .poll_commissioning_terminal(backend, &mut retention, tmc, stepper)
@@ -3703,14 +3649,13 @@ fn shutdown_mid_restore_drains_to_safe_state_before_clearing_slots() {
             .await;
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
-        let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
-        armed_runtime_mid_restore(&mut runtime, &mut backend, &mut slot).await;
+        armed_runtime_mid_restore(&mut runtime, &mut backend).await;
 
         let _ = runtime.prepare_shutdown_quiesce();
 
-        assert_drain_reaches_safe_state(&mut runtime, &mut backend, &mut slot).await;
+        assert_drain_reaches_safe_state(&mut runtime, &mut backend).await;
     });
 }
 
@@ -3722,10 +3667,9 @@ fn shutdown_safe_state_drains_a_pending_restore_before_disarming() {
             .await;
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
-        let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
-        armed_runtime_mid_restore(&mut runtime, &mut backend, &mut slot).await;
+        armed_runtime_mid_restore(&mut runtime, &mut backend).await;
 
         assert!(!runtime.restore_cancel_pending());
         crate::tmc_control::lifecycle::apply_shutdown_safe_state(
@@ -3753,10 +3697,9 @@ fn queue_flush_mid_restore_drains_to_safe_state_before_clearing_slots() {
             .await;
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
-        let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
-        armed_runtime_mid_restore(&mut runtime, &mut backend, &mut slot).await;
+        armed_runtime_mid_restore(&mut runtime, &mut backend).await;
 
         let shutdown_active = AtomicBool::new(false);
         let queue_flush = AtomicBool::new(true);
@@ -3774,7 +3717,7 @@ fn queue_flush_mid_restore_drains_to_safe_state_before_clearing_slots() {
             crate::state::stepper::stepper_channel0(),
         );
 
-        assert_drain_reaches_safe_state(&mut runtime, &mut backend, &mut slot).await;
+        assert_drain_reaches_safe_state(&mut runtime, &mut backend).await;
     });
 }
 
@@ -3786,14 +3729,13 @@ fn lease_expiry_mid_restore_drains_to_safe_state_before_clearing_slots() {
             .await;
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
-        let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
-        armed_runtime_mid_restore(&mut runtime, &mut backend, &mut slot).await;
+        armed_runtime_mid_restore(&mut runtime, &mut backend).await;
 
         runtime.request_restore_cancel();
 
-        assert_drain_reaches_safe_state(&mut runtime, &mut backend, &mut slot).await;
+        assert_drain_reaches_safe_state(&mut runtime, &mut backend).await;
     });
 }
 
@@ -3813,10 +3755,9 @@ fn cancelled_mid_restore_reports_cancelled_status_not_shutdown() {
             .await;
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
-        let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
-        armed_runtime_mid_restore(&mut runtime, &mut backend, &mut slot).await;
+        armed_runtime_mid_restore(&mut runtime, &mut backend).await;
 
         let tmc = crate::state::tmc::tmc_channel0();
         let stepper = crate::state::stepper::stepper_channel0();
@@ -3932,47 +3873,6 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
     });
 }
 
-fn position_tune_cancel_backend() -> MockBackend {
-    let mut backend = MockBackend::new();
-    backend.spi_elapsed_step_us = 0;
-    backend.elapsed_us_value = 1_000_000;
-    backend.current_limit_value = current_limit(5_000);
-    backend.mechanical_encoder_quadrature_counts_per_rev_value = 4_000;
-    backend.configured_physical_width = Some(8);
-    backend.configured_planner_steps = Some(8_192);
-    let _ = backend.registers.insert(
-        PID_VELOCITY_P_VELOCITY_I.addr(),
-        foci_tmc4671::pid::PidGainPair::new(
-            foci_tmc4671::pid::PidPGain::new(350).unwrap(),
-            foci_tmc4671::pid::PidIGain::ZERO,
-        )
-        .register_value(),
-    );
-    backend
-}
-
-fn position_tune_engine_mid_stroke(backend: &mut MockBackend) -> CommissioningEngine {
-    let mut engine = CommissioningEngine::new_outer_for_tmc_with_position_tune(
-        7,
-        crate::state::tmc::tmc_channel0(),
-        sample_outer_params(),
-        sample_entry_snapshot(),
-        0,
-    );
-    let mut clock_us = backend.elapsed_us_value;
-    for _ in 0..6 {
-        backend.elapsed_us_value = clock_us;
-        let result = pollster::block_on(engine.step(backend));
-        match result {
-            crate::commissioning::types::StepResult::At(next_us) => clock_us = next_us,
-            crate::commissioning::types::StepResult::ReadyNow
-            | crate::commissioning::types::StepResult::PhaseChanged(_) => {}
-            other => panic!("unexpected early terminal driving to mid-stroke: {other:?}"),
-        }
-    }
-    engine
-}
-
 fn assert_stimulus_stopped_before_safe_state_restore(event_log: &[MockEvent]) {
     let restore_write_index = event_log
         .iter()
@@ -3997,7 +3897,7 @@ fn assert_stimulus_stopped_before_safe_state_restore(event_log: &[MockEvent]) {
 }
 
 #[test]
-fn an_operator_cancel_mid_stroke_stops_the_stimulus_before_the_disarm() {
+fn an_operator_cancel_mid_commission_stops_the_stimulus_before_the_disarm() {
     pollster::block_on(async {
         let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX
             .lock()
@@ -4005,8 +3905,8 @@ fn an_operator_cancel_mid_stroke_stops_the_stimulus_before_the_disarm() {
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
 
-        let mut backend = position_tune_cancel_backend();
-        let engine = position_tune_engine_mid_stroke(&mut backend);
+        let mut backend = MockBackend::new();
+        let engine = in_flight_commission_engine();
 
         let tmc = crate::state::tmc::tmc_channel0();
         let stepper = crate::state::stepper::stepper_channel0();
@@ -4014,7 +3914,7 @@ fn an_operator_cancel_mid_stroke_stops_the_stimulus_before_the_disarm() {
         runtime.set_commission_engine(engine);
         assert!(
             !runtime.is_restore_pending(),
-            "a mid-stroke engine has not yet produced a terminal restore"
+            "an engine in flight has not yet produced a terminal restore"
         );
         tmc.cancel_requested.store(true, Relaxed);
 
@@ -4033,7 +3933,7 @@ fn an_operator_cancel_mid_stroke_stops_the_stimulus_before_the_disarm() {
 }
 
 #[test]
-fn a_shutdown_safe_state_mid_stroke_stops_the_stimulus_before_the_disarm() {
+fn a_shutdown_safe_state_mid_commission_stops_the_stimulus_before_the_disarm() {
     pollster::block_on(async {
         let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX
             .lock()
@@ -4041,8 +3941,8 @@ fn a_shutdown_safe_state_mid_stroke_stops_the_stimulus_before_the_disarm() {
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
 
-        let mut backend = position_tune_cancel_backend();
-        let engine = position_tune_engine_mid_stroke(&mut backend);
+        let mut backend = MockBackend::new();
+        let engine = in_flight_commission_engine();
 
         let tmc = crate::state::tmc::tmc_channel0();
         let stepper = crate::state::stepper::stepper_channel0();
@@ -4050,7 +3950,7 @@ fn a_shutdown_safe_state_mid_stroke_stops_the_stimulus_before_the_disarm() {
         runtime.set_commission_engine(engine);
         assert!(
             !runtime.is_restore_pending(),
-            "a mid-stroke engine has not yet produced a terminal restore"
+            "an engine in flight has not yet produced a terminal restore"
         );
 
         let _ = crate::tmc_control::lifecycle::apply_shutdown_safe_state(
@@ -4073,10 +3973,9 @@ fn an_operator_cancel_mid_restore_stops_the_stimulus_before_the_disarm() {
             .await;
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
-        let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
-        armed_runtime_mid_restore(&mut runtime, &mut backend, &mut slot).await;
+        armed_runtime_mid_restore(&mut runtime, &mut backend).await;
         backend.event_log.clear();
 
         let tmc = crate::state::tmc::tmc_channel0();
@@ -4123,7 +4022,6 @@ fn a_torn_down_restore_poll_keeps_both_slots_installed() {
     let _guard = lock_and_reset_shared_state();
     let tmc = crate::state::tmc::tmc_channel0();
     let stepper = crate::state::stepper::stepper_channel0();
-    let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     let mut backend = MockBackend::new();
     armed_runtime_with_restore_started(&mut runtime, &mut backend);
@@ -4145,7 +4043,7 @@ fn a_torn_down_restore_poll_keeps_both_slots_installed() {
     backend.pend_next_op = true;
     let ops_before = backend.spi_log.len();
     let suspended = {
-        let mut retention = crate::commission_dispatch::CommissionRetention::new(&mut slot);
+        let mut retention = crate::commission_dispatch::CommissionRetention::none();
         let mut future = std::boxed::Box::pin(runtime.poll_commissioning_terminal(
             &mut backend,
             &mut retention,
@@ -4176,14 +4074,9 @@ fn a_torn_down_restore_cancel_keeps_the_slots_and_latch_and_stays_resumable() {
     let _guard = lock_and_reset_shared_state();
     let tmc = crate::state::tmc::tmc_channel0();
     let stepper = crate::state::stepper::stepper_channel0();
-    let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     let mut backend = MockBackend::new();
-    pollster::block_on(armed_runtime_mid_restore(
-        &mut runtime,
-        &mut backend,
-        &mut slot,
-    ));
+    pollster::block_on(armed_runtime_mid_restore(&mut runtime, &mut backend));
     runtime.request_restore_cancel();
 
     backend.pend_next_op = true;
@@ -4216,11 +4109,7 @@ fn a_torn_down_restore_cancel_keeps_the_slots_and_latch_and_stays_resumable() {
         runtime.restore_cancel_pending(),
         "a torn-down drain must leave the cancel latched so it is retried"
     );
-    pollster::block_on(assert_drain_reaches_safe_state(
-        &mut runtime,
-        &mut backend,
-        &mut slot,
-    ));
+    pollster::block_on(assert_drain_reaches_safe_state(&mut runtime, &mut backend));
 }
 
 async fn last_accel_offset_written(limit_raw: u32, interval_add: i32) -> Option<i16> {
@@ -4845,7 +4734,7 @@ fn no_engagement_while_a_commissioning_engine_or_restore_is_pending() {
     let setups: [(&str, Setup); 2] = [
         ("commissioning engine", |rig| {
             rig.runtime
-                .set_commission_engine(breakaway_campaign_engine());
+                .set_commission_engine(in_flight_commission_engine());
             rig.tmc_state
                 .commission_stimulus_active
                 .store(true, Relaxed);

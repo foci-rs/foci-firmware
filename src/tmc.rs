@@ -150,8 +150,6 @@ pub enum TmcRequestKind {
         requested_velocity_mrev_s: u32,
         /// Kinematics-derived absolute machine velocity ceiling.
         machine_velocity_ceiling_mrev_s: u32,
-        requested_velocity_source:
-            crate::commissioning::outer::velocity::sweep_plan::RequestedVelocitySource,
         /// Full local displacement window spanning moving and settle.
         max_stroke_travel_mrev: u32,
         /// Host planning reserve for braking and settle drift.
@@ -286,21 +284,6 @@ pub enum TmcRequestKind {
 
 pub use crate::commissioning::vocabulary_generated::AutotuneAction;
 
-impl AutotuneAction {
-    /// Observation slot order this acquisition requests.
-    pub const fn slot_order(
-        self,
-    ) -> crate::commissioning::outer::velocity::integral_plan::IntegralSlotOrder {
-        use crate::commissioning::outer::velocity::integral_plan::IntegralSlotOrder;
-        match self {
-            Self::BreakawaySeeded
-            | Self::IntegralResume
-            | Self::RobustnessReversal
-            | Self::PositionTune => IntegralSlotOrder::ForwardFirst,
-        }
-    }
-}
-
 /// Build a `SetCurrent` request.
 pub fn tmc_set_current(channel: u8, run_ma: u32) -> TmcRequest {
     TmcRequest::new(channel, TmcRequestKind::SetCurrent { run_ma })
@@ -388,9 +371,6 @@ pub struct TuneParameters {
     pub requested_velocity_mrev_s: u32,
     /// Kinematics-derived absolute machine velocity ceiling.
     pub machine_velocity_ceiling_mrev_s: u32,
-    /// Whether the requested velocity was explicit or defaulted by the host.
-    pub requested_velocity_source:
-        crate::commissioning::outer::velocity::sweep_plan::RequestedVelocitySource,
     /// Full local displacement window spanning moving and settle.
     pub max_stroke_travel_mrev: u32,
     /// Host planning reserve for braking and settle drift.
@@ -425,7 +405,6 @@ pub fn tmc_tune_with_action(
         inner_warning_flags,
         requested_velocity_mrev_s,
         machine_velocity_ceiling_mrev_s,
-        requested_velocity_source,
         max_stroke_travel_mrev,
         settle_travel_reserve_mrev,
         negative_position_headroom_mrev,
@@ -448,7 +427,6 @@ pub fn tmc_tune_with_action(
             inner_warning_flags,
             requested_velocity_mrev_s,
             machine_velocity_ceiling_mrev_s,
-            requested_velocity_source,
             max_stroke_travel_mrev,
             settle_travel_reserve_mrev,
             negative_position_headroom_mrev,
@@ -968,10 +946,6 @@ mod tests {
         );
         assert_eq!(AutotuneAction::from_u8(11), None);
         assert_eq!(AutotuneAction::IntegralResume as u8, 8);
-        assert_eq!(
-            AutotuneAction::IntegralResume.slot_order(),
-            crate::commissioning::outer::velocity::integral_plan::IntegralSlotOrder::ForwardFirst
-        );
     }
 
     #[test]
@@ -1374,8 +1348,6 @@ mod tests {
 
     #[test]
     fn action_codes_and_invalid_values_are_exact() {
-        use crate::commissioning::outer::velocity::integral_plan::IntegralSlotOrder;
-
         assert_eq!(AutotuneAction::BreakawaySeeded as u8, 7);
         assert_eq!(AutotuneAction::IntegralResume as u8, 8);
         for byte in [0u8, 1, 2, 3, 4, 5, 6, 11] {
@@ -1395,21 +1367,9 @@ mod tests {
         );
         assert_eq!(AutotuneAction::RobustnessReversal as u8, 9);
         assert_eq!(
-            AutotuneAction::RobustnessReversal.slot_order(),
-            IntegralSlotOrder::ForwardFirst
-        );
-        assert_eq!(
             AutotuneAction::from_u8(10),
             Some(AutotuneAction::PositionTune)
         );
         assert_eq!(AutotuneAction::PositionTune as u8, 10);
-        assert_eq!(
-            AutotuneAction::PositionTune.slot_order(),
-            IntegralSlotOrder::ForwardFirst
-        );
-        assert_eq!(
-            AutotuneAction::BreakawaySeeded.slot_order(),
-            IntegralSlotOrder::ForwardFirst
-        );
     }
 }

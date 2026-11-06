@@ -23,7 +23,6 @@ use foci_tmc4671::pid::{PidIGain, PidPGain};
 /// `VELOCITY_SELECTION` value written by closed-loop activation: velocity from the ABN
 /// mechanical angle (selector 9) measured by the standard velocity meter (meter select 0).
 pub const CLOSED_LOOP_VELOCITY_SELECTION: u32 = 0x0000_0009;
-pub(crate) const STANDARD_VELOCITY_METER_COUNTS_PER_MINUTE: u32 = 262_144;
 pub(crate) const CLOSED_LOOP_POSITION_SELECTION: u32 = 9;
 const CLOSED_LOOP_PHI_E_SELECTION: u32 = 3;
 const CLOSED_LOOP_ACTIVATION_STABILITY_THRESHOLD: u32 = 2;
@@ -1029,9 +1028,6 @@ mod tests {
 
     #[test]
     fn closed_loop_velocity_selection_uses_the_standard_meter_on_the_mechanical_angle() {
-        use crate::commissioning::outer::velocity::reproduction::{
-            BUILD_FEATURE_STANDARD_METER_QUANTUM, BUILD_FEATURES,
-        };
         use foci_tmc4671::registers::VelocitySelection;
 
         let selection = VelocitySelection::from(CLOSED_LOOP_VELOCITY_SELECTION);
@@ -1040,16 +1036,6 @@ mod tests {
             selection.velocity_meter_selection(),
             0,
             "commissioning must run the standard velocity meter"
-        );
-        assert_eq!(
-            STANDARD_VELOCITY_METER_COUNTS_PER_MINUTE,
-            60 * 65_536 / 15,
-            "the gate's velocity quantum must be the standard meter's sample rate"
-        );
-        assert_ne!(
-            BUILD_FEATURES & BUILD_FEATURE_STANDARD_METER_QUANTUM,
-            0,
-            "the build must declare the standard-meter quantum it gates with"
         );
         assert_eq!(
             selection.velocity_selection(),

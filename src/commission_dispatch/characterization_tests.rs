@@ -32,26 +32,6 @@ async fn seed_motor_sentinel(backend: &mut MockBackend) {
         .expect("test MOTOR_TYPE sentinel write should succeed");
 }
 
-fn sample_outer_result() -> crate::commissioning::types::OuterResult {
-    crate::commissioning::types::OuterResult {
-        status: crate::autotune::CommissionStatus::Accepted,
-        velocity_p: 1152,
-        velocity_i: 0,
-        velocity_limit: 500_000,
-        position_p: 640,
-        position_i: 0,
-        velocity_filter_hz: 0,
-        position_filter_hz: 0,
-        flux_filter_hz: 0,
-        torque_filter_hz: 0,
-        warning_code: 0,
-        provenance: crate::commissioning::types::TuneProvenance::default(),
-        position_tune: crate::commissioning::types::PositionTuneProvenance::default(),
-        position_tune_outcome_code: 0,
-        motor_disarmed: false,
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum OutcomeTag {
     Continue,
@@ -955,50 +935,6 @@ async fn commission_done_reaches_arm_one_op_per_poll() {
         .filter(|v| v.name.starts_with("commission_done") && v.reaches_single_op_arm)
     {
         assert_single_op_arm_budget(variant).await;
-    }
-}
-
-#[fixture_test]
-async fn retired_outer_terminals_restore_as_failed_inner_terminals() {
-    use crate::autotune::CommissionError;
-
-    for (result, expected_status) in [
-        (
-            StepResult::OuterFailed(CommissionError::NoCurrent),
-            CommissionError::NoCurrent.status_code(),
-        ),
-        (
-            StepResult::OuterDone(sample_outer_result()),
-            CommissionError::InvalidSchedule.status_code(),
-        ),
-    ] {
-        reset_channel0();
-        let mut backend = MockBackend::new();
-        let mut calibrated = true;
-        let mut motor_enabled = true;
-        let mut gains = None;
-        let mut engine = Some(commission_engine());
-        let mut state = dispatch_state(&mut calibrated, &mut motor_enabled, &mut gains);
-
-        let outcome =
-            drive_commission_result(result, &mut engine, &mut backend, &mut state, 4095).await;
-
-        assert!(
-            contains(&backend.spi_log, SpiOp::EnablePin(false)),
-            "a retired outer terminal must still disarm the motor"
-        );
-        assert!(engine.is_none(), "the engine slot must be consumed");
-        match outcome {
-            CommissionOutcome::Terminal {
-                reply: ReplyPayload::CommissionPhase { status, .. },
-                actions,
-            } => {
-                assert_eq!(status, expected_status);
-                assert!(actions.stop_trace);
-                assert_eq!(actions.stepper, StepperPostAction::None);
-            }
-            _ => panic!("expected a failed commission phase terminal"),
-        }
     }
 }
 

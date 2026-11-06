@@ -84,11 +84,6 @@ pub struct TerminalRestoreMachine {
 impl TerminalRestoreMachine {
     /// Begin a terminal restore for one `StepResult`.
     ///
-    /// Outer tuning terminals can no longer be produced by any request. If one is ever
-    /// delivered it restores as a failed inner terminal, which disarms the motor and reports a
-    /// phase failure; `OuterFailed` keeps its own error, the rest report
-    /// [`CommissionError::InvalidSchedule`].
-    ///
     /// # Panics
     ///
     /// Panics when `result` is not one of the terminal `StepResult` variants;
@@ -99,7 +94,7 @@ impl TerminalRestoreMachine {
                 TerminalPayload::Selftest,
                 RestoreCursor::SelftestRestoreGains(None),
             ),
-            StepResult::InnerFailed(error) | StepResult::OuterFailed(error) => (
+            StepResult::InnerFailed(error) => (
                 TerminalPayload::InnerFailed(error),
                 RestoreCursor::InnerFailedSafeState(SafeStateRestoreStep::default()),
             ),
@@ -111,18 +106,7 @@ impl TerminalRestoreMachine {
                 TerminalPayload::CommissionDone(result),
                 RestoreCursor::CommissionClassify,
             ),
-            StepResult::OuterDone(_)
-            | StepResult::VelocityIntegralTerminal(_)
-            | StepResult::RobustnessReversalTerminal(_) => (
-                TerminalPayload::InnerFailed(CommissionError::InvalidSchedule),
-                RestoreCursor::InnerFailedSafeState(SafeStateRestoreStep::default()),
-            ),
-            StepResult::ReadyNow
-            | StepResult::At(_)
-            | StepResult::PhaseChanged(_)
-            | StepResult::VelocityIntegralEvent(_)
-            | StepResult::BreakawayCampaignEvent(_)
-            | StepResult::BreakawayIntegralPlanReady { .. } => {
+            StepResult::ReadyNow | StepResult::At(_) | StepResult::PhaseChanged(_) => {
                 unreachable!("nonterminal step result cannot start a terminal restore")
             }
         };
@@ -142,9 +126,7 @@ impl TerminalRestoreMachine {
     /// Builds a placeholder payload for the engine kind and jumps to `ForceSafeDisarm`.
     pub fn start_cancelled(engine_kind: EngineKind, channel: u8, pwm_maxcnt: u16) -> Self {
         let payload = match engine_kind {
-            EngineKind::Commission | EngineKind::OuterTune => {
-                TerminalPayload::CommissionDone(zero_commission_result())
-            }
+            EngineKind::Commission => TerminalPayload::CommissionDone(zero_commission_result()),
             EngineKind::Calibrate => TerminalPayload::CalibrateDone(zero_adc_cal_result()),
             EngineKind::Selftest => TerminalPayload::Selftest,
         };
@@ -197,7 +179,7 @@ impl TerminalRestoreMachine {
         engine: &mut Option<CommissioningEngine>,
         backend: &mut B,
         state: &mut DispatchState<'_>,
-        _retention: Option<&mut CommissionRetention<'_>>,
+        _retention: Option<&mut CommissionRetention>,
     ) -> RestoreStep {
         assert_eq!(
             self.channel, state.channel,
@@ -286,14 +268,12 @@ impl TerminalRestoreMachine {
                             diagnostics,
                             done_status: error.status_code(),
                         },
-                        EngineKind::Commission | EngineKind::OuterTune => {
-                            ReplyPayload::CommissionPhase {
-                                oid,
-                                phase: 0,
-                                status: error.status_code(),
-                                diagnostics,
-                            }
-                        }
+                        EngineKind::Commission => ReplyPayload::CommissionPhase {
+                            oid,
+                            phase: 0,
+                            status: error.status_code(),
+                            diagnostics,
+                        },
                     };
                     return RestoreStep::Done(CommissionOutcome::Terminal {
                         reply,

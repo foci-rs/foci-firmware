@@ -43,11 +43,9 @@ pub mod usb_pump;
 
 /// Legacy `foci_firmware::commission::*` re-exports of [`commissioning`].
 pub mod commission {
+    pub use crate::commissioning::CommissioningEngine;
     pub use crate::commissioning::backend::CommissioningBackend;
     pub use crate::commissioning::types::{
-        AdcCalResult, CommissionResult, InnerResult, OuterResult, StepResult,
-    };
-    pub use crate::commissioning::{
-        CommissioningEngine, OuterAutotuneInputs, OuterGainRollbackSnapshot,
+        AdcCalResult, CommissionResult, InnerResult, StepResult,
     };
 }

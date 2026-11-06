@@ -2,14 +2,12 @@
 
 #[cfg(test)]
 mod characterization_tests;
-pub mod integral;
 #[cfg(test)]
 mod manifest_completeness_tests;
 pub mod post_actions;
 pub mod replies;
 mod restore;
 pub mod restore_machine;
-pub mod robustness;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]
@@ -20,7 +18,6 @@ pub use replies::{CommissionReplySink, emit_phase_reply, emit_terminal_reply};
 pub use restore_machine::{RestoreStep, TerminalRestoreMachine};
 
 use crate::autotune::CommissionPhase;
-use crate::commissioning::integral_retention::IntegralRetentionSlot;
 use crate::commissioning::types::{AdcCalResult, CommissionResult, EngineKind};
 #[cfg(test)]
 use crate::commissioning::{
@@ -42,26 +39,16 @@ pub struct DispatchState<'a> {
     pub stored_gains: &'a mut Option<InnerLoopGains>,
 }
 
-/// Mutable board-wide evidence retention passed through one dispatch call.
+/// Board-facing placeholder for the retired Integral evidence retention.
 ///
-/// A retention-free board builds it with [`CommissionRetention::none`]; only outer commissioning
-/// engines need the slot, and the retention-free request handler never starts one.
-pub struct CommissionRetention<'a> {
-    /// Board-wide Integral slot, or `None` for a retention-free board.
-    pub integral: Option<&'a mut IntegralRetentionSlot>,
-}
+/// It carries nothing. Boards still build it with [`CommissionRetention::none`] for
+/// `DriveCtx::retention`; the field goes with the retention contract step.
+pub struct CommissionRetention;
 
-impl<'a> CommissionRetention<'a> {
-    /// Retain Integral state in the board-owned `integral` slot.
-    pub fn new(integral: &'a mut IntegralRetentionSlot) -> Self {
-        Self {
-            integral: Some(integral),
-        }
-    }
-
-    /// Retain nothing; dispatch that does not need a slot works unchanged.
+impl CommissionRetention {
+    /// Retain nothing.
     pub const fn none() -> Self {
-        Self { integral: None }
+        Self
     }
 }
 
@@ -352,22 +339,13 @@ pub(crate) async fn drive_commission_result<B: CommissioningBackend>(
     pwm_maxcnt: u16,
 ) -> CommissionOutcome {
     match result {
-        StepResult::ReadyNow
-        | StepResult::At(_)
-        | StepResult::PhaseChanged(_)
-        | StepResult::VelocityIntegralEvent(_)
-        | StepResult::BreakawayCampaignEvent(_)
-        | StepResult::BreakawayIntegralPlanReady { .. } => {
+        StepResult::ReadyNow | StepResult::At(_) | StepResult::PhaseChanged(_) => {
             unreachable!("non-terminal step reached the terminal restore driver")
         }
-        terminal @ (StepResult::VelocityIntegralTerminal(_)
-        | StepResult::RobustnessReversalTerminal(_)
-        | StepResult::SelftestDone
+        terminal @ (StepResult::SelftestDone
         | StepResult::InnerFailed(_)
         | StepResult::CalibrateDone(_)
-        | StepResult::CommissionDone(_)
-        | StepResult::OuterDone(_)
-        | StepResult::OuterFailed(_)) => {
+        | StepResult::CommissionDone(_)) => {
             let mut machine = TerminalRestoreMachine::start(terminal, state.channel, pwm_maxcnt);
             drive_restore_machine(&mut machine, engine, backend, state, None).await
         }
@@ -380,7 +358,7 @@ async fn drive_restore_machine<B: CommissioningBackend>(
     engine: &mut Option<CommissioningEngine>,
     backend: &mut B,
     state: &mut DispatchState<'_>,
-    mut retention: Option<&mut CommissionRetention<'_>>,
+    mut retention: Option<&mut CommissionRetention>,
 ) -> CommissionOutcome {
     loop {
         let retention = retention.as_deref_mut();

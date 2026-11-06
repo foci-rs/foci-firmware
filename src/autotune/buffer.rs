@@ -149,18 +149,6 @@ impl TransientBuffer {
     pub fn samples(&self) -> &[u32] {
         &self.samples[..self.len as usize]
     }
-
-    pub(crate) fn write_workspace_word(&mut self, index: usize, value: u32) -> bool {
-        let Some(destination) = self.samples.get_mut(index) else {
-            return false;
-        };
-        *destination = value;
-        true
-    }
-
-    pub(crate) fn workspace_word(&self, index: usize) -> Option<u32> {
-        self.samples.get(index).copied()
-    }
 }
 
 impl core::fmt::Debug for TransientBuffer {
@@ -243,18 +231,6 @@ mod tests {
         assert_eq!(buf.len(), 0);
         assert_eq!(buf.sample_period_us(), 200);
         assert_eq!(buf.samples(), &[] as &[u32]);
-    }
-
-    #[test]
-    fn workspace_words_reuse_storage_without_forging_capture_samples() {
-        let mut buf = TransientBuffer::new();
-
-        assert!(buf.write_workspace_word(127, 0x89ab_cdef));
-        assert_eq!(buf.workspace_word(127), Some(0x89ab_cdef));
-        assert!(buf.is_empty());
-        assert_eq!(buf.samples(), &[] as &[u32]);
-        assert!(!buf.write_workspace_word(TRANSIENT_LEN, 1));
-        assert_eq!(buf.workspace_word(TRANSIENT_LEN), None);
     }
 
     #[test]

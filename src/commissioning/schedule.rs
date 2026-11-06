@@ -1,13 +1,9 @@
 //! Explicit scheduling contract for the cooperative commissioning engine.
 
 use crate::autotune::{CommissionError, CommissionPhase};
-use crate::commissioning::types::{
-    AdcCalResult, CommissionResult, EngineKind, OuterResult, RobustnessReversalTerminal,
-    StepResult, VelocityIntegralEvent, VelocityIntegralTerminal,
-};
+use crate::commissioning::types::{AdcCalResult, CommissionResult, EngineKind, StepResult};
 
 /// Nonterminal commissioning evidence emitted independently of scheduling.
-#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
 pub enum CommissionEvent {
     /// The engine entered a new commissioning phase.
@@ -17,24 +13,6 @@ pub enum CommissionEvent {
         /// Engine kind used to route the progress reply.
         engine_kind: EngineKind,
     },
-    /// Streamed report-only Integral velocity-integral evidence.
-    VelocityIntegral {
-        oid: u8,
-        event: VelocityIntegralEvent,
-    },
-    /// Streamed breakaway-campaign evidence.
-    BreakawayCampaign {
-        oid: u8,
-        event: crate::commissioning::types::BreakawayCampaignEvent,
-    },
-    /// The exact Integral plan an accepted breakaway campaign handed off to.
-    VelocityIntegralPlan {
-        oid: u8,
-        /// Campaign run sequence the Integral evidence chains to.
-        run_sequence: u32,
-        /// Exact Integral plan installed by the hand-off.
-        plan: crate::commissioning::outer::velocity::integral_plan::VelocityIntegralPlan,
-    },
 }
 
 /// Terminal result from one commissioning engine run.
@@ -43,33 +21,21 @@ pub enum CommissionEvent {
 pub enum CommissionTerminal {
     /// Inner commissioning failed.
     InnerFailed(CommissionError),
-    /// Outer commissioning completed.
-    OuterDone(OuterResult),
-    /// Outer commissioning failed.
-    OuterFailed(CommissionError),
     /// ADC calibration completed.
     CalibrateDone(AdcCalResult),
     /// Self-test completed.
     SelftestDone,
     /// Current-loop commissioning completed.
     CommissionDone(CommissionResult),
-    /// Report-only Integral response sweep completed, remained inconclusive, or faulted.
-    VelocityIntegral(VelocityIntegralTerminal),
-    /// One reversal-standstill robustness gate completed, remained inconclusive, or faulted.
-    RobustnessReversal(RobustnessReversalTerminal),
 }
 
 impl CommissionTerminal {
     pub(crate) fn into_step_result(self) -> StepResult {
         match self {
             Self::InnerFailed(error) => StepResult::InnerFailed(error),
-            Self::OuterDone(result) => StepResult::OuterDone(result),
-            Self::OuterFailed(error) => StepResult::OuterFailed(error),
             Self::CalibrateDone(result) => StepResult::CalibrateDone(result),
             Self::SelftestDone => StepResult::SelftestDone,
             Self::CommissionDone(result) => StepResult::CommissionDone(result),
-            Self::VelocityIntegral(result) => StepResult::VelocityIntegralTerminal(result),
-            Self::RobustnessReversal(result) => StepResult::RobustnessReversalTerminal(result),
         }
     }
 }
@@ -148,42 +114,8 @@ pub fn adapt_step_result(
                 }),
             })
         }
-        StepResult::VelocityIntegralEvent(event) => {
-            let (oid, _) = event_context.ok_or(CommissionError::InvalidSchedule)?;
-            Ok(CommissionPoll::ReadyNow {
-                event: Some(CommissionEvent::VelocityIntegral { oid, event }),
-            })
-        }
-        StepResult::VelocityIntegralTerminal(result) => Ok(CommissionPoll::Terminal {
-            result: CommissionTerminal::VelocityIntegral(result),
-        }),
-        StepResult::BreakawayCampaignEvent(event) => {
-            let (oid, _) = event_context.ok_or(CommissionError::InvalidSchedule)?;
-            Ok(CommissionPoll::ReadyNow {
-                event: Some(CommissionEvent::BreakawayCampaign { oid, event }),
-            })
-        }
-        StepResult::BreakawayIntegralPlanReady { run_sequence, plan } => {
-            let (oid, _) = event_context.ok_or(CommissionError::InvalidSchedule)?;
-            Ok(CommissionPoll::ReadyNow {
-                event: Some(CommissionEvent::VelocityIntegralPlan {
-                    oid,
-                    run_sequence,
-                    plan,
-                }),
-            })
-        }
-        StepResult::RobustnessReversalTerminal(result) => Ok(CommissionPoll::Terminal {
-            result: CommissionTerminal::RobustnessReversal(result),
-        }),
         StepResult::InnerFailed(error) => Ok(CommissionPoll::Terminal {
             result: CommissionTerminal::InnerFailed(error),
-        }),
-        StepResult::OuterDone(result) => Ok(CommissionPoll::Terminal {
-            result: CommissionTerminal::OuterDone(result),
-        }),
-        StepResult::OuterFailed(error) => Ok(CommissionPoll::Terminal {
-            result: CommissionTerminal::OuterFailed(error),
         }),
         StepResult::CalibrateDone(result) => Ok(CommissionPoll::Terminal {
             result: CommissionTerminal::CalibrateDone(result),
@@ -204,36 +136,6 @@ mod tests {
     #[test]
     fn exactly_due_grid_deadline_advances_one_period() {
         assert_eq!(next_grid_deadline(1_000, 200, 1_000), Ok(1_200));
-    }
-
-    #[test]
-    fn breakaway_campaign_evidence_reaches_the_host() {
-        use crate::commissioning::types::{BreakawayCampaignEvent, BreakawayProbeTerminal};
-
-        let event = BreakawayCampaignEvent::ProbeTerminal(BreakawayProbeTerminal {
-            run_sequence: 1,
-            evidence_sequence: 2,
-            plan_digest: 3,
-            terminal_cause: 4,
-            has_safety_fault: 0,
-            fault_checkpoint: 0,
-        });
-        let poll = adapt_step_result(
-            StepResult::BreakawayCampaignEvent(event),
-            0,
-            Some((3, EngineKind::OuterTune)),
-        )
-        .expect("campaign evidence adapts");
-
-        assert!(
-            matches!(
-                poll,
-                CommissionPoll::ReadyNow {
-                    event: Some(CommissionEvent::BreakawayCampaign { oid: 3, .. })
-                }
-            ),
-            "campaign evidence must be carried to the host, got {poll:?}"
-        );
     }
 
     #[test]

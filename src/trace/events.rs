@@ -213,7 +213,6 @@ pub fn engine_kind_wire_code(kind: EngineKind) -> u8 {
         EngineKind::Commission => 1,
         EngineKind::Calibrate => 2,
         EngineKind::Selftest => 3,
-        EngineKind::OuterTune => 4,
     }
 }
 
@@ -348,7 +347,6 @@ mod tests {
         assert_eq!(engine_kind_wire_code(EngineKind::Commission), 1);
         assert_eq!(engine_kind_wire_code(EngineKind::Calibrate), 2);
         assert_eq!(engine_kind_wire_code(EngineKind::Selftest), 3);
-        assert_eq!(engine_kind_wire_code(EngineKind::OuterTune), 4);
     }
 
     #[test]

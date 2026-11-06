@@ -144,7 +144,7 @@ pub struct DriveCtx<'a> {
     /// Board constants.
     pub config: &'a TmcControlConfig,
     /// Integral retention; build it with `CommissionRetention::none()` on a retention-free board.
-    pub retention: CommissionRetention<'a>,
+    pub retention: CommissionRetention,
 }
 
 /// Per-channel state machine driven one unit at a time.
@@ -509,9 +509,9 @@ impl ChannelDriver {
                  forcing safe terminal"
             );
             self.stimulus_restore_attempts = 0;
-            if let (false, Some(kind)) = (restore_pending, engine_kind) {
+            if let (false, Some(_)) = (restore_pending, engine_kind) {
                 self.runtime.begin_commissioning_terminal(
-                    failed_terminal(kind, crate::autotune::CommissionError::Spi),
+                    CommissionTerminal::InnerFailed(crate::autotune::CommissionError::Spi),
                     ctx.config,
                 );
             }
@@ -565,9 +565,9 @@ impl ChannelDriver {
             };
         }
 
-        let Some(engine_kind) = engine_kind else {
+        if engine_kind.is_none() {
             return UnitOutcome::Idle;
-        };
+        }
         let Some(mut poll) = self.runtime.step_commissioning_scheduled(backend).await else {
             return UnitOutcome::Idle;
         };
@@ -581,7 +581,7 @@ impl ChannelDriver {
             Ok(action) => action,
             Err(error) => {
                 poll = CommissionPoll::Terminal {
-                    result: failed_terminal(engine_kind, error),
+                    result: CommissionTerminal::InnerFailed(error),
                 };
                 PollDriverAction::Terminal
             }
@@ -653,17 +653,6 @@ impl ChannelDriver {
             defmt::warn!("stimulus feedforward tick failed");
         }
         self.runtime.publish_feedforward_surfaces_idle(refs);
-    }
-}
-
-fn failed_terminal(
-    engine_kind: EngineKind,
-    error: crate::autotune::CommissionError,
-) -> CommissionTerminal {
-    if matches!(engine_kind, EngineKind::OuterTune) {
-        CommissionTerminal::OuterFailed(error)
-    } else {
-        CommissionTerminal::InnerFailed(error)
     }
 }
 
@@ -962,7 +951,7 @@ mod tests {
             }),
             ("runtime.commission_engine", |driver| {
                 driver.runtime.set_commission_engine(
-                    crate::commission_dispatch::test_support::breakaway_campaign_engine(),
+                    crate::commission_dispatch::test_support::in_flight_commission_engine(),
                 );
             }),
             ("runtime.restore_machine", |driver| {
@@ -1080,7 +1069,7 @@ mod tests {
     async fn a_maintenance_unit_left_over_from_ready_is_idle_once_commissioning_owns_the_channel() {
         let mut rig = ready_rig(RuntimeMockSpi::default().echo_writes());
         rig.driver.runtime.set_commission_engine(
-            crate::commission_dispatch::test_support::breakaway_campaign_engine(),
+            crate::commission_dispatch::test_support::in_flight_commission_engine(),
         );
         assert_eq!(rig.driver.mode(), ChannelMode::Commissioning);
         let writes_before = rig.spi().writes.len();
@@ -1399,7 +1388,7 @@ mod tests {
     async fn commission_unit_steps_the_engine_once_and_reports_a_commission_outcome() {
         let mut rig = ready_rig(RuntimeMockSpi::default().echo_writes());
         rig.driver.runtime.set_commission_engine(
-            crate::commission_dispatch::test_support::breakaway_campaign_engine(),
+            crate::commission_dispatch::test_support::in_flight_commission_engine(),
         );
         assert_eq!(rig.driver.mode(), ChannelMode::Commissioning);
         let writes_before = rig.spi().writes.len();
@@ -1423,7 +1412,7 @@ mod tests {
     fn stimulus_rig() -> Rig {
         let mut rig = ready_rig(RuntimeMockSpi::default().echo_writes());
         rig.driver.runtime.set_commission_engine(
-            crate::commission_dispatch::test_support::breakaway_campaign_engine(),
+            crate::commission_dispatch::test_support::in_flight_commission_engine(),
         );
         rig.driver.runtime.set_motor_enabled_for_test(true);
         rig.driver

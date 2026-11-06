@@ -21,6 +21,9 @@ pub use observation::{
 pub use rest::{
     RestSelectionDecision, RestSelectionDisposition, RestStructuralCode, VELOCITY_SUFFIX_LENGTHS,
 };
+// The outer commissioning engine was its only consumer; the module is deleted with the rest of
+// the outer-only `autotune` leftovers.
+#[allow(unused_imports)]
 pub(crate) use rest::{RestSuffixEvaluation, select_causal_rest_suffixes};
 pub use stationarity::{
     RestSelectionCompletion, StationarityDiagnostics, StationarityExclusion, StationarityResult,

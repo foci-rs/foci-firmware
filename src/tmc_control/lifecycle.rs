@@ -128,7 +128,7 @@ pub async fn apply_shutdown_safe_state<B: CommissioningBackend>(
         .store(false, core::sync::atomic::Ordering::Relaxed);
     let mut state = runtime.dispatch_state(tmc, stepper);
     disarm_motor(backend, &mut state).await;
-    runtime.take_commission_engine_after_handled_stop();
+    runtime.take_commission_engine();
 }
 
 #[derive(Clone, Copy)]
@@ -378,7 +378,7 @@ impl ArmMotorElectricalStep {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commission_dispatch::test_support::breakaway_campaign_engine;
+    use crate::commission_dispatch::test_support::in_flight_commission_engine;
     use crate::commission_dispatch::test_support::{MockBackend, SpiOp, fresh_state_locals};
     use crate::tmc_control::pending_config::PendingConfigItem;
     use foci_firmware_macros::fixture_test;
@@ -1081,11 +1081,11 @@ mod tests {
     }
 
     #[fixture_test]
-    fn shutdown_breakaway_cancellation_completes_after_safe_state() {
+    fn shutdown_safe_state_disarms_and_removes_an_engine_in_flight() {
         use core::sync::atomic::Ordering;
 
         let mut runtime = crate::tmc_control::TmcControlRuntime::new_for_channel(0);
-        runtime.set_commission_engine(breakaway_campaign_engine());
+        runtime.set_commission_engine(in_flight_commission_engine());
         let mut backend = MockBackend::new();
         backend.enable_pin = true;
         {
@@ -1097,33 +1097,6 @@ mod tests {
             *state.motor_enabled = true;
         }
         tmc_state().motor_armed.store(true, Ordering::Relaxed);
-        crate::diagnostic::set_breakaway_breadcrumb_raw_for_test(0);
-        crate::diagnostic::begin_breakaway_campaign();
-        crate::diagnostic::panic_after_breakaway_completion_for_test();
-
-        let reset = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            pollster::block_on(apply_shutdown_safe_state(
-                &mut runtime,
-                &mut backend,
-                crate::state::tmc::tmc_channel0(),
-                crate::state::stepper::stepper_channel0(),
-            ));
-        }));
-
-        assert!(reset.is_err(), "completion must reach the reset injection");
-        assert!(!backend.enable_pin, "safe disarm must precede completion");
-        assert!(!tmc_state().motor_armed.load(Ordering::Relaxed));
-        assert!(
-            runtime.is_commission_active(),
-            "engine removal must follow completion"
-        );
-        assert_eq!(
-            crate::diagnostic::current_breakaway_breadcrumb_for_test(),
-            Some(crate::diagnostic::BreakawayBreadcrumb {
-                checkpoint: crate::diagnostic::BreakawayCheckpoint::CampaignTerminalHandled,
-                interrupted: false,
-            })
-        );
 
         pollster::block_on(apply_shutdown_safe_state(
             &mut runtime,
@@ -1131,6 +1104,12 @@ mod tests {
             crate::state::tmc::tmc_channel0(),
             crate::state::stepper::stepper_channel0(),
         ));
+
+        assert!(
+            !backend.enable_pin,
+            "safe disarm must de-energize the motor"
+        );
+        assert!(!tmc_state().motor_armed.load(Ordering::Relaxed));
         assert!(!runtime.is_commission_active());
     }
 

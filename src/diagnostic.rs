@@ -277,17 +277,20 @@ pub fn complete_breakaway_campaign(checkpoint: BreakawayCheckpoint) {
 }
 
 #[cfg(test)]
+#[allow(dead_code)] // deleted with the breadcrumb API once no writer or reader remains
 pub(crate) fn set_breakaway_breadcrumb_raw_for_test(raw: u32) {
     TEST_BREAKAWAY_BREADCRUMB.with(|word| word.set(raw));
     LAST_BOOT_BREAKAWAY_BREADCRUMB.store(0, Ordering::Release);
 }
 
 #[cfg(test)]
+#[allow(dead_code)] // deleted with the breadcrumb API once no writer or reader remains
 pub(crate) fn current_breakaway_breadcrumb_for_test() -> Option<BreakawayBreadcrumb> {
     decode_breakaway_breadcrumb(TEST_BREAKAWAY_BREADCRUMB.with(core::cell::Cell::get))
 }
 
 #[cfg(test)]
+#[allow(dead_code)] // deleted with the breadcrumb API once no writer or reader remains
 pub(crate) fn panic_after_breakaway_completion_for_test() {
     PANIC_AFTER_BREAKAWAY_COMPLETION.with(|armed| armed.set(true));
 }

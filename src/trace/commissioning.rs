@@ -33,10 +33,6 @@ mod tests {
             CommissionPhase::ClosedLoopActivation,
         ));
         assert!(!commission_trace_phase_samples_closed_loop_activation(
-            EngineKind::OuterTune,
-            CommissionPhase::ClosedLoopActivation,
-        ));
-        assert!(!commission_trace_phase_samples_closed_loop_activation(
             EngineKind::Commission,
             CommissionPhase::ElectricalIdentification,
         ));
