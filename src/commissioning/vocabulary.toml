@@ -1,27 +1,24 @@
-# Single source of truth for the commissioning phase/shape/action vocabulary.
-# The generator (tools/gen_commissioning_vocabulary.py) emits the Rust enums and
+# Single source of truth for the commissioning phase vocabulary.
+# The generator (tools/gen_commissioning_vocabulary.py) emits the Rust enum and
 # the host Python decode tables from this file; do not hand-edit the outputs.
 #
-# Array order per group is the Rust declaration order and is load-bearing: it is
-# the defmt::Format ordinal for each enum. Entries are listed in declaration
-# order, never sorted by wire_code.
+# Array order is the Rust declaration order and is load-bearing: it is the
+# defmt::Format ordinal. Entries are listed in declaration order, never sorted
+# by wire_code. The wire codes are 1..=11 with no gaps and equal the declaration
+# index plus one, so declaration order, defmt ordinal and wire code agree. The
+# inner execution order is a separate property (EncoderAlign runs between
+# EncoderCheck and ElectricalIdentification) and is unchanged.
 #
-# label semantics per group: phase carries a klipper prose `label` plus the
-# foci-trace `trace_ident` (the Rust variant name); breakaway and action carry a
-# snake_case `label` (the host selector); workflow_shape carries no label, only a
-# `const_stem` (the host-side named-constant name, new generated API).
+# phase carries a klipper prose `label` plus the foci-trace `trace_ident` (the
+# Rust variant name).
 #
 # [reserved] is machine-read by the validator, not advisory: a wire_code listed
-# here may not appear in that group. Phase reserves 9-15 for the retired
-# mechanical-id (9) plus the pre-renumber block, 20 for the retired
-# fixed-gain amplitude validation, 22-25 for the retired outer phases
-# PositionTune/FilterTune/Commit/OuterDone (never emitted, never to be reused),
-# and 0 as the host's miss/sentinel value, never a real phase. Action 1-2 and
-# workflow_shape 1-2 are the retired amplitude_up/amplitude_down acquisitions.
+# here may not appear in that group. Phase reserves only 0, the host's
+# miss/sentinel value, never a real phase. The wire codes were renumbered when
+# the outer tuning phases were removed; captures taken before that renumbering
+# do not decode against this vocabulary.
 [reserved]
-phase = [0, 9, 10, 11, 12, 13, 14, 15, 20, 22, 23, 24, 25]
-action = [0, 1, 2, 3, 4, 5, 6]
-workflow_shape = [1, 2]
+phase = [0]
 
 [[phase]]
 ident = "AdcCalibrate"
@@ -72,30 +69,8 @@ label = "Inner done"
 trace_ident = "InnerDone"
 doc = "Inner commissioning completed."
 [[phase]]
-ident = "BreakawayProportionalAcquisition"
-wire_code = 18
-label = "Finding proportional gain (velocity)"
-trace_ident = "BreakawayProportionalAcquisition"
-doc = """
-Breakaway-seeded campaign: proportional-gain acquisition against the
-nominated in-band ladder. Wire code 18."""
-[[phase]]
-ident = "IntegralGainResponseCharacterization"
-wire_code = 19
-label = "Finding integral gain (velocity)"
-trace_ident = "IntegralGainResponseCharacterization"
-doc = "Integral-phase fixed-P velocity-integral response ladder. Wire code 19."
-[[phase]]
-ident = "ReversalStandstillRobustnessGate"
-wire_code = 21
-label = "Verifying gain under reversal/standstill"
-trace_ident = "ReversalStandstillRobustnessGate"
-doc = """
-Reversal-standstill robustness gate over the retained acceptance point.
-Wire code 21."""
-[[phase]]
 ident = "EncoderAlign"
-wire_code = 16
+wire_code = 9
 label = "Encoder alignment"
 trace_ident = "EncoderAlign"
 doc = """
@@ -103,127 +78,27 @@ Encoder alignment — drive rotor to the D-axis, zero
 ABN_DECODER_COUNT and offset, switch PHI_E_SELECTION to ABN
 while still driving. Runs between EncoderCheck and
 ElectricalIdentification in the inner sequence, and is a valid
-`stop_after` target for calibrate-on-enable paths. Appended (not
-inserted between EncoderCheck and ElectricalIdentification) so the
-stable wire values remain unchanged — wire code 16."""
+`stop_after` target for calibrate-on-enable paths. Declared after
+InnerDone, not between EncoderCheck and ElectricalIdentification, to
+keep the declaration order stable — wire code 9."""
 [[phase]]
 ident = "ClosedLoopActivation"
-wire_code = 17
+wire_code = 10
 label = "Closed-loop entry"
 trace_ident = "ClosedLoopActivation"
 doc = """
 Closed-loop position mode entry — writes PID gains, velocity
 limit, voltage limits, biquad filters, STEP_WIDTH, enters
 position mode, and verifies stability. Runs as the final inner
-phase for Calibrate and Commission sequences — wire code 17."""
+phase for Calibrate and Commission sequences — wire code 10."""
 [[phase]]
 ident = "GainFloorMeasurement"
-wire_code = 26
+wire_code = 11
 label = "Gain floor measurement"
 trace_ident = "GainFloorMeasurement"
 doc = """
 Inner phase — commissioning fallback gain-floor measurement, inserted
 between current-loop validation and closed-loop activation on the
-fresh-commission path only. Appended (not inserted between
-CurrentValidate and ClosedLoopActivation) so the stable wire values
-remain unchanged — wire code 26, the next free code after the
-reserved 22-25 block."""
-[[phase]]
-ident = "PositionTune"
-wire_code = 27
-label = "Position tune"
-trace_ident = "PositionTune"
-doc = """
-Outer phase — two-bound position-P ladder sweep (floor/ceiling).
-Appended after GainFloorMeasurement so the stable wire values
-remain unchanged — wire code 27, the next free code after 26."""
-
-[[breakaway]]
-ident = "BreakawayProbe"
-wire_code = 0
-label = "breakaway_probe"
-doc = "The deterministic upward physical-excursion probe."
-[[breakaway]]
-ident = "ProportionalResponseDiscovery"
-wire_code = 1
-label = "proportional_response_discovery"
-doc = "The additive discovery ladder."
-[[breakaway]]
-ident = "ProportionalBandConfirmation"
-wire_code = 2
-label = "proportional_band_confirmation"
-doc = "The held-out eight-stroke confirmation block."
-
-[[workflow_shape]]
-ident = "Resume"
-wire_code = 0
-const_stem = "SHAPE_RESUME"
-doc = "Resume Integral from retained firmware authority."
-[[workflow_shape]]
-ident = "BreakawaySeededProportionalThenIntegral"
-wire_code = 3
-const_stem = "SHAPE_BREAKAWAY_SEEDED"
-doc = """
-Run the breakaway probe, additive discovery, held-out confirmation, and
-the existing Integral continuation as one bounded command."""
-[[workflow_shape]]
-ident = "ReversalStandstillRobustnessGate"
-wire_code = 4
-const_stem = "SHAPE_ROBUSTNESS_REVERSAL"
-doc = """
-Run the reversal-standstill robustness gate over the retained acceptance point.
-Distinct from every acquisition shape so the host arms the extended run
-timeout for the multi-cycle probe instead of the 5 s plan window."""
-[[workflow_shape]]
-ident = "PositionTune"
-wire_code = 5
-const_stem = "SHAPE_POSITION_TUNE"
-doc = """
-Run the two-bound position-P sweep over the live velocity gains.
-Distinct from every acquisition shape so the host arms the extended run
-timeout for the half-octave rung sweep instead of the 5 s plan window."""
-
-[[action]]
-ident = "BreakawaySeeded"
-wire_code = 7
-label = "velocity_p_tune"
-doc = """
-Run the breakaway probe, additive discovery, held-out confirmation, and
-the existing velocity-integral continuation as one bounded command.
-
-This is the production `Tune` path."""
-[[action]]
-ident = "IntegralResume"
-wire_code = 8
-label = "velocity_i_tune"
-doc = """
-Re-run the velocity-integral response ladder against retained firmware
-authority.
-
-Replays one exact retained plan so a sufficient run can reproduce and
-promote to `Complete`. Retention is RAM-only, so this succeeds only in
-the same power cycle as the run that produced the candidate, and a
-campaign in between resets the slot."""
-[[action]]
-ident = "RobustnessReversal"
-wire_code = 9
-label = "velocity_tune_check"
-doc = """
-Run the reversal/standstill robustness confirmation gates.
-
-Exercises the closed-loop controller through directional reversals and
-forced standstill holds to confirm gain margins survive the conditions
-production motion actually produces, rather than the smooth
-constant-direction runs the other actions use."""
-[[action]]
-ident = "PositionTune"
-wire_code = 10
-label = "position_p_tune"
-doc = """
-Run the two-bound position-P ladder sweep against the already-tuned
-velocity loop.
-
-An explicit follow-up to an installed velocity tune, not a stage of one:
-the sweep reads the live velocity gains at phase entry and measures the
-position loop against them, so it only means anything once velocity
-tuning has already been deployed."""
+fresh-commission path only. Declared after ClosedLoopActivation, not
+between CurrentValidate and ClosedLoopActivation, to keep the
+declaration order stable — wire code 11."""

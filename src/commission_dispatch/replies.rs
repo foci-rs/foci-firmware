@@ -1967,7 +1967,7 @@ mod tests {
             sink.events,
             std::vec![Event::Phase {
                 oid: 12,
-                phase: 17,
+                phase: 10,
                 status: 0,
             }]
         );

@@ -878,7 +878,7 @@ mod tests {
     }
 
     #[test]
-    fn inner_phase_wire_codes_unchanged() {
+    fn phase_wire_codes_are_contiguous() {
         assert_eq!(CommissionPhase::AdcCalibrate.to_u8(), 1);
         assert_eq!(CommissionPhase::CoilCheck.to_u8(), 2);
         assert_eq!(CommissionPhase::PhaseWiringCheck.to_u8(), 3);
@@ -887,32 +887,13 @@ mod tests {
         assert_eq!(CommissionPhase::CurrentTune.to_u8(), 6);
         assert_eq!(CommissionPhase::CurrentValidate.to_u8(), 7);
         assert_eq!(CommissionPhase::InnerDone.to_u8(), 8);
-        assert_eq!(CommissionPhase::EncoderAlign.to_u8(), 16);
-        assert_eq!(CommissionPhase::ClosedLoopActivation.to_u8(), 17);
-    }
-
-    #[test]
-    fn outer_block_wire_codes_are_frozen() {
-        assert_eq!(
-            CommissionPhase::BreakawayProportionalAcquisition.to_u8(),
-            18
-        );
-        assert_eq!(
-            CommissionPhase::IntegralGainResponseCharacterization.to_u8(),
-            19
-        );
-        assert_eq!(
-            CommissionPhase::ReversalStandstillRobustnessGate.to_u8(),
-            21
-        );
+        assert_eq!(CommissionPhase::EncoderAlign.to_u8(), 9);
+        assert_eq!(CommissionPhase::ClosedLoopActivation.to_u8(), 10);
+        assert_eq!(CommissionPhase::GainFloorMeasurement.to_u8(), 11);
     }
 
     #[test]
     fn declaration_order_is_frozen() {
-        use crate::commissioning::vocabulary_generated::{
-            BreakawayPhase, VelocityAutotuneWorkflowKind,
-        };
-
         assert_eq!(
             CommissionPhase::DECLARATION_ORDER,
             &[
@@ -924,31 +905,21 @@ mod tests {
                 ("CurrentTune", 6),
                 ("CurrentValidate", 7),
                 ("InnerDone", 8),
-                ("BreakawayProportionalAcquisition", 18),
-                ("IntegralGainResponseCharacterization", 19),
-                ("ReversalStandstillRobustnessGate", 21),
-                ("EncoderAlign", 16),
-                ("ClosedLoopActivation", 17),
-                ("GainFloorMeasurement", 26),
-                ("PositionTune", 27),
+                ("EncoderAlign", 9),
+                ("ClosedLoopActivation", 10),
+                ("GainFloorMeasurement", 11),
             ]
         );
-        assert_eq!(
-            BreakawayPhase::DECLARATION_ORDER,
-            &[
-                ("BreakawayProbe", 0),
-                ("ProportionalResponseDiscovery", 1),
-                ("ProportionalBandConfirmation", 2),
-            ]
-        );
-        assert_eq!(
-            VelocityAutotuneWorkflowKind::DECLARATION_ORDER,
-            &[
-                ("Resume", 0),
-                ("BreakawaySeededProportionalThenIntegral", 3),
-                ("ReversalStandstillRobustnessGate", 4),
-                ("PositionTune", 5),
-            ]
-        );
+    }
+
+    #[test]
+    fn declaration_order_matches_wire_code_sequence() {
+        for (index, &(name, code)) in CommissionPhase::DECLARATION_ORDER.iter().enumerate() {
+            assert_eq!(
+                usize::from(code),
+                index + 1,
+                "{name} breaks the no-gap sequence"
+            );
+        }
     }
 }

@@ -22,47 +22,31 @@ pub enum CommissionPhase {
     CurrentValidate,
     /// Inner commissioning completed.
     InnerDone,
-    /// Breakaway-seeded campaign: proportional-gain acquisition against the
-    /// nominated in-band ladder. Wire code 18.
-    BreakawayProportionalAcquisition,
-    /// Integral-phase fixed-P velocity-integral response ladder. Wire code 19.
-    IntegralGainResponseCharacterization,
-    /// Reversal-standstill robustness gate over the retained acceptance point.
-    /// Wire code 21.
-    ReversalStandstillRobustnessGate,
     /// Encoder alignment — drive rotor to the D-axis, zero
     /// ABN_DECODER_COUNT and offset, switch PHI_E_SELECTION to ABN
     /// while still driving. Runs between EncoderCheck and
     /// ElectricalIdentification in the inner sequence, and is a valid
-    /// `stop_after` target for calibrate-on-enable paths. Appended (not
-    /// inserted between EncoderCheck and ElectricalIdentification) so the
-    /// stable wire values remain unchanged — wire code 16.
+    /// `stop_after` target for calibrate-on-enable paths. Declared after
+    /// InnerDone, not between EncoderCheck and ElectricalIdentification, to
+    /// keep the declaration order stable — wire code 9.
     EncoderAlign,
     /// Closed-loop position mode entry — writes PID gains, velocity
     /// limit, voltage limits, biquad filters, STEP_WIDTH, enters
     /// position mode, and verifies stability. Runs as the final inner
-    /// phase for Calibrate and Commission sequences — wire code 17.
+    /// phase for Calibrate and Commission sequences — wire code 10.
     ClosedLoopActivation,
     /// Inner phase — commissioning fallback gain-floor measurement, inserted
     /// between current-loop validation and closed-loop activation on the
-    /// fresh-commission path only. Appended (not inserted between
-    /// CurrentValidate and ClosedLoopActivation) so the stable wire values
-    /// remain unchanged — wire code 26, the next free code after the
-    /// reserved 22-25 block.
+    /// fresh-commission path only. Declared after ClosedLoopActivation, not
+    /// between CurrentValidate and ClosedLoopActivation, to keep the
+    /// declaration order stable — wire code 11.
     GainFloorMeasurement,
-    /// Outer phase — two-bound position-P ladder sweep (floor/ceiling).
-    /// Appended after GainFloorMeasurement so the stable wire values
-    /// remain unchanged — wire code 27, the next free code after 26.
-    PositionTune,
 }
 
 impl CommissionPhase {
     /// Encode to the wire representation used in the Klipper protocol message.
     ///
-    /// Values are stable; new variants must use new codes. Code 9, formerly
-    /// the retired mechanical-identification phase, and codes 10-15, formerly
-    /// the two-variant velocity-tune block and the pre-renumber outer block,
-    /// are never reused.
+    /// Values are stable; new variants must use new codes.
     pub fn to_u8(self) -> u8 {
         match self {
             Self::AdcCalibrate => 1,
@@ -73,13 +57,9 @@ impl CommissionPhase {
             Self::CurrentTune => 6,
             Self::CurrentValidate => 7,
             Self::InnerDone => 8,
-            Self::BreakawayProportionalAcquisition => 18,
-            Self::IntegralGainResponseCharacterization => 19,
-            Self::ReversalStandstillRobustnessGate => 21,
-            Self::EncoderAlign => 16,
-            Self::ClosedLoopActivation => 17,
-            Self::GainFloorMeasurement => 26,
-            Self::PositionTune => 27,
+            Self::EncoderAlign => 9,
+            Self::ClosedLoopActivation => 10,
+            Self::GainFloorMeasurement => 11,
         }
     }
 
@@ -94,122 +74,8 @@ impl CommissionPhase {
         ("CurrentTune", 6),
         ("CurrentValidate", 7),
         ("InnerDone", 8),
-        ("BreakawayProportionalAcquisition", 18),
-        ("IntegralGainResponseCharacterization", 19),
-        ("ReversalStandstillRobustnessGate", 21),
-        ("EncoderAlign", 16),
-        ("ClosedLoopActivation", 17),
-        ("GainFloorMeasurement", 26),
-        ("PositionTune", 27),
+        ("EncoderAlign", 9),
+        ("ClosedLoopActivation", 10),
+        ("GainFloorMeasurement", 11),
     ];
-}
-
-/// Phase that owns a breakaway-campaign wire record or terminal.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-#[repr(u8)]
-pub(crate) enum BreakawayPhase {
-    /// The deterministic upward physical-excursion probe.
-    BreakawayProbe = 0,
-    /// The additive discovery ladder.
-    ProportionalResponseDiscovery = 1,
-    /// The held-out eight-stroke confirmation block.
-    ProportionalBandConfirmation = 2,
-}
-
-impl BreakawayPhase {
-    /// Every variant in declaration order (the defmt::Format index).
-    #[cfg(test)]
-    pub(crate) const DECLARATION_ORDER: &'static [(&'static str, u8)] = &[
-        ("BreakawayProbe", 0),
-        ("ProportionalResponseDiscovery", 1),
-        ("ProportionalBandConfirmation", 2),
-    ];
-}
-
-/// Command-level acquisition shape disclosed before any motion.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-#[repr(u8)]
-pub enum VelocityAutotuneWorkflowKind {
-    /// Resume Integral from retained firmware authority.
-    Resume = 0,
-    /// Run the breakaway probe, additive discovery, held-out confirmation, and
-    /// the existing Integral continuation as one bounded command.
-    BreakawaySeededProportionalThenIntegral = 3,
-    /// Run the reversal-standstill robustness gate over the retained acceptance point.
-    /// Distinct from every acquisition shape so the host arms the extended run
-    /// timeout for the multi-cycle probe instead of the 5 s plan window.
-    ReversalStandstillRobustnessGate = 4,
-    /// Run the two-bound position-P sweep over the live velocity gains.
-    /// Distinct from every acquisition shape so the host arms the extended run
-    /// timeout for the half-octave rung sweep instead of the 5 s plan window.
-    PositionTune = 5,
-}
-
-impl VelocityAutotuneWorkflowKind {
-    /// Every variant in declaration order (the defmt::Format index).
-    #[cfg(test)]
-    pub(crate) const DECLARATION_ORDER: &'static [(&'static str, u8)] = &[
-        ("Resume", 0),
-        ("BreakawaySeededProportionalThenIntegral", 3),
-        ("ReversalStandstillRobustnessGate", 4),
-        ("PositionTune", 5),
-    ];
-}
-
-/// Operator-selected velocity-autotune acquisition.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-#[repr(u8)]
-pub enum AutotuneAction {
-    /// Run the breakaway probe, additive discovery, held-out confirmation, and
-    /// the existing velocity-integral continuation as one bounded command.
-    ///
-    /// This is the production `Tune` path.
-    BreakawaySeeded = 7,
-    /// Re-run the velocity-integral response ladder against retained firmware
-    /// authority.
-    ///
-    /// Replays one exact retained plan so a sufficient run can reproduce and
-    /// promote to `Complete`. Retention is RAM-only, so this succeeds only in
-    /// the same power cycle as the run that produced the candidate, and a
-    /// campaign in between resets the slot.
-    IntegralResume = 8,
-    /// Run the reversal/standstill robustness confirmation gates.
-    ///
-    /// Exercises the closed-loop controller through directional reversals and
-    /// forced standstill holds to confirm gain margins survive the conditions
-    /// production motion actually produces, rather than the smooth
-    /// constant-direction runs the other actions use.
-    RobustnessReversal = 9,
-    /// Run the two-bound position-P ladder sweep against the already-tuned
-    /// velocity loop.
-    ///
-    /// An explicit follow-up to an installed velocity tune, not a stage of one:
-    /// the sweep reads the live velocity gains at phase entry and measures the
-    /// position loop against them, so it only means anything once velocity
-    /// tuning has already been deployed.
-    PositionTune = 10,
-}
-
-impl AutotuneAction {
-    /// Every variant in declaration order (the defmt::Format index).
-    #[cfg(test)]
-    pub(crate) const DECLARATION_ORDER: &'static [(&'static str, u8)] = &[
-        ("BreakawaySeeded", 7),
-        ("IntegralResume", 8),
-        ("RobustnessReversal", 9),
-        ("PositionTune", 10),
-    ];
-}
-
-impl AutotuneAction {
-    /// Decode one wire action without assigning behavior to unknown values.
-    pub const fn from_u8(value: u8) -> Option<Self> {
-        match value {
-            7 => Some(Self::BreakawaySeeded),
-            8 => Some(Self::IntegralResume),
-            9 => Some(Self::RobustnessReversal),
-            10 => Some(Self::PositionTune),
-            _ => None,
-        }
-    }
 }
