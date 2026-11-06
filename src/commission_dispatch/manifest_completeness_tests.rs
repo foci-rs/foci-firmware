@@ -98,8 +98,9 @@ fn hand_written_region_has_no_default_bodied_methods() {
 fn manifest_has_the_expected_entry_count() {
     let entry_count = TRAIT_SOURCE.matches("entry {").count();
     assert_eq!(
-        entry_count, 1,
-        "expected 1 entry in __commission_reply_manifest! (foci_commission_timing); found \
+        entry_count, 2,
+        "expected 2 entries in __commission_reply_manifest! (foci_commission_timing, \
+         foci_commission_done); found \
          {entry_count}. If you added or removed a manifest entry on \
          purpose, update this count."
     );
@@ -203,8 +204,8 @@ fn manifest_entries_match_their_wire_reply_struct_fields() {
     }
     assert_eq!(
         names.len(),
-        1,
-        "expected 1 manifest entry name; found {}: {names:?}",
+        2,
+        "expected 2 manifest entry names; found {}: {names:?}",
         names.len()
     );
 

@@ -139,6 +139,35 @@ pub struct FociCommissionResult {
     pub timing_summary: u32,
 }
 
+/// `foci_commission_done` reply: terminal commissioning result carrying the measured
+/// electrical values and the velocity and position gains `FOCI_SETUP` persists.
+#[klipper_reply]
+pub struct FociCommissionDone {
+    pub oid: u8,
+    /// 0 = success, non-zero = error code.
+    pub status: u8,
+    pub r_count_milli: u32,
+    pub l_count_micro: u32,
+    pub flux_p: u16,
+    pub flux_i: u16,
+    pub torque_p: u16,
+    pub torque_i: u16,
+    pub lambda_us: u32,
+    pub theta_e_us: u32,
+    /// Source of the accepted `theta_e_us`: 0 = high-rate measurement, 1 =
+    /// board-configured fallback.
+    pub theta_source: u8,
+    /// Closed-loop bandwidth in Hz, capped at `MAX_PHYSICAL_CURRENT_BANDWIDTH_HZ`.
+    pub bandwidth_hz: u16,
+    pub velocity_p: u16,
+    pub velocity_i: u16,
+    pub position_p: u16,
+    /// Inner-confidence warning bits: 0, 1, 3 model warnings; 5 fallback current gains;
+    /// 6 host-default confidence; 2 and 7 reserved.
+    pub inner_warning_flags: u8,
+    pub timing_summary: u32,
+}
+
 /// Run-level production inductance evidence.
 #[klipper_reply]
 pub struct FociInductanceRun {

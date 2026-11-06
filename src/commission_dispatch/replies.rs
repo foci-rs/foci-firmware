@@ -32,6 +32,12 @@ macro_rules! __commission_reply_manifest {
                 reply: foci_firmware::ankyra::replies::FociCommissionTiming,
                 fields: { oid: u8, method: u8, status: u8, requested_period_us: u16, valid_samples: u16, missed_samples: u16, max_consecutive_misses: u8, max_lateness_us: u32, max_interval_us: u32, max_poll_wall_us: u32, max_spi_wall_us: u32 },
             }
+            entry {
+                name: foci_commission_done,
+                doc: "Emit the terminal commissioning result with the gains `FOCI_SETUP` persists.",
+                reply: foci_firmware::ankyra::replies::FociCommissionDone,
+                fields: { oid: u8, status: u8, r_count_milli: u32, l_count_micro: u32, flux_p: u16, flux_i: u16, torque_p: u16, torque_i: u16, lambda_us: u32, theta_e_us: u32, theta_source: u8, bandwidth_hz: u16, velocity_p: u16, velocity_i: u16, position_p: u16, inner_warning_flags: u8, timing_summary: u32 },
+            }
         }
     };
 }
