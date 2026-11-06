@@ -4,17 +4,11 @@ use crate::autotune::{
     ClosedLoopActivationState, CommissionError, CommissionProfile, ElectricalModel, InnerSequence,
     TransientBuffer,
 };
-#[cfg(test)]
-use crate::commissioning::OuterGainRollbackSnapshot;
 use crate::commissioning::encoder_domain::EncoderCount;
 use crate::commissioning::inner::current_loop::{CurrentValidateData, CurrentValidateState};
 use crate::commissioning::types::{
     AdcCalResult, CommissioningBackend, InductanceEvidence, InnerResult, StepResult,
 };
-#[cfg(test)]
-use crate::tmc_register_values::{MOTION_POSITION_ADVANCED_PI, MOTION_STOPPED};
-#[cfg(test)]
-use foci_tmc4671::pid::PidGainPair;
 use foci_tmc4671::pid::{PidIGain, PidPGain};
 
 pub mod adc;
@@ -481,141 +475,6 @@ async fn step_inner_dispatch<B: CommissioningBackend>(
         }
         InnerPhase::Failed(err) => StepResult::InnerFailed(*err),
     }
-}
-
-#[cfg(test)]
-pub(crate) async fn restore_entry_gains<B: CommissioningBackend>(
-    snapshot: &OuterGainRollbackSnapshot,
-    backend: &mut B,
-    tmc_state: &crate::state::tmc::TmcChannelState,
-) -> Result<(), CommissionError> {
-    use foci_tmc4671::registers::*;
-
-    backend
-        .write_register(PID_TORQUE_FLUX_TARGET, 0)
-        .await
-        .map_err(|_| CommissionError::Spi)?;
-    backend
-        .write_register(PID_VELOCITY_TARGET, 0)
-        .await
-        .map_err(|_| CommissionError::Spi)?;
-    backend
-        .write_register(PID_VELOCITY_OFFSET, 0)
-        .await
-        .map_err(|_| CommissionError::Spi)?;
-
-    backend
-        .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
-        .await
-        .map_err(|_| CommissionError::Spi)?;
-
-    crate::commissioning::helpers::write_sub_register_checked(
-        backend,
-        PID_ERROR_PID_TORQUE_ERROR_SUM,
-        0,
-    )
-    .await
-    .map_err(|_| CommissionError::Spi)?;
-    crate::commissioning::helpers::write_sub_register_checked(
-        backend,
-        PID_ERROR_PID_FLUX_ERROR_SUM,
-        0,
-    )
-    .await
-    .map_err(|_| CommissionError::Spi)?;
-    crate::commissioning::helpers::write_sub_register_checked(
-        backend,
-        PID_ERROR_PID_VELOCITY_ERROR_SUM,
-        0,
-    )
-    .await
-    .map_err(|_| CommissionError::Spi)?;
-    crate::commissioning::helpers::write_sub_register_checked(
-        backend,
-        PID_ERROR_PID_POSITION_ERROR_SUM,
-        0,
-    )
-    .await
-    .map_err(|_| CommissionError::Spi)?;
-
-    crate::tmc_control::interlock::clear_status_flags_via_backend(backend).await?;
-
-    crate::tmc_control::pi_representation::verify_pi_representation(backend, tmc_state)
-        .await
-        .map_err(|_| CommissionError::ChipResetDetected)?;
-    let velocity_reg = PidGainPair::new(snapshot.velocity_p, snapshot.velocity_i).register_value();
-    backend
-        .write_register(PID_VELOCITY_P_VELOCITY_I, velocity_reg)
-        .await
-        .map_err(|_| CommissionError::Spi)?;
-    let position_reg = PidGainPair::new(snapshot.position_p, snapshot.position_i).register_value();
-    backend
-        .write_register(PID_POSITION_P_POSITION_I, position_reg)
-        .await
-        .map_err(|_| CommissionError::Spi)?;
-    backend
-        .write_register(PID_VELOCITY_LIMIT, snapshot.velocity_limit)
-        .await
-        .map_err(|_| CommissionError::Spi)?;
-
-    let pwm_maxcnt = backend.pwm_maxcnt();
-    if snapshot.velocity_filter_hz > 0 {
-        crate::commissioning::helpers::write_biquad_velocity(
-            backend,
-            snapshot.velocity_filter_hz,
-            pwm_maxcnt,
-        )
-        .await;
-    } else {
-        crate::commissioning::helpers::write_sub_register(backend, CONFIG_BIQUAD_V_ENABLE, 0).await;
-    }
-    if snapshot.torque_filter_hz > 0 {
-        crate::commissioning::helpers::write_biquad_torque(
-            backend,
-            snapshot.torque_filter_hz,
-            pwm_maxcnt,
-        )
-        .await;
-    } else {
-        crate::commissioning::helpers::write_sub_register(backend, CONFIG_BIQUAD_T_ENABLE, 0).await;
-    }
-    if snapshot.position_filter_hz > 0 {
-        crate::commissioning::helpers::write_biquad_position(
-            backend,
-            snapshot.position_filter_hz,
-            pwm_maxcnt,
-        )
-        .await;
-    } else {
-        crate::commissioning::helpers::write_sub_register(backend, CONFIG_BIQUAD_X_ENABLE, 0).await;
-    }
-    if snapshot.flux_filter_hz > 0 {
-        crate::commissioning::helpers::write_biquad_flux(
-            backend,
-            snapshot.flux_filter_hz,
-            pwm_maxcnt,
-        )
-        .await;
-    } else {
-        crate::commissioning::helpers::write_sub_register(backend, CONFIG_BIQUAD_F_ENABLE, 0).await;
-    }
-
-    backend
-        .write_register(PIDOUT_UQ_UD_LIMITS, snapshot.voltage_limit)
-        .await
-        .map_err(|_| CommissionError::Spi)?;
-
-    backend
-        .write_register(PID_POSITION_ACTUAL, 0)
-        .await
-        .map_err(|_| CommissionError::Spi)?;
-
-    backend
-        .write_register(MODE_RAMP_MODE_MOTION, MOTION_POSITION_ADVANCED_PI)
-        .await
-        .map_err(|_| CommissionError::Spi)?;
-
-    Ok(())
 }
 
 #[cfg(test)]

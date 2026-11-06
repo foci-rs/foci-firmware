@@ -354,21 +354,6 @@ impl FilterCutoffsStep {
         )
     }
 
-    pub(crate) fn from_entry_snapshot(
-        snapshot: &crate::commissioning::OuterGainRollbackSnapshot,
-        pwm_maxcnt: u16,
-    ) -> Self {
-        Self::start(
-            BackendFilterCutoffs {
-                velocity_hz: snapshot.velocity_filter_hz,
-                torque_hz: snapshot.torque_filter_hz,
-                position_hz: snapshot.position_filter_hz,
-                flux_hz: snapshot.flux_filter_hz,
-            },
-            pwm_maxcnt,
-        )
-    }
-
     pub(crate) async fn advance<B: CommissioningBackend>(
         &mut self,
         backend: &mut B,

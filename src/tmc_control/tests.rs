@@ -71,7 +71,7 @@ fn runtime_starts_disarmed_and_uncalibrated() {
 
 #[test]
 fn channel_runtime_size_stays_bounded() {
-    assert_eq!(core::mem::size_of::<TmcControlRuntime>(), 8_592);
+    assert_eq!(core::mem::size_of::<TmcControlRuntime>(), 7_456);
 }
 
 #[test]

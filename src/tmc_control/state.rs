@@ -711,8 +711,11 @@ impl TmcControlRuntime {
             }
             _ => None,
         };
-        let mut machine =
-            TerminalRestoreMachine::start_staged(result, self.channel, config.tmc.pwm_maxcnt);
+        let mut machine = TerminalRestoreMachine::start(
+            result.into_step_result(),
+            self.channel,
+            config.tmc.pwm_maxcnt,
+        );
         if let Some(error) = status_error {
             machine.set_status_error(error);
         }

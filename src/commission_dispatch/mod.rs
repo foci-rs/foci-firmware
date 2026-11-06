@@ -4,8 +4,6 @@
 mod characterization_tests;
 pub mod integral;
 #[cfg(test)]
-mod integral_tests;
-#[cfg(test)]
 mod manifest_completeness_tests;
 pub mod post_actions;
 pub mod replies;
@@ -23,11 +21,12 @@ pub use restore_machine::{RestoreStep, TerminalRestoreMachine};
 
 use crate::autotune::CommissionPhase;
 use crate::commissioning::integral_retention::IntegralRetentionSlot;
-use crate::commissioning::types::{
-    AdcCalResult, CommissionResult, CommissioningBackend, EngineKind, OuterResult, OuterSafetyFault,
-};
+use crate::commissioning::types::{AdcCalResult, CommissionResult, EngineKind};
 #[cfg(test)]
-use crate::commissioning::{CommissioningEngine, types::StepResult};
+use crate::commissioning::{
+    CommissioningEngine,
+    types::{CommissioningBackend, StepResult},
+};
 use crate::pid::{InnerLoopGains, OuterLoopGains};
 use crate::selftest::SelftestResults;
 use crate::state::stepper::StepperChannelState;
@@ -63,18 +62,6 @@ impl<'a> CommissionRetention<'a> {
     /// Retain nothing; dispatch that does not need a slot works unchanged.
     pub const fn none() -> Self {
         Self { integral: None }
-    }
-
-    /// Return the Integral slot that staged outer terminal restoration requires.
-    ///
-    /// # Panics
-    ///
-    /// Panics when the board is retention-free. The retention-free request handler refuses every
-    /// request that could start an engine reaching this point.
-    pub(crate) fn integral_slot(&mut self) -> &mut IntegralRetentionSlot {
-        self.integral
-            .as_deref_mut()
-            .expect("staged terminal restore requires Integral retention")
     }
 }
 
@@ -138,93 +125,9 @@ impl PostActions {
     };
 }
 
-const OUTER_RESTORE_STABILITY_SAMPLES: usize = 5;
-const OUTER_RESTORE_STABILITY_INTERVAL_US: u32 = 5_000;
-const OUTER_RESTORE_STABILITY_MAX_SAMPLE_GAP_US: u32 = 5_000;
-const OUTER_RESTORE_STABILITY_ENCODER_COUNTS: u32 = 2;
-
-#[derive(Debug, Clone, Copy, defmt::Format)]
-struct RestoreStability {
-    stable: bool,
-    span_counts: u32,
-}
-
-fn stability_from_span(
-    min_delta: i32,
-    max_delta: i32,
-    encoder_counts_per_rev: u32,
-) -> RestoreStability {
-    let span = (max_delta as i64 - min_delta as i64).unsigned_abs();
-    let threshold = if encoder_counts_per_rev == 0 {
-        1
-    } else {
-        ((u64::from(OUTER_RESTORE_STABILITY_ENCODER_COUNTS) * 65_536
-            + u64::from(encoder_counts_per_rev) / 2)
-            / u64::from(encoder_counts_per_rev))
-        .max(1)
-    };
-    let span_counts = span.min(u32::MAX as u64) as u32;
-    if span > threshold {
-        defmt::error!(
-            "OuterFailed restore: unstable span={} threshold={}",
-            span,
-            threshold,
-        );
-        RestoreStability {
-            stable: false,
-            span_counts,
-        }
-    } else {
-        RestoreStability {
-            stable: true,
-            span_counts,
-        }
-    }
-}
-
-fn record_restore_summary<B: CommissioningBackend>(
-    backend: &mut B,
-    trace_summary_seqs: &mut crate::commissioning::outer::TraceSummarySeqs,
-    restore_status: u8,
-    upstream_status: u8,
-    drift_counts: u32,
-    disposition: i32,
-    level: crate::trace::events::TraceEventLevel,
-) {
-    let summary_seq = trace_summary_seqs.next_restore();
-    crate::commissioning::outer::trace_summary_event(
-        backend,
-        level,
-        crate::trace::events::EVENT_COMMISSION_RESTORE_RESULT,
-        summary_seq,
-        i32::from(restore_status),
-    );
-    crate::commissioning::outer::trace_summary_event(
-        backend,
-        level,
-        crate::trace::events::EVENT_COMMISSION_RESTORE_ERROR_DRIFT,
-        summary_seq,
-        crate::commissioning::outer::trace_pack_i16_pair(
-            i32::from(upstream_status),
-            drift_counts.min(i16::MAX as u32) as i32,
-        ),
-    );
-    crate::commissioning::outer::trace_summary_event(
-        backend,
-        level,
-        crate::trace::events::EVENT_COMMISSION_RESTORE_DISPOSITION,
-        summary_seq,
-        disposition,
-    );
-}
-
 /// Wire-reply payload for the board to emit via `klipper_reply_from!`.
 #[allow(clippy::large_enum_variant)]
 pub enum ReplyPayload {
-    CommissioningWorkflowPlan {
-        oid: u8,
-        plan: crate::commissioning::outer::velocity::workflow_plan::CommissioningWorkflowPlan,
-    },
     CommissionPhase {
         oid: u8,
         phase: u8,
@@ -235,14 +138,6 @@ pub enum ReplyPayload {
         oid: u8,
         status: u8,
         result: CommissionResult,
-    },
-    TuneResult {
-        oid: u8,
-        status: u8,
-        result: OuterResult,
-        safety_fault: Option<OuterSafetyFault>,
-        robustness_evidence:
-            Option<crate::commissioning::outer::velocity::robustness_evidence::RobustnessEvidence>,
     },
     CalibrateResult {
         oid: u8,
@@ -256,58 +151,9 @@ pub enum ReplyPayload {
         diagnostics: crate::selftest::CommissionDiagnostics,
         done_status: u8,
     },
-    VelocityIntegralPlan {
-        oid: u8,
-        run_sequence: u32,
-        plan: crate::commissioning::outer::velocity::integral_plan::VelocityIntegralPlan,
-    },
-    VelocityIntegralEvent {
-        oid: u8,
-        event: crate::commissioning::types::VelocityIntegralEvent,
-    },
-    VelocityIntegralTerminal {
-        oid: u8,
-        terminal: crate::commissioning::types::VelocityIntegralTerminal,
-        reproduction: Option<integral::IntegralReproductionReport>,
-        authority: Option<
-            crate::commissioning::outer::velocity::integral_reproduction::IntegralAuthoritySummary,
-        >,
-    },
-    VelocityIntegralRefusal {
-        oid: u8,
-        terminal: crate::commissioning::types::VelocityIntegralTerminal,
-    },
-    RobustnessReversalTerminal {
-        oid: u8,
-        terminal: crate::commissioning::types::RobustnessReversalTerminal,
-    },
-    BreakawayCampaignEvent {
-        oid: u8,
-        event: crate::commissioning::types::BreakawayCampaignEvent,
-    },
 }
 
 const _: () = assert!(core::mem::size_of::<ReplyPayload>() <= 1_400);
-
-fn zero_outer_result() -> OuterResult {
-    OuterResult {
-        status: crate::autotune::CommissionStatus::Failed(crate::autotune::CommissionError::Spi),
-        velocity_p: 0,
-        velocity_i: 0,
-        velocity_limit: 0,
-        position_p: 0,
-        position_i: 0,
-        velocity_filter_hz: 0,
-        position_filter_hz: 0,
-        flux_filter_hz: 0,
-        torque_filter_hz: 0,
-        warning_code: 0,
-        provenance: crate::commissioning::types::TuneProvenance::default(),
-        position_tune: crate::commissioning::types::PositionTuneProvenance::default(),
-        position_tune_outcome_code: 0,
-        motor_disarmed: false,
-    }
-}
 
 fn validate_outer_gains(
     position_p: u16,
@@ -543,47 +389,6 @@ async fn drive_restore_machine<B: CommissioningBackend>(
             RestoreStep::Done(outcome) => return outcome,
         }
     }
-}
-
-#[cfg(test)]
-pub(crate) async fn drive_velocity_integral_terminal_with_stages<B: CommissioningBackend>(
-    terminal: crate::commissioning::types::VelocityIntegralTerminal,
-    engine: &mut Option<CommissioningEngine>,
-    backend: &mut B,
-    state: &mut DispatchState<'_>,
-    pwm_maxcnt: u16,
-    channel: u8,
-    mut retention: CommissionRetention<'_>,
-) -> CommissionOutcome {
-    let mut machine = TerminalRestoreMachine::start_staged(
-        crate::commissioning::schedule::CommissionTerminal::VelocityIntegral(terminal),
-        channel,
-        pwm_maxcnt,
-    );
-    drive_restore_machine(&mut machine, engine, backend, state, Some(&mut retention)).await
-}
-
-#[cfg(test)]
-pub(crate) async fn drive_commission_result_with_stages<B: CommissioningBackend>(
-    result: StepResult,
-    engine: &mut Option<CommissioningEngine>,
-    backend: &mut B,
-    state: &mut DispatchState<'_>,
-    pwm_maxcnt: u16,
-    channel: u8,
-    mut retention: CommissionRetention<'_>,
-) -> CommissionOutcome {
-    let staged = match result {
-        StepResult::RobustnessReversalTerminal(terminal) => {
-            crate::commissioning::schedule::CommissionTerminal::RobustnessReversal(terminal)
-        }
-        StepResult::VelocityIntegralTerminal(_) => {
-            unreachable!("Integral terminals use their stage-owned dispatcher")
-        }
-        _ => unreachable!("non-Proportional step reached retained velocity dispatch"),
-    };
-    let mut machine = TerminalRestoreMachine::start_staged(staged, channel, pwm_maxcnt);
-    drive_restore_machine(&mut machine, engine, backend, state, Some(&mut retention)).await
 }
 
 #[cfg(test)]

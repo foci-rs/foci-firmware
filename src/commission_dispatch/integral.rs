@@ -1,19 +1,15 @@
-//! Board-owned Integral admission and retained-evidence policy.
+//! Integral admission preflight and the dispatch cause codes the outer engine reports.
 
 use crate::commissioning::outer::OuterMotionBudget;
 use crate::commissioning::outer::velocity::integral_plan::{
     IntegralFailedAdmission, VelocityIntegralPlan, VelocityIntegralPlanError,
 };
 use crate::commissioning::outer::velocity::integral_reproduction::{
-    AcceptancePoint, IntegralAuthoritySummary, IntegralPlanIdentity, IntegralReproductionDecision,
-    IntegralReproductionDelta, IntegralRestBoundaryReference, IntegralRetentionSlot,
-    RetainedIntegralEvidence,
+    IntegralAuthoritySummary, IntegralPlanIdentity, IntegralReproductionDelta,
+    IntegralRetentionSlot,
 };
 use crate::commissioning::outer::velocity::reproduction::BUILD_FEATURES;
 use crate::commissioning::outer::velocity::sweep_plan::VelocitySweepRequest;
-use crate::commissioning::types::{
-    IntegralOutcomeCause, VelocityIntegralOutcome, VelocityIntegralTerminal,
-};
 
 /// Dedicated cause for retained or live Integral evidence violating its contract.
 pub const INTEGRAL_DISPATCH_CAUSE_EVIDENCE_INTEGRITY: u8 = 4;
@@ -31,10 +27,6 @@ pub const INTEGRAL_DISPATCH_CAUSE_NO_ACCEPTANCE_TERMINUS: u8 = 13;
 pub const INTEGRAL_DISPATCH_CAUSE_AUTHORITY_LOST_MID_RUN: u8 = 14;
 /// An Integral terminal arrived already carrying an outcome only this dispatch assigns.
 pub const INTEGRAL_DISPATCH_CAUSE_UNEXPECTED_TERMINAL_OUTCOME: u8 = 15;
-
-const ACCEPTANCE_QUALIFIER_RECOVERY_QUANTIZATION_EXPOSED: u16 = 1 << 7;
-const ACCEPTANCE_QUALIFIER_PROBE_CONSTRAINED_TEST_POINT: u16 = 1 << 8;
-const ACCEPTANCE_QUALIFIER_LATCHED_LIMIT_EVIDENCE: u16 = 1 << 9;
 
 /// Immutable plan and identity accepted before Integral actuation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,83 +70,6 @@ pub struct IntegralReproductionReport {
     pub outcome: u8,
     pub previous_run_digest: u64,
     pub current_run_digest: u64,
-}
-
-/// Integral terminal after firmware-owned retention policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub struct IntegralTerminalDispatch {
-    pub terminal: VelocityIntegralTerminal,
-    /// Comparison evidence present only for a second sufficient run.
-    pub reproduction: Option<IntegralReproductionReport>,
-    pub authority: Option<IntegralAuthoritySummary>,
-}
-
-/// Typed outcome of the breakaway acceptance-point installer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub enum AcceptanceInstall {
-    Installed(AcceptancePoint),
-    NotAcceptanceTerminal,
-    MissingTargetTerminus,
-}
-
-pub(crate) fn breakaway_acceptance_point(
-    channel: u8,
-    authority: &IntegralAuthoritySummary,
-    plan: crate::commissioning::outer::velocity::integral_plan::VelocityIntegralExecutionPlan,
-    terminal: &VelocityIntegralTerminal,
-) -> Result<AcceptanceInstall, ()> {
-    use crate::commissioning::outer::velocity::integral_plan::BREAKAWAY_INTEGRAL_SCHEMA_REVISION;
-    use crate::commissioning::outer::velocity::integral_plan::IntegralTargetStatus;
-    use crate::commissioning::outer::velocity::integral_reporting::{
-        terminal_target_status, terminal_target_terminus,
-    };
-    use crate::commissioning::outer::velocity::{
-        VELOCITY_LIMIT_EVIDENCE_CAPABILITY_LATCHED_FLAG, integral_i_at,
-    };
-
-    if !terminal.breakaway_acceptance {
-        return Ok(AcceptanceInstall::NotAcceptanceTerminal);
-    }
-    if terminal.outcome != VelocityIntegralOutcome::RepeatabilityConfirmed {
-        return Ok(AcceptanceInstall::NotAcceptanceTerminal);
-    }
-    let Some(positive_index) = terminal_target_terminus(terminal) else {
-        return Ok(AcceptanceInstall::MissingTargetTerminus);
-    };
-    if terminal_target_status(terminal) != Some(IntegralTargetStatus::TargetReached) {
-        return Err(());
-    }
-    if terminal.plan_digest != plan.plan_digest || terminal.fixed_p != authority.fixed_p {
-        return Err(());
-    }
-    let selected_i = integral_i_at(plan, positive_index.checked_add(1).ok_or(())?).ok_or(())?;
-    let token = Some(authority.acquisition);
-    let mut qualifier_bits = 0;
-    if terminal.recovery_quantization_exposed {
-        qualifier_bits |= ACCEPTANCE_QUALIFIER_RECOVERY_QUANTIZATION_EXPOSED;
-    }
-    if terminal.probe_constrained_test_point {
-        qualifier_bits |= ACCEPTANCE_QUALIFIER_PROBE_CONSTRAINED_TEST_POINT;
-    }
-    if plan.limit_evidence_capability as u32 == VELOCITY_LIMIT_EVIDENCE_CAPABILITY_LATCHED_FLAG {
-        qualifier_bits |= ACCEPTANCE_QUALIFIER_LATCHED_LIMIT_EVIDENCE;
-    }
-    Ok(AcceptanceInstall::Installed(AcceptancePoint {
-        identity: IntegralPlanIdentity {
-            channel,
-            build_features: BUILD_FEATURES,
-            schema_revision: BREAKAWAY_INTEGRAL_SCHEMA_REVISION,
-            plan_digest: terminal.plan_digest,
-        },
-        selected_p: authority.fixed_p,
-        selected_i,
-        target_velocity_rpm: authority.target_velocity_rpm,
-        selected_response_intervals_q: authority.directional_pooled_intervals,
-        confidence_q: authority.confidence_q,
-        band_position_q: authority.band_position_q,
-        qualifier_bits,
-        token,
-    }))
 }
 
 /// Device parameters needed to reproduce a retained Integral authority's plan.
@@ -265,175 +180,4 @@ pub fn preflight_integral_request(
         run_sequence,
         integral_candidate,
     )
-}
-
-/// Apply one Integral terminal to the authoritative RAM-only lifecycle.
-pub fn apply_integral_terminal(
-    mut terminal: VelocityIntegralTerminal,
-    integral_candidate: &mut IntegralRetentionSlot,
-) -> IntegralTerminalDispatch {
-    let Some(authority) = integral_candidate.authority() else {
-        terminal.outcome = VelocityIntegralOutcome::Fault;
-        terminal.cause =
-            IntegralOutcomeCause::Dispatch(INTEGRAL_DISPATCH_CAUSE_AUTHORITY_LOST_MID_RUN);
-        return IntegralTerminalDispatch {
-            terminal,
-            reproduction: None,
-            authority: None,
-        };
-    };
-    if terminal.plan_digest != authority.identity.plan_digest {
-        integral_candidate.observe_fault();
-        terminal.outcome = VelocityIntegralOutcome::Fault;
-        terminal.cause = IntegralOutcomeCause::Dispatch(INTEGRAL_DISPATCH_CAUSE_PLAN_MISMATCH);
-        return IntegralTerminalDispatch {
-            terminal,
-            reproduction: None,
-            authority: Some(authority),
-        };
-    }
-
-    let reproduction = match terminal.outcome {
-        VelocityIntegralOutcome::FirstRunRetained => {
-            let previous_run_digest = integral_candidate
-                .candidate()
-                .map_or(0, |candidate| candidate.run_digest);
-            let current = RetainedIntegralEvidence {
-                authority,
-                evidence: terminal.evidence,
-                rest_boundary: terminal
-                    .rest_boundary_rung_plus_one
-                    .checked_sub(1)
-                    .zip(terminal.rest_boundary_slot_plus_one.checked_sub(1))
-                    .map(
-                        |(positive_rung_index, slot)| IntegralRestBoundaryReference {
-                            positive_rung_index,
-                            slot,
-                        },
-                    ),
-                target_terminus_rung_plus_one: if terminal.rest_boundary_slot_plus_one == 0 {
-                    terminal.rest_boundary_rung_plus_one
-                } else {
-                    0
-                },
-                run_completed_us: terminal.run_completed_us,
-                run_digest: terminal.digest,
-            };
-            let previous_target_terminus_rung_plus_one = integral_candidate
-                .candidate()
-                .map_or(0, |candidate| candidate.target_terminus_rung_plus_one);
-            match integral_candidate.observe_sufficient(current) {
-                IntegralReproductionDecision::FirstRunRetained(_) => None,
-                IntegralReproductionDecision::RepeatabilityConfirmed(delta) => {
-                    terminal.outcome = VelocityIntegralOutcome::RepeatabilityConfirmed;
-                    if terminal.rest_boundary_rung_plus_one == 0
-                        && terminal.rest_boundary_slot_plus_one == 0
-                        && previous_target_terminus_rung_plus_one != 0
-                    {
-                        terminal.rest_boundary_rung_plus_one =
-                            previous_target_terminus_rung_plus_one;
-                    }
-                    Some(IntegralReproductionReport {
-                        delta,
-                        outcome: 1,
-                        previous_run_digest,
-                        current_run_digest: terminal.digest,
-                    })
-                }
-                IntegralReproductionDecision::RepeatabilityMismatch(delta) => {
-                    terminal.outcome = VelocityIntegralOutcome::Inconclusive;
-                    terminal.cause = IntegralOutcomeCause::Dispatch(
-                        INTEGRAL_DISPATCH_CAUSE_REPRODUCTION_MISMATCH,
-                    );
-                    defmt::warn!(
-                        "integral reproduction mismatch: reproduced=[{=u32:#x}, {=u32:#x}] divergent=[{=u32:#x}, {=u32:#x}]",
-                        delta.reproduced_masks[0],
-                        delta.reproduced_masks[1],
-                        delta.divergent_masks[0],
-                        delta.divergent_masks[1],
-                    );
-                    Some(IntegralReproductionReport {
-                        delta,
-                        outcome: 2,
-                        previous_run_digest,
-                        current_run_digest: terminal.digest,
-                    })
-                }
-                IntegralReproductionDecision::RejectedPlanMismatch { .. } => {
-                    terminal.outcome = VelocityIntegralOutcome::RejectedPlanMismatch;
-                    terminal.cause =
-                        IntegralOutcomeCause::Dispatch(INTEGRAL_DISPATCH_CAUSE_PLAN_MISMATCH);
-                    None
-                }
-                IntegralReproductionDecision::EvidenceIntegrityFault => {
-                    terminal.outcome = VelocityIntegralOutcome::Fault;
-                    terminal.cause =
-                        IntegralOutcomeCause::Dispatch(INTEGRAL_DISPATCH_CAUSE_EVIDENCE_INTEGRITY);
-                    None
-                }
-            }
-        }
-        VelocityIntegralOutcome::Inconclusive => {
-            integral_candidate.observe_inconclusive();
-            None
-        }
-        VelocityIntegralOutcome::Fault => {
-            integral_candidate.observe_fault();
-            None
-        }
-        VelocityIntegralOutcome::Failed => {
-            integral_candidate.observe_fault();
-            None
-        }
-        VelocityIntegralOutcome::RepeatabilityConfirmed
-        | VelocityIntegralOutcome::RejectedPlanMismatch => {
-            integral_candidate.observe_fault();
-            terminal.outcome = VelocityIntegralOutcome::Fault;
-            terminal.cause =
-                IntegralOutcomeCause::Dispatch(INTEGRAL_DISPATCH_CAUSE_UNEXPECTED_TERMINAL_OUTCOME);
-            None
-        }
-    };
-    IntegralTerminalDispatch {
-        terminal,
-        reproduction,
-        authority: Some(authority),
-    }
-}
-
-/// Terminal for an Integral resume with nothing retained to resume from.
-///
-/// Reports a zero plan digest: no authority existed to reconstruct a plan from.
-pub fn missing_authority_integral_terminal(run_sequence: u32) -> VelocityIntegralTerminal {
-    use crate::commissioning::outer::velocity::integral_evidence::{
-        ExactRateInterval, IntegralRunEvidence,
-    };
-
-    VelocityIntegralTerminal {
-        run_sequence,
-        evidence_sequence: 0,
-        plan_digest: 0,
-        digest: 0,
-        outcome: VelocityIntegralOutcome::Failed,
-        cause: IntegralOutcomeCause::Dispatch(INTEGRAL_DISPATCH_CAUSE_NO_RETAINED_AUTHORITY),
-        breakaway_acceptance: false,
-        fixed_p: 0,
-        candidate_i: None,
-        recovery_unavailable: false,
-        recovered_with_current_headroom: false,
-        recovery_quantization_exposed: false,
-        probe_constrained_test_point: false,
-        rest_boundary_rung_plus_one: 0,
-        rest_boundary_slot_plus_one: 0,
-        evidence: IntegralRunEvidence::new([ExactRateInterval::EMPTY; 2]),
-        expected_observations: 0,
-        emitted_observations: 0,
-        expected_rungs: 0,
-        emitted_rungs: 0,
-        run_started_us: 0,
-        run_completed_us: 0,
-        safety_fault: None,
-        rest_rejection_after_sufficiency: false,
-        rest_rejection_owner: None,
-    }
 }

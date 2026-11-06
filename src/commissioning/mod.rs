@@ -7,7 +7,7 @@ pub mod helpers;
 pub mod inner;
 pub mod integral_retention;
 // The outer tuning tree is deleted in a later unit; its items lost their callers.
-#[allow(dead_code)]
+#[allow(dead_code, unused_imports)]
 pub mod outer;
 pub mod schedule;
 pub(crate) mod stimulus;
@@ -64,6 +64,7 @@ pub use crate::commissioning::types::{
 const PHASE_END_OK: u8 = 0;
 /// Promotion-diagnostic acceptance-source code for a breakaway-confirmed Integral plan.
 /// Code 2, the non-breakaway acceptance source, is reserved and must never be reused.
+#[allow(dead_code)] // removed in a later unit with the outer engine
 const PROMOTION_SOURCE_BREAKAWAY: u8 = 1;
 
 /// Parameters for outer (mechanical) commissioning engine construction.
@@ -516,6 +517,7 @@ impl CommissioningEngine {
         Ok(Self::assemble_outer(scaffold, phase))
     }
 
+    #[allow(dead_code)] // removed in a later unit with the outer engine
     pub(crate) fn breakaway_integral_execution_plan(
         &self,
     ) -> Option<crate::commissioning::outer::velocity::integral_plan::VelocityIntegralExecutionPlan>
@@ -530,6 +532,7 @@ impl CommissioningEngine {
         Some(data.plan)
     }
 
+    #[allow(dead_code)] // removed in a later unit with the outer engine
     pub(crate) fn integral_promotion_source_diagnostic(&self) -> (u8, bool) {
         let EngineMode::Outer {
             phase: OuterPhase::VelocityIntegral { .. },
@@ -685,6 +688,7 @@ impl CommissioningEngine {
         }
     }
 
+    #[allow(dead_code)] // removed in a later unit with the outer engine
     pub(crate) fn velocity_operational_torque_limit(&self) -> Option<u16> {
         let EngineMode::Outer { phase, .. } = &self.engine_mode else {
             return None;
@@ -702,6 +706,7 @@ impl CommissioningEngine {
         }
     }
 
+    #[allow(dead_code)] // removed in a later unit with the outer engine
     pub(crate) fn mark_velocity_limit_restored(&mut self) {
         let EngineMode::Outer { phase, .. } = &mut self.engine_mode else {
             return;
@@ -794,20 +799,6 @@ impl CommissioningEngine {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn position_tune_step_for_test(
-        &self,
-    ) -> Option<crate::commissioning::outer::position_tune::PositionTuneStep> {
-        let EngineMode::Outer {
-            phase: OuterPhase::PositionTune { state, .. },
-            ..
-        } = &self.engine_mode
-        else {
-            return None;
-        };
-        Some(state.step)
-    }
-
     /// Consume the engine's collected selftest results.
     ///
     /// Caller should only invoke this when the most recent `step()`
@@ -826,10 +817,12 @@ impl CommissioningEngine {
         core::mem::take(&mut self.diagnostics)
     }
 
+    #[allow(dead_code)] // removed in a later unit with the outer engine
     pub(crate) fn trace_summary_seqs_mut(&mut self) -> &mut TraceSummarySeqs {
         &mut self.trace_summary_seqs
     }
 
+    #[allow(dead_code)] // removed in a later unit with the outer engine
     pub(crate) fn emit_outer_safety_timing_trace<B: CommissioningBackend>(
         &mut self,
         backend: &mut B,
@@ -854,6 +847,7 @@ impl CommissioningEngine {
         ));
     }
 
+    #[allow(dead_code)] // removed in a later unit with the outer engine
     pub(crate) fn trace_velocity_run_sequence(&self) -> Option<u32> {
         match &self.engine_mode {
             EngineMode::Outer {
@@ -877,6 +871,7 @@ impl CommissioningEngine {
         }
     }
 
+    #[allow(dead_code)] // removed in a later unit with the outer engine
     pub(crate) fn attach_integral_rest_boundary(
         &self,
         terminal: &mut crate::commissioning::types::VelocityIntegralTerminal,
@@ -1054,6 +1049,7 @@ impl CommissioningEngine {
         }
     }
 
+    #[allow(dead_code)] // removed in a later unit with the outer engine
     #[inline(never)]
     pub(crate) fn emit_integral_terminal_trace<B: CommissioningBackend>(
         &mut self,
