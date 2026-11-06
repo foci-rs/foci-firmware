@@ -1,7 +1,7 @@
 use super::*;
 use crate::commission_dispatch::test_support::in_flight_commission_engine;
 use crate::commission_dispatch::test_support::{
-    MockBackend, MockEvent, SpiOp, StimulusOp, accepted_commission_result, current_limit,
+    MockBackend, SpiOp, accepted_commission_result, current_limit,
 };
 use crate::commission_dispatch::{PostActions, ReplyPayload, StepperPostAction};
 use crate::commissioning::CommissioningEngine;
@@ -3718,100 +3718,147 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
     });
 }
 
-fn assert_stimulus_stopped_before_safe_state_restore(event_log: &[MockEvent]) {
-    let restore_write_index = event_log
-        .iter()
-        .position(|event| {
-            matches!(event, MockEvent::Spi(SpiOp::Write(addr, 0)) if *addr == MODE_RAMP_MODE_MOTION.addr())
-        })
-        .expect("the safe-state restore's MODE_RAMP_MODE_MOTION zero write must be recorded");
-    let preceding = &event_log[..restore_write_index];
-    assert!(
-        preceding.len() >= 2,
-        "expected abort_stimulus's pair before the safe-state restore, got {preceding:?}"
+/// Asserts the retained disarm-then-safe-state order in a backend operation log: the step-timer
+/// arm flag drops first, the enable pin goes low, the verified safe-state writes follow in their
+/// fixed register order starting at the motion-mode stop, and the electrical-enable flag drops
+/// last. Nothing re-asserts the enable pin along the way.
+fn assert_disarm_then_safe_state_restore(ops: &[SpiOp]) {
+    use crate::tmc_control::lifecycle::LifecycleFlag;
+    use foci_tmc4671::registers::{
+        PHI_E_SELECTION, PID_TORQUE_FLUX_TARGET, PWM_SV_CHOP, UQ_UD_EXT,
+    };
+
+    assert_eq!(
+        &ops[..2],
+        [
+            SpiOp::Lifecycle {
+                flag: LifecycleFlag::MotorArmed,
+                value: false,
+            },
+            SpiOp::EnablePin(false),
+        ],
+        "the disarm must be the first thing the safe-state path does, got {ops:?}"
     );
     assert_eq!(
-        &preceding[preceding.len() - 2..],
-        [
-            MockEvent::Stimulus(StimulusOp::Stop),
-            MockEvent::Stimulus(StimulusOp::Feedforward(false)),
-        ],
-        "abort_stimulus's Stop then Feedforward(false) must be the last events before the \
-         safe-state restore begins, with nothing else between them and the write"
+        ops.last(),
+        Some(&SpiOp::Lifecycle {
+            flag: LifecycleFlag::MotorEnabled,
+            value: false,
+        }),
+        "the electrical-enable flag must drop after the restore completes"
+    );
+    assert!(
+        !ops.contains(&SpiOp::EnablePin(true)),
+        "nothing may re-energize during the safe-state path, got {ops:?}"
+    );
+
+    let restored: std::vec::Vec<u8> = ops
+        .iter()
+        .filter_map(|op| match op {
+            SpiOp::Write(addr, _) => Some(*addr),
+            _ => None,
+        })
+        .collect();
+    let expected_order = [
+        MODE_RAMP_MODE_MOTION.addr(),
+        PID_TORQUE_FLUX_TARGET.addr(),
+        PID_TORQUE_FLUX_OFFSET.addr(),
+        UQ_UD_EXT.addr(),
+        PHI_E_SELECTION.addr(),
+        PWM_SV_CHOP.addr(),
+        PID_VELOCITY_OFFSET.addr(),
+        PIDOUT_UQ_UD_LIMITS.addr(),
+    ];
+    assert_eq!(
+        &restored[..expected_order.len()],
+        expected_order,
+        "the safe-state restore must begin with the motion-mode stop and keep its register \
+         order, got {restored:?}"
     );
 }
 
+fn engines_under_safe_state_tests() -> [(&'static str, CommissioningEngine); 3] {
+    [
+        ("setup", in_flight_commission_engine()),
+        (
+            "selftest",
+            CommissioningEngine::new_selftest_for_tmc(7, crate::state::tmc::tmc_channel0()),
+        ),
+        ("calibrate", CommissioningEngine::new_calibrate(0)),
+    ]
+}
+
 #[test]
-fn an_operator_cancel_mid_commission_stops_the_stimulus_before_the_disarm() {
+fn an_operator_cancel_mid_commission_disarms_then_restores_safe_state() {
     pollster::block_on(async {
         let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX
             .lock()
             .await;
-        crate::state::tmc::reset_all_tmc_channels();
-        crate::state::stepper::reset_all_stepper_channels();
+        for (scenario, engine) in engines_under_safe_state_tests() {
+            crate::state::tmc::reset_all_tmc_channels();
+            crate::state::stepper::reset_all_stepper_channels();
 
-        let mut backend = MockBackend::new();
-        let engine = in_flight_commission_engine();
+            let mut backend = MockBackend::new();
+            let tmc = crate::state::tmc::tmc_channel0();
+            let stepper = crate::state::stepper::stepper_channel0();
+            let mut runtime = TmcControlRuntime::new_for_channel(0);
+            runtime.set_commission_engine(engine);
+            assert!(
+                !runtime.is_restore_pending(),
+                "{scenario}: an engine in flight has not yet produced a terminal restore"
+            );
+            tmc.cancel_requested.store(true, Relaxed);
 
-        let tmc = crate::state::tmc::tmc_channel0();
-        let stepper = crate::state::stepper::stepper_channel0();
-        let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_commission_engine(engine);
-        assert!(
-            !runtime.is_restore_pending(),
-            "an engine in flight has not yet produced a terminal restore"
-        );
-        tmc.cancel_requested.store(true, Relaxed);
+            let pwm_maxcnt = commissioning_runtime_config().tmc.pwm_maxcnt;
+            let outcome = runtime
+                .drive_operator_cancel(&mut backend, tmc, stepper, pwm_maxcnt)
+                .await
+                .expect("a cancel latched mid-stroke must produce a terminal outcome");
+            assert!(matches!(
+                outcome,
+                crate::commission_dispatch::CommissionOutcome::Terminal { .. }
+            ));
 
-        let pwm_maxcnt = commissioning_runtime_config().tmc.pwm_maxcnt;
-        let outcome = runtime
-            .drive_operator_cancel(&mut backend, tmc, stepper, pwm_maxcnt)
-            .await
-            .expect("a cancel latched mid-stroke must produce a terminal outcome");
-        assert!(matches!(
-            outcome,
-            crate::commission_dispatch::CommissionOutcome::Terminal { .. }
-        ));
-
-        assert_stimulus_stopped_before_safe_state_restore(&backend.event_log);
+            assert_disarm_then_safe_state_restore(&backend.spi_log);
+        }
     });
 }
 
 #[test]
-fn a_shutdown_safe_state_mid_commission_stops_the_stimulus_before_the_disarm() {
+fn a_shutdown_safe_state_mid_commission_disarms_then_restores_safe_state() {
     pollster::block_on(async {
         let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX
             .lock()
             .await;
-        crate::state::tmc::reset_all_tmc_channels();
-        crate::state::stepper::reset_all_stepper_channels();
+        for (scenario, engine) in engines_under_safe_state_tests() {
+            crate::state::tmc::reset_all_tmc_channels();
+            crate::state::stepper::reset_all_stepper_channels();
 
-        let mut backend = MockBackend::new();
-        let engine = in_flight_commission_engine();
+            let mut backend = MockBackend::new();
+            let tmc = crate::state::tmc::tmc_channel0();
+            let stepper = crate::state::stepper::stepper_channel0();
+            let mut runtime = TmcControlRuntime::new_for_channel(0);
+            runtime.set_commission_engine(engine);
+            assert!(
+                !runtime.is_restore_pending(),
+                "{scenario}: an engine in flight has not yet produced a terminal restore"
+            );
 
-        let tmc = crate::state::tmc::tmc_channel0();
-        let stepper = crate::state::stepper::stepper_channel0();
-        let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_commission_engine(engine);
-        assert!(
-            !runtime.is_restore_pending(),
-            "an engine in flight has not yet produced a terminal restore"
-        );
+            let _ = crate::tmc_control::lifecycle::apply_shutdown_safe_state(
+                &mut runtime,
+                &mut backend,
+                tmc,
+                stepper,
+            )
+            .await;
 
-        let _ = crate::tmc_control::lifecycle::apply_shutdown_safe_state(
-            &mut runtime,
-            &mut backend,
-            tmc,
-            stepper,
-        )
-        .await;
-
-        assert_stimulus_stopped_before_safe_state_restore(&backend.event_log);
+            assert_disarm_then_safe_state_restore(&backend.spi_log);
+        }
     });
 }
 
 #[test]
-fn an_operator_cancel_mid_restore_stops_the_stimulus_before_the_disarm() {
+fn an_operator_cancel_mid_restore_disarms_then_restores_safe_state() {
     pollster::block_on(async {
         let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX
             .lock()
@@ -3821,7 +3868,7 @@ fn an_operator_cancel_mid_restore_stops_the_stimulus_before_the_disarm() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
         armed_runtime_mid_restore(&mut runtime, &mut backend).await;
-        backend.event_log.clear();
+        let ops_before = backend.spi_log.len();
 
         let tmc = crate::state::tmc::tmc_channel0();
         let stepper = crate::state::stepper::stepper_channel0();
@@ -3837,7 +3884,7 @@ fn an_operator_cancel_mid_restore_stops_the_stimulus_before_the_disarm() {
             crate::commission_dispatch::CommissionOutcome::Terminal { .. }
         ));
 
-        assert_stimulus_stopped_before_safe_state_restore(&backend.event_log);
+        assert_disarm_then_safe_state_restore(&backend.spi_log[ops_before..]);
     });
 }
 

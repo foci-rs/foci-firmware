@@ -107,7 +107,6 @@ pub async fn apply_shutdown_safe_state<B: CommissioningBackend>(
     tmc: &'static crate::state::tmc::TmcChannelState,
     stepper: &'static crate::state::stepper::StepperChannelState,
 ) {
-    crate::tmc_control::stimulus_abort::abort_stimulus(backend);
     if runtime.is_restore_pending() {
         runtime.request_restore_cancel();
     }

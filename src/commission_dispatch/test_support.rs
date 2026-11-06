@@ -1,12 +1,10 @@
 use crate::commissioning::backend::{
     CommissionBoardConfig, CommissionEncoderRead, CommissionMotorControl, CommissionPendingConfig,
-    CommissionRegisterIo, CommissionStepStimulus, CommissionTiming, CommissionTrace, StimulusError,
+    CommissionRegisterIo, CommissionTiming, CommissionTrace,
 };
 use crate::config::TmcConfig;
 use crate::tmc_control::lifecycle::LifecycleFlag;
 use crate::tmc_control::pending_config::{PendingConfigItem, PendingConfigSink};
-use core::sync::atomic::Ordering::Relaxed;
-use foci_klipper::stepper::StepMove;
 use foci_tmc4671::current_limit::PidTorqueFluxLimit;
 use foci_tmc4671::registers::Register;
 use heapless::Vec;
@@ -135,17 +133,9 @@ pub struct MockBackend {
     pub pending_config_set_at_interlock_check: u8,
     pub verified_write_calls: usize,
     pub raw_ops_attributed_to_verified_calls: usize,
-    pub stimulus_log: heapless::Vec<StimulusOp, 512>,
-    pub stimulus_trigger_blocked: bool,
-    pub stimulus_refuse_after: Option<usize>,
-    pub stimulus_queue_free: usize,
-    pub stimulus_step_timer_hz: u32,
-    pub stimulus_clock_now: u32,
-    pub stimulus_energized: bool,
     pub stall_threshold_units_value: u32,
     pub velocity_feedforward_gain_value: u32,
     pub feedforward_path_flags_value: u8,
-    pub event_log: heapless::Vec<MockEvent, 4_096>,
 }
 
 impl MockBackend {
@@ -231,17 +221,9 @@ impl MockBackend {
             pending_config_set_at_interlock_check: 0,
             verified_write_calls: 0,
             raw_ops_attributed_to_verified_calls: 0,
-            stimulus_log: heapless::Vec::new(),
-            stimulus_trigger_blocked: false,
-            stimulus_refuse_after: None,
-            stimulus_queue_free: 1_023,
-            stimulus_step_timer_hz: 260_000_000,
-            stimulus_clock_now: 0,
-            stimulus_energized: true,
             stall_threshold_units_value: 819,
             velocity_feedforward_gain_value: 1_750,
             feedforward_path_flags_value: 0b0_0001,
-            event_log: heapless::Vec::new(),
         }
     }
 
@@ -532,9 +514,6 @@ impl CommissionRegisterIo for MockBackend {
             .filter(|operation| matches!(operation, SpiOp::Write(logged, _) if *logged == addr))
             .count();
         self.spi_log.push(SpiOp::Write(addr, val));
-        self.event_log
-            .push(MockEvent::Spi(SpiOp::Write(addr, val)))
-            .ok();
         if self.fail_on_write_occurrence == Some((addr, address_occurrence)) {
             return Err(MockSpiError);
         }
@@ -800,106 +779,6 @@ impl CommissionTrace for MockBackend {
             .push(u16::from(record.as_bytes()[0]))
             .ok();
         self.velocity_sweep_trace_records.push(record).ok();
-    }
-}
-
-/// One step-stimulus operation recorded by `MockBackend`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum StimulusOp {
-    SetDirection(bool),
-    ResetClock(u32),
-    Queue(StepMove),
-    Arm,
-    Stop,
-    Feedforward(bool),
-}
-
-/// One event in `MockBackend::event_log`, the single ordered log
-/// interleaving every SPI write and every step-stimulus operation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MockEvent {
-    Spi(SpiOp),
-    Stimulus(StimulusOp),
-}
-
-impl CommissionStepStimulus for MockBackend {
-    fn stimulus_step_timer_hz(&self) -> u32 {
-        self.stimulus_step_timer_hz
-    }
-
-    fn stimulus_step_clock_now(&self) -> u32 {
-        self.stimulus_clock_now
-    }
-
-    fn stimulus_queue_free(&self) -> usize {
-        self.stimulus_queue_free
-    }
-
-    fn stimulus_is_trigger_blocked(&self) -> bool {
-        self.stimulus_trigger_blocked
-    }
-
-    fn stimulus_set_direction(&mut self, forward: bool) {
-        let _ = self.stimulus_log.push(StimulusOp::SetDirection(forward));
-        let _ = self
-            .event_log
-            .push(MockEvent::Stimulus(StimulusOp::SetDirection(forward)));
-    }
-
-    fn stimulus_reset_step_clock(&mut self, clock: u32) -> Result<(), StimulusError> {
-        let _ = self.stimulus_log.push(StimulusOp::ResetClock(clock));
-        let _ = self
-            .event_log
-            .push(MockEvent::Stimulus(StimulusOp::ResetClock(clock)));
-        Ok(())
-    }
-
-    fn stimulus_queue_segment(&mut self, segment: StepMove) -> Result<(), StimulusError> {
-        let queued = self
-            .stimulus_log
-            .iter()
-            .filter(|op| matches!(op, StimulusOp::Queue(_)))
-            .count();
-        if let Some(limit) = self.stimulus_refuse_after
-            && queued >= limit
-        {
-            return Err(StimulusError::QueueRefused {
-                queue_len: queued as u32,
-            });
-        }
-        let _ = self.stimulus_log.push(StimulusOp::Queue(segment));
-        let _ = self
-            .event_log
-            .push(MockEvent::Stimulus(StimulusOp::Queue(segment)));
-        Ok(())
-    }
-
-    fn stimulus_arm(&mut self) -> Result<(), StimulusError> {
-        if !self.stimulus_energized {
-            return Err(StimulusError::NotEnergized);
-        }
-        let _ = self.stimulus_log.push(StimulusOp::Arm);
-        let _ = self.event_log.push(MockEvent::Stimulus(StimulusOp::Arm));
-        Ok(())
-    }
-
-    fn stimulus_stop(&mut self) {
-        let _ = self.stimulus_log.push(StimulusOp::Stop);
-        let _ = self.event_log.push(MockEvent::Stimulus(StimulusOp::Stop));
-    }
-
-    fn set_stimulus_feedforward(&mut self, enabled: bool) {
-        let _ = self.stimulus_log.push(StimulusOp::Feedforward(enabled));
-        let _ = self
-            .event_log
-            .push(MockEvent::Stimulus(StimulusOp::Feedforward(enabled)));
-        self.tmc_state
-            .commission_stimulus_active
-            .store(enabled, Relaxed);
-    }
-
-    fn stimulus_feedforward_idle(&self) -> bool {
-        self.tmc_state.feedforward_surfaces_idle.load(Relaxed)
     }
 }
 
@@ -1288,54 +1167,5 @@ mod tests {
                 8_000
             );
         });
-    }
-
-    #[test]
-    fn mock_records_the_stimulus_sequence_and_refuses_after_the_configured_count() {
-        let mut backend = MockBackend::new();
-        backend.stimulus_refuse_after = Some(2);
-
-        backend.stimulus_set_direction(true);
-        backend.stimulus_reset_step_clock(100).unwrap();
-        backend
-            .stimulus_queue_segment(StepMove::new(10, 1, 0))
-            .unwrap();
-        backend
-            .stimulus_queue_segment(StepMove::new(10, 2, 0))
-            .unwrap();
-        let refused = backend.stimulus_queue_segment(StepMove::new(10, 3, 0));
-        backend.stimulus_stop();
-
-        assert_eq!(refused, Err(StimulusError::QueueRefused { queue_len: 2 }));
-        assert_eq!(
-            backend.stimulus_log.as_slice(),
-            &[
-                StimulusOp::SetDirection(true),
-                StimulusOp::ResetClock(100),
-                StimulusOp::Queue(StepMove::new(10, 1, 0)),
-                StimulusOp::Queue(StepMove::new(10, 2, 0)),
-                StimulusOp::Stop,
-            ]
-        );
-    }
-
-    #[test]
-    fn mock_reports_the_configured_free_capacity() {
-        let mut backend = MockBackend::new();
-        assert_eq!(backend.stimulus_queue_free(), 1_023);
-        backend.stimulus_queue_free = 3;
-        assert_eq!(backend.stimulus_queue_free(), 3);
-    }
-
-    #[test]
-    fn mock_arm_requires_energized_and_reports_trigger_block() {
-        let mut backend = MockBackend::new();
-        backend.stimulus_energized = false;
-        assert_eq!(backend.stimulus_arm(), Err(StimulusError::NotEnergized));
-        backend.stimulus_energized = true;
-        backend.stimulus_trigger_blocked = true;
-        assert!(backend.stimulus_is_trigger_blocked());
-        assert_eq!(backend.stimulus_arm(), Ok(()));
-        assert_eq!(backend.stimulus_log.last(), Some(&StimulusOp::Arm));
     }
 }

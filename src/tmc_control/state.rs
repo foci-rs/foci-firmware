@@ -857,7 +857,6 @@ impl TmcControlRuntime {
             return None;
         }
         if self.restore_machine.is_some() {
-            crate::tmc_control::stimulus_abort::abort_stimulus(backend);
             self.request_restore_cancel();
             match self
                 .drive_restore_cancel(
@@ -874,7 +873,6 @@ impl TmcControlRuntime {
                 }
             }
         } else if let Some(engine) = self.commission_engine.as_ref() {
-            crate::tmc_control::stimulus_abort::abort_stimulus(backend);
             let kind = engine.kind();
             let mut machine = crate::commission_dispatch::TerminalRestoreMachine::start_cancelled(
                 kind,
@@ -1733,7 +1731,7 @@ mod tests {
     }
 
     #[test]
-    fn an_idle_operator_cancel_does_not_touch_the_stimulus() {
+    fn an_idle_operator_cancel_issues_no_backend_operation() {
         pollster::block_on(async {
             let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX
                 .lock()
@@ -1763,14 +1761,9 @@ mod tests {
                 "the cancel flag must still be consumed"
             );
             assert!(
-                backend.stimulus_log.is_empty(),
-                "an idle cancel must not touch the stimulus, got {:?}",
-                backend.stimulus_log
-            );
-            assert!(
-                backend.event_log.is_empty(),
+                backend.spi_log.is_empty(),
                 "an idle cancel must not issue any backend operation, got {:?}",
-                backend.event_log
+                backend.spi_log
             );
         });
     }

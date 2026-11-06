@@ -276,20 +276,9 @@ pub struct TmcChannelState {
     /// `foci_commission_cancel` (P2); reset to `false` at every run start so a stale write cannot
     /// cancel the next run.
     pub cancel_requested: AtomicBool,
-    /// A commissioning phase is driving the step queue and wants the planner-referenced control
-    /// paths
-    /// (feedforward, fast control period) live. Set and cleared only by the stimulus facet.
-    pub commission_stimulus_active: AtomicBool,
     /// Written by the control tick every pass: true when no feedforward surface is left applied on
     /// the chip.
     pub feedforward_surfaces_idle: AtomicBool,
-    /// `motor_armed` as it was when a commissioning stimulus armed the step
-    /// timer; `stimulus_stop` puts it back. Owned by the stimulus facet.
-    pub stimulus_prior_motor_armed: AtomicBool,
-    /// Whether `stimulus_prior_motor_armed` holds this session's captured value; guards against a
-    /// second
-    /// arm call clobbering the real pre-session value. Cleared by `stimulus_restore_motor_armed`.
-    stimulus_prior_motor_armed_captured: AtomicBool,
     /// Host-controlled gate for raw-enable auto-calibration.
     pub auto_calibrate_on_enable_allowed: AtomicBool,
     position_p_value: AtomicU16,
@@ -385,10 +374,7 @@ impl TmcChannelState {
             encoder_reversed: AtomicBool::new(false),
             commission_in_flight: AtomicBool::new(false),
             cancel_requested: AtomicBool::new(false),
-            commission_stimulus_active: AtomicBool::new(false),
             feedforward_surfaces_idle: AtomicBool::new(false),
-            stimulus_prior_motor_armed: AtomicBool::new(false),
-            stimulus_prior_motor_armed_captured: AtomicBool::new(false),
             auto_calibrate_on_enable_allowed: AtomicBool::new(false),
             position_p_value: AtomicU16::new(
                 crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS.position_p.raw(),
@@ -482,11 +468,7 @@ impl TmcChannelState {
         self.encoder_reversed.store(false, Relaxed);
         self.commission_in_flight.store(false, Relaxed);
         self.cancel_requested.store(false, Relaxed);
-        self.commission_stimulus_active.store(false, Relaxed);
         self.feedforward_surfaces_idle.store(false, Relaxed);
-        self.stimulus_prior_motor_armed.store(false, Relaxed);
-        self.stimulus_prior_motor_armed_captured
-            .store(false, Relaxed);
         self.auto_calibrate_on_enable_allowed.store(false, Relaxed);
         self.store_outer_gains(crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS, Relaxed);
         self.clear_velocity_clamp_latch();
@@ -774,41 +756,6 @@ impl TmcChannelState {
     /// since the last `reset()`.
     pub fn velocity_clamp_count(&self) -> u32 {
         self.velocity_ff_clamp_count.load(Ordering::Relaxed)
-    }
-
-    /// Capture `motor_armed` into `stimulus_prior_motor_armed` once per stimulus session.
-    ///
-    /// Returns `true` on the first call, `false` afterwards until
-    /// [`Self::stimulus_restore_motor_armed`]
-    /// closes the session; only the first reading is the real pre-session value.
-    pub fn stimulus_save_motor_armed(&self) -> bool {
-        if self
-            .stimulus_prior_motor_armed_captured
-            .swap(true, Ordering::Relaxed)
-        {
-            false
-        } else {
-            self.stimulus_prior_motor_armed
-                .store(self.motor_armed.load(Ordering::Relaxed), Ordering::Relaxed);
-            true
-        }
-    }
-
-    /// Restore `motor_armed` to the value `stimulus_save_motor_armed` captured and close the
-    /// session.
-    ///
-    /// A no-op when no session is open, so it never overwrites a genuinely armed state with a stale
-    /// value.
-    pub fn stimulus_restore_motor_armed(&self) {
-        if self
-            .stimulus_prior_motor_armed_captured
-            .swap(false, Ordering::Relaxed)
-        {
-            self.motor_armed.store(
-                self.stimulus_prior_motor_armed.load(Ordering::Relaxed),
-                Ordering::Relaxed,
-            );
-        }
     }
 }
 
@@ -1177,77 +1124,13 @@ mod tests {
     }
 
     #[test]
-    fn reset_clears_the_commission_stimulus_opt_in_and_idle_mirror() {
+    fn reset_clears_the_feedforward_idle_mirror() {
         let channel = TmcChannelState::new();
-        assert!(!channel.commission_stimulus_active.load(Relaxed));
         assert!(!channel.feedforward_surfaces_idle.load(Relaxed));
 
-        channel.commission_stimulus_active.store(true, Relaxed);
         channel.feedforward_surfaces_idle.store(true, Relaxed);
         channel.reset();
 
-        assert!(!channel.commission_stimulus_active.load(Relaxed));
         assert!(!channel.feedforward_surfaces_idle.load(Relaxed));
-
-        channel.stimulus_prior_motor_armed.store(true, Relaxed);
-        channel.reset();
-        assert!(!channel.stimulus_prior_motor_armed.load(Relaxed));
-    }
-
-    #[test]
-    fn stimulus_save_motor_armed_captures_only_the_first_call() {
-        let channel = TmcChannelState::new();
-        channel.motor_armed.store(false, Relaxed);
-
-        assert!(channel.stimulus_save_motor_armed());
-        assert!(!channel.stimulus_prior_motor_armed.load(Relaxed));
-
-        channel.motor_armed.store(true, Relaxed);
-        assert!(!channel.stimulus_save_motor_armed());
-        assert!(!channel.stimulus_prior_motor_armed.load(Relaxed));
-    }
-
-    #[test]
-    fn stimulus_save_motor_armed_captures_a_true_prior_value() {
-        let channel = TmcChannelState::new();
-        channel.motor_armed.store(true, Relaxed);
-
-        assert!(channel.stimulus_save_motor_armed());
-        assert!(channel.stimulus_prior_motor_armed.load(Relaxed));
-
-        assert!(!channel.stimulus_save_motor_armed());
-        assert!(channel.stimulus_prior_motor_armed.load(Relaxed));
-    }
-
-    #[test]
-    fn stimulus_restore_motor_armed_restores_and_reopens_capture() {
-        let channel = TmcChannelState::new();
-        channel.motor_armed.store(true, Relaxed);
-        assert!(channel.stimulus_save_motor_armed());
-
-        channel.motor_armed.store(false, Relaxed);
-        channel.stimulus_restore_motor_armed();
-        assert!(channel.motor_armed.load(Relaxed));
-
-        channel.motor_armed.store(false, Relaxed);
-        assert!(channel.stimulus_save_motor_armed());
-        assert!(!channel.stimulus_prior_motor_armed.load(Relaxed));
-    }
-
-    #[test]
-    fn stimulus_restore_motor_armed_without_a_capture_leaves_motor_armed_untouched() {
-        let channel = TmcChannelState::new();
-
-        channel.motor_armed.store(false, Relaxed);
-        assert!(channel.stimulus_save_motor_armed());
-        channel.motor_armed.store(true, Relaxed);
-        channel.stimulus_restore_motor_armed();
-        assert!(!channel.motor_armed.load(Relaxed));
-        assert!(!channel.stimulus_prior_motor_armed_captured.load(Relaxed));
-
-        channel.motor_armed.store(true, Relaxed);
-
-        channel.stimulus_restore_motor_armed();
-        assert!(channel.motor_armed.load(Relaxed));
     }
 }
