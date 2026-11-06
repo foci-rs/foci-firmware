@@ -100,7 +100,7 @@ pub async fn disarm_motor<B: CommissioningBackend>(backend: &mut B, state: &mut 
 /// Apply the shared shutdown safe-state policy for one TMC channel.
 ///
 /// Clears runtime-owned homing state, de-energizes via [`disarm_motor`], then stops any active
-/// commissioning engine; a retained breakaway campaign completes after the disarm.
+/// commissioning engine.
 pub async fn apply_shutdown_safe_state<B: CommissioningBackend>(
     runtime: &mut crate::tmc_control::TmcControlRuntime,
     backend: &mut B,
