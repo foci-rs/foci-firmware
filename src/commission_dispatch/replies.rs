@@ -219,18 +219,27 @@ pub trait CommissionReplySink {
 
     fn foci_current_validation_axis(&mut self, report: CurrentValidationAxisReport);
 
-    fn foci_tune_result(&mut self, oid: u8, report_seq: u8, status: u8, result: &OuterResult);
+    /// Retired outer-tune reply; the default drops it so boards can delete their override.
+    fn foci_tune_result(&mut self, oid: u8, report_seq: u8, status: u8, result: &OuterResult) {
+        let _ = (oid, report_seq, status, result);
+    }
 
-    /// Emit position-tune evidence dropped from the terminal result; sent before it when
-    /// the phase drove a rung.
+    /// Retired position-tune evidence reply, sent before the terminal result when the phase
+    /// drove a rung; the default drops it so boards can delete their override.
     fn foci_tune_position_evidence(
         &mut self,
         oid: u8,
         report_seq: u8,
         position_tune: &crate::commissioning::types::PositionTuneProvenance,
-    );
+    ) {
+        let _ = (oid, report_seq, position_tune);
+    }
 
-    fn foci_outer_safety_fault(&mut self, oid: u8, fault: OuterSafetyFault);
+    /// Retired outer safety-fault reply; the default drops it so boards can delete their
+    /// override.
+    fn foci_outer_safety_fault(&mut self, oid: u8, fault: OuterSafetyFault) {
+        let _ = (oid, fault);
+    }
 
     fn foci_calibrate_result(&mut self, oid: u8, status: u8, result: &AdcCalResult);
 

@@ -6,6 +6,14 @@ use std::{
 
 const TRAIT_SOURCE: &str = include_str!("replies.rs");
 
+/// Retired outer reply methods whose default bodies let boards delete their overrides. Remove
+/// each entry together with the method; no other method may gain a default body.
+const RETIRED_DEFAULT_BODIED_METHODS: [&str; 3] = [
+    "foci_tune_result",
+    "foci_tune_position_evidence",
+    "foci_outer_safety_fault",
+];
+
 fn trait_method_terminators(source: &str) -> Vec<(String, char)> {
     let trait_start = source
         .find("pub trait CommissionReplySink")
@@ -80,14 +88,16 @@ fn hand_written_region_has_no_default_bodied_methods() {
 
     let defaults: Vec<_> = methods
         .iter()
-        .filter(|(_, term)| *term == '{')
+        .filter(|(name, term)| {
+            *term == '{' && !RETIRED_DEFAULT_BODIED_METHODS.contains(&name.as_str())
+        })
         .map(|(name, _)| name.clone())
         .collect();
     assert!(
         defaults.is_empty(),
         "found default-bodied CommissionReplySink method(s) outside the \
-         manifest, silently droppable by any board sink that doesn't \
-         override them: {defaults:?}. Add them to \
+         manifest and the retired-method allowance, silently droppable by any \
+         board sink that doesn't override them: {defaults:?}. Add them to \
          __commission_reply_manifest! in replies.rs instead of hand-typing \
          a default body -- an unmanifested default body is exactly how a \
          reply gets silently dropped by every board sink at once."
