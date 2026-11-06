@@ -1,9 +1,9 @@
 //! Phases 6 and 7: Current-loop gain synthesis and step-response validation.
 
-use crate::autotune::{
+use crate::commissioning::analysis::{
     CURRENT_AXIS_FLUX, CURRENT_AXIS_TORQUE, CurrentAxisRetryDecision, CurrentAxisSample,
     CurrentAxisSampleClassification, CurrentAxisSampleCriteria, CurrentGainSynthesisInput,
-    CurrentGains, CurrentLoopEvidence, ElectricalModel, Permille, classify_current_axis_sample,
+    CurrentGains, CurrentLoopEvidence, ElectricalModel, classify_current_axis_sample,
     current_axis_retry_decision, retry_current_loop_gains,
 };
 use crate::commissioning::encoder_domain::{EncoderDelta, EncoderDomain, EncoderMathError};
@@ -16,6 +16,7 @@ use crate::commissioning::types::{
     AdcResidualEvidence, CommissionResult, CommissioningBackend, CurrentValidationAxisEvidence,
     CurrentValidationSettledSampleEvidence, InductanceEvidence, InnerResult, StepResult,
 };
+use crate::permille::Permille;
 use crate::tmc_register_values::{
     MOTION_STOPPED, MOTION_TORQUE_ADVANCED_PI, PWM_CHOP_CENTERED_FOC,
 };
@@ -82,13 +83,13 @@ pub(crate) struct CurrentValidateData {
     pub(crate) pending_positive_sample: Option<AxisDirectionalEvidence>,
     pub(crate) current_settled_validation_count: u8,
     pub(crate) current_settled_validation: [CurrentValidationSettledSampleEvidence;
-        crate::autotune::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
+        crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
     pub(crate) current_flux_validation_count: u8,
-    pub(crate) current_flux_validation:
-        [CurrentValidationAxisEvidence; crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+    pub(crate) current_flux_validation: [CurrentValidationAxisEvidence;
+        crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
     pub(crate) current_torque_validation_count: u8,
-    pub(crate) current_torque_validation:
-        [CurrentValidationAxisEvidence; crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+    pub(crate) current_torque_validation: [CurrentValidationAxisEvidence;
+        crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
     pub(crate) inner_warning_flags: u8,
     pub(crate) inductance: InductanceEvidence,
     pub(crate) resistance_result: crate::resistance_identification::ResistanceRunResult,
@@ -134,10 +135,10 @@ const VALIDATION_MIN_STEP_AMPLITUDE: u16 = 128;
 
 const VALIDATION_SETTLE_US: u64 = 50_000;
 
-const FLUX_VALIDATION_DELAYS_MS: [u16; crate::autotune::CURRENT_FLUX_VALIDATION_SAMPLE_COUNT] =
-    [1, 2, 5, 100];
-const TORQUE_VALIDATION_DELAYS_MS: [u16; crate::autotune::CURRENT_TORQUE_VALIDATION_SAMPLE_COUNT] =
-    [0, 1, 2];
+const FLUX_VALIDATION_DELAYS_MS: [u16;
+    crate::commissioning::analysis::CURRENT_FLUX_VALIDATION_SAMPLE_COUNT] = [1, 2, 5, 100];
+const TORQUE_VALIDATION_DELAYS_MS: [u16;
+    crate::commissioning::analysis::CURRENT_TORQUE_VALIDATION_SAMPLE_COUNT] = [0, 1, 2];
 const SETTLED_FLUX_SAMPLE_DELAY_MS: u16 = 100;
 const SETTLED_FLUX_AVERAGE_SAMPLES: usize = 4;
 const SETTLED_FLUX_AVERAGE_INTERVAL_US: u32 = 250;
@@ -486,12 +487,12 @@ fn combine_axis_pair_evidence(
             pair_centered_free_axis_status(positive.gate.status, pair_cross_available),
             pair_centered_free_axis_status(negative.gate.status, pair_cross_available),
         );
-        if safety_status != crate::autotune::CURRENT_AXIS_VALIDATION_PASS {
+        if safety_status != crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS {
             safety_status
         } else if pair_cross_axis_status(pair_cross, pair_cross_count, feedback_config)
-            != crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+            != crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
         {
-            crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS
         } else {
             pair_response_status(pair_response, pair_error_count, feedback_config)
         }
@@ -528,8 +529,10 @@ fn combine_axis_pair_evidence(
 
 fn pair_centered_free_axis_status(status: u8, pair_cross_available: bool) -> u8 {
     let status = response_free_axis_status(status);
-    if pair_cross_available && status == crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS {
-        crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+    if pair_cross_available
+        && status == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS
+    {
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
     } else {
         status
     }
@@ -537,9 +540,9 @@ fn pair_centered_free_axis_status(status: u8, pair_cross_available: bool) -> u8 
 
 fn response_free_axis_status(status: u8) -> u8 {
     match status {
-        crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE
-        | crate::autotune::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE => {
-            crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE
+        | crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE => {
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
         }
         other => other,
     }
@@ -662,9 +665,9 @@ fn pair_cross_axis_status(
     if cross_axis_count > gate.min_cross_axis_fault_count
         && cross_axis_permille > gate.max_cross_axis_permille
     {
-        crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS
     } else {
-        crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
     }
 }
 
@@ -682,13 +685,13 @@ fn pair_response_status(
     if response_error_count > gate.min_response_fault_delta_count
         && response_permille < gate.min_response_permille
     {
-        crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE
     } else if response_error_count > gate.min_response_fault_delta_count
         && response_permille > gate.max_response_permille
     {
-        crate::autotune::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE
     } else {
-        crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
     }
 }
 
@@ -1034,15 +1037,15 @@ fn merge_axis_pair_status(positive_status: u8, negative_status: u8) -> u8 {
 
 fn status_priority(status: u8) -> u8 {
     match status {
-        crate::autotune::CURRENT_AXIS_VALIDATION_STATUS_FLAGS => 7,
-        crate::autotune::CURRENT_AXIS_VALIDATION_SATURATION => 6,
-        crate::autotune::CURRENT_AXIS_VALIDATION_MOTION => 5,
-        crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS => 4,
-        crate::autotune::CURRENT_AXIS_VALIDATION_WRONG_SIGN => 3,
-        crate::autotune::CURRENT_AXIS_VALIDATION_ZERO_TARGET => 2,
-        crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE
-        | crate::autotune::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE => 1,
-        crate::autotune::CURRENT_AXIS_VALIDATION_PASS => 0,
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_STATUS_FLAGS => 7,
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_SATURATION => 6,
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_MOTION => 5,
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS => 4,
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_WRONG_SIGN => 3,
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_ZERO_TARGET => 2,
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE
+        | crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE => 1,
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS => 0,
         _ => 0,
     }
 }
@@ -1053,7 +1056,8 @@ fn evidence_axis_passed(
     count: u8,
 ) -> bool {
     samples.iter().take(count as usize).all(|sample| {
-        axis_pass_status(axis, sample) == crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+        axis_pass_status(axis, sample)
+            == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
     })
 }
 
@@ -1070,33 +1074,37 @@ fn axis_pass_status(axis: CurrentValidationAxis, sample: &CurrentValidationAxisE
     };
 
     if telemetry_status {
-        crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
     } else {
         sample.status
     }
 }
 
 fn is_response_magnitude_status(status: u8) -> bool {
-    status == crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE
-        || status == crate::autotune::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE
+    status == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE
+        || status == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE
 }
 
 fn is_transient_current_telemetry_status(status: u8) -> bool {
     is_response_magnitude_status(status)
-        || status == crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS
+        || status == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS
 }
 
 fn is_zero_delay_torque_telemetry_status(status: u8) -> bool {
     is_response_magnitude_status(status)
-        || status == crate::autotune::CURRENT_AXIS_VALIDATION_WRONG_SIGN
-        || status == crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS
-        || status == crate::autotune::CURRENT_AXIS_VALIDATION_SATURATION
+        || status == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_WRONG_SIGN
+        || status == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS
+        || status == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_SATURATION
 }
 
 fn axis_failure_reason(axis: CurrentValidationAxis) -> u8 {
     match axis {
-        CurrentValidationAxis::Flux => crate::autotune::CURRENT_LOOP_FAILURE_FLUX_VALIDATION,
-        CurrentValidationAxis::Torque => crate::autotune::CURRENT_LOOP_FAILURE_TORQUE_VALIDATION,
+        CurrentValidationAxis::Flux => {
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_FLUX_VALIDATION
+        }
+        CurrentValidationAxis::Torque => {
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_TORQUE_VALIDATION
+        }
     }
 }
 
@@ -1106,31 +1114,31 @@ fn axis_failure_reason_for_samples(
     count: u8,
 ) -> u8 {
     let status = samples.iter().take(count as usize).fold(
-        crate::autotune::CURRENT_AXIS_VALIDATION_PASS,
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
         |worst, sample| merge_axis_pair_status(worst, axis_pass_status(axis, sample)),
     );
 
     match status {
-        crate::autotune::CURRENT_AXIS_VALIDATION_SATURATION => {
-            crate::autotune::CURRENT_LOOP_FAILURE_SATURATION
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_SATURATION => {
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_SATURATION
         }
-        crate::autotune::CURRENT_AXIS_VALIDATION_MOTION => {
-            crate::autotune::CURRENT_LOOP_FAILURE_MOTION
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_MOTION => {
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_MOTION
         }
-        crate::autotune::CURRENT_AXIS_VALIDATION_STATUS_FLAGS => {
-            crate::autotune::CURRENT_LOOP_FAILURE_STATUS_FLAGS
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_STATUS_FLAGS => {
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_STATUS_FLAGS
         }
-        crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS => {
-            crate::autotune::CURRENT_LOOP_FAILURE_CROSS_AXIS_COUPLING
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS => {
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_CROSS_AXIS_COUPLING
         }
-        crate::autotune::CURRENT_AXIS_VALIDATION_WRONG_SIGN => {
-            crate::autotune::CURRENT_LOOP_FAILURE_WRONG_SIGN
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_WRONG_SIGN => {
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_WRONG_SIGN
         }
-        crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE
-        | crate::autotune::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE => {
-            crate::autotune::CURRENT_LOOP_FAILURE_RESPONSE_MAGNITUDE
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE
+        | crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE => {
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_RESPONSE_MAGNITUDE
         }
-        crate::autotune::CURRENT_AXIS_VALIDATION_PASS => axis_failure_reason(axis),
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS => axis_failure_reason(axis),
         _ => axis_failure_reason(axis),
     }
 }
@@ -1186,7 +1194,7 @@ fn worst_axis_status(
     count: u8,
 ) -> u8 {
     samples.iter().take(count as usize).fold(
-        crate::autotune::CURRENT_AXIS_VALIDATION_PASS,
+        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
         |worst, sample| merge_axis_pair_status(worst, axis_pass_status(axis, sample)),
     )
 }
@@ -1201,9 +1209,9 @@ fn axis_retry_decision_for_samples(
     current_axis_retry_decision(
         status,
         attempt,
-        status == crate::autotune::CURRENT_AXIS_VALIDATION_STATUS_FLAGS,
-        status == crate::autotune::CURRENT_AXIS_VALIDATION_SATURATION,
-        status == crate::autotune::CURRENT_AXIS_VALIDATION_MOTION,
+        status == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_STATUS_FLAGS,
+        status == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_SATURATION,
+        status == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_MOTION,
     )
 }
 
@@ -1279,7 +1287,7 @@ async fn stop_after_current_sample_error<B: CommissioningBackend>(
             data.final_status = CommissionStatus::Failed(CommissionError::CurrentValidationFailed);
             data.current_loop_evidence = failed_axis_failure_evidence(
                 data.current_loop_evidence,
-                crate::autotune::CURRENT_LOOP_FAILURE_MOTION,
+                crate::commissioning::analysis::CURRENT_LOOP_FAILURE_MOTION,
                 false,
             );
             data.gains = disabled_state_safe_current_gains();
@@ -1330,7 +1338,8 @@ pub(crate) async fn step_current_tune<B: CommissioningBackend>(
 
     let synthesis_input = CurrentGainSynthesisInput::symmetric(model, profile);
     let config = backend.tmc_config();
-    let synthesis = crate::autotune::synthesize_current_gains(&synthesis_input, config);
+    let synthesis =
+        crate::commissioning::analysis::synthesize_current_gains(&synthesis_input, config);
     let (gains, mut current_loop_evidence) = match synthesis {
         Ok(synthesis) => (synthesis.gains, synthesis.evidence),
         Err(error) => {
@@ -1386,13 +1395,13 @@ pub(crate) async fn step_current_tune<B: CommissioningBackend>(
             pending_positive_sample: None,
             current_settled_validation_count: 0,
             current_settled_validation: [CurrentValidationSettledSampleEvidence::EMPTY;
-                crate::autotune::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
+                crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
             current_flux_validation_count: 0,
             current_flux_validation: [CurrentValidationAxisEvidence::EMPTY;
-                crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+                crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
             current_torque_validation_count: 0,
             current_torque_validation: [CurrentValidationAxisEvidence::EMPTY;
-                crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+                crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
             inner_warning_flags,
             inductance,
             resistance_result,
@@ -1470,13 +1479,13 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
             data.pending_positive_sample = None;
             data.current_settled_validation_count = 0;
             data.current_settled_validation = [CurrentValidationSettledSampleEvidence::EMPTY;
-                crate::autotune::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES];
+                crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES];
             data.current_flux_validation_count = 0;
             data.current_flux_validation = [CurrentValidationAxisEvidence::EMPTY;
-                crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+                crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
             data.current_torque_validation_count = 0;
             data.current_torque_validation = [CurrentValidationAxisEvidence::EMPTY;
-                crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+                crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
             data.current_loop_evidence.current_validation_axes = 0;
 
             *validate_state = first_axis_step(CurrentValidationAxis::Flux);
@@ -1756,15 +1765,15 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
                 match axis {
                     CurrentValidationAxis::Flux => {
                         data.current_loop_evidence.current_validation_axes |=
-                            crate::autotune::CURRENT_VALIDATION_AXIS_FLUX;
+                            crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_FLUX;
                         *validate_state = first_axis_step(CurrentValidationAxis::Torque);
                         return StepResult::ReadyNow;
                     }
                     CurrentValidationAxis::Torque => {
                         data.current_loop_evidence.current_validation_axes |=
-                            crate::autotune::CURRENT_VALIDATION_AXIS_TORQUE;
+                            crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_TORQUE;
                         data.current_loop_evidence.failure_reason =
-                            crate::autotune::CURRENT_LOOP_FAILURE_NONE;
+                            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE;
                         data.final_status = CommissionStatus::Accepted;
                     }
                 }
@@ -1838,7 +1847,7 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
                         let retry_exhausted =
                             retry_decision == CurrentAxisRetryDecision::RetryBudgetExhausted;
                         let mapped_failure_reason = if retry_exhausted {
-                            crate::autotune::CURRENT_LOOP_FAILURE_RETRY_EXHAUSTED
+                            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_RETRY_EXHAUSTED
                         } else {
                             failure_reason
                         };
@@ -1994,11 +2003,11 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
                 closed_loop_activation_drift_count: 0,
                 closed_loop_activation_threshold_count: 0,
                 closed_loop_activation_runaway: 0,
-                current_hold_status: crate::autotune::HOLD_GATE_STATUS_NOT_RUN,
+                current_hold_status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
                 current_hold_warning_flags: 0,
                 current_hold_elapsed_us: 0,
-                current_hold_requested_sample_period_us: crate::autotune::HOLD_GATE_SAMPLE_PERIOD_US
-                    as u16,
+                current_hold_requested_sample_period_us:
+                    crate::commissioning::analysis::HOLD_GATE_SAMPLE_PERIOD_US as u16,
                 current_hold_sample_count: 0,
                 current_hold_position_span_count: 0,
                 current_hold_position_drift_count: 0,
@@ -2086,15 +2095,16 @@ mod tests {
         }
     }
 
-    use crate::autotune::{
+    use crate::commission_dispatch::test_support::{MockBackend, SpiOp, current_limit};
+    use crate::commissioning::analysis::{
         AXIS_SPLIT_SOURCE_NONE, CURRENT_GAINS_SOURCE_FAILED, CURRENT_GAINS_TIER_NONE,
         CURRENT_GAINS_TIER_PHYSICAL_SYMMETRIC, CURRENT_LOOP_FAILURE_NONE,
         CURRENT_LOOP_FAILURE_RETRY_EXHAUSTED, CURRENT_LOOP_FAILURE_STATUS_FLAGS,
         CURRENT_LOOP_FAILURE_TORQUE_VALIDATION, CURRENT_VALIDATION_AXIS_FLUX,
-        CURRENT_VALIDATION_AXIS_TORQUE, Permille,
+        CURRENT_VALIDATION_AXIS_TORQUE,
     };
-    use crate::commission_dispatch::test_support::{MockBackend, SpiOp, current_limit};
     use crate::commissioning::backend::CommissionMotorControl;
+    use crate::permille::Permille;
     use foci_tmc4671::registers::{
         ABN_DECODER_PPR, INTERIM_FOC_UQ_UD_LIMITED, MODE_RAMP_MODE_MOTION, PHI_E_SELECTION,
         PID_ERROR_PID_FLUX_ERROR_SUM, PID_ERROR_PID_TORQUE_ERROR_SUM, PID_FLUX_P_FLUX_I,
@@ -2657,11 +2667,13 @@ mod tests {
     #[test]
     fn axis_failure_reason_preserves_later_actionable_failure() {
         let mut samples = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-        samples[0] =
-            axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE);
-        samples[1] =
-            axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_STATUS_FLAGS);
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+        samples[0] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE,
+        );
+        samples[1] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_STATUS_FLAGS,
+        );
 
         let reason = axis_failure_reason_for_samples(CurrentValidationAxis::Torque, &samples, 2);
 
@@ -2671,55 +2683,65 @@ mod tests {
     #[test]
     fn axis_failure_reason_reports_response_magnitude_fault() {
         let mut samples = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-        samples[0] =
-            axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE);
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+        samples[0] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE,
+        );
         samples[0].sample_delay_ms = 100;
 
         let reason = axis_failure_reason_for_samples(CurrentValidationAxis::Flux, &samples, 1);
 
         assert_eq!(
             reason,
-            crate::autotune::CURRENT_LOOP_FAILURE_RESPONSE_MAGNITUDE
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_RESPONSE_MAGNITUDE
         );
     }
 
     #[test]
     fn axis_failure_reason_reports_cross_axis_fault() {
         let mut samples = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-        samples[0] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS);
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+        samples[0] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS,
+        );
         samples[0].sample_delay_ms = 100;
 
         let reason = axis_failure_reason_for_samples(CurrentValidationAxis::Flux, &samples, 1);
 
         assert_eq!(
             reason,
-            crate::autotune::CURRENT_LOOP_FAILURE_CROSS_AXIS_COUPLING
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_CROSS_AXIS_COUPLING
         );
     }
 
     #[test]
     fn axis_failure_reason_reports_wrong_sign_fault() {
         let mut samples = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-        samples[0] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_WRONG_SIGN);
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+        samples[0] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_WRONG_SIGN,
+        );
         samples[0].sample_delay_ms = 100;
 
         let reason = axis_failure_reason_for_samples(CurrentValidationAxis::Flux, &samples, 1);
 
-        assert_eq!(reason, crate::autotune::CURRENT_LOOP_FAILURE_WRONG_SIGN);
+        assert_eq!(
+            reason,
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_WRONG_SIGN
+        );
     }
 
     #[test]
     fn demoted_short_response_does_not_trigger_retry() {
         let mut samples = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-        samples[0] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+        samples[0] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[0].sample_delay_ms = 1;
         samples[0].status_flags_or = 0x7000_0080;
-        samples[1] =
-            axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE);
+        samples[1] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE,
+        );
         samples[1].sample_delay_ms = 2;
         samples[1].status_flags_or = 0x7000_0080;
 
@@ -2732,15 +2754,19 @@ mod tests {
     #[test]
     fn flux_five_ms_response_floor_is_bandwidth_evidence() {
         let mut samples = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-        samples[0] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+        samples[0] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[0].sample_delay_ms = 1;
-        samples[1] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+        samples[1] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[1].sample_delay_ms = 2;
-        samples[2] =
-            axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE);
+        samples[2] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE,
+        );
         samples[2].sample_delay_ms = 5;
-        samples[3] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+        samples[3] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[3].sample_delay_ms = 100;
 
         assert!(evidence_axis_passed(
@@ -2753,16 +2779,20 @@ mod tests {
     #[test]
     fn flux_two_ms_response_floor_is_bandwidth_evidence() {
         let mut samples = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-        samples[0] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+        samples[0] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[0].sample_delay_ms = 1;
-        samples[1] =
-            axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE);
+        samples[1] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE,
+        );
         samples[1].sample_delay_ms = 2;
-        samples[2] =
-            axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE);
+        samples[2] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE,
+        );
         samples[2].sample_delay_ms = 5;
-        samples[3] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+        samples[3] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[3].sample_delay_ms = 100;
 
         assert!(evidence_axis_passed(
@@ -2775,11 +2805,13 @@ mod tests {
     #[test]
     fn torque_two_ms_response_floor_is_bandwidth_evidence() {
         let mut samples = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-        samples[0] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+        samples[0] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[0].sample_delay_ms = 1;
-        samples[1] =
-            axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE);
+        samples[1] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE,
+        );
         samples[1].sample_delay_ms = 2;
 
         assert!(evidence_axis_passed(
@@ -2792,12 +2824,14 @@ mod tests {
     #[test]
     fn torque_one_ms_response_floor_is_bandwidth_evidence() {
         let mut samples = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-        samples[0] =
-            axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE);
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+        samples[0] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE,
+        );
         samples[0].sample_delay_ms = 1;
-        samples[1] =
-            axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE);
+        samples[1] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE,
+        );
         samples[1].sample_delay_ms = 2;
 
         assert!(evidence_axis_passed(
@@ -2814,11 +2848,13 @@ mod tests {
     #[test]
     fn torque_two_ms_safety_fault_still_blocks_validation() {
         let mut samples = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-        samples[0] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+        samples[0] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[0].sample_delay_ms = 1;
-        samples[1] =
-            axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_STATUS_FLAGS);
+        samples[1] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_STATUS_FLAGS,
+        );
         samples[1].sample_delay_ms = 2;
 
         assert!(!evidence_axis_passed(
@@ -2831,14 +2867,20 @@ mod tests {
     #[test]
     fn flux_short_cross_axis_is_telemetry_but_settled_cross_blocks() {
         let mut samples = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-        samples[0] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+        samples[0] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[0].sample_delay_ms = 1;
-        samples[1] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS);
+        samples[1] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS,
+        );
         samples[1].sample_delay_ms = 2;
-        samples[2] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS);
+        samples[2] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS,
+        );
         samples[2].sample_delay_ms = 5;
-        samples[3] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+        samples[3] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[3].sample_delay_ms = 100;
 
         assert!(evidence_axis_passed(
@@ -2847,7 +2889,9 @@ mod tests {
             4
         ));
 
-        samples[3] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS);
+        samples[3] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS,
+        );
         samples[3].sample_delay_ms = 100;
 
         assert!(!evidence_axis_passed(
@@ -2860,12 +2904,17 @@ mod tests {
     #[test]
     fn torque_cross_axis_is_telemetry_at_all_validation_delays() {
         let mut samples = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-        samples[0] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+        samples[0] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[0].sample_delay_ms = 0;
-        samples[1] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS);
+        samples[1] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS,
+        );
         samples[1].sample_delay_ms = 1;
-        samples[2] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS);
+        samples[2] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS,
+        );
         samples[2].sample_delay_ms = 2;
 
         assert!(evidence_axis_passed(
@@ -2874,7 +2923,9 @@ mod tests {
             3
         ));
 
-        samples[0] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS);
+        samples[0] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS,
+        );
         samples[0].sample_delay_ms = 0;
 
         assert!(evidence_axis_passed(
@@ -2887,10 +2938,10 @@ mod tests {
     #[test]
     fn demoted_gate_windows_preserve_safety_failures() {
         for status in [
-            crate::autotune::CURRENT_AXIS_VALIDATION_WRONG_SIGN,
-            crate::autotune::CURRENT_AXIS_VALIDATION_SATURATION,
-            crate::autotune::CURRENT_AXIS_VALIDATION_MOTION,
-            crate::autotune::CURRENT_AXIS_VALIDATION_STATUS_FLAGS,
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_WRONG_SIGN,
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_SATURATION,
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_MOTION,
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_STATUS_FLAGS,
         ] {
             let mut flux_sample = axis_validation_evidence(status);
             flux_sample.sample_delay_ms = 2;
@@ -2911,15 +2962,19 @@ mod tests {
     #[test]
     fn flux_five_ms_safety_fault_still_blocks_validation() {
         let mut samples = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-        samples[0] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+        samples[0] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[0].sample_delay_ms = 1;
-        samples[1] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+        samples[1] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[1].sample_delay_ms = 2;
-        samples[2] =
-            axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_STATUS_FLAGS);
+        samples[2] = axis_validation_evidence(
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_STATUS_FLAGS,
+        );
         samples[2].sample_delay_ms = 5;
-        samples[3] = axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+        samples[3] =
+            axis_validation_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         samples[3].sample_delay_ms = 100;
 
         assert!(!evidence_axis_passed(
@@ -3036,7 +3091,7 @@ mod tests {
                     );
                     assert_eq!(
                         result.inner.current_gains_source,
-                        crate::autotune::CURRENT_GAINS_SOURCE_FAILED
+                        crate::commissioning::analysis::CURRENT_GAINS_SOURCE_FAILED
                     );
                     assert_eq!(
                         result.inner.current_loop_failure_reason,
@@ -3278,18 +3333,21 @@ mod tests {
                 data.max_p = 3504;
                 data.current_flux_validation_count = 4;
                 data.current_flux_validation = [CurrentValidationAxisEvidence::EMPTY;
-                    crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-                data.current_flux_validation[0] =
-                    axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+                data.current_flux_validation[0] = axis_validation_evidence(
+                    crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
+                );
                 data.current_flux_validation[0].sample_delay_ms = 1;
-                data.current_flux_validation[1] =
-                    axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+                data.current_flux_validation[1] = axis_validation_evidence(
+                    crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
+                );
                 data.current_flux_validation[1].sample_delay_ms = 2;
-                data.current_flux_validation[2] =
-                    axis_validation_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+                data.current_flux_validation[2] = axis_validation_evidence(
+                    crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
+                );
                 data.current_flux_validation[2].sample_delay_ms = 5;
                 data.current_flux_validation[3] = axis_validation_evidence(
-                    crate::autotune::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE,
+                    crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE,
                 );
                 data.current_flux_validation[3].sample_delay_ms = 100;
             }
@@ -3633,7 +3691,7 @@ mod tests {
                 sample_delay_ms: 1,
                 direction: CaptureDirection::Forward,
                 directional: axis_directional_evidence(
-                    crate::autotune::CURRENT_AXIS_VALIDATION_PASS,
+                    crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
                 ),
                 deadline_us: 2_000,
             };
@@ -3876,7 +3934,7 @@ mod tests {
             );
             assert_eq!(
                 data.current_loop_evidence.failure_reason,
-                crate::autotune::CURRENT_LOOP_FAILURE_MOTION
+                crate::commissioning::analysis::CURRENT_LOOP_FAILURE_MOTION
             );
             assert!(backend.spi_log.iter().any(|op| matches!(
                 op,
@@ -3932,7 +3990,7 @@ mod tests {
             assert!(data.pending_positive_sample.is_none());
             assert_eq!(
                 data.current_loop_evidence.failure_reason,
-                crate::autotune::CURRENT_LOOP_FAILURE_MOTION
+                crate::commissioning::analysis::CURRENT_LOOP_FAILURE_MOTION
             );
 
             backend.elapsed_us_value = VALIDATION_SETTLE_US;
@@ -3966,7 +4024,7 @@ mod tests {
             );
             assert_eq!(
                 result.inner.current_loop_failure_reason,
-                crate::autotune::CURRENT_LOOP_FAILURE_MOTION
+                crate::commissioning::analysis::CURRENT_LOOP_FAILURE_MOTION
             );
         });
     }
@@ -4048,23 +4106,29 @@ mod tests {
             0,
             250,
             2,
-            axis_directional_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE),
-            axis_directional_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_STATUS_FLAGS),
+            axis_directional_evidence(
+                crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE,
+            ),
+            axis_directional_evidence(
+                crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_STATUS_FLAGS,
+            ),
             crate::config::FeedbackConfig::abn_abn(),
         );
 
         assert_eq!(
             evidence.status,
-            crate::autotune::CURRENT_AXIS_VALIDATION_STATUS_FLAGS
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_STATUS_FLAGS
         );
     }
 
     #[test]
     fn combine_axis_pair_evidence_preserves_signed_encoder_deltas() {
-        let mut positive = axis_directional_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+        let mut positive =
+            axis_directional_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         positive.encoder_delta_counts = 7;
         positive.gate.encoder_delta_counts = 7;
-        let mut negative = axis_directional_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+        let mut negative =
+            axis_directional_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         negative.encoder_delta_counts = -3;
         negative.gate.encoder_delta_counts = 3;
 
@@ -4131,7 +4195,7 @@ mod tests {
 
             assert_eq!(
                 positive.gate.status,
-                crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE,
+                crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE,
                 "single-polarity response reproduces the hardware false positive"
             );
             assert_eq!(positive.gate.response_permille, Permille::new(794));
@@ -4148,7 +4212,7 @@ mod tests {
 
             assert_eq!(
                 evidence.status,
-                crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+                crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
             );
             assert_eq!(evidence.positive_response_permille, 912);
             assert_eq!(evidence.negative_response_permille, 912);
@@ -4203,7 +4267,7 @@ mod tests {
 
             assert_eq!(
                 positive.gate.status,
-                crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS,
+                crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS,
                 "single-polarity cross reproduces the hardware false positive"
             );
             assert_eq!(positive.gate.cross_axis_permille, Permille::new(160));
@@ -4220,7 +4284,7 @@ mod tests {
 
             assert_eq!(
                 evidence.status,
-                crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+                crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
             );
             assert_eq!(evidence.cross_axis_permille, 42);
             assert_eq!(evidence.cross_axis_peak_permille, 196);
@@ -4285,7 +4349,7 @@ mod tests {
 
             assert_eq!(
                 evidence.status,
-                crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS
+                crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS
             );
             assert_eq!(evidence.cross_axis_permille, 178);
         });
@@ -4320,7 +4384,7 @@ mod tests {
 
             assert_eq!(
                 evidence.gate.status,
-                crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+                crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
             );
             assert_eq!(evidence.settled_sample_count, 4);
             assert_eq!(evidence.settled_samples[0].cross_axis_count, 45);
@@ -4364,7 +4428,7 @@ mod tests {
 
             assert_eq!(
                 evidence.gate.status,
-                crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS
+                crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS
             );
             assert_eq!(evidence.gate.cross_axis_permille, Permille::new(180));
             assert_eq!(evidence.cross_axis_peak_permille, Permille::new(180));
@@ -4373,13 +4437,15 @@ mod tests {
 
     #[test]
     fn settled_flux_raw_samples_are_retained_across_polarities() {
-        let mut positive = axis_directional_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+        let mut positive =
+            axis_directional_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         positive.settled_sample_count = 2;
         positive.settled_samples[0].target = 250;
         positive.settled_samples[0].cross_axis_count = 45;
         positive.settled_samples[1].target = 250;
         positive.settled_samples[1].cross_axis_count = 5;
-        let mut negative = axis_directional_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+        let mut negative =
+            axis_directional_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
         negative.settled_sample_count = 2;
         negative.settled_samples[0].target = -250;
         negative.settled_samples[0].cross_axis_count = -35;
@@ -4424,7 +4490,9 @@ mod tests {
             },
             encoder_delta_counts: 0,
             cross_axis_peak_permille: Permille::ZERO,
-            status_flags: if status == crate::autotune::CURRENT_AXIS_VALIDATION_STATUS_FLAGS {
+            status_flags: if status
+                == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_STATUS_FLAGS
+            {
                 1
             } else {
                 0
@@ -4455,12 +4523,16 @@ mod tests {
         let positive = AxisDirectionalEvidence {
             same_axis_total: i32::MAX,
             same_axis_sample_count: 1,
-            ..axis_directional_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS)
+            ..axis_directional_evidence(
+                crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
+            )
         };
         let negative = AxisDirectionalEvidence {
             same_axis_total: i32::MIN,
             same_axis_sample_count: 1,
-            ..axis_directional_evidence(crate::autotune::CURRENT_AXIS_VALIDATION_PASS)
+            ..axis_directional_evidence(
+                crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
+            )
         };
 
         assert_eq!(
@@ -4541,7 +4613,10 @@ mod tests {
     ) {
         assert_eq!(count as usize, expected_delays.len());
         for (sample, expected_delay) in evidence.iter().zip(expected_delays.iter()) {
-            assert_eq!(sample.status, crate::autotune::CURRENT_AXIS_VALIDATION_PASS);
+            assert_eq!(
+                sample.status,
+                crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
+            );
             assert_eq!(sample.sample_delay_ms, *expected_delay);
         }
     }
@@ -4549,38 +4624,38 @@ mod tests {
     #[test]
     fn torque_zero_delay_transient_shape_is_geometry_telemetry() {
         let mut sample = CurrentValidationAxisEvidence {
-            status: crate::autotune::CURRENT_AXIS_VALIDATION_WRONG_SIGN,
+            status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_WRONG_SIGN,
             sample_delay_ms: 0,
             ..CurrentValidationAxisEvidence::EMPTY
         };
 
         assert_eq!(
             axis_pass_status(CurrentValidationAxis::Torque, &sample),
-            crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
         );
 
-        sample.status = crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE;
+        sample.status = crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE;
         assert_eq!(
             axis_pass_status(CurrentValidationAxis::Torque, &sample),
-            crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
         );
 
-        sample.status = crate::autotune::CURRENT_AXIS_VALIDATION_CROSS_AXIS;
+        sample.status = crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_CROSS_AXIS;
         assert_eq!(
             axis_pass_status(CurrentValidationAxis::Torque, &sample),
-            crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
         );
 
-        sample.status = crate::autotune::CURRENT_AXIS_VALIDATION_SATURATION;
+        sample.status = crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_SATURATION;
         assert_eq!(
             axis_pass_status(CurrentValidationAxis::Torque, &sample),
-            crate::autotune::CURRENT_AXIS_VALIDATION_PASS
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
         );
 
         sample.sample_delay_ms = 1;
         assert_eq!(
             axis_pass_status(CurrentValidationAxis::Torque, &sample),
-            crate::autotune::CURRENT_AXIS_VALIDATION_SATURATION
+            crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_SATURATION
         );
     }
 
@@ -4626,13 +4701,13 @@ mod tests {
                 pending_positive_sample: None,
                 current_settled_validation_count: 0,
                 current_settled_validation: [CurrentValidationSettledSampleEvidence::EMPTY;
-                    crate::autotune::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
+                    crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
                 current_flux_validation_count: 0,
                 current_flux_validation: [CurrentValidationAxisEvidence::EMPTY;
-                    crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
                 current_torque_validation_count: 0,
                 current_torque_validation: [CurrentValidationAxisEvidence::EMPTY;
-                    crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
                 inner_warning_flags: 0,
                 inductance: InductanceEvidence::test_fixture(),
                 resistance_result: resistance_result(),
@@ -4645,8 +4720,10 @@ mod tests {
 
     fn failed_current_validate_phase() -> InnerPhase {
         let mut evidence = CurrentLoopEvidence::failed(CURRENT_LOOP_FAILURE_TORQUE_VALIDATION);
-        evidence.candidate_gains_source = crate::autotune::CURRENT_GAINS_SOURCE_MEASURED;
-        evidence.candidate_gains_tier = crate::autotune::CURRENT_GAINS_TIER_MEASURED_SYMMETRIC;
+        evidence.candidate_gains_source =
+            crate::commissioning::analysis::CURRENT_GAINS_SOURCE_MEASURED;
+        evidence.candidate_gains_tier =
+            crate::commissioning::analysis::CURRENT_GAINS_TIER_MEASURED_SYMMETRIC;
         evidence.current_validation_axes = CURRENT_VALIDATION_AXIS_FLUX;
         InnerPhase::CurrentValidate {
             state: CurrentValidateState::Finalize,
@@ -4682,10 +4759,10 @@ mod tests {
                 pending_positive_sample: None,
                 current_settled_validation_count: 0,
                 current_settled_validation: [CurrentValidationSettledSampleEvidence::EMPTY;
-                    crate::autotune::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
+                    crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
                 current_flux_validation_count: 1,
                 current_flux_validation: [CurrentValidationAxisEvidence {
-                    status: crate::autotune::CURRENT_AXIS_VALIDATION_PASS,
+                    status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
                     attempt: 1,
                     target: 250,
                     sample_delay_ms: 2,
@@ -4699,10 +4776,10 @@ mod tests {
                     negative_encoder_delta_counts: 0,
                     status_flags_or: 0,
                 };
-                    crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
                 current_torque_validation_count: 1,
                 current_torque_validation: [CurrentValidationAxisEvidence {
-                    status: crate::autotune::CURRENT_AXIS_VALIDATION_LOW_RESPONSE,
+                    status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE,
                     attempt: 1,
                     target: 250,
                     sample_delay_ms: 2,
@@ -4716,7 +4793,7 @@ mod tests {
                     negative_encoder_delta_counts: 0,
                     status_flags_or: 0,
                 };
-                    crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
                 inner_warning_flags: 0,
                 inductance: InductanceEvidence::test_fixture(),
                 resistance_result: resistance_result(),
@@ -4773,10 +4850,10 @@ mod tests {
                 pending_positive_sample: None,
                 current_settled_validation_count: 0,
                 current_settled_validation: [CurrentValidationSettledSampleEvidence::EMPTY;
-                    crate::autotune::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
+                    crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
                 current_flux_validation_count: 1,
                 current_flux_validation: [CurrentValidationAxisEvidence {
-                    status: crate::autotune::CURRENT_AXIS_VALIDATION_PASS,
+                    status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
                     attempt: 1,
                     target: 250,
                     sample_delay_ms: 2,
@@ -4790,10 +4867,10 @@ mod tests {
                     negative_encoder_delta_counts: 0,
                     status_flags_or: 0,
                 };
-                    crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
                 current_torque_validation_count: 2,
                 current_torque_validation: [CurrentValidationAxisEvidence {
-                    status: crate::autotune::CURRENT_AXIS_VALIDATION_PASS,
+                    status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
                     attempt: 1,
                     target: 250,
                     sample_delay_ms: 2,
@@ -4807,7 +4884,7 @@ mod tests {
                     negative_encoder_delta_counts: -8,
                     status_flags_or: 0x7000_8080,
                 };
-                    crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
                 inner_warning_flags: 0,
                 inductance: InductanceEvidence::test_fixture(),
                 resistance_result: resistance_result(),
