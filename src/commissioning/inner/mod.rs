@@ -1,6 +1,6 @@
 //! Current-loop commissioning: phase enum, dispatcher, and per-phase step submodules.
 
-use crate::autotune::ElectricalModel;
+use crate::commissioning::analysis::ElectricalModel;
 use crate::commissioning::encoder_domain::EncoderCount;
 use crate::commissioning::inner::current_loop::{CurrentValidateData, CurrentValidateState};
 use crate::commissioning::run_types::{

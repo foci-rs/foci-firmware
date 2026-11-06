@@ -1,4 +1,4 @@
-use crate::autotune::HoldGateAccumulator;
+use crate::commissioning::analysis::HoldGateAccumulator;
 
 /// Tuning aggressiveness profile for commissioning gain synthesis.
 ///

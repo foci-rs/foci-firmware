@@ -11,7 +11,7 @@ use super::{
     acquisition_opportunities_through, exposure_is_supported, nominal_duration_us, pack_ud,
     phase_current_for_axis, wrapped_encoder_delta, write,
 };
-use crate::autotune::current_loop_actionable_status_mask;
+use crate::commissioning::analysis::current_loop_actionable_status_mask;
 use crate::commissioning::capture_timing::{CaptureTiming, TimingEnvelope, sample_slot};
 use crate::resistance_identification::bus_voltage::{
     BusVoltageSense, bus_millivolts, bus_millivolts_in_range, scale_profile_to_bus,

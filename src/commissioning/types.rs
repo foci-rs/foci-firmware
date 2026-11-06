@@ -32,7 +32,7 @@ pub struct CurrentValidationAxisEvidence {
 
 impl CurrentValidationAxisEvidence {
     pub const EMPTY: Self = Self {
-        status: crate::autotune::CURRENT_AXIS_VALIDATION_ZERO_TARGET,
+        status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_ZERO_TARGET,
         attempt: 0,
         target: 0,
         sample_delay_ms: 0,
@@ -474,13 +474,13 @@ pub struct InnerResult {
     pub current_validation_max_p: u16,
     pub current_settled_validation_count: u8,
     pub current_settled_validation: [CurrentValidationSettledSampleEvidence;
-        crate::autotune::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
+        crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
     pub current_flux_validation_count: u8,
-    pub current_flux_validation:
-        [CurrentValidationAxisEvidence; crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+    pub current_flux_validation: [CurrentValidationAxisEvidence;
+        crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
     pub current_torque_validation_count: u8,
-    pub current_torque_validation:
-        [CurrentValidationAxisEvidence; crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+    pub current_torque_validation: [CurrentValidationAxisEvidence;
+        crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
 }
 
 /// ADC residual stage sampled with PWM chopping disabled after offset programming.

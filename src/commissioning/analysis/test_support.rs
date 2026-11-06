@@ -1,6 +1,6 @@
 use super::ElectricalModel;
 
-pub(super) fn autotune_test_config() -> crate::config::TmcConfig {
+pub(super) fn test_tmc_config() -> crate::config::TmcConfig {
     crate::config::TmcConfig {
         pwm_maxcnt: 3999,
         tmc_clock_hz: 25_000_000,

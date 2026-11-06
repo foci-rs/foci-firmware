@@ -279,13 +279,13 @@ fn zero_commission_result() -> CommissionResult {
         current_validation_max_p: 0,
         current_settled_validation_count: 0,
         current_settled_validation: [CurrentValidationSettledSampleEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
+            crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
         current_flux_validation_count: 0,
         current_flux_validation: [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
         current_torque_validation_count: 0,
         current_torque_validation: [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
     };
 
     CommissionResult {

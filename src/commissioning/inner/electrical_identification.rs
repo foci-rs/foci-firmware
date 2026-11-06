@@ -4,7 +4,7 @@ use super::{
     ElectricalIdentificationData, ElectricalIdentificationState, InductanceCaptureState,
     InductanceRestoreOperation, InnerPhase,
 };
-use crate::autotune::{ELECTRICAL_MODEL_RESISTANCE_SCALE, ElectricalModel, Permille};
+use crate::commissioning::analysis::{ELECTRICAL_MODEL_RESISTANCE_SCALE, ElectricalModel};
 use crate::commissioning::backend::timed_read_register_pair;
 use crate::commissioning::capture_timing::{
     CaptureTiming, CaptureTimingEvidence, SampleStart, TimingEnvelope,
@@ -20,6 +20,7 @@ use crate::commissioning::types::{
 use crate::electrical_capture::{
     PhaseDelayEstimate, PhaseDelayInput, PhaseDelayRejection, estimate_phase_delay,
 };
+use crate::permille::Permille;
 use crate::tmc_register_values::{
     MOTION_STOPPED, MOTION_UQ_UD_EXT, PWM_CHOP_CENTERED_FOC, PWM_CHOP_OFF,
 };
@@ -1618,10 +1619,11 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
                     );
                 }
             };
-            let entry_mask = crate::autotune::current_loop_entry_actionable_status_mask(
-                backend.feedback_config(),
-            );
-            if crate::autotune::is_actionable_status(status_flags_or, entry_mask) {
+            let entry_mask =
+                crate::commissioning::analysis::current_loop_entry_actionable_status_mask(
+                    backend.feedback_config(),
+                );
+            if crate::commissioning::analysis::is_actionable_status(status_flags_or, entry_mask) {
                 defmt::warn!(
                     "Inductance pre-status rejected: status_flags_or=0x{:08x} entry_mask=0x{:08x}",
                     status_flags_or,
@@ -1765,10 +1767,11 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
                 }
             };
             next_capture.status_flags_or |= status;
-            let entry_mask = crate::autotune::current_loop_entry_actionable_status_mask(
-                backend.feedback_config(),
-            );
-            if crate::autotune::is_actionable_status(status, entry_mask) {
+            let entry_mask =
+                crate::commissioning::analysis::current_loop_entry_actionable_status_mask(
+                    backend.feedback_config(),
+                );
+            if crate::commissioning::analysis::is_actionable_status(status, entry_mask) {
                 defmt::warn!(
                     "Inductance capture status rejected: status=0x{:08x} entry_mask=0x{:08x}",
                     status,

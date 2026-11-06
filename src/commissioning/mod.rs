@@ -1,5 +1,6 @@
 //! Cooperative commissioning state machine.
 
+pub mod analysis;
 pub mod backend;
 pub mod capture_timing;
 pub(crate) mod encoder_domain;
@@ -708,9 +709,10 @@ mod tests {
             flux_i: 10,
             torque_p: 200,
             torque_i: 20,
-            candidate_gains_source: crate::autotune::CURRENT_GAINS_SOURCE_MEASURED,
-            candidate_axis_split_source: crate::autotune::AXIS_SPLIT_SOURCE_NONE,
-            candidate_gains_tier: crate::autotune::CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
+            candidate_gains_source: crate::commissioning::analysis::CURRENT_GAINS_SOURCE_MEASURED,
+            candidate_axis_split_source: crate::commissioning::analysis::AXIS_SPLIT_SOURCE_NONE,
+            candidate_gains_tier:
+                crate::commissioning::analysis::CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
             candidate_measured_axis_split_permille: 1000,
             candidate_applied_axis_split_permille: 1000,
             candidate_axis_split_clamped: 0,
@@ -757,15 +759,15 @@ mod tests {
             encoder_alignment_counts_per_electrical_rev: 0,
             adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
             adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-            current_gains_source: crate::autotune::CURRENT_GAINS_SOURCE_MEASURED,
-            axis_split_source: crate::autotune::AXIS_SPLIT_SOURCE_NONE,
-            gains_tier: crate::autotune::CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
+            current_gains_source: crate::commissioning::analysis::CURRENT_GAINS_SOURCE_MEASURED,
+            axis_split_source: crate::commissioning::analysis::AXIS_SPLIT_SOURCE_NONE,
+            gains_tier: crate::commissioning::analysis::CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
             measured_axis_split_permille: 1000,
             applied_axis_split_permille: 1000,
             axis_split_clamped: 0,
-            current_validation_axes: crate::autotune::CURRENT_VALIDATION_AXIS_TORQUE,
+            current_validation_axes: crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_TORQUE,
             retry_budget_exhausted: 0,
-            current_loop_failure_reason: crate::autotune::CURRENT_LOOP_FAILURE_NONE,
+            current_loop_failure_reason: crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE,
             closed_loop_activation_status:
                 crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
             closed_loop_activation_position_1: 0,
@@ -773,11 +775,11 @@ mod tests {
             closed_loop_activation_drift_count: 0,
             closed_loop_activation_threshold_count: 0,
             closed_loop_activation_runaway: 0,
-            current_hold_status: crate::autotune::HOLD_GATE_STATUS_NOT_RUN,
+            current_hold_status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
             current_hold_warning_flags: 0,
             current_hold_elapsed_us: 0,
-            current_hold_requested_sample_period_us: crate::autotune::HOLD_GATE_SAMPLE_PERIOD_US
-                as u16,
+            current_hold_requested_sample_period_us:
+                crate::commissioning::analysis::HOLD_GATE_SAMPLE_PERIOD_US as u16,
             current_hold_sample_count: 0,
             current_hold_position_span_count: 0,
             current_hold_position_drift_count: 0,
@@ -801,15 +803,15 @@ mod tests {
             current_settled_validation_count: 0,
             current_settled_validation:
                 [crate::commissioning::types::CurrentValidationSettledSampleEvidence::EMPTY;
-                    crate::autotune::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
+                    crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
             current_flux_validation_count: 0,
             current_flux_validation:
                 [crate::commissioning::types::CurrentValidationAxisEvidence::EMPTY;
-                    crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
             current_torque_validation_count: 0,
             current_torque_validation:
                 [crate::commissioning::types::CurrentValidationAxisEvidence::EMPTY;
-                    crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
         }
     }
 

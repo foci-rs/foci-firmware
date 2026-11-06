@@ -789,10 +789,10 @@ async fn calibrate_arm_reports_a_tripped_interlock_as_fault_interlock() {
 
 #[test]
 fn commission_result_maps_current_loop_evidence() {
-    let evidence = crate::autotune::CurrentLoopEvidence::measured_symmetric();
+    let evidence = crate::commissioning::analysis::CurrentLoopEvidence::measured_symmetric();
     let flux_validation = [
         crate::commissioning::types::CurrentValidationAxisEvidence {
-            status: crate::autotune::CURRENT_AXIS_VALIDATION_PASS,
+            status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
             attempt: 0,
             target: 250,
             sample_delay_ms: 1,
@@ -807,7 +807,7 @@ fn commission_result_maps_current_loop_evidence() {
             status_flags_or: 0,
         },
         crate::commissioning::types::CurrentValidationAxisEvidence {
-            status: crate::autotune::CURRENT_AXIS_VALIDATION_PASS,
+            status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
             attempt: 0,
             target: 250,
             sample_delay_ms: 2,
@@ -822,7 +822,7 @@ fn commission_result_maps_current_loop_evidence() {
             status_flags_or: 0,
         },
         crate::commissioning::types::CurrentValidationAxisEvidence {
-            status: crate::autotune::CURRENT_AXIS_VALIDATION_PASS,
+            status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
             attempt: 0,
             target: 250,
             sample_delay_ms: 5,
@@ -837,7 +837,7 @@ fn commission_result_maps_current_loop_evidence() {
             status_flags_or: 0,
         },
         crate::commissioning::types::CurrentValidationAxisEvidence {
-            status: crate::autotune::CURRENT_AXIS_VALIDATION_PASS,
+            status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
             attempt: 0,
             target: 250,
             sample_delay_ms: 100,
@@ -854,7 +854,7 @@ fn commission_result_maps_current_loop_evidence() {
     ];
     let torque_validation = [
         crate::commissioning::types::CurrentValidationAxisEvidence {
-            status: crate::autotune::CURRENT_AXIS_VALIDATION_PASS,
+            status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
             attempt: 0,
             target: 250,
             sample_delay_ms: 1,
@@ -869,7 +869,7 @@ fn commission_result_maps_current_loop_evidence() {
             status_flags_or: 0,
         },
         crate::commissioning::types::CurrentValidationAxisEvidence {
-            status: crate::autotune::CURRENT_AXIS_VALIDATION_PASS,
+            status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
             attempt: 0,
             target: 250,
             sample_delay_ms: 2,
@@ -893,8 +893,9 @@ fn commission_result_maps_current_loop_evidence() {
     result.inner.measured_axis_split_permille = evidence.measured_axis_split_permille;
     result.inner.applied_axis_split_permille = evidence.applied_axis_split_permille;
     result.inner.axis_split_clamped = evidence.axis_split_clamped;
-    result.inner.current_validation_axes = crate::autotune::CURRENT_VALIDATION_AXIS_FLUX
-        | crate::autotune::CURRENT_VALIDATION_AXIS_TORQUE;
+    result.inner.current_validation_axes =
+        crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_FLUX
+            | crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_TORQUE;
     result.inner.retry_budget_exhausted = evidence.retry_budget_exhausted;
     result.inner.current_loop_failure_reason = evidence.failure_reason;
     result.inner.current_flux_validation_count = 4;
@@ -920,7 +921,7 @@ fn commission_result_maps_current_loop_evidence() {
             ReplyEvent::ResistanceAxis { electrical_axis: 1 },
             ReplyEvent::ResistanceRun,
             ReplyEvent::CurrentValidationAxis {
-                axis: crate::autotune::CURRENT_AXIS_FLUX,
+                axis: crate::commissioning::analysis::CURRENT_AXIS_FLUX,
                 sample_index: 0,
                 sample_delay_ms: 1,
                 positive_response_permille: 720,
@@ -928,7 +929,7 @@ fn commission_result_maps_current_loop_evidence() {
                 negative_encoder_delta_counts: 0,
             },
             ReplyEvent::CurrentValidationAxis {
-                axis: crate::autotune::CURRENT_AXIS_FLUX,
+                axis: crate::commissioning::analysis::CURRENT_AXIS_FLUX,
                 sample_index: 1,
                 sample_delay_ms: 2,
                 positive_response_permille: 960,
@@ -936,7 +937,7 @@ fn commission_result_maps_current_loop_evidence() {
                 negative_encoder_delta_counts: 0,
             },
             ReplyEvent::CurrentValidationAxis {
-                axis: crate::autotune::CURRENT_AXIS_FLUX,
+                axis: crate::commissioning::analysis::CURRENT_AXIS_FLUX,
                 sample_index: 2,
                 sample_delay_ms: 5,
                 positive_response_permille: 1010,
@@ -944,7 +945,7 @@ fn commission_result_maps_current_loop_evidence() {
                 negative_encoder_delta_counts: 0,
             },
             ReplyEvent::CurrentValidationAxis {
-                axis: crate::autotune::CURRENT_AXIS_FLUX,
+                axis: crate::commissioning::analysis::CURRENT_AXIS_FLUX,
                 sample_index: 3,
                 sample_delay_ms: 100,
                 positive_response_permille: 1015,
@@ -952,7 +953,7 @@ fn commission_result_maps_current_loop_evidence() {
                 negative_encoder_delta_counts: 0,
             },
             ReplyEvent::CurrentValidationAxis {
-                axis: crate::autotune::CURRENT_AXIS_TORQUE,
+                axis: crate::commissioning::analysis::CURRENT_AXIS_TORQUE,
                 sample_index: 0,
                 sample_delay_ms: 1,
                 positive_response_permille: 610,
@@ -960,7 +961,7 @@ fn commission_result_maps_current_loop_evidence() {
                 negative_encoder_delta_counts: -1,
             },
             ReplyEvent::CurrentValidationAxis {
-                axis: crate::autotune::CURRENT_AXIS_TORQUE,
+                axis: crate::commissioning::analysis::CURRENT_AXIS_TORQUE,
                 sample_index: 1,
                 sample_delay_ms: 2,
                 positive_response_permille: 780,
@@ -968,7 +969,7 @@ fn commission_result_maps_current_loop_evidence() {
                 negative_encoder_delta_counts: -2,
             },
             ReplyEvent::CurrentLoopHold {
-                hold_status: crate::autotune::HOLD_GATE_STATUS_NOT_RUN,
+                hold_status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
                 sample_count: 0,
             },
             ReplyEvent::ClosedLoopActivation {
@@ -1087,11 +1088,13 @@ async fn commission_done_failed_inner_status_skips_persist_and_arm() {
     commission_result.inner.status = crate::commissioning::run_types::CommissionStatus::Failed(
         crate::commissioning::run_types::CommissionError::CurrentValidationFailed,
     );
-    commission_result.inner.current_gains_source = crate::autotune::CURRENT_GAINS_SOURCE_FAILED;
-    commission_result.inner.gains_tier = crate::autotune::CURRENT_GAINS_TIER_NONE;
+    commission_result.inner.current_gains_source =
+        crate::commissioning::analysis::CURRENT_GAINS_SOURCE_FAILED;
+    commission_result.inner.gains_tier = crate::commissioning::analysis::CURRENT_GAINS_TIER_NONE;
     commission_result.inner.current_loop_failure_reason =
-        crate::autotune::CURRENT_LOOP_FAILURE_SATURATION;
-    commission_result.inner.current_validation_axes = crate::autotune::CURRENT_VALIDATION_AXIS_FLUX;
+        crate::commissioning::analysis::CURRENT_LOOP_FAILURE_SATURATION;
+    commission_result.inner.current_validation_axes =
+        crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_FLUX;
 
     let outcome = drive_commission_result(
         StepResult::CommissionDone(commission_result),
@@ -1126,7 +1129,7 @@ async fn commission_done_failed_inner_status_skips_persist_and_arm() {
             );
             assert_eq!(
                 result.inner.current_loop_failure_reason,
-                crate::autotune::CURRENT_LOOP_FAILURE_SATURATION
+                crate::commissioning::analysis::CURRENT_LOOP_FAILURE_SATURATION
             );
             assert!(actions.stop_trace);
             assert_eq!(actions.stepper, StepperPostAction::Stop);

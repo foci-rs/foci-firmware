@@ -1,8 +1,8 @@
 //! Shared commissioning reply emission.
 
 use crate::ankyra::replies::FociCommissionDone;
-use crate::autotune::{CURRENT_AXIS_FLUX, CURRENT_AXIS_TORQUE};
 use crate::commission_dispatch::ReplyPayload;
+use crate::commissioning::analysis::{CURRENT_AXIS_FLUX, CURRENT_AXIS_TORQUE};
 use crate::commissioning::run_types::CommissionPhase;
 use crate::commissioning::types::{
     AdcCalResult, CommissionResult, CurrentValidationAxisEvidence, INDUCTANCE_SOURCE_NONE,
@@ -484,14 +484,14 @@ mod tests {
     use foci_firmware_macros::fixture_test;
 
     use super::*;
-    use crate::autotune::{
+    use crate::commission_dispatch::ReplyPayload;
+    use crate::commissioning::analysis::{
         AXIS_SPLIT_SOURCE_NONE, CURRENT_AXIS_FLUX, CURRENT_AXIS_TORQUE,
         CURRENT_GAINS_SOURCE_FAILED, CURRENT_GAINS_SOURCE_MEASURED,
         CURRENT_GAINS_TIER_MEASURED_SYMMETRIC, CURRENT_GAINS_TIER_NONE, CURRENT_LOOP_FAILURE_NONE,
         CURRENT_LOOP_FAILURE_SATURATION, CURRENT_VALIDATION_AXIS_FLUX,
         CURRENT_VALIDATION_AXIS_TORQUE,
     };
-    use crate::commission_dispatch::ReplyPayload;
     use crate::commissioning::run_types::{CommissionError, CommissionPhase, CommissionStatus};
     use crate::commissioning::types::{
         AdcCalResult, CommissionResult, CurrentValidationAxisEvidence,
@@ -936,7 +936,7 @@ mod tests {
 
     fn commission_result() -> CommissionResult {
         let mut flux_validation = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
         flux_validation[0] = CurrentValidationAxisEvidence {
             status: 0,
             attempt: 0,
@@ -953,7 +953,7 @@ mod tests {
             status_flags_or: 0,
         };
         let mut torque_validation = [CurrentValidationAxisEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
         torque_validation[0] = CurrentValidationAxisEvidence {
             status: 0,
             attempt: 0,
@@ -970,7 +970,7 @@ mod tests {
             status_flags_or: 4,
         };
         let mut settled_validation = [CurrentValidationSettledSampleEvidence::EMPTY;
-            crate::autotune::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES];
+            crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES];
         settled_validation[0] = CurrentValidationSettledSampleEvidence {
             axis: CURRENT_AXIS_FLUX,
             sample_index: 3,
@@ -1062,11 +1062,11 @@ mod tests {
                 closed_loop_activation_drift_count: 0,
                 closed_loop_activation_threshold_count: 0,
                 closed_loop_activation_runaway: 0,
-                current_hold_status: crate::autotune::HOLD_GATE_STATUS_NOT_RUN,
+                current_hold_status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
                 current_hold_warning_flags: 0,
                 current_hold_elapsed_us: 0,
-                current_hold_requested_sample_period_us: crate::autotune::HOLD_GATE_SAMPLE_PERIOD_US
-                    as u16,
+                current_hold_requested_sample_period_us:
+                    crate::commissioning::analysis::HOLD_GATE_SAMPLE_PERIOD_US as u16,
                 current_hold_sample_count: 0,
                 current_hold_position_span_count: 0,
                 current_hold_position_drift_count: 0,
@@ -1176,7 +1176,7 @@ mod tests {
             ),
             Event::CurrentLoopHold {
                 oid,
-                hold_status: crate::autotune::HOLD_GATE_STATUS_NOT_RUN,
+                hold_status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
                 sample_count: 0,
                 torque_rms_count: 0,
                 flux_rms_count: 0,
@@ -1374,7 +1374,7 @@ mod tests {
     fn current_loop_hold_emits_before_current_loop_run() {
         let mut sink = RecordingSink::default();
         let mut result = commission_result();
-        result.inner.current_hold_status = crate::autotune::HOLD_GATE_STATUS_PASS;
+        result.inner.current_hold_status = crate::commissioning::analysis::HOLD_GATE_STATUS_PASS;
         result.inner.current_hold_sample_count = 250;
         result.inner.current_hold_torque_rms_count = 12;
         result.inner.current_hold_flux_rms_count = 9;

@@ -1,7 +1,7 @@
 use super::{
     AXIS_SPLIT_SOURCE_NONE, CURRENT_AXIS_FLUX, CURRENT_GAINS_TIER_PHYSICAL_SYMMETRIC,
-    CommissionProfile, CurrentGainSynthesis, CurrentGainSynthesisError, CurrentGainSynthesisInput,
-    CurrentGains, CurrentLoopEvidence, ElectricalModel,
+    CurrentGainSynthesis, CurrentGainSynthesisError, CurrentGainSynthesisInput, CurrentGains,
+    CurrentLoopEvidence, ElectricalModel,
 };
 #[cfg(test)]
 use super::{
@@ -18,6 +18,7 @@ use super::{
     CURRENT_VALIDATION_AXIS_FLUX, CURRENT_VALIDATION_AXIS_TORQUE,
     CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS, ELECTRICAL_MODEL_RESISTANCE_SCALE,
 };
+use crate::commissioning::run_types::CommissionProfile;
 use crate::permille::Permille;
 use foci_tmc4671::pid::PidPGain;
 
@@ -602,7 +603,7 @@ pub fn retry_current_loop_gains(
 
 #[cfg(test)]
 mod tests {
-    use super::super::test_support::{autotune_test_config, test_electrical_model};
+    use super::super::test_support::{test_electrical_model, test_tmc_config};
     use super::*;
 
     fn p_gain(raw: u16) -> PidPGain {
@@ -673,14 +674,20 @@ mod tests {
         assert_eq!(CURRENT_LOOP_FAILURE_HOLD_POSITION_SPAN, 11);
         assert_eq!(CURRENT_LOOP_FAILURE_HOLD_STATUS_FLAGS, 12);
         assert_eq!(CURRENT_LOOP_FAILURE_HOLD_SAMPLE, 13);
-        assert_eq!(crate::autotune::CURRENT_LOOP_FAILURE_RESPONSE_MAGNITUDE, 14);
         assert_eq!(
-            crate::autotune::CURRENT_LOOP_FAILURE_CROSS_AXIS_COUPLING,
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_RESPONSE_MAGNITUDE,
+            14
+        );
+        assert_eq!(
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_CROSS_AXIS_COUPLING,
             15
         );
-        assert_eq!(crate::autotune::CURRENT_LOOP_FAILURE_WRONG_SIGN, 16);
         assert_eq!(
-            crate::autotune::CURRENT_LOOP_FAILURE_CLOSED_LOOP_ACTIVATION,
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_WRONG_SIGN,
+            16
+        );
+        assert_eq!(
+            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_CLOSED_LOOP_ACTIVATION,
             17
         );
     }
@@ -895,7 +902,7 @@ mod tests {
             theta_e_us: 160,
             theta_source: 0,
         };
-        let config = autotune_test_config();
+        let config = test_tmc_config();
         let input = CurrentGainSynthesisInput::symmetric(model, CommissionProfile::Conservative);
 
         let output = synthesize_current_gains(&input, &config).expect("physical gains");
@@ -924,7 +931,7 @@ mod tests {
             theta_e_us: 160,
             theta_source: 0,
         };
-        let config = autotune_test_config();
+        let config = test_tmc_config();
         let input = CurrentGainSynthesisInput::symmetric(model, CommissionProfile::Balanced);
 
         let output = synthesize_current_gains(&input, &config).expect("physical gains");
@@ -945,7 +952,7 @@ mod tests {
     #[test]
     fn phase1_symmetric_synthesis_reports_physical_symmetric() {
         let model = test_electrical_model();
-        let config = autotune_test_config();
+        let config = test_tmc_config();
         let input = CurrentGainSynthesisInput::symmetric(model, CommissionProfile::Balanced);
 
         let output = synthesize_current_gains(&input, &config).unwrap();
@@ -966,7 +973,7 @@ mod tests {
     #[test]
     fn physical_synthesis_rejects_unvalidated_axis_split() {
         let model = test_electrical_model();
-        let config = autotune_test_config();
+        let config = test_tmc_config();
         let input = CurrentGainSynthesisInput {
             model,
             profile: CommissionProfile::Balanced,
@@ -987,7 +994,7 @@ mod tests {
     #[test]
     fn split_synthesis_rejects_invalid_axis_split_source() {
         let model = test_electrical_model();
-        let config = autotune_test_config();
+        let config = test_tmc_config();
         let mut input = CurrentGainSynthesisInput::symmetric(model, CommissionProfile::Balanced);
         input.axis_split_source = 0xff;
 
