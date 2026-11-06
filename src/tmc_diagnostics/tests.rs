@@ -2841,7 +2841,7 @@ fn resistance_terminal_status_prefers_host_liveness_over_backend_error_status() 
 
     assert_eq!(
         super::resistance::terminal_status(ResistanceError::BackendIo, true),
-        crate::autotune::CommissionError::HostLivenessExpired.status_code()
+        crate::commissioning::run_types::CommissionError::HostLivenessExpired.status_code()
     );
 }
 
@@ -2912,7 +2912,7 @@ async fn resistance_test_request_host_liveness_expiry_reports_dedicated_status()
 
     assert_eq!(
         run.status,
-        crate::autotune::CommissionError::HostLivenessExpired.status_code()
+        crate::commissioning::run_types::CommissionError::HostLivenessExpired.status_code()
     );
     assert_eq!(delay.delays_ms, std::vec![100, 100, 50]);
     let raw_spi = tmc.into_inner();
@@ -2988,7 +2988,7 @@ async fn resistance_test_request_genuine_spi_failure_reports_generic_status() {
     );
     assert_ne!(
         run.status,
-        crate::autotune::CommissionError::HostLivenessExpired.status_code()
+        crate::commissioning::run_types::CommissionError::HostLivenessExpired.status_code()
     );
     let raw_spi = tmc.into_inner();
     let restore_tail = &raw_spi.write_attempts[raw_spi.write_attempts.len() - 4..];

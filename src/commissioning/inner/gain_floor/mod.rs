@@ -2,9 +2,11 @@ pub(crate) mod capture;
 pub(crate) mod gains;
 pub(crate) mod quadratic_fit;
 
-use crate::autotune::{ClosedLoopActivationState, CommissionError, CommissionPhase};
 use crate::commissioning::backend::CommissioningBackend;
 use crate::commissioning::inner::InnerPhase;
+use crate::commissioning::run_types::{
+    ClosedLoopActivationState, CommissionError, CommissionPhase,
+};
 use crate::commissioning::types::StepResult;
 use crate::tmc_register_values::MOTION_TORQUE_ADVANCED_PI;
 use foci_tmc4671::pid::{PidIGain, PidPGain};
@@ -406,9 +408,9 @@ fn window_displacement_and_impulse(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::autotune::{CommissionProfile, CommissionStatus, InnerSequence};
     use crate::commission_dispatch::test_support::{GainFloorCaptureScript, MockBackend, SpiOp};
     use crate::commissioning::backend::{CommissionBoardConfig, CommissionTiming};
+    use crate::commissioning::run_types::{CommissionProfile, CommissionStatus, InnerSequence};
     use crate::commissioning::transient_buffer::TransientBuffer;
     use crate::commissioning::types::{
         AdcResidualEvidence, CommissionTimingSummary, CurrentValidationAxisEvidence,
@@ -508,7 +510,8 @@ mod tests {
             current_validation_axes: crate::autotune::CURRENT_VALIDATION_AXIS_TORQUE,
             retry_budget_exhausted: 0,
             current_loop_failure_reason: crate::autotune::CURRENT_LOOP_FAILURE_NONE,
-            closed_loop_activation_status: crate::autotune::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
+            closed_loop_activation_status:
+                crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
             closed_loop_activation_position_1: 0,
             closed_loop_activation_position_2: 0,
             closed_loop_activation_drift_count: 0,

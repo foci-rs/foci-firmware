@@ -4,15 +4,13 @@ use super::{
     ElectricalIdentificationData, ElectricalIdentificationState, InductanceCaptureState,
     InductanceRestoreOperation, InnerPhase,
 };
-use crate::autotune::{
-    CommissionError, CommissionPhase, ELECTRICAL_MODEL_RESISTANCE_SCALE, ElectricalModel,
-    InnerSequence, Permille,
-};
+use crate::autotune::{ELECTRICAL_MODEL_RESISTANCE_SCALE, ElectricalModel, Permille};
 use crate::commissioning::backend::timed_read_register_pair;
 use crate::commissioning::capture_timing::{
     CaptureTiming, CaptureTimingEvidence, SampleStart, TimingEnvelope,
 };
 use crate::commissioning::encoder_domain::{EncoderDelta, EncoderDomain, EncoderMathError};
+use crate::commissioning::run_types::{CommissionError, CommissionPhase, InnerSequence};
 use crate::commissioning::types::{
     COMMISSION_TIMING_METHOD_INDUCTANCE, COMMISSION_TIMING_METHOD_RESISTANCE, CommissioningBackend,
     INDUCTANCE_SOURCE_ROTATING_FIELD, INDUCTANCE_WARN_DRIFT, INDUCTANCE_WARN_HIGH_RMS,

@@ -937,7 +937,8 @@ mod tune_result_reply_wire_tests {
         let reply = FociTuneResult {
             oid: 1,
             report_seq: 0,
-            status: crate::autotune::CommissionError::PositionTuneFailed.status_code(),
+            status: crate::commissioning::run_types::CommissionError::PositionTuneFailed
+                .status_code(),
             velocity_p: 0,
             velocity_i: 0,
             position_p: 0,

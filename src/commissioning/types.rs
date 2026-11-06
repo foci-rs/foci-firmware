@@ -1,6 +1,6 @@
 //! Public data types for commissioning.
 
-use crate::autotune::{CommissionError, CommissionPhase, CommissionStatus};
+use crate::commissioning::run_types::{CommissionError, CommissionPhase, CommissionStatus};
 
 /// Compatibility re-export for existing `commissioning::types` backend users.
 pub use crate::commissioning::backend::CommissioningBackend;

@@ -1,4 +1,4 @@
-use super::types::CommissionProfile;
+use crate::commissioning::run_types::CommissionProfile;
 use foci_tmc4671::pid::{PidIGain, PidPGain};
 
 /// First-order-plus-dead-time current plant model in TMC count space.

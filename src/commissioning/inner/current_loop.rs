@@ -1,14 +1,16 @@
 //! Phases 6 and 7: Current-loop gain synthesis and step-response validation.
 
 use crate::autotune::{
-    CURRENT_AXIS_FLUX, CURRENT_AXIS_TORQUE, CommissionError, CommissionPhase, CommissionProfile,
-    CommissionStatus, CurrentAxisRetryDecision, CurrentAxisSample, CurrentAxisSampleClassification,
-    CurrentAxisSampleCriteria, CurrentGainSynthesisInput, CurrentGains, CurrentLoopEvidence,
-    ElectricalModel, InnerSequence, Permille, classify_current_axis_sample,
+    CURRENT_AXIS_FLUX, CURRENT_AXIS_TORQUE, CurrentAxisRetryDecision, CurrentAxisSample,
+    CurrentAxisSampleClassification, CurrentAxisSampleCriteria, CurrentGainSynthesisInput,
+    CurrentGains, CurrentLoopEvidence, ElectricalModel, Permille, classify_current_axis_sample,
     current_axis_retry_decision, retry_current_loop_gains,
 };
 use crate::commissioning::encoder_domain::{EncoderDelta, EncoderDomain, EncoderMathError};
 use crate::commissioning::inner::InnerPhase;
+use crate::commissioning::run_types::{
+    CommissionError, CommissionPhase, CommissionProfile, CommissionStatus, InnerSequence,
+};
 use crate::commissioning::transient_buffer::{CaptureDirection, TransientBuffer};
 use crate::commissioning::types::{
     AdcResidualEvidence, CommissionResult, CommissioningBackend, CurrentValidationAxisEvidence,
@@ -1986,7 +1988,7 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
                 retry_budget_exhausted: data.current_loop_evidence.retry_budget_exhausted,
                 current_loop_failure_reason: data.current_loop_evidence.failure_reason,
                 closed_loop_activation_status:
-                    crate::autotune::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
+                    crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
                 closed_loop_activation_position_1: 0,
                 closed_loop_activation_position_2: 0,
                 closed_loop_activation_drift_count: 0,

@@ -1,7 +1,7 @@
 use foci_tmc4671::registers::{PID_POSITION_ACTUAL, PID_TORQUE_FLUX_ACTUAL, PidTorqueFluxActual};
 
-use crate::autotune::CommissionError;
 use crate::commissioning::backend::CommissioningBackend;
+use crate::commissioning::run_types::CommissionError;
 
 const SAMPLE_PERIOD_US: u32 = 60;
 pub(crate) const CAPTURE_DURATION_US: u32 = 5_000;

@@ -1,8 +1,8 @@
 //! Engine-level phase emission.
 
 use super::CommissioningEngine;
-use crate::autotune::CommissionPhase;
 use crate::commission_dispatch::test_support::MockBackend;
+use crate::commissioning::run_types::CommissionPhase;
 use crate::commissioning::types::StepResult;
 use foci_firmware_macros::fixture_test;
 
@@ -15,8 +15,10 @@ fn phase_of(result: &StepResult) -> Option<CommissionPhase> {
 
 #[fixture_test]
 async fn inner_commissioning_reports_no_synthetic_entry_phase() {
-    let mut engine =
-        CommissioningEngine::new_commission(0, crate::autotune::CommissionProfile::Balanced);
+    let mut engine = CommissioningEngine::new_commission(
+        0,
+        crate::commissioning::run_types::CommissionProfile::Balanced,
+    );
     let mut backend = MockBackend::new();
 
     let first = engine.step(&mut backend).await;

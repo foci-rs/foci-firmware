@@ -2,11 +2,13 @@
 
 use super::InnerPhase;
 use crate::autotune::{
+    HOLD_GATE_DWELL_US, HOLD_GATE_MAX_SAMPLES, HOLD_GATE_SAMPLE_PERIOD_US, HOLD_GATE_STATUS_PASS,
+    HoldGateAccumulator, HoldGateMetrics, HoldGateSample, hold_status_failure_reason,
+};
+use crate::commissioning::run_types::{
     CLOSED_LOOP_ACTIVATION_STATUS_FAIL_DRIFT, CLOSED_LOOP_ACTIVATION_STATUS_FAIL_RUNAWAY,
     CLOSED_LOOP_ACTIVATION_STATUS_PASS, CLOSED_LOOP_ACTIVATION_STATUS_WARN_DRIFT,
-    ClosedLoopActivationState, CommissionError, CommissionStatus, HOLD_GATE_DWELL_US,
-    HOLD_GATE_MAX_SAMPLES, HOLD_GATE_SAMPLE_PERIOD_US, HOLD_GATE_STATUS_PASS, HoldGateAccumulator,
-    HoldGateMetrics, HoldGateSample, InnerSequence, hold_status_failure_reason,
+    ClosedLoopActivationState, CommissionError, CommissionStatus, InnerSequence,
 };
 use crate::commissioning::types::{
     AdcCalResult, AdcResidualEvidence, CommissionResult, CommissioningBackend, InnerResult,
@@ -46,7 +48,7 @@ fn push_closed_loop_activation_result(
     drift: u32,
 ) {
     diagnostics.push(CommissionDiagnostic {
-        phase: crate::autotune::CommissionPhase::ClosedLoopActivation.to_u8(),
+        phase: crate::commissioning::run_types::CommissionPhase::ClosedLoopActivation.to_u8(),
         code: DIAG_CLOSED_LOOP_ACTIVATION_RESULT,
         status: entry_status,
         value0: position_1 as u32,
@@ -1157,7 +1159,8 @@ mod tests {
             current_validation_axes: CURRENT_VALIDATION_AXIS_TORQUE,
             retry_budget_exhausted: 0,
             current_loop_failure_reason: crate::autotune::CURRENT_LOOP_FAILURE_NONE,
-            closed_loop_activation_status: crate::autotune::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
+            closed_loop_activation_status:
+                crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
             closed_loop_activation_position_1: 0,
             closed_loop_activation_position_2: 0,
             closed_loop_activation_drift_count: 0,
@@ -2191,7 +2194,7 @@ mod tests {
             assert_eq!(events.len(), 1);
             assert_eq!(
                 events[0].phase,
-                crate::autotune::CommissionPhase::ClosedLoopActivation.to_u8()
+                crate::commissioning::run_types::CommissionPhase::ClosedLoopActivation.to_u8()
             );
             assert_eq!(events[0].code, DIAG_CLOSED_LOOP_ACTIVATION_RESULT);
             assert_eq!(events[0].status, CLOSED_LOOP_ACTIVATION_STATUS_FAIL_DRIFT);

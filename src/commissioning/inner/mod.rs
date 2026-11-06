@@ -1,10 +1,11 @@
 //! Current-loop commissioning: phase enum, dispatcher, and per-phase step submodules.
 
-use crate::autotune::{
-    ClosedLoopActivationState, CommissionError, CommissionProfile, ElectricalModel, InnerSequence,
-};
+use crate::autotune::ElectricalModel;
 use crate::commissioning::encoder_domain::EncoderCount;
 use crate::commissioning::inner::current_loop::{CurrentValidateData, CurrentValidateState};
+use crate::commissioning::run_types::{
+    ClosedLoopActivationState, CommissionError, CommissionProfile, InnerSequence,
+};
 use crate::commissioning::transient_buffer::TransientBuffer;
 use crate::commissioning::types::{
     AdcCalResult, CommissioningBackend, InductanceEvidence, InnerResult, StepResult,
@@ -278,7 +279,7 @@ pub(crate) enum ElectricalIdentificationState {
     },
     InductanceRestore {
         operation: InductanceRestoreOperation,
-        primary_error: Option<crate::autotune::CommissionError>,
+        primary_error: Option<crate::commissioning::run_types::CommissionError>,
         evidence: Option<InductanceEvidence>,
         timing: Option<crate::commissioning::capture_timing::CaptureTimingEvidence>,
         timing_accepted: bool,
@@ -352,8 +353,10 @@ pub(crate) enum InnerPhase {
 }
 
 impl InnerPhase {
-    pub(crate) fn current_phase_id(&self) -> Option<crate::autotune::CommissionPhase> {
-        use crate::autotune::CommissionPhase;
+    pub(crate) fn current_phase_id(
+        &self,
+    ) -> Option<crate::commissioning::run_types::CommissionPhase> {
+        use crate::commissioning::run_types::CommissionPhase;
 
         match self {
             Self::AdcCalibrate(_) => Some(CommissionPhase::AdcCalibrate),
@@ -480,7 +483,7 @@ async fn step_inner_dispatch<B: CommissioningBackend>(
 #[cfg(test)]
 mod tests {
     use super::{AdcCalState, InnerPhase};
-    use crate::autotune::{CommissionError, CommissionPhase};
+    use crate::commissioning::run_types::{CommissionError, CommissionPhase};
 
     #[test]
     fn inner_phase_id_maps_active_and_failed_phases() {

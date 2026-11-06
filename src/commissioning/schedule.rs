@@ -1,6 +1,6 @@
 //! Explicit scheduling contract for the cooperative commissioning engine.
 
-use crate::autotune::{CommissionError, CommissionPhase};
+use crate::commissioning::run_types::{CommissionError, CommissionPhase};
 use crate::commissioning::types::{AdcCalResult, CommissionResult, EngineKind, StepResult};
 
 /// Nonterminal commissioning evidence emitted independently of scheduling.

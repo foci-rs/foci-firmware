@@ -206,13 +206,13 @@ pub enum ResistanceError {
 impl ResistanceError {
     /// Non-zero status code for the Klipper protocol message.
     ///
-    /// Uses [`crate::autotune::CommissionError`]'s stable numbering.
+    /// Uses [`crate::commissioning::run_types::CommissionError`]'s stable numbering.
     pub fn status_code(self) -> u8 {
-        crate::autotune::CommissionError::from(self).status_code()
+        crate::commissioning::run_types::CommissionError::from(self).status_code()
     }
 }
 
-impl From<ResistanceError> for crate::autotune::CommissionError {
+impl From<ResistanceError> for crate::commissioning::run_types::CommissionError {
     fn from(value: ResistanceError) -> Self {
         match value {
             ResistanceError::BackendIo => Self::Spi,
@@ -247,7 +247,7 @@ mod tests {
     fn backend_io_reuses_commissioning_spi_code() {
         assert_eq!(
             ResistanceError::BackendIo.status_code(),
-            crate::autotune::CommissionError::Spi.status_code()
+            crate::commissioning::run_types::CommissionError::Spi.status_code()
         );
     }
 

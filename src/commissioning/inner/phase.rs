@@ -2,7 +2,7 @@
 //! both coils. A reversed dominance indicates swapped motor phases.
 
 use super::{CoilObservation, EncoderCheckState, InnerPhase};
-use crate::autotune::{CommissionError, CommissionPhase, InnerSequence};
+use crate::commissioning::run_types::{CommissionError, CommissionPhase, InnerSequence};
 use crate::commissioning::types::StepResult;
 
 pub(crate) fn step_phase_wiring(

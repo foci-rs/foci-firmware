@@ -2,7 +2,7 @@
 //! carries the observations forward into the phase-wiring check.
 
 use super::{CoilCheckState, CoilObservation, CoilTestState, InnerPhase};
-use crate::autotune::{CommissionError, CommissionPhase, InnerSequence};
+use crate::commissioning::run_types::{CommissionError, CommissionPhase, InnerSequence};
 use crate::commissioning::types::{CommissioningBackend, StepResult};
 use crate::permille::Permille;
 use crate::selftest::{CommissionDiagnostic, CommissionDiagnostics};
@@ -207,8 +207,8 @@ pub(crate) async fn step_coil_check<B: CommissioningBackend>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::autotune::{CommissionProfile, InnerSequence};
     use crate::commission_dispatch::test_support::{MockBackend, SpiOp, current_limit};
+    use crate::commissioning::run_types::{CommissionProfile, InnerSequence};
     use crate::commissioning::types::StepResult;
     use crate::selftest::CommissionDiagnostics;
     use foci_tmc4671::registers::ADC_IWY_IUX;

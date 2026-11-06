@@ -1,6 +1,6 @@
 //! Commissioning trace sampling phase selection.
 
-use crate::autotune::CommissionPhase;
+use crate::commissioning::run_types::CommissionPhase;
 use crate::commissioning::types::EngineKind;
 
 /// Return whether a commissioning phase should emit closed-loop entry samples.
@@ -15,7 +15,7 @@ pub const fn commission_trace_phase_samples_closed_loop_activation(
 #[cfg(test)]
 mod tests {
     use super::commission_trace_phase_samples_closed_loop_activation;
-    use crate::autotune::CommissionPhase;
+    use crate::commissioning::run_types::CommissionPhase;
     use crate::commissioning::types::EngineKind;
 
     #[test]

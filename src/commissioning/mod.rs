@@ -5,6 +5,7 @@ pub mod capture_timing;
 pub(crate) mod encoder_domain;
 pub mod helpers;
 pub mod inner;
+pub mod run_types;
 pub mod schedule;
 pub mod transient_buffer;
 pub mod types;
@@ -17,10 +18,10 @@ mod phase_emission_tests;
 #[allow(dead_code)]
 pub(crate) mod vocabulary_generated;
 
-use crate::autotune::{
+use crate::commissioning::inner::InnerPhase;
+use crate::commissioning::run_types::{
     CommissionError, CommissionPhase, CommissionProfile, CommissionStatus, InnerSequence,
 };
-use crate::commissioning::inner::InnerPhase;
 use crate::commissioning::transient_buffer::TransientBuffer;
 use crate::commissioning::types::{AdcCalResult, EngineKind, StepResult};
 use crate::pid::InnerLoopGains;
@@ -608,12 +609,16 @@ mod tests {
 
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
 
-        let mut engine =
-            CommissioningEngine::new_commission(0, crate::autotune::CommissionProfile::Balanced);
+        let mut engine = CommissioningEngine::new_commission(
+            0,
+            crate::commissioning::run_types::CommissionProfile::Balanced,
+        );
         let engine_step = size_of_val(&engine.step(&mut backend));
 
-        let mut engine =
-            CommissioningEngine::new_commission(0, crate::autotune::CommissionProfile::Balanced);
+        let mut engine = CommissioningEngine::new_commission(
+            0,
+            crate::commissioning::run_types::CommissionProfile::Balanced,
+        );
         let EngineMode::Inner {
             phase,
             profile,
@@ -647,7 +652,7 @@ mod tests {
         let electrical_id = size_of_val(
             &inner::electrical_identification::step_electrical_identification(
                 &mut phase,
-                crate::autotune::InnerSequence::Commission,
+                crate::commissioning::run_types::InnerSequence::Commission,
                 &mut selftest_results,
                 &mut diagnostics,
                 &mut backend,
@@ -692,7 +697,9 @@ mod tests {
         crate::state::tmc::tmc_channel0()
     }
 
-    fn sample_inner_result(status: crate::autotune::CommissionStatus) -> InnerResult {
+    fn sample_inner_result(
+        status: crate::commissioning::run_types::CommissionStatus,
+    ) -> InnerResult {
         InnerResult {
             status,
             r_count_milli: 1706,
@@ -759,7 +766,8 @@ mod tests {
             current_validation_axes: crate::autotune::CURRENT_VALIDATION_AXIS_TORQUE,
             retry_budget_exhausted: 0,
             current_loop_failure_reason: crate::autotune::CURRENT_LOOP_FAILURE_NONE,
-            closed_loop_activation_status: crate::autotune::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
+            closed_loop_activation_status:
+                crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
             closed_loop_activation_position_1: 0,
             closed_loop_activation_position_2: 0,
             closed_loop_activation_drift_count: 0,
@@ -805,7 +813,9 @@ mod tests {
         }
     }
 
-    fn sample_commission_result(status: crate::autotune::CommissionStatus) -> CommissionResult {
+    fn sample_commission_result(
+        status: crate::commissioning::run_types::CommissionStatus,
+    ) -> CommissionResult {
         CommissionResult {
             inner: sample_inner_result(status),
             velocity_p: 1152,
@@ -830,11 +840,11 @@ mod tests {
 
             let mut engine = CommissioningEngine::new_commission(
                 0,
-                crate::autotune::CommissionProfile::Balanced,
+                crate::commissioning::run_types::CommissionProfile::Balanced,
             );
             let EngineMode::Inner { phase, .. } = &mut engine.engine_mode;
             *phase = InnerPhase::ClosedLoopActivation {
-                state: crate::autotune::ClosedLoopActivationState::WriteGains,
+                state: crate::commissioning::run_types::ClosedLoopActivationState::WriteGains,
                 flux_p: crate::pid::p_gain(100),
                 flux_i: crate::pid::i_gain(10),
                 torque_p: crate::pid::p_gain(200),
@@ -849,7 +859,7 @@ mod tests {
                 position_filter_hz: 0,
                 flux_filter_hz: 0,
                 inner_result: Some(sample_inner_result(
-                    crate::autotune::CommissionStatus::Accepted,
+                    crate::commissioning::run_types::CommissionStatus::Accepted,
                 )),
                 attempt: 0,
             };
@@ -881,7 +891,7 @@ mod tests {
                     StepResult::CommissionDone(result) => {
                         assert_eq!(
                             result.inner.status,
-                            crate::autotune::CommissionStatus::Accepted
+                            crate::commissioning::run_types::CommissionStatus::Accepted
                         );
                         return;
                     }
@@ -995,8 +1005,11 @@ mod tests {
     #[test]
     fn engine_kind_matches_constructor() {
         assert_eq!(
-            CommissioningEngine::new_commission(0, crate::autotune::CommissionProfile::Balanced)
-                .kind(),
+            CommissioningEngine::new_commission(
+                0,
+                crate::commissioning::run_types::CommissionProfile::Balanced
+            )
+            .kind(),
             EngineKind::Commission,
         );
         assert_eq!(
@@ -1014,7 +1027,7 @@ mod tests {
         pollster::block_on(async {
             let mut engine = CommissioningEngine::new_commission_with_trace_seq(
                 0,
-                crate::autotune::CommissionProfile::Balanced,
+                crate::commissioning::run_types::CommissionProfile::Balanced,
                 42,
             );
             let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
@@ -1030,7 +1043,7 @@ mod tests {
             assert_eq!(
                 events[0].payload,
                 [
-                    crate::autotune::CommissionProfile::Balanced.to_u8() as i32,
+                    crate::commissioning::run_types::CommissionProfile::Balanced.to_u8() as i32,
                     42,
                 ]
             );
@@ -1040,7 +1053,7 @@ mod tests {
             );
             assert_eq!(
                 events[1].payload[0],
-                crate::autotune::CommissionPhase::AdcCalibrate.to_u8() as i32
+                crate::commissioning::run_types::CommissionPhase::AdcCalibrate.to_u8() as i32
             );
             assert_eq!(events[1].payload[1], 0);
         });
@@ -1050,7 +1063,7 @@ mod tests {
     fn phase_changed_trace_ends_previous_phase_and_starts_next_sequence() {
         let mut engine = CommissioningEngine::new_commission_with_trace_seq(
             0,
-            crate::autotune::CommissionProfile::Balanced,
+            crate::commissioning::run_types::CommissionProfile::Balanced,
             12,
         );
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
@@ -1058,7 +1071,7 @@ mod tests {
         engine.emit_trace_start(&mut backend);
         engine.emit_trace_after_step(
             &mut backend,
-            &StepResult::PhaseChanged(crate::autotune::CommissionPhase::CoilCheck),
+            &StepResult::PhaseChanged(crate::commissioning::run_types::CommissionPhase::CoilCheck),
         );
 
         let events = &backend.trace_events;
@@ -1069,7 +1082,7 @@ mod tests {
             EngineKind::Commission,
             TraceEventLevel::Info,
             [
-                crate::autotune::CommissionPhase::AdcCalibrate.to_u8() as i32,
+                crate::commissioning::run_types::CommissionPhase::AdcCalibrate.to_u8() as i32,
                 0,
             ],
         );
@@ -1079,7 +1092,7 @@ mod tests {
             EngineKind::Commission,
             TraceEventLevel::Info,
             [
-                crate::autotune::CommissionPhase::CoilCheck.to_u8() as i32,
+                crate::commissioning::run_types::CommissionPhase::CoilCheck.to_u8() as i32,
                 1,
             ],
         );
@@ -1088,12 +1101,15 @@ mod tests {
     #[test]
     fn terminal_success_trace_covers_all_engine_paths() {
         assert_terminal_trace(
-            CommissioningEngine::new_commission(0, crate::autotune::CommissionProfile::Balanced),
+            CommissioningEngine::new_commission(
+                0,
+                crate::commissioning::run_types::CommissionProfile::Balanced,
+            ),
             StepResult::CommissionDone(sample_commission_result(
-                crate::autotune::CommissionStatus::Accepted,
+                crate::commissioning::run_types::CommissionStatus::Accepted,
             )),
             EngineKind::Commission,
-            crate::autotune::CommissionPhase::AdcCalibrate,
+            crate::commissioning::run_types::CommissionPhase::AdcCalibrate,
             0,
             TraceEventLevel::Info,
             TraceEventLevel::Info,
@@ -1102,7 +1118,7 @@ mod tests {
             CommissioningEngine::new_calibrate(0),
             StepResult::CalibrateDone(sample_adc_cal_result()),
             EngineKind::Calibrate,
-            crate::autotune::CommissionPhase::AdcCalibrate,
+            crate::commissioning::run_types::CommissionPhase::AdcCalibrate,
             0,
             TraceEventLevel::Info,
             TraceEventLevel::Info,
@@ -1111,7 +1127,7 @@ mod tests {
             CommissioningEngine::new_selftest(0),
             StepResult::SelftestDone,
             EngineKind::Selftest,
-            crate::autotune::CommissionPhase::AdcCalibrate,
+            crate::commissioning::run_types::CommissionPhase::AdcCalibrate,
             0,
             TraceEventLevel::Info,
             TraceEventLevel::Info,
@@ -1122,11 +1138,11 @@ mod tests {
     fn failure_trace_ends_active_inner_phase_and_is_idempotent() {
         let mut engine = CommissioningEngine::new_commission_with_trace_seq(
             0,
-            crate::autotune::CommissionProfile::Balanced,
+            crate::commissioning::run_types::CommissionProfile::Balanced,
             21,
         );
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
-        let err = crate::autotune::CommissionError::ChipResetDetected;
+        let err = crate::commissioning::run_types::CommissionError::ChipResetDetected;
 
         engine.emit_trace_start(&mut backend);
         engine.emit_trace_after_step(&mut backend, &StepResult::InnerFailed(err));
@@ -1140,7 +1156,7 @@ mod tests {
             EngineKind::Commission,
             TraceEventLevel::Error,
             [
-                crate::autotune::CommissionPhase::AdcCalibrate.to_u8() as i32,
+                crate::commissioning::run_types::CommissionPhase::AdcCalibrate.to_u8() as i32,
                 i32::from(status),
             ],
         );
@@ -1184,13 +1200,16 @@ mod tests {
     #[test]
     fn warning_terminal_statuses_emit_warn_level() {
         assert_terminal_trace(
-            CommissioningEngine::new_commission(0, crate::autotune::CommissionProfile::Balanced),
+            CommissioningEngine::new_commission(
+                0,
+                crate::commissioning::run_types::CommissionProfile::Balanced,
+            ),
             StepResult::CommissionDone(sample_commission_result(
-                crate::autotune::CommissionStatus::AcceptedWithWarnings,
+                crate::commissioning::run_types::CommissionStatus::AcceptedWithWarnings,
             )),
             EngineKind::Commission,
-            crate::autotune::CommissionPhase::AdcCalibrate,
-            crate::autotune::CommissionStatus::AcceptedWithWarnings.to_u8(),
+            crate::commissioning::run_types::CommissionPhase::AdcCalibrate,
+            crate::commissioning::run_types::CommissionStatus::AcceptedWithWarnings.to_u8(),
             TraceEventLevel::Info,
             TraceEventLevel::Warn,
         );
@@ -1199,8 +1218,10 @@ mod tests {
     #[fixture_test]
     async fn step_restores_safe_state_when_shutdown_requested_mid_inner() {
         use core::sync::atomic::Ordering;
-        let mut engine =
-            CommissioningEngine::new_commission(0, crate::autotune::CommissionProfile::Balanced);
+        let mut engine = CommissioningEngine::new_commission(
+            0,
+            crate::commissioning::run_types::CommissionProfile::Balanced,
+        );
         {
             let EngineMode::Inner { phase, .. } = &mut engine.engine_mode;
             let data = inner::ElectricalIdentificationData::new(
@@ -1222,7 +1243,7 @@ mod tests {
         assert!(matches!(
             result,
             crate::commissioning::types::StepResult::InnerFailed(
-                crate::autotune::CommissionError::Shutdown,
+                crate::commissioning::run_types::CommissionError::Shutdown,
             )
         ));
         assert!(!backend.enable_pin, "shutdown abort must lower enable pin");
@@ -1240,7 +1261,7 @@ mod tests {
                 .await;
             let mut engine = CommissioningEngine::new_commission(
                 0,
-                crate::autotune::CommissionProfile::Balanced,
+                crate::commissioning::run_types::CommissionProfile::Balanced,
             );
             let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
             backend.tmc_config.resistance_max_expected_current_count = 321;
@@ -1272,7 +1293,7 @@ mod tests {
             assert!(matches!(
                 result,
                 crate::commissioning::types::StepResult::InnerFailed(
-                    crate::autotune::CommissionError::Shutdown,
+                    crate::commissioning::run_types::CommissionError::Shutdown,
                 )
             ));
             let diagnostics = engine.take_diagnostics();
@@ -1295,7 +1316,7 @@ mod tests {
                 .await;
             let mut engine = CommissioningEngine::new_commission(
                 0,
-                crate::autotune::CommissionProfile::Balanced,
+                crate::commissioning::run_types::CommissionProfile::Balanced,
             );
             let timing = capture_timing::CaptureTimingEvidence {
                 requested_period_us: 100,
@@ -1334,7 +1355,7 @@ mod tests {
             assert!(matches!(
                 result,
                 crate::commissioning::types::StepResult::InnerFailed(
-                    crate::autotune::CommissionError::Shutdown,
+                    crate::commissioning::run_types::CommissionError::Shutdown,
                 )
             ));
             assert!(!backend.enable_pin);

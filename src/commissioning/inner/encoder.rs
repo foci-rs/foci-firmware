@@ -4,9 +4,11 @@ use super::{
     ElectricalIdentificationData, ElectricalIdentificationState, EncoderAlignState,
     EncoderCheckState, InnerPhase,
 };
-use crate::autotune::{ClosedLoopActivationState, CommissionError, CommissionPhase, InnerSequence};
 use crate::commissioning::CalibrateEntryGains;
 use crate::commissioning::encoder_domain::{EncoderCount, EncoderDomain};
+use crate::commissioning::run_types::{
+    ClosedLoopActivationState, CommissionError, CommissionPhase, InnerSequence,
+};
 use crate::commissioning::types::{AdcCalResult, CommissioningBackend, StepResult};
 use crate::selftest::{CommissionDiagnostic, CommissionDiagnostics};
 use crate::tmc_register_values::{MOTION_STOPPED, MOTION_TORQUE_ADVANCED_PI};
@@ -1156,7 +1158,7 @@ mod tests {
             )
             .await;
             match result {
-                Err(crate::autotune::CommissionError::EncoderFault) => {}
+                Err(crate::commissioning::run_types::CommissionError::EncoderFault) => {}
                 other => panic!("expected EncoderFault, got {:?}", other),
             }
             let events: heapless::Vec<_, 4> = diagnostics.iter().collect();

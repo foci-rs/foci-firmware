@@ -6,8 +6,13 @@ mod integral_gain;
 mod models;
 #[cfg(test)]
 mod test_support;
-mod types;
 
+pub use crate::commissioning::run_types::{
+    CLOSED_LOOP_ACTIVATION_STATUS_FAIL_DRIFT, CLOSED_LOOP_ACTIVATION_STATUS_FAIL_RUNAWAY,
+    CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN, CLOSED_LOOP_ACTIVATION_STATUS_PASS,
+    CLOSED_LOOP_ACTIVATION_STATUS_WARN_DRIFT, ClosedLoopActivationState, CommissionError,
+    CommissionPhase, CommissionProfile, CommissionStatus, InnerSequence,
+};
 pub use crate::commissioning::transient_buffer::{
     CaptureDirection, DelayTimestampOffsets, TRANSIENT_LEN, TransientBuffer,
     normalize_capture_sample,
@@ -60,10 +65,4 @@ pub use models::{
     CURRENT_VALIDATION_AXIS_TORQUE, CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS, CurrentGainSynthesis,
     CurrentGainSynthesisError, CurrentGainSynthesisInput, CurrentGains, CurrentLoopEvidence,
     ELECTRICAL_MODEL_RESISTANCE_SCALE, ElectricalModel, PositionGains, VelocityGains,
-};
-pub use types::{
-    CLOSED_LOOP_ACTIVATION_STATUS_FAIL_DRIFT, CLOSED_LOOP_ACTIVATION_STATUS_FAIL_RUNAWAY,
-    CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN, CLOSED_LOOP_ACTIVATION_STATUS_PASS,
-    CLOSED_LOOP_ACTIVATION_STATUS_WARN_DRIFT, ClosedLoopActivationState, CommissionError,
-    CommissionPhase, CommissionProfile, CommissionStatus, InnerSequence,
 };

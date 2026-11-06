@@ -27,7 +27,7 @@ pub fn foci_selftest(ctx: &mut dyn FociRuntimeHost, oid: u8) {
         ::ankyra::klipper_reply!(
             crate::ankyra::replies::FociSelftestDone,
             oid: u8 = oid,
-            status: u8 = crate::autotune::CommissionError::AlreadyRunning.status_code()
+            status: u8 = crate::commissioning::run_types::CommissionError::AlreadyRunning.status_code()
         );
         return;
     }
@@ -39,7 +39,7 @@ pub fn foci_selftest(ctx: &mut dyn FociRuntimeHost, oid: u8) {
         ::ankyra::klipper_reply!(
             crate::ankyra::replies::FociSelftestDone,
             oid: u8 = oid,
-            status: u8 = crate::autotune::CommissionError::QueueFull.status_code()
+            status: u8 = crate::commissioning::run_types::CommissionError::QueueFull.status_code()
         );
     }
 }
@@ -190,7 +190,7 @@ pub fn foci_commission(ctx: &mut dyn FociRuntimeHost, oid: u8, profile: u8) {
             crate::ankyra::replies::FociCommissionPhase,
             oid: u8 = oid,
             phase: u8 = 0,
-            status: u8 = crate::autotune::CommissionError::AlreadyRunning.status_code()
+            status: u8 = crate::commissioning::run_types::CommissionError::AlreadyRunning.status_code()
         );
         return;
     }
@@ -203,7 +203,7 @@ pub fn foci_commission(ctx: &mut dyn FociRuntimeHost, oid: u8, profile: u8) {
             crate::ankyra::replies::FociCommissionPhase,
             oid: u8 = oid,
             phase: u8 = 0,
-            status: u8 = crate::autotune::CommissionError::QueueFull.status_code()
+            status: u8 = crate::commissioning::run_types::CommissionError::QueueFull.status_code()
         );
     }
 }

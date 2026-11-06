@@ -232,7 +232,7 @@ pub(super) fn failed_run_report(
 
 pub(super) fn terminal_status(error: ResistanceError, host_liveness_aborted: bool) -> u8 {
     if host_liveness_aborted {
-        crate::autotune::CommissionError::HostLivenessExpired.status_code()
+        crate::commissioning::run_types::CommissionError::HostLivenessExpired.status_code()
     } else {
         error.status_code()
     }

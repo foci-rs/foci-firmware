@@ -9,51 +9,62 @@ const REFERENCE_TO_POSITION_BANDWIDTH_RATIO: f32 = 9.0;
 pub(crate) fn compute_velocity_p(
     accel_per_count: f32,
     reference_bw_hz: u32,
-) -> Result<foci_tmc4671::pid::PidPGain, crate::autotune::CommissionError> {
+) -> Result<foci_tmc4671::pid::PidPGain, crate::commissioning::run_types::CommissionError> {
     let omega_target_rad_s = 2.0 * core::f32::consts::PI * reference_bw_hz as f32
         / REFERENCE_TO_VELOCITY_BANDWIDTH_RATIO;
     let velocity_p_raw = libm::ceilf(
         256.0 * omega_target_rad_s * 2.0 * core::f32::consts::PI / (60.0 * accel_per_count),
     );
     if velocity_p_raw <= 0.0 {
-        return Err(crate::autotune::CommissionError::GainFloorVelocityGainUnrepresentable);
+        return Err(
+            crate::commissioning::run_types::CommissionError::GainFloorVelocityGainUnrepresentable,
+        );
     }
     let raw = velocity_p_raw as u32;
-    let gain = foci_tmc4671::pid::PidPGain::new(raw.min(u16::MAX as u32) as u16)
-        .map_err(|_| crate::autotune::CommissionError::GainFloorVelocityGainUnrepresentable)?;
+    let gain = foci_tmc4671::pid::PidPGain::new(raw.min(u16::MAX as u32) as u16).map_err(|_| {
+        crate::commissioning::run_types::CommissionError::GainFloorVelocityGainUnrepresentable
+    })?;
     if gain == foci_tmc4671::pid::PidPGain::ZERO
         || raw > u32::from(foci_tmc4671::pid::PidPGain::MAX.raw())
     {
-        return Err(crate::autotune::CommissionError::GainFloorVelocityGainUnrepresentable);
+        return Err(
+            crate::commissioning::run_types::CommissionError::GainFloorVelocityGainUnrepresentable,
+        );
     }
     Ok(gain)
 }
 
 pub(crate) fn compute_velocity_i(
     velocity_p: foci_tmc4671::pid::PidPGain,
-) -> Result<foci_tmc4671::pid::PidIGain, crate::autotune::CommissionError> {
+) -> Result<foci_tmc4671::pid::PidIGain, crate::commissioning::run_types::CommissionError> {
     let raw = (u32::from(velocity_p.raw()) * VELOCITY_I_TO_P_NUMERATOR)
         .div_ceil(VELOCITY_I_TO_P_DENOMINATOR);
-    foci_tmc4671::pid::PidIGain::new(raw.min(u16::MAX as u32) as u16)
-        .map_err(|_| crate::autotune::CommissionError::GainFloorVelocityGainUnrepresentable)
+    foci_tmc4671::pid::PidIGain::new(raw.min(u16::MAX as u32) as u16).map_err(|_| {
+        crate::commissioning::run_types::CommissionError::GainFloorVelocityGainUnrepresentable
+    })
 }
 
 pub(crate) fn compute_position_p(
     reference_bw_hz: u32,
-) -> Result<foci_tmc4671::pid::PidPGain, crate::autotune::CommissionError> {
+) -> Result<foci_tmc4671::pid::PidPGain, crate::commissioning::run_types::CommissionError> {
     let bw_position_target_rad_s = 2.0 * core::f32::consts::PI * reference_bw_hz as f32
         / REFERENCE_TO_POSITION_BANDWIDTH_RATIO;
     let position_p_raw = libm::ceilf(bw_position_target_rad_s * 60.0 * 256.0 / 65536.0);
     if position_p_raw <= 0.0 {
-        return Err(crate::autotune::CommissionError::GainFloorPositionGainUnrepresentable);
+        return Err(
+            crate::commissioning::run_types::CommissionError::GainFloorPositionGainUnrepresentable,
+        );
     }
     let raw = position_p_raw as u32;
-    let gain = foci_tmc4671::pid::PidPGain::new(raw.min(u16::MAX as u32) as u16)
-        .map_err(|_| crate::autotune::CommissionError::GainFloorPositionGainUnrepresentable)?;
+    let gain = foci_tmc4671::pid::PidPGain::new(raw.min(u16::MAX as u32) as u16).map_err(|_| {
+        crate::commissioning::run_types::CommissionError::GainFloorPositionGainUnrepresentable
+    })?;
     if gain == foci_tmc4671::pid::PidPGain::ZERO
         || raw > u32::from(foci_tmc4671::pid::PidPGain::MAX.raw())
     {
-        return Err(crate::autotune::CommissionError::GainFloorPositionGainUnrepresentable);
+        return Err(
+            crate::commissioning::run_types::CommissionError::GainFloorPositionGainUnrepresentable,
+        );
     }
     Ok(gain)
 }
@@ -115,7 +126,7 @@ mod tests {
         let result = compute_velocity_p(1e-6, 600);
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::GainFloorVelocityGainUnrepresentable)
+            Err(crate::commissioning::run_types::CommissionError::GainFloorVelocityGainUnrepresentable)
         );
     }
 
@@ -124,7 +135,7 @@ mod tests {
         let result = compute_position_p(1_000_000_000);
         assert_eq!(
             result,
-            Err(crate::autotune::CommissionError::GainFloorPositionGainUnrepresentable)
+            Err(crate::commissioning::run_types::CommissionError::GainFloorPositionGainUnrepresentable)
         );
     }
 
