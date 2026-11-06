@@ -873,7 +873,7 @@ impl TmcControlRuntime {
             return None;
         }
         if self.restore_machine.is_some() {
-            crate::commissioning::outer::position_tune::abort_stimulus(backend);
+            crate::tmc_control::stimulus_abort::abort_stimulus(backend);
             self.request_restore_cancel();
             match self
                 .drive_restore_cancel(
@@ -890,7 +890,7 @@ impl TmcControlRuntime {
                 }
             }
         } else if let Some(engine) = self.commission_engine.as_ref() {
-            crate::commissioning::outer::position_tune::abort_stimulus(backend);
+            crate::tmc_control::stimulus_abort::abort_stimulus(backend);
             let kind = engine.kind();
             let mut machine = crate::commission_dispatch::TerminalRestoreMachine::start_cancelled(
                 kind,

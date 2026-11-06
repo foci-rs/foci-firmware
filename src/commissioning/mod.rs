@@ -1389,7 +1389,7 @@ impl CommissioningEngine {
                     &mut self.diagnostics,
                 );
             }
-            crate::commissioning::outer::position_tune::abort_stimulus(backend);
+            crate::tmc_control::stimulus_abort::abort_stimulus(backend);
             self.tmc_state
                 .motor_armed
                 .store(false, core::sync::atomic::Ordering::Relaxed);

@@ -24,6 +24,7 @@ pub mod settle;
 pub mod signals;
 pub mod stall_detector;
 pub mod state;
+pub(crate) mod stimulus_abort;
 
 #[cfg(test)]
 mod limit_write_sites_tests;

@@ -201,14 +201,7 @@ impl From<PositionTuneOutcome> for PositionTuneFault {
     }
 }
 
-/// Halt the step-queue stimulus and clear the feedforward opt-in.
-///
-/// Must be the first effect at every call site, so no queued segment keeps pulsing a channel
-/// whose driver is about to be cut.
-pub(crate) fn abort_stimulus<B: CommissioningBackend>(backend: &mut B) {
-    backend.stimulus_stop();
-    backend.set_stimulus_feedforward(false);
-}
+pub(crate) use crate::tmc_control::stimulus_abort::abort_stimulus;
 
 fn merge_primitive_peak(state: &mut PositionTuneState, safety: &OuterSafetyLimits) {
     state.rung_peak_milli_counts_per_s = state

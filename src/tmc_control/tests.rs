@@ -4065,6 +4065,38 @@ fn a_shutdown_safe_state_mid_stroke_stops_the_stimulus_before_the_disarm() {
     });
 }
 
+#[test]
+fn an_operator_cancel_mid_restore_stops_the_stimulus_before_the_disarm() {
+    pollster::block_on(async {
+        let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX
+            .lock()
+            .await;
+        crate::state::tmc::reset_all_tmc_channels();
+        crate::state::stepper::reset_all_stepper_channels();
+        let mut slot = crate::commissioning::integral_retention::IntegralRetentionSlot::new();
+        let mut runtime = TmcControlRuntime::new_for_channel(0);
+        let mut backend = MockBackend::new();
+        armed_runtime_mid_restore(&mut runtime, &mut backend, &mut slot).await;
+        backend.event_log.clear();
+
+        let tmc = crate::state::tmc::tmc_channel0();
+        let stepper = crate::state::stepper::stepper_channel0();
+        tmc.cancel_requested.store(true, Relaxed);
+
+        let pwm_maxcnt = commissioning_runtime_config().tmc.pwm_maxcnt;
+        let outcome = runtime
+            .drive_operator_cancel(&mut backend, tmc, stepper, pwm_maxcnt)
+            .await
+            .expect("a cancel latched mid-restore must produce a terminal outcome");
+        assert!(matches!(
+            outcome,
+            crate::commission_dispatch::CommissionOutcome::Terminal { .. }
+        ));
+
+        assert_stimulus_stopped_before_safe_state_restore(&backend.event_log);
+    });
+}
+
 fn assert_dropped_mid_operation(backend: &MockBackend, ops_before: usize) {
     assert!(
         backend.spi_log.len() > ops_before,
