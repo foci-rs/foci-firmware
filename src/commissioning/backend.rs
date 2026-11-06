@@ -240,12 +240,6 @@ pub trait CommissionBoardConfig {
     /// Returns `None` until the complete motion scale has been configured.
     fn configured_physical_step_width(&self) -> Option<u32>;
 
-    /// Published logical planner steps per mechanical revolution, the unit of the step queue
-    /// the stimulus feeds.
-    ///
-    /// Returns `None` until the complete motion scale has been configured.
-    fn configured_planner_steps_per_rev(&self) -> Option<u32>;
-
     fn mechanical_encoder_quadrature_counts_per_rev(&self) -> u32;
 
     /// Configured motor electrical pole-pair count.
@@ -270,12 +264,6 @@ pub trait CommissionBoardConfig {
     /// Configured velocity feedforward gain, in permille (1000 = unity), or
     /// zero when the channel's velocity feedforward is not enabled.
     fn velocity_feedforward_gain_permille(&self) -> u32 {
-        0
-    }
-
-    /// Feedforward paths currently live on this channel: bit 0 velocity,
-    /// 2 acceleration. Bits 1, 3 and 4 are reserved and never set.
-    fn feedforward_path_flags(&self) -> u8 {
         0
     }
 }
@@ -326,9 +314,6 @@ pub trait CommissionTmcSpiAccess {
 /// Opt-in access to a production TMC channel state for shared backend impls.
 pub trait CommissionTmcStateAccess {
     fn tmc_state(&self) -> &'static crate::state::tmc::TmcChannelState;
-
-    /// The channel's stepper state, which publishes the logical planner scale.
-    fn stepper_state(&self) -> Option<&'static crate::state::stepper::StepperChannelState>;
 }
 
 /// Opt-in enable-pin hook for shared motor-control backend impls.
@@ -451,10 +436,6 @@ impl<'a, Spi, Pin, Hooks> CommissionTmcStateAccess
 {
     fn tmc_state(&self) -> &'static crate::state::tmc::TmcChannelState {
         self.tmc_state
-    }
-
-    fn stepper_state(&self) -> Option<&'static crate::state::stepper::StepperChannelState> {
-        crate::state::stepper::stepper_channel(self.channel)
     }
 }
 
@@ -710,11 +691,6 @@ where
         self.tmc_state().physical_step_width()
     }
 
-    fn configured_planner_steps_per_rev(&self) -> Option<u32> {
-        self.stepper_state()?
-            .planner_steps_per_rev(self.tmc_state())
-    }
-
     fn mechanical_encoder_quadrature_counts_per_rev(&self) -> u32 {
         self.tmc_state()
             .encoder_ppr
@@ -770,24 +746,6 @@ where
         } else {
             0
         }
-    }
-
-    fn feedforward_path_flags(&self) -> u8 {
-        let channel = self.tmc_state();
-        let mut flags = 0u8;
-        if channel
-            .velocity_feedforward
-            .load(core::sync::atomic::Ordering::Relaxed)
-        {
-            flags |= 0b0_0001;
-        }
-        if channel
-            .accel_feedforward
-            .load(core::sync::atomic::Ordering::Relaxed)
-        {
-            flags |= 0b0_0100;
-        }
-        flags
     }
 }
 

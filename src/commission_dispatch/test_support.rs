@@ -96,7 +96,6 @@ pub struct MockBackend {
     pub dsadc_mdec_register_value: u32,
     pub excitation_voltage_value: u16,
     pub configured_physical_width: Option<u32>,
-    pub configured_planner_steps: Option<u32>,
     pub mechanical_encoder_quadrature_counts_per_rev_value: u32,
     pub adc_offsets_ready_value: bool,
     pub adc_vm_offset_value: Option<crate::state::tmc::AdcVmOffsetSnapshot>,
@@ -135,7 +134,6 @@ pub struct MockBackend {
     pub raw_ops_attributed_to_verified_calls: usize,
     pub stall_threshold_units_value: u32,
     pub velocity_feedforward_gain_value: u32,
-    pub feedforward_path_flags_value: u8,
 }
 
 impl MockBackend {
@@ -183,7 +181,6 @@ impl MockBackend {
             dsadc_mdec_register_value: 0,
             excitation_voltage_value: 1024,
             configured_physical_width: None,
-            configured_planner_steps: None,
             mechanical_encoder_quadrature_counts_per_rev_value: 4000,
             adc_offsets_ready_value: true,
             adc_vm_offset_value: None,
@@ -223,7 +220,6 @@ impl MockBackend {
             raw_ops_attributed_to_verified_calls: 0,
             stall_threshold_units_value: 819,
             velocity_feedforward_gain_value: 1_750,
-            feedforward_path_flags_value: 0b0_0001,
         }
     }
 
@@ -718,10 +714,6 @@ impl CommissionBoardConfig for MockBackend {
         self.configured_physical_width
     }
 
-    fn configured_planner_steps_per_rev(&self) -> Option<u32> {
-        self.configured_planner_steps
-    }
-
     fn mechanical_encoder_quadrature_counts_per_rev(&self) -> u32 {
         self.mechanical_encoder_quadrature_counts_per_rev_value
     }
@@ -751,10 +743,6 @@ impl CommissionBoardConfig for MockBackend {
 
     fn velocity_feedforward_gain_permille(&self) -> u32 {
         self.velocity_feedforward_gain_value
-    }
-
-    fn feedforward_path_flags(&self) -> u8 {
-        self.feedforward_path_flags_value
     }
 }
 
