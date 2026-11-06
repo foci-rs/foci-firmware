@@ -80,16 +80,14 @@ impl CalibrateEntryGains {
     }
 }
 
+/// Mutable state of one inner commissioning run.
 #[derive(Debug, defmt::Format)]
-#[allow(clippy::large_enum_variant)]
-pub(crate) enum EngineMode {
-    Inner {
-        phase: InnerPhase,
-        profile: CommissionProfile,
-        sequence: InnerSequence,
-        adc_cal: Option<AdcCalResult>,
-        calibrate_entry_gains: Option<CalibrateEntryGains>,
-    },
+pub(crate) struct InnerRun {
+    phase: InnerPhase,
+    profile: CommissionProfile,
+    sequence: InnerSequence,
+    adc_cal: Option<AdcCalResult>,
+    calibrate_entry_gains: Option<CalibrateEntryGains>,
 }
 
 #[derive(Debug, Clone, Copy, defmt::Format)]
@@ -117,7 +115,7 @@ impl TraceRunState {
 pub struct CommissioningEngine {
     oid: u8,
     tmc_state: &'static TmcChannelState,
-    engine_mode: EngineMode,
+    run: InnerRun,
     buf: TransientBuffer,
     selftest_results: crate::selftest::SelftestResults,
     diagnostics: crate::selftest::CommissionDiagnostics,
@@ -182,7 +180,7 @@ impl CommissioningEngine {
         Self {
             oid,
             tmc_state,
-            engine_mode: EngineMode::Inner {
+            run: InnerRun {
                 phase: InnerPhase::AdcCalibrate(inner::AdcCalState::Setup),
                 profile: CommissionProfile::Balanced,
                 sequence: InnerSequence::Calibrate,
@@ -227,7 +225,7 @@ impl CommissioningEngine {
         Self {
             oid,
             tmc_state,
-            engine_mode: EngineMode::Inner {
+            run: InnerRun {
                 phase: InnerPhase::AdcCalibrate(inner::AdcCalState::Setup),
                 profile: CommissionProfile::Balanced,
                 sequence: InnerSequence::Selftest,
@@ -272,7 +270,7 @@ impl CommissioningEngine {
         Self {
             oid,
             tmc_state,
-            engine_mode: EngineMode::Inner {
+            run: InnerRun {
                 phase: InnerPhase::AdcCalibrate(inner::AdcCalState::Setup),
                 profile,
                 sequence: InnerSequence::Commission,
@@ -293,19 +291,10 @@ impl CommissioningEngine {
 
     /// Identify which constructor produced this engine.
     pub fn kind(&self) -> EngineKind {
-        match &self.engine_mode {
-            EngineMode::Inner {
-                sequence: InnerSequence::Commission,
-                ..
-            } => EngineKind::Commission,
-            EngineMode::Inner {
-                sequence: InnerSequence::Calibrate,
-                ..
-            } => EngineKind::Calibrate,
-            EngineMode::Inner {
-                sequence: InnerSequence::Selftest,
-                ..
-            } => EngineKind::Selftest,
+        match self.run.sequence {
+            InnerSequence::Commission => EngineKind::Commission,
+            InnerSequence::Calibrate => EngineKind::Calibrate,
+            InnerSequence::Selftest => EngineKind::Selftest,
         }
     }
 
@@ -313,12 +302,8 @@ impl CommissioningEngine {
     pub(crate) fn calibrate_entry_inner_gains_for_test(
         &self,
     ) -> Option<crate::pid::InnerLoopGains> {
-        match &self.engine_mode {
-            EngineMode::Inner {
-                sequence: InnerSequence::Calibrate,
-                calibrate_entry_gains,
-                ..
-            } => calibrate_entry_gains.map(|gains| gains.inner),
+        match self.run.sequence {
+            InnerSequence::Calibrate => self.run.calibrate_entry_gains.map(|gains| gains.inner),
             _ => None,
         }
     }
@@ -328,7 +313,7 @@ impl CommissioningEngine {
         &mut self,
         capture: inner::InductanceCaptureState,
     ) {
-        let EngineMode::Inner { phase, .. } = &mut self.engine_mode;
+        let phase = &mut self.run.phase;
         *phase = InnerPhase::ElectricalIdentification {
             state: inner::ElectricalIdentificationState::InductanceSample { capture },
             data: inner::ElectricalIdentificationData::new(
@@ -357,19 +342,13 @@ impl CommissioningEngine {
     }
 
     pub(crate) fn current_phase_id(&self) -> Option<CommissionPhase> {
-        match &self.engine_mode {
-            EngineMode::Inner { phase, .. } => phase.current_phase_id(),
-        }
+        self.run.phase.current_phase_id()
     }
 
     fn trace_profile_or_mode(&self) -> i32 {
-        match &self.engine_mode {
-            EngineMode::Inner {
-                profile,
-                sequence: InnerSequence::Commission,
-                ..
-            } => i32::from(profile.to_u8()),
-            EngineMode::Inner { .. } => 0,
+        match self.run.sequence {
+            InnerSequence::Commission => i32::from(self.run.profile.to_u8()),
+            _ => 0,
         }
     }
 
@@ -511,7 +490,7 @@ impl CommissioningEngine {
     /// a phase transition, or finalize.
     pub async fn step<B: CommissioningBackend>(&mut self, backend: &mut B) -> StepResult {
         if backend.is_shutdown_requested() {
-            let EngineMode::Inner { phase, .. } = &self.engine_mode;
+            let phase = &self.run.phase;
             inner::electrical_identification::push_active_electrical_diagnostics(
                 phase,
                 &mut self.diagnostics,
@@ -527,13 +506,13 @@ impl CommissioningEngine {
 
         let selftest_results = &mut self.selftest_results;
         let diagnostics = &mut self.diagnostics;
-        let EngineMode::Inner {
+        let InnerRun {
             phase,
             profile,
             sequence,
             adc_cal,
             calibrate_entry_gains,
-        } = &mut self.engine_mode;
+        } = &mut self.run;
         let result = inner::step_inner(
             phase,
             *profile,
@@ -554,12 +533,9 @@ impl CommissioningEngine {
 
     fn deadline_capture_active(&self) -> bool {
         matches!(
-            &self.engine_mode,
-            EngineMode::Inner {
-                phase: InnerPhase::ElectricalIdentification {
-                    state: inner::ElectricalIdentificationState::InductanceSample { .. },
-                    ..
-                },
+            &self.run.phase,
+            InnerPhase::ElectricalIdentification {
+                state: inner::ElectricalIdentificationState::InductanceSample { .. },
                 ..
             }
         )
@@ -570,7 +546,7 @@ impl CommissioningEngine {
         backend: &mut B,
     ) -> StepResult {
         loop {
-            let EngineMode::Inner { phase, .. } = &mut self.engine_mode;
+            let phase = &mut self.run.phase;
             let capture_result = inner::electrical_identification::drive_deadline_capture(
                 phase,
                 &mut self.diagnostics,
@@ -620,13 +596,13 @@ mod tests {
             0,
             crate::commissioning::run_types::CommissionProfile::Balanced,
         );
-        let EngineMode::Inner {
+        let InnerRun {
             phase,
             profile,
             sequence,
             adc_cal,
             calibrate_entry_gains,
-        } = &mut engine.engine_mode;
+        } = &mut engine.run;
         let step_inner = size_of_val(&inner::step_inner(
             phase,
             *profile,
@@ -844,7 +820,7 @@ mod tests {
                 0,
                 crate::commissioning::run_types::CommissionProfile::Balanced,
             );
-            let EngineMode::Inner { phase, .. } = &mut engine.engine_mode;
+            let phase = &mut engine.run.phase;
             *phase = InnerPhase::ClosedLoopActivation {
                 state: crate::commissioning::run_types::ClosedLoopActivationState::WriteGains,
                 flux_p: crate::pid::p_gain(100),
@@ -987,11 +963,7 @@ mod tests {
         let engine =
             CommissioningEngine::new_calibrate_for_tmc_with_gains(0, tmc_state, Some(inner));
 
-        let EngineMode::Inner {
-            calibrate_entry_gains: Some(gains),
-            ..
-        } = engine.engine_mode
-        else {
+        let Some(gains) = engine.run.calibrate_entry_gains else {
             panic!("calibrate constructor should snapshot entry gains");
         };
 
@@ -1225,7 +1197,7 @@ mod tests {
             crate::commissioning::run_types::CommissionProfile::Balanced,
         );
         {
-            let EngineMode::Inner { phase, .. } = &mut engine.engine_mode;
+            let phase = &mut engine.run.phase;
             let data = inner::ElectricalIdentificationData::new(
                 512,
                 crate::commission_dispatch::test_support::current_limit(2816),
@@ -1271,7 +1243,7 @@ mod tests {
                 .tmc_config
                 .resistance_profile(backend.tmc_config.resistance_scale_metadata_validated);
             {
-                let EngineMode::Inner { phase, .. } = &mut engine.engine_mode;
+                let phase = &mut engine.run.phase;
                 *phase = InnerPhase::ElectricalIdentification {
                     state: inner::ElectricalIdentificationState::ResistanceIdentify {
                         runner: crate::resistance_identification::ResistanceRunner::new(
@@ -1331,7 +1303,7 @@ mod tests {
                 max_spi_wall_us: 8,
             };
             {
-                let EngineMode::Inner { phase, .. } = &mut engine.engine_mode;
+                let phase = &mut engine.run.phase;
                 let mut data = inner::ElectricalIdentificationData::new(
                     512,
                     crate::commission_dispatch::test_support::current_limit(2816),
