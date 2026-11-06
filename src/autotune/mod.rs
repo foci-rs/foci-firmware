@@ -1,6 +1,5 @@
 //! Shared types and analysis helpers for the FOCI commissioning workflow.
 
-mod buffer;
 mod current;
 mod hold;
 mod integral_gain;
@@ -9,11 +8,11 @@ mod models;
 mod test_support;
 mod types;
 
-pub use crate::permille::Permille;
-pub use buffer::{
+pub use crate::commissioning::transient_buffer::{
     CaptureDirection, DelayTimestampOffsets, TRANSIENT_LEN, TransientBuffer,
     normalize_capture_sample,
 };
+pub use crate::permille::Permille;
 pub use current::current_loop_actionable_status_mask;
 pub use current::current_loop_entry_actionable_status_mask;
 pub use current::current_loop_limiter_status_mask;

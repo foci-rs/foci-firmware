@@ -6,6 +6,7 @@ pub(crate) mod encoder_domain;
 pub mod helpers;
 pub mod inner;
 pub mod schedule;
+pub mod transient_buffer;
 pub mod types;
 
 #[cfg(test)]
@@ -18,9 +19,9 @@ pub(crate) mod vocabulary_generated;
 
 use crate::autotune::{
     CommissionError, CommissionPhase, CommissionProfile, CommissionStatus, InnerSequence,
-    TransientBuffer,
 };
 use crate::commissioning::inner::InnerPhase;
+use crate::commissioning::transient_buffer::TransientBuffer;
 use crate::commissioning::types::{AdcCalResult, EngineKind, StepResult};
 use crate::pid::InnerLoopGains;
 use crate::state::tmc::TmcChannelState;
@@ -668,8 +669,14 @@ mod tests {
         assert!(size_of::<CommissioningEngine>() <= 6_144);
         assert!(size_of::<capture_timing::CaptureTiming>() <= 64);
         assert!(size_of::<capture_timing::CaptureTimingEvidence>() <= 32);
-        assert_eq!(size_of::<[u16; crate::autotune::TRANSIENT_LEN]>(), 512);
-        assert_eq!(size_of::<crate::autotune::DelayTimestampOffsets>(), 514);
+        assert_eq!(
+            size_of::<[u16; crate::commissioning::transient_buffer::TRANSIENT_LEN]>(),
+            512
+        );
+        assert_eq!(
+            size_of::<crate::commissioning::transient_buffer::DelayTimestampOffsets>(),
+            514
+        );
         assert_eq!(engine_step, 4_400);
         assert!(engine_step <= 4_400);
         assert_eq!(step_inner, 4_352);

@@ -2,10 +2,10 @@
 
 use crate::autotune::{
     ClosedLoopActivationState, CommissionError, CommissionProfile, ElectricalModel, InnerSequence,
-    TransientBuffer,
 };
 use crate::commissioning::encoder_domain::EncoderCount;
 use crate::commissioning::inner::current_loop::{CurrentValidateData, CurrentValidateState};
+use crate::commissioning::transient_buffer::TransientBuffer;
 use crate::commissioning::types::{
     AdcCalResult, CommissioningBackend, InductanceEvidence, InnerResult, StepResult,
 };

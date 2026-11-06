@@ -406,9 +406,10 @@ fn window_displacement_and_impulse(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::autotune::{CommissionProfile, CommissionStatus, InnerSequence, TransientBuffer};
+    use crate::autotune::{CommissionProfile, CommissionStatus, InnerSequence};
     use crate::commission_dispatch::test_support::{GainFloorCaptureScript, MockBackend, SpiOp};
     use crate::commissioning::backend::{CommissionBoardConfig, CommissionTiming};
+    use crate::commissioning::transient_buffer::TransientBuffer;
     use crate::commissioning::types::{
         AdcResidualEvidence, CommissionTimingSummary, CurrentValidationAxisEvidence,
         InductanceEvidence, InnerResult,

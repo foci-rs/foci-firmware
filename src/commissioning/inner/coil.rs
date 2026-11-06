@@ -342,7 +342,7 @@ mod tests {
                 state: CoilCheckState::CoilA(CoilTestState::Read { phase: 0 }),
                 coil_a: None,
             };
-            let mut buf = crate::autotune::TransientBuffer::new();
+            let mut buf = crate::commissioning::transient_buffer::TransientBuffer::new();
             let mut adc_cal = None;
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = CommissionDiagnostics::default();
