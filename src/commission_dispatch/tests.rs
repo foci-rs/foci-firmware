@@ -165,6 +165,8 @@ impl CommissionReplySink for ReplyRecorder {
 
     fn foci_commission_phase(&mut self, _oid: u8, _phase: u8, _status: u8) {}
 
+    fn foci_commission_timing(&mut self, _report: crate::tmc_diagnostics::CommissionTimingReport) {}
+
     fn foci_commission_done(&mut self, report: crate::ankyra::replies::FociCommissionDone) {
         self.events.push(ReplyEvent::Commission {
             oid: report.oid,

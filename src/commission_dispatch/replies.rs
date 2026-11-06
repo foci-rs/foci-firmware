@@ -50,7 +50,11 @@ pub trait CommissionReplySink {
 
     fn foci_commission_phase(&mut self, oid: u8, phase: u8, status: u8);
 
-    crate::__commission_reply_manifest!(foci_firmware_macros::commission_reply_trait_methods);
+    /// Emit timing-quality evidence for one commissioning electrical method.
+    fn foci_commission_timing(&mut self, report: CommissionTimingReport);
+
+    /// Emit the terminal commissioning result with the gains `FOCI_SETUP` persists.
+    fn foci_commission_done(&mut self, report: FociCommissionDone);
 
     /// Emit resistance-identification per-run evidence.
     fn foci_resistance_run(&mut self, report: ResistanceRunReport);
