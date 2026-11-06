@@ -1096,3 +1096,20 @@ pub struct Uptime {
     /// Low 32 bits of the MCU systick counter.
     pub clock: u32,
 }
+
+#[cfg(test)]
+mod commission_done_wire_tests {
+    #[test]
+    fn foci_commission_done_wire_format_matches_the_host_reply_contract() {
+        let reply = super::__ankyra_descriptor_FociCommissionDone();
+
+        assert_eq!(reply.protocol_name(), "foci_commission_done");
+        assert_eq!(
+            reply.message_format(),
+            "foci_commission_done oid=%c status=%c r_count_milli=%u l_count_micro=%u flux_p=%hu \
+             flux_i=%hu torque_p=%hu torque_i=%hu lambda_us=%u theta_e_us=%u theta_source=%c \
+             bandwidth_hz=%hu velocity_p=%hu velocity_i=%hu position_p=%hu inner_warning_flags=%c \
+             timing_summary=%u"
+        );
+    }
+}
