@@ -307,11 +307,56 @@ async fn pi_representation_available<Spi: SpiDevice<u8>>(
 }
 
 /// Handle one board-routed request with board-wide Integral retention.
+///
+/// Retention-free boards call [`handle_tmc_control_request_without_retention`] instead.
 pub async fn handle_tmc_control_request_with_stages<Spi, Board>(
     req: TmcRequest,
     pre_request: TmcPreRequestDisposition,
     runtime: &mut TmcControlRuntime,
     integral_candidate: &mut crate::commissioning::integral_retention::IntegralRetentionSlot,
+    tmc: &mut Tmc4671Spi<Spi>,
+    board: &mut Board,
+) -> TmcControlRequestOutcome
+where
+    Spi: SpiDevice<u8>,
+    Board: TmcRequestBoard<Spi>,
+{
+    handle_tmc_control_request_inner(
+        req,
+        pre_request,
+        runtime,
+        Some(integral_candidate),
+        tmc,
+        board,
+    )
+    .await
+}
+
+/// Handle one board-routed request without any Integral retention.
+///
+/// No slot is read or written. Outer tune requests need retention, so they are refused with
+/// `IntegralAuthorityDenied` before any engine starts.
+pub async fn handle_tmc_control_request_without_retention<Spi, Board>(
+    req: TmcRequest,
+    pre_request: TmcPreRequestDisposition,
+    runtime: &mut TmcControlRuntime,
+    tmc: &mut Tmc4671Spi<Spi>,
+    board: &mut Board,
+) -> TmcControlRequestOutcome
+where
+    Spi: SpiDevice<u8>,
+    Board: TmcRequestBoard<Spi>,
+{
+    handle_tmc_control_request_inner(req, pre_request, runtime, None, tmc, board).await
+}
+
+async fn handle_tmc_control_request_inner<Spi, Board>(
+    req: TmcRequest,
+    pre_request: TmcPreRequestDisposition,
+    runtime: &mut TmcControlRuntime,
+    mut integral_candidate: Option<
+        &mut crate::commissioning::integral_retention::IntegralRetentionSlot,
+    >,
     tmc: &mut Tmc4671Spi<Spi>,
     board: &mut Board,
 ) -> TmcControlRequestOutcome
@@ -369,7 +414,9 @@ where
                         .cancel_requested
                         .store(false, core::sync::atomic::Ordering::Relaxed);
                     defmt::info!("Auto-calibrating on enable");
-                    integral_candidate.preserve_for_same_channel_calibration(board.channel());
+                    if let Some(slot) = integral_candidate.as_deref_mut() {
+                        slot.preserve_for_same_channel_calibration(board.channel());
+                    }
                     runtime.set_commission_engine(
                         CommissioningEngine::new_calibrate_for_tmc_with_gains_and_trace_seq(
                             0,
@@ -466,7 +513,9 @@ where
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
-            integral_candidate.preserve_for_same_channel_calibration(board.channel());
+            if let Some(slot) = integral_candidate.as_deref_mut() {
+                slot.preserve_for_same_channel_calibration(board.channel());
+            }
             runtime.clear_calibrated();
             board
                 .tmc_state()
@@ -656,7 +705,9 @@ where
                 );
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
-            integral_candidate.invalidate_for_unrelated_commissioning();
+            if let Some(slot) = integral_candidate.as_deref_mut() {
+                slot.invalidate_for_unrelated_commissioning();
+            }
             runtime.clear_calibrated();
             board
                 .tmc_state()
@@ -714,6 +765,18 @@ where
                 homing_speed_mrev_s,
                 max_accel_mrev_s2,
                 nomination_p_below,
+            };
+            let Some(integral_candidate) = integral_candidate else {
+                board
+                    .tmc_state()
+                    .commission_in_flight
+                    .store(false, core::sync::atomic::Ordering::Relaxed);
+                emit_commission_phase_failure::<Board, Spi>(
+                    board,
+                    oid,
+                    CommissionError::IntegralAuthorityDenied.status_code(),
+                );
+                return TmcControlRequestOutcome::skip_tick_tail();
             };
             if let Some(status) = tune_reject_reason(board, runtime) {
                 emit_commission_phase_failure::<Board, Spi>(board, oid, status);
@@ -822,7 +885,9 @@ where
                 emit_selftest_failure::<Board, Spi>(board, oid, CommissionError::Spi.status_code());
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
-            integral_candidate.invalidate_for_unrelated_commissioning();
+            if let Some(slot) = integral_candidate {
+                slot.invalidate_for_unrelated_commissioning();
+            }
             board
                 .tmc_state()
                 .cancel_requested
@@ -2528,7 +2593,7 @@ mod tests {
         board.tmc_state().cancel_requested.store(true, Relaxed);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-        let outcome = handle_tmc_control_request(
+        let outcome = handle_tmc_control_request_without_retention(
             TmcRequest::new(0, TmcRequestKind::Commission { oid: 2, profile: 0 }),
             TmcPreRequestDisposition::ContinueRequest,
             &mut runtime,
@@ -2745,6 +2810,34 @@ mod tests {
             4,
             CommissionError::InvalidSchedule.status_code(),
         );
+    }
+
+    #[fixture_test]
+    async fn retention_free_handler_refuses_tune_before_any_engine_or_write() {
+        let mut board = RecordingBoard::skip_tick_tail();
+        let (mut runtime, _) = held_tune_runtime();
+        tmc_channel0().commission_in_flight.store(true, Relaxed);
+        let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
+
+        let outcome = handle_tmc_control_request_without_retention(
+            tune_request_with_action(crate::tmc::AutotuneAction::PositionTune, 0),
+            TmcPreRequestDisposition::ContinueRequest,
+            &mut runtime,
+            &mut tmc,
+            &mut board,
+        )
+        .await;
+
+        let spi = tmc.into_inner();
+        assert!(spi.write_attempts.is_empty(), "{:?}", spi.write_attempts);
+        assert!(!runtime.is_commission_active(), "the run must not start");
+        assert!(!tmc_channel0().commission_in_flight.load(Relaxed));
+        assert!(matches!(
+            board.replies.as_slice(),
+            [ReplyPayload::CommissionPhase { oid: 4, status, .. }]
+                if *status == CommissionError::IntegralAuthorityDenied.status_code()
+        ));
+        assert_eq!(outcome.tail, TmcControlRequestTail::SkipTickTail);
     }
 
     #[fixture_test]
