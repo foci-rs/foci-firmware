@@ -34,12 +34,6 @@ pub enum TmcPreRequestDisposition {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
 pub struct MotionScaleMapperInstallError;
 
-/// Velocity-limit evidence capability value meaning the board declares no capability.
-///
-/// It is neither the best-effort nor the latched-flag wire value, so capability validation
-/// rejects it.
-pub const VELOCITY_LIMIT_EVIDENCE_CAPABILITY_UNSUPPORTED: u32 = u32::MAX;
-
 /// Reply-only capabilities for rejecting queued work during commissioning.
 pub trait CommissionBusyReplySink {
     /// Return the board's normal request-tail policy.
@@ -71,15 +65,10 @@ where
     fn normal_tail(&self) -> TmcControlRequestTail;
     /// Return the board default current-filter cutoff for omitted host config.
     fn default_current_filter_hz(&self) -> u16;
-    /// Return the configured PWM frequency that defines the Integral I ladder.
-    fn pwm_freq_hz(&self) -> u32;
-    /// Return the board-verified velocity-limit evidence capability.
-    ///
-    /// The default is `VELOCITY_LIMIT_EVIDENCE_CAPABILITY_UNSUPPORTED`, which the velocity
-    /// sweep planner rejects, so a board that does not override this method cannot plan a
-    /// capability-gated run.
-    fn velocity_limit_evidence_capability(&self) -> u32 {
-        VELOCITY_LIMIT_EVIDENCE_CAPABILITY_UNSUPPORTED
+    /// Unused; kept with a default only so boards can drop their
+    /// implementations before the method is removed.
+    fn pwm_freq_hz(&self) -> u32 {
+        0
     }
     /// Return whether the selected channel's physical step queue is empty.
     fn motion_scale_queue_empty(&self) -> bool;
