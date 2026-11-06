@@ -1044,13 +1044,13 @@ impl TerminalRestoreMachine {
                         .take()
                         .expect("staged terminal restore requires Integral retention");
                     let mut terminal =
-                        robustness::apply_robustness_terminal(terminal, retention.integral);
+                        robustness::apply_robustness_terminal(terminal, retention.integral_slot());
                     let deploy = (terminal.outcome == RobustnessOutcome::Complete)
                         .then(|| {
                             engine
                                 .as_ref()
                                 .and_then(CommissioningEngine::entry_snapshot)
-                                .zip(retention.integral.acceptance_point())
+                                .zip(retention.integral_slot().acceptance_point())
                         })
                         .flatten();
                     match deploy {
@@ -1206,7 +1206,7 @@ impl TerminalRestoreMachine {
                                     .mark_velocity_limit_restored();
                             }
                             if !restored || !self.terminal.baseline_restored {
-                                retention.integral.observe_fault();
+                                retention.integral_slot().observe_fault();
                                 terminal.outcome = VelocityIntegralOutcome::Fault;
                                 terminal.cause =
                                     IntegralOutcomeCause::Error(CommissionError::Spi.status_code());
@@ -1442,7 +1442,7 @@ impl TerminalRestoreMachine {
             .as_ref()
             .and_then(CommissioningEngine::breakaway_integral_execution_plan);
         let promotion_execution_plan_present = breakaway_execution_plan.is_some();
-        let mut dispatch = integral::apply_integral_terminal(terminal, retention.integral);
+        let mut dispatch = integral::apply_integral_terminal(terminal, retention.integral_slot());
         let promotion_authority_present = dispatch.authority.is_some();
 
         let mut promotion_installer_result: u8 = 0;
@@ -1465,7 +1465,7 @@ impl TerminalRestoreMachine {
                 Ok(integral::AcceptanceInstall::Installed(point)) => {
                     defmt::info!("velocity-integral promotion: acceptance point installed");
                     dispatch.terminal.candidate_i = Some(point.selected_i);
-                    retention.integral.install_acceptance_point(point);
+                    retention.integral_slot().install_acceptance_point(point);
                     promotion_installer_result = 1;
                 }
                 Ok(integral::AcceptanceInstall::MissingTargetTerminus) => {
@@ -1481,7 +1481,7 @@ impl TerminalRestoreMachine {
                 }
                 Err(()) => {
                     defmt::warn!("velocity-integral promotion: evidence integrity fault");
-                    retention.integral.observe_fault();
+                    retention.integral_slot().observe_fault();
                     dispatch.terminal.outcome = VelocityIntegralOutcome::Fault;
                     dispatch.terminal.cause = IntegralOutcomeCause::Dispatch(
                         integral::INTEGRAL_DISPATCH_CAUSE_EVIDENCE_INTEGRITY,

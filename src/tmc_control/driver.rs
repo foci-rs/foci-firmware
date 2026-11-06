@@ -143,7 +143,7 @@ pub struct DriveCtx<'a> {
     pub status_mask: u32,
     /// Board constants.
     pub config: &'a TmcControlConfig,
-    /// Integral retention slot.
+    /// Integral retention; build it with `CommissionRetention::none()` on a retention-free board.
     pub retention: CommissionRetention<'a>,
 }
 
@@ -607,11 +607,13 @@ impl ChannelDriver {
         {
             match event {
                 CommissionEvent::VelocityIntegralPlan { plan, .. } => {
-                    crate::commission_dispatch::integral::install_authority_from_plan(
-                        self.channel(),
-                        ctx.retention.integral,
-                        *plan,
-                    );
+                    if let Some(integral) = ctx.retention.integral.as_deref_mut() {
+                        crate::commission_dispatch::integral::install_authority_from_plan(
+                            self.channel(),
+                            integral,
+                            *plan,
+                        );
+                    }
                 }
                 CommissionEvent::PhaseChanged {
                     phase_id,
@@ -709,7 +711,6 @@ mod tests {
     use crate::autotune::CommissionError;
     use crate::commission_dispatch::test_support::current_limit;
     use crate::commission_dispatch::{CommissionRetention, StepperPostAction};
-    use crate::commissioning::integral_retention::IntegralRetentionSlot;
     use crate::tmc_control::TmcControlConfig;
     use crate::tmc_control::scheduler::{ChannelMode, Unit, UnitClass};
     use crate::tmc_control::test_spi::{RuntimeMockSpi, TEST_CONFIG, TestBackend, TestPin};
@@ -736,7 +737,6 @@ mod tests {
         driver: ChannelDriver,
         tmc: Tmc4671Spi<RuntimeMockSpi>,
         pin: TestPin,
-        slot: IntegralRetentionSlot,
         config: TmcControlConfig,
     }
 
@@ -746,7 +746,6 @@ mod tests {
                 driver: ChannelDriver::new(0),
                 tmc: Tmc4671Spi::new(spi),
                 pin: TestPin::default(),
-                slot: IntegralRetentionSlot::new(),
                 config: config(),
             }
         }
@@ -794,7 +793,7 @@ mod tests {
                 status_pin_asserted,
                 status_mask: 1 << 26,
                 config: &self.config,
-                retention: CommissionRetention::new(&mut self.slot),
+                retention: CommissionRetention::none(),
             };
             self.driver.drive(unit(class), &mut backend, ctx).await
         }
@@ -2015,7 +2014,6 @@ mod tests {
         let mut driver = ChannelDriver::new(0);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
         let mut pin = TestPin::default();
-        let mut slot = IntegralRetentionSlot::new();
         let config = config();
         let mut backend =
             TestBackend::new(0, &mut tmc, &mut pin, crate::state::tmc::tmc_channel0());
@@ -2027,7 +2025,7 @@ mod tests {
             status_pin_asserted: false,
             status_mask: 1 << 26,
             config: &config,
-            retention: CommissionRetention::new(&mut slot),
+            retention: CommissionRetention::none(),
         };
         let future = driver.drive(unit(UnitClass::Fast), &mut backend, ctx);
         let size = size_of_future(&future);

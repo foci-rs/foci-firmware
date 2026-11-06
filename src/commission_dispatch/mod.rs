@@ -23,6 +23,7 @@ pub use replies::{CommissionReplySink, emit_phase_reply, emit_terminal_reply};
 pub use restore_machine::{RestoreStep, TerminalRestoreMachine};
 
 use crate::autotune::CommissionPhase;
+use crate::commissioning::integral_retention::IntegralRetentionSlot;
 use crate::commissioning::types::{
     AdcCalResult, CommissionResult, CommissioningBackend, EngineKind, OuterResult, OuterSafetyFault,
 };
@@ -44,15 +45,37 @@ pub struct DispatchState<'a> {
 }
 
 /// Mutable board-wide evidence retention passed through one dispatch call.
+///
+/// A retention-free board builds it with [`CommissionRetention::none`]; only outer commissioning
+/// engines need the slot, and the retention-free request handler never starts one.
 pub struct CommissionRetention<'a> {
-    pub integral: &'a mut crate::commissioning::integral_retention::IntegralRetentionSlot,
+    /// Board-wide Integral slot, or `None` for a retention-free board.
+    pub integral: Option<&'a mut IntegralRetentionSlot>,
 }
 
 impl<'a> CommissionRetention<'a> {
-    pub fn new(
-        integral: &'a mut crate::commissioning::integral_retention::IntegralRetentionSlot,
-    ) -> Self {
-        Self { integral }
+    /// Retain Integral state in the board-owned `integral` slot.
+    pub fn new(integral: &'a mut IntegralRetentionSlot) -> Self {
+        Self {
+            integral: Some(integral),
+        }
+    }
+
+    /// Retain nothing; dispatch that does not need a slot works unchanged.
+    pub const fn none() -> Self {
+        Self { integral: None }
+    }
+
+    /// Return the Integral slot that staged outer terminal restoration requires.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the board is retention-free. The retention-free request handler refuses every
+    /// request that could start an engine reaching this point.
+    pub(crate) fn integral_slot(&mut self) -> &mut IntegralRetentionSlot {
+        self.integral
+            .as_deref_mut()
+            .expect("staged terminal restore requires Integral retention")
     }
 }
 
