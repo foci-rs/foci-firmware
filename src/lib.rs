@@ -40,12 +40,3 @@ pub mod tmc_safe_state;
 pub mod trace;
 pub mod transport;
 pub mod usb_pump;
-
-/// Legacy `foci_firmware::commission::*` re-exports of [`commissioning`].
-pub mod commission {
-    pub use crate::commissioning::CommissioningEngine;
-    pub use crate::commissioning::backend::CommissioningBackend;
-    pub use crate::commissioning::types::{
-        AdcCalResult, CommissionResult, InnerResult, StepResult,
-    };
-}

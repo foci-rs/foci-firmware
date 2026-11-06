@@ -4,8 +4,8 @@ use embedded_hal_async::spi::SpiDevice;
 use foci_tmc4671::spi::Tmc4671Spi;
 
 use crate::calibration::CalibrationError;
-use crate::commission::CommissioningEngine;
 use crate::commission_dispatch::{ReplyPayload, StepperPostAction};
+use crate::commissioning::CommissioningEngine;
 use crate::commissioning::run_types::{CommissionError, CommissionProfile};
 use crate::pid::{InnerLoopGains, OuterLoopGains};
 use crate::selftest::{CommissionDiagnostics, SelftestResults};
@@ -1672,7 +1672,7 @@ mod tests {
     async fn commissioning_block_false_preserves_openffboard_overwrite_behavior() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         runtime.set_commission_engine(
-            crate::commission::CommissioningEngine::new_selftest_for_tmc_with_trace_seq(
+            crate::commissioning::CommissioningEngine::new_selftest_for_tmc_with_trace_seq(
                 8,
                 tmc_channel0(),
                 1,
