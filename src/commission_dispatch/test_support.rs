@@ -2,10 +2,6 @@ use crate::commissioning::backend::{
     CommissionBoardConfig, CommissionEncoderRead, CommissionMotorControl, CommissionPendingConfig,
     CommissionRegisterIo, CommissionStepStimulus, CommissionTiming, CommissionTrace, StimulusError,
 };
-use crate::commissioning::outer::velocity::integral_reproduction::{
-    AcceptancePoint, IntegralPlanIdentity,
-};
-use crate::commissioning::outer::velocity::sweep_plan::VelocitySweepRequest;
 use crate::config::TmcConfig;
 use crate::tmc_control::lifecycle::LifecycleFlag;
 use crate::tmc_control::pending_config::{PendingConfigItem, PendingConfigSink};
@@ -1256,83 +1252,6 @@ pub fn accepted_commission_result() -> crate::commissioning::types::CommissionRe
         torque_filter_hz: 0,
         position_filter_hz: 0,
         flux_filter_hz: 0,
-    }
-}
-
-pub(crate) fn test_acceptance_point(request: VelocitySweepRequest) -> AcceptancePoint {
-    use crate::commissioning::outer::OuterMotionBudget;
-    use crate::commissioning::outer::velocity::integral_plan::{
-        AcquisitionContext, BreakawayIntegralEvidence, IntegralPlanPhysics,
-        plan_retained_breakaway_velocity_integral_response,
-    };
-    use crate::commissioning::outer::velocity::reproduction::BUILD_FEATURES;
-    use crate::commissioning::outer::velocity::sweep_plan::plan_proportional_velocity_sweep;
-    use crate::commissioning::outer::velocity::velocity_clamp::derive_probe_limit;
-
-    const ENCODER_COUNTS_PER_REV: u32 = 4_000;
-    const TORQUE_LIMIT: u16 = 2_816;
-    const PWM_HZ: u32 = 25_000;
-
-    let proportional = plan_proportional_velocity_sweep(
-        request,
-        ENCODER_COUNTS_PER_REV,
-        TORQUE_LIMIT,
-        crate::commissioning::outer::velocity::VELOCITY_LIMIT_EVIDENCE_CAPABILITY_BEST_EFFORT,
-    )
-    .unwrap();
-    let mut context = AcquisitionContext::from(proportional.execution_plan(proportional.digest()));
-    context.channel = 0;
-    context.plan_time_pwm_hz = PWM_HZ;
-    context.plan_time_encoder_counts_per_rev = ENCODER_COUNTS_PER_REV;
-    let operational_limit = PidTorqueFluxLimit::new(u32::from(TORQUE_LIMIT)).unwrap();
-    context.usable_torque_limit = derive_probe_limit(operational_limit).unwrap().raw();
-
-    let confirmation = breakaway_confirmation_for_test();
-
-    let motion_budget = OuterMotionBudget {
-        requested_velocity_mrev_s: request.requested_velocity_mrev_s,
-        machine_velocity_ceiling_mrev_s: request.machine_velocity_ceiling_mrev_s,
-        requested_velocity_source: request.requested_velocity_source,
-        max_stroke_travel_mrev: request.max_stroke_travel_mrev,
-        settle_travel_reserve_mrev: request.settle_travel_reserve_mrev,
-        negative_position_headroom_mrev: request.negative_position_headroom_mrev,
-        positive_position_headroom_mrev: request.positive_position_headroom_mrev,
-        max_duration_ms: request.max_duration_ms,
-        homing_speed_mrev_s: 0,
-        max_accel_mrev_s2: 200_000,
-    };
-    let plan = plan_retained_breakaway_velocity_integral_response(
-        confirmation.token,
-        confirmation.confirmation_plan.nominated_p.raw(),
-        context,
-        BreakawayIntegralEvidence {
-            held_out_response_intervals_q: confirmation.held_out_response_intervals_q,
-            confidence_q: confirmation.confidence_q,
-            band_position_q: confirmation.band_position_q,
-        },
-        IntegralPlanPhysics {
-            motion_budget,
-            pwm_hz: PWM_HZ,
-            encoder_counts_per_rev: ENCODER_COUNTS_PER_REV,
-        },
-    )
-    .unwrap();
-
-    AcceptancePoint {
-        identity: IntegralPlanIdentity {
-            channel: 0,
-            build_features: BUILD_FEATURES,
-            schema_revision: plan.schema_revision,
-            plan_digest: plan.digest(),
-        },
-        selected_p: plan.fixed_p,
-        selected_i: plan.positive_rungs()[0],
-        target_velocity_rpm: plan.target_velocity_rpm,
-        selected_response_intervals_q: plan.authority.directional_pooled_intervals,
-        confidence_q: plan.authority.confidence_q,
-        band_position_q: plan.authority.band_position_q,
-        qualifier_bits: 0,
-        token: Some(confirmation.token),
     }
 }
 

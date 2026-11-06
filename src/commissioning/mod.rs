@@ -6,6 +6,8 @@ pub(crate) mod encoder_domain;
 pub mod helpers;
 pub mod inner;
 pub mod integral_retention;
+// The outer tuning tree is deleted in a later unit; its items lost their callers.
+#[allow(dead_code)]
 pub mod outer;
 pub mod schedule;
 pub(crate) mod stimulus;
@@ -484,6 +486,7 @@ impl CommissioningEngine {
     /// the independent safety envelope's effective ceiling is zero, and
     /// [`CommissionError::VelocityEnvelopeExceedsCeiling`] when its planned
     /// velocity's derived envelope exceeds that ceiling.
+    #[allow(dead_code)] // removed in a later unit with the outer engine
     pub(crate) fn new_outer_for_tmc_with_breakaway_campaign(
         oid: u8,
         tmc_state: &'static TmcChannelState,
@@ -574,6 +577,7 @@ impl CommissioningEngine {
     /// its rpm-to-mrev/s conversion overflows, and
     /// [`CommissionError::TargetRateInvalid`] when the envelope's
     /// proportional-margin arithmetic overflows.
+    #[allow(dead_code)] // removed in a later unit with the outer engine
     pub(crate) fn new_outer_for_tmc_with_robustness(
         oid: u8,
         tmc_state: &'static TmcChannelState,
@@ -622,6 +626,7 @@ impl CommissioningEngine {
         Ok(Self::assemble_outer(scaffold, phase))
     }
 
+    #[allow(dead_code)] // removed in a later unit with the outer engine
     pub(crate) fn new_outer_for_tmc_with_position_tune(
         oid: u8,
         tmc_state: &'static TmcChannelState,
@@ -925,32 +930,6 @@ impl CommissioningEngine {
             EngineMode::Inner { phase, .. } => phase.current_phase_id(),
             EngineMode::Outer { phase, .. } => phase.current_phase_id(),
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn breakaway_nomination_p_below_for_test(&self) -> Option<u16> {
-        let EngineMode::Outer {
-            phase: crate::commissioning::outer::OuterPhase::BreakawayCampaign { campaign, .. },
-            ..
-        } = &self.engine_mode
-        else {
-            return None;
-        };
-        Some(campaign.nomination_p_below())
-    }
-
-    #[cfg(test)]
-    pub(crate) fn outer_budget_for_test(
-        &self,
-    ) -> Option<crate::commissioning::outer::OuterMotionBudget> {
-        let EngineMode::Outer {
-            phase: crate::commissioning::outer::OuterPhase::PositionTune { safety, .. },
-            ..
-        } = &self.engine_mode
-        else {
-            return None;
-        };
-        Some(safety.budget)
     }
 
     fn unreported_outer_phase(&self) -> Option<CommissionPhase> {
