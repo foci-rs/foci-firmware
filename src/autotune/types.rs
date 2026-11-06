@@ -52,46 +52,6 @@ impl CommissionProfile {
     }
 }
 
-/// Load condition present during mechanical identification.
-///
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub enum OperatingMode {
-    /// Motor running without a significant load.
-    Unloaded,
-    /// Typical printing load; no lambda adjustment applied.
-    Nominal,
-    /// Heavy toolhead or high-inertia carriage.
-    HighInertia,
-}
-
-impl OperatingMode {
-    /// Decode from the wire representation used in the Klipper command.
-    ///
-    /// | Value | Mode |
-    /// |-------|------|
-    /// | 0 (default) | `Unloaded` |
-    /// | 1 | `Nominal` |
-    /// | 2 | `HighInertia` |
-    ///
-    /// Unknown values map to `Unloaded`.
-    pub fn from_u8(v: u8) -> Self {
-        match v {
-            1 => Self::Nominal,
-            2 => Self::HighInertia,
-            _ => Self::Unloaded,
-        }
-    }
-
-    /// Encode to the wire representation.
-    pub fn to_u8(self) -> u8 {
-        match self {
-            Self::Unloaded => 0,
-            Self::Nominal => 1,
-            Self::HighInertia => 2,
-        }
-    }
-}
-
 /// Error variants for commissioning phase failures.
 ///
 /// Each variant maps to a unique non-zero `status_code()` sent in the
@@ -398,42 +358,6 @@ pub enum CommissionError {
     DiscoveryCurrentGuardStatus,
 }
 
-/// Specific outcome behind a `CommissionError::PositionTuneFailed`.
-///
-/// `to_wire_code` values are stable; never renumber, only append.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub enum PositionTuneOutcome {
-    /// The config-derived tracking bound or start rung was unrepresentable.
-    ConfigurationInvalid,
-    /// The ladder reached `PidPGain::MAX` with no rung meeting the tracking
-    /// bound.
-    SweepExhausted,
-    /// A capture (a stroke leg or a standstill hold) produced zero samples.
-    CaptureEmpty,
-    /// A rung met the tracking bound but tripped the overshoot-ratio,
-    /// overshoot-over-bound, or dither ceiling guard.
-    Conflict,
-    /// The step-queue stimulus refused admission, an enqueue, or an arm.
-    StimulusRejected,
-    /// The post-stroke feedforward restoration did not complete within the
-    /// allotted wait.
-    RestorationTimeout,
-}
-
-impl PositionTuneOutcome {
-    /// Stable wire code; `0` means not applicable. Codes 1, 2, 3 and 5 are retired and never reused.
-    pub const fn to_wire_code(self) -> u8 {
-        match self {
-            Self::ConfigurationInvalid => 4,
-            Self::SweepExhausted => 6,
-            Self::CaptureEmpty => 7,
-            Self::Conflict => 8,
-            Self::StimulusRejected => 9,
-            Self::RestorationTimeout => 10,
-        }
-    }
-}
-
 impl From<crate::commissioning::capture_timing::TimingReject> for CommissionError {
     fn from(reject: crate::commissioning::capture_timing::TimingReject) -> Self {
         use crate::commissioning::capture_timing::TimingReject;
@@ -613,39 +537,6 @@ impl CommissionStatus {
 
 pub use crate::commissioning::vocabulary_generated::CommissionPhase;
 
-/// Complete gain set for closed-loop entry on re-enable.
-///
-/// Preloaded by the host before `foci_calibrate`.
-#[derive(Debug, Clone, Copy, defmt::Format)]
-pub struct SavedGains {
-    /// Current-loop flux P gain (Q8.8).
-    pub flux_p: u16,
-    /// Current-loop flux I gain (raw Q4.12).
-    pub flux_i: u16,
-    /// Current-loop torque P gain (Q8.8).
-    pub torque_p: u16,
-    /// Current-loop torque I gain (raw Q4.12).
-    pub torque_i: u16,
-    /// Velocity P gain (Q8.8).
-    pub velocity_p: u16,
-    /// Velocity I gain (Q4.12).
-    pub velocity_i: u16,
-    /// Position P gain (Q8.8).
-    pub position_p: u16,
-    /// Position I gain (Q4.12).
-    pub position_i: u16,
-    /// PID velocity limit register value.
-    pub velocity_limit: u32,
-    /// Velocity biquad filter cutoff (Hz), 0 = disabled.
-    pub velocity_filter_hz: u16,
-    /// Torque biquad filter cutoff (Hz), 0 = disabled.
-    pub torque_filter_hz: u16,
-    /// Position biquad filter cutoff (Hz), 0 = disabled.
-    pub position_filter_hz: u16,
-    /// Flux biquad filter cutoff (Hz), 0 = disabled.
-    pub flux_filter_hz: u16,
-}
-
 /// Sub-states for the `ClosedLoopActivation` engine phase.
 #[derive(Debug, Clone, Copy, defmt::Format)]
 pub enum ClosedLoopActivationState {
@@ -732,17 +623,6 @@ pub enum InnerSequence {
     Commission,
 }
 
-/// Outcome of a validation threshold check.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub enum ValidationResult {
-    /// All metrics within normal limits.
-    Pass,
-    /// One or more metrics in the marginal range — retry with more conservative gains.
-    Marginal,
-    /// One or more metrics exceed hard limits — fall back to defaults.
-    Fail,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -765,26 +645,6 @@ mod tests {
     fn commission_profile_unknown_maps_to_balanced() {
         assert_eq!(CommissionProfile::from_u8(3), CommissionProfile::Balanced);
         assert_eq!(CommissionProfile::from_u8(255), CommissionProfile::Balanced);
-    }
-
-    #[test]
-    fn operating_mode_roundtrip() {
-        let modes = [
-            OperatingMode::Unloaded,
-            OperatingMode::Nominal,
-            OperatingMode::HighInertia,
-        ];
-        for m in modes {
-            let code = m.to_u8();
-            let decoded = OperatingMode::from_u8(code);
-            assert_eq!(m, decoded, "roundtrip failed for {m:?}");
-        }
-    }
-
-    #[test]
-    fn operating_mode_unknown_maps_to_unloaded() {
-        assert_eq!(OperatingMode::from_u8(3), OperatingMode::Unloaded);
-        assert_eq!(OperatingMode::from_u8(255), OperatingMode::Unloaded);
     }
 
     #[test]

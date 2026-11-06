@@ -820,7 +820,7 @@ pub struct FociTuneResult {
     /// motion stroke (bit 0 velocity, 2 acceleration; bits 1, 3 and 4 are
     /// reserved and never set).
     pub stimulus_feedforward_paths: u8,
-    /// Wire code of the specific `PositionTuneOutcome` behind a
+    /// Wire code of the specific position-tune outcome behind a
     /// `CommissionError::PositionTuneFailed` (0 = not applicable).
     pub position_tune_outcome_code: u8,
     /// 1 when the position tune's velocity ceiling ended the walk.
@@ -950,8 +950,7 @@ mod tune_result_reply_wire_tests {
             predicted_start_p: 0,
             rungs_measured: 3,
             stimulus_feedforward_paths: 0,
-            position_tune_outcome_code: crate::autotune::PositionTuneOutcome::Conflict
-                .to_wire_code(),
+            position_tune_outcome_code: 8,
             velocity_ceiling_reached: 1,
             peak_velocity_mrev_s: 15_210,
             tune_step: 3,

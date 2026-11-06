@@ -2,8 +2,6 @@
 
 mod buffer;
 mod current;
-mod equivalent_disturbance;
-mod filters;
 mod hold;
 mod integral_gain;
 mod metrics;
@@ -11,9 +9,6 @@ mod models;
 #[cfg(test)]
 mod test_support;
 mod types;
-mod velocity;
-pub mod velocity_measurement;
-mod velocity_units;
 
 pub use buffer::{
     CaptureDirection, DelayTimestampOffsets, TRANSIENT_LEN, TransientBuffer,
@@ -33,11 +28,6 @@ pub use current::{
     CurrentAxisSampleCriteria, classify_current_axis_sample, current_axis_retry_decision,
     retry_current_loop_gains, synthesize_current_gains,
 };
-pub use equivalent_disturbance::{
-    EquivalentTorqueTargetInterval, EquivalentTorqueTargetQ16, equivalent_disturbance_from_rate,
-    equivalent_disturbance_variance_from_rate,
-};
-pub use filters::recommend_filters;
 pub use hold::{
     HOLD_GATE_DWELL_US, HOLD_GATE_FINE_DWELL_US, HOLD_GATE_FINE_SAMPLE_PERIOD_US,
     HOLD_GATE_MAX_SAMPLES, HOLD_GATE_POSITION_SPAN_LIMIT_COUNTS, HOLD_GATE_SAMPLE_PERIOD_US,
@@ -50,8 +40,8 @@ pub use hold::{
     HoldGateMetrics, HoldGateSample, hold_status_failure_reason,
 };
 pub use integral_gain::{
-    ADVANCED_PI_I_Q4_12_NUMERATOR, CURRENT_I_Q4_12_DETUNED_NUMERATOR, IntegralGainError,
-    integral_tau_us, round_positive_ratio, synthesize_i_gain, synthesize_i_gain_from_cycles,
+    CURRENT_I_Q4_12_DETUNED_NUMERATOR, IntegralGainError, integral_tau_us, round_positive_ratio,
+    synthesize_i_gain, synthesize_i_gain_from_cycles,
 };
 pub use metrics::Permille;
 pub use models::{
@@ -71,13 +61,11 @@ pub use models::{
     CURRENT_TORQUE_VALIDATION_SAMPLE_COUNT, CURRENT_VALIDATION_AXIS_FLUX,
     CURRENT_VALIDATION_AXIS_TORQUE, CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS, CurrentGainSynthesis,
     CurrentGainSynthesisError, CurrentGainSynthesisInput, CurrentGains, CurrentLoopEvidence,
-    ELECTRICAL_MODEL_RESISTANCE_SCALE, ElectricalModel, FilterConfig, PositionGains, VelocityGains,
+    ELECTRICAL_MODEL_RESISTANCE_SCALE, ElectricalModel, PositionGains, VelocityGains,
 };
 pub use types::{
     CLOSED_LOOP_ACTIVATION_STATUS_FAIL_DRIFT, CLOSED_LOOP_ACTIVATION_STATUS_FAIL_RUNAWAY,
     CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN, CLOSED_LOOP_ACTIVATION_STATUS_PASS,
     CLOSED_LOOP_ACTIVATION_STATUS_WARN_DRIFT, ClosedLoopActivationState, CommissionError,
-    CommissionPhase, CommissionProfile, CommissionStatus, InnerSequence, OperatingMode,
-    PositionTuneOutcome, SavedGains, ValidationResult,
+    CommissionPhase, CommissionProfile, CommissionStatus, InnerSequence,
 };
-pub use velocity_units::{TmcMechanicalRpm, VelocityUnitError};

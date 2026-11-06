@@ -284,21 +284,6 @@ pub struct PositionGains {
     pub position_i: PidIGain,
 }
 
-/// Filter cutoff recommendations.
-///
-/// Each field is `None` when no filtering is needed, or `Some(cutoff_hz)`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub struct FilterConfig {
-    /// Velocity biquad low-pass cutoff Hz. Enabled if zero-speed chatter detected.
-    pub velocity_filter_hz: Option<u32>,
-    /// Position target low-pass cutoff Hz. Enabled if position ramp-up hit oscillation early.
-    pub position_filter_hz: Option<u32>,
-    /// Flux biquad low-pass cutoff Hz. Enabled if current ringing detected.
-    pub flux_filter_hz: Option<u32>,
-    /// Torque biquad low-pass cutoff Hz. Enabled if current ringing detected.
-    pub torque_filter_hz: Option<u32>,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
