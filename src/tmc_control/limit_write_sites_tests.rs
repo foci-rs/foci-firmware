@@ -34,16 +34,6 @@ const LIMIT_WRITE_EXEMPTIONS: &[(&str, &str, &str)] = &[
         "commissioning: runs only after the exclusive-activity release, engagement blocked",
     ),
     (
-        "commissioning/outer/velocity/velocity_clamp.rs",
-        "install_probe_limit",
-        "commissioning probe: runs only after the exclusive-activity release",
-    ),
-    (
-        "commissioning/outer/velocity/velocity_clamp.rs",
-        "restore_operational_limit",
-        "commissioning probe restore: runs only after the exclusive-activity release",
-    ),
-    (
         "tmc_diagnostics/torque_sample.rs",
         "run_position_torque_offset_sample_request",
         "offset diagnostic: lowers the limit by the offset magnitude before writing the offset",
