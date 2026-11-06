@@ -5,6 +5,7 @@ pub mod capture_timing;
 pub(crate) mod encoder_domain;
 pub mod helpers;
 pub mod inner;
+pub mod integral_retention;
 pub mod outer;
 pub mod schedule;
 pub(crate) mod stimulus;
