@@ -210,9 +210,6 @@ async fn pi_representation_available<Spi: SpiDevice<u8>>(
         .is_ok()
 }
 
-/// Former name of [`handle_tmc_control_request`]; boards migrate off it, then it is removed.
-pub use handle_tmc_control_request as handle_tmc_control_request_without_retention;
-
 /// Handle one board-routed request.
 pub async fn handle_tmc_control_request<Spi, Board>(
     req: TmcRequest,
