@@ -101,14 +101,6 @@ where
 
     /// Emit a host reply using board-local sender glue.
     fn emit_reply(&mut self, channel: u8, payload: ReplyPayload);
-    /// Record one canonical Proportional record in the trace stream. No-op unless a
-    /// board provides a `trace`-gated implementation.
-    fn record_velocity_sweep_trace_record(
-        &mut self,
-        record: crate::ankyra::velocity_sweep_encoding::VelocitySweepCanonicalRecord,
-    ) {
-        let _ = record;
-    }
     /// Emit a board-local motor arm event, if supported.
     fn emit_motor_arm_event(&mut self) {}
     /// Emit a board-local motor disarm event, if supported.
@@ -937,8 +929,6 @@ mod tests {
         arm_result: Result<(), CommissionError>,
         replies: std::vec::Vec<ReplyPayload>,
         reply_channels: std::vec::Vec<u8>,
-        velocity_sweep_records:
-            std::vec::Vec<crate::ankyra::velocity_sweep_encoding::VelocitySweepCanonicalRecord>,
         busy_diagnostic_requests: std::vec::Vec<TmcRequest>,
         diagnostic_calls: u8,
         #[cfg(feature = "dev")]
@@ -970,7 +960,6 @@ mod tests {
                 arm_result: Ok(()),
                 replies: std::vec::Vec::new(),
                 reply_channels: std::vec::Vec::new(),
-                velocity_sweep_records: std::vec::Vec::new(),
                 busy_diagnostic_requests: std::vec::Vec::new(),
                 diagnostic_calls: 0,
                 #[cfg(feature = "dev")]
@@ -1052,13 +1041,6 @@ mod tests {
         fn emit_reply(&mut self, channel: u8, payload: ReplyPayload) {
             self.reply_channels.push(channel);
             self.replies.push(payload);
-        }
-
-        fn record_velocity_sweep_trace_record(
-            &mut self,
-            record: crate::ankyra::velocity_sweep_encoding::VelocitySweepCanonicalRecord,
-        ) {
-            self.velocity_sweep_records.push(record);
         }
 
         fn emit_motor_arm_event(&mut self) {

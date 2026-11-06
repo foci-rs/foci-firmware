@@ -455,9 +455,6 @@ mod tests {
     use foci_firmware_macros::fixture_test;
 
     use super::*;
-    use crate::ankyra::velocity_sweep_encoding::{
-        encode_rate_values, upper_bound_i64, upper_bound_u128,
-    };
     use crate::autotune::{
         AXIS_SPLIT_SOURCE_NONE, CURRENT_AXIS_FLUX, CURRENT_AXIS_TORQUE,
         CURRENT_GAINS_SOURCE_FAILED, CURRENT_GAINS_SOURCE_MEASURED,
@@ -474,29 +471,6 @@ mod tests {
         COMMISSION_DIAGNOSTIC_CAPACITY, CommissionDiagnostic, CommissionDiagnostics,
         SelftestResults, SelftestStage, SelftestStageValue,
     };
-
-    #[test]
-    fn wide_magnitude_encoding_rounds_outward_without_saturation() {
-        for value in [0, u64::MAX as u128, u128::MAX] {
-            let (mantissa, shift) = upper_bound_u128(value);
-            let required_mantissa = value.div_ceil(1u128 << shift);
-            assert!(u128::from(mantissa) >= required_mantissa);
-        }
-
-        let values = [i64::MIN, -3, -1, 1, i64::MAX];
-        let (encoded, shift) = encode_rate_values(values);
-        let decoded = encoded.map(|value| i128::from(value) << shift);
-        assert!(decoded[0] <= i128::from(values[0]));
-        assert!(decoded[1].unsigned_abs() >= i128::from(values[1]).unsigned_abs());
-        assert!(decoded[2] >= i128::from(values[2]));
-        assert!(decoded[3] <= i128::from(values[3]));
-        assert!(decoded[4] >= i128::from(values[4]));
-
-        for value in [i64::MIN, i64::MAX] {
-            let (mantissa, shift) = upper_bound_i64(value);
-            assert!((i128::from(mantissa) << shift).unsigned_abs() >= value.unsigned_abs() as u128);
-        }
-    }
 
     #[derive(Debug, Clone, PartialEq, Eq)]
     enum Event {

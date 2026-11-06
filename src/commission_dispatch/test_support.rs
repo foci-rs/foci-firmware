@@ -67,9 +67,6 @@ pub struct MockBackend {
     pub pid_velocity_actual_reads: usize,
     pub pid_velocity_actual_update_interim_on_read: Option<(usize, u32)>,
     pub trace_events: Vec<crate::trace::events::CommissionTraceEvent, 64>,
-    pub velocity_trace_observations: Vec<crate::trace::stream::VelocityTraceObservation, 2_048>,
-    pub velocity_sweep_trace_records:
-        Vec<crate::ankyra::velocity_sweep_encoding::VelocitySweepCanonicalRecord, 128>,
     pub trace_emission_order: Vec<u16, 256>,
     pub enable_pin: bool,
     pub interlock_tripped: bool,
@@ -153,8 +150,6 @@ impl MockBackend {
             pid_velocity_actual_reads: 0,
             pid_velocity_actual_update_interim_on_read: None,
             trace_events: Vec::new(),
-            velocity_trace_observations: Vec::new(),
-            velocity_sweep_trace_records: Vec::new(),
             trace_emission_order: Vec::new(),
             enable_pin: false,
             interlock_tripped: false,
@@ -750,23 +745,6 @@ impl CommissionTrace for MockBackend {
     fn record_commission_trace_event(&mut self, event: crate::trace::events::CommissionTraceEvent) {
         self.trace_emission_order.push(event.event_id).ok();
         self.trace_events.push(event).ok();
-    }
-
-    fn record_velocity_trace_observation(
-        &mut self,
-        observation: crate::trace::stream::VelocityTraceObservation,
-    ) {
-        self.velocity_trace_observations.push(observation).ok();
-    }
-
-    fn record_velocity_sweep_trace_record(
-        &mut self,
-        record: crate::ankyra::velocity_sweep_encoding::VelocitySweepCanonicalRecord,
-    ) {
-        self.trace_emission_order
-            .push(u16::from(record.as_bytes()[0]))
-            .ok();
-        self.velocity_sweep_trace_records.push(record).ok();
     }
 }
 

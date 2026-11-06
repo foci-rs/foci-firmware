@@ -657,10 +657,6 @@ mod tests {
         let scheduled_step = size_of_val(&runtime.step_commissioning_scheduled(&mut backend));
 
         assert_eq!(size_of::<TraceRunState>(), 12);
-        assert_eq!(
-            size_of::<crate::ankyra::velocity_sweep_encoding::VelocitySweepCanonicalRecord>(),
-            129
-        );
         assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 920);
         assert_eq!(
             size_of::<inner::InnerPhase>(),

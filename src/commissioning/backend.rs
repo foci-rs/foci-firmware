@@ -275,18 +275,6 @@ pub trait CommissionTrace {
         _event: crate::trace::events::CommissionTraceEvent,
     ) {
     }
-
-    fn record_velocity_trace_observation(
-        &mut self,
-        _observation: crate::trace::stream::VelocityTraceObservation,
-    ) {
-    }
-
-    fn record_velocity_sweep_trace_record(
-        &mut self,
-        _record: crate::ankyra::velocity_sweep_encoding::VelocitySweepCanonicalRecord,
-    ) {
-    }
 }
 
 /// Connect-time configuration drain capability.
@@ -345,18 +333,6 @@ pub trait CommissionTraceAccess {
         _event: crate::trace::events::CommissionTraceEvent,
     ) {
     }
-
-    fn record_velocity_trace_observation_impl(
-        &mut self,
-        _observation: crate::trace::stream::VelocityTraceObservation,
-    ) {
-    }
-
-    fn record_velocity_sweep_trace_record_impl(
-        &mut self,
-        _record: crate::ankyra::velocity_sweep_encoding::VelocitySweepCanonicalRecord,
-    ) {
-    }
 }
 
 /// Board-specific hooks used by [`SharedCommissioningBackend`].
@@ -376,18 +352,6 @@ pub trait CommissionBackendHooks {
     fn record_commission_trace_event(
         _channel: u8,
         _event: crate::trace::events::CommissionTraceEvent,
-    ) {
-    }
-
-    fn record_velocity_trace_observation(
-        _channel: u8,
-        _observation: crate::trace::stream::VelocityTraceObservation,
-    ) {
-    }
-
-    fn record_velocity_sweep_trace_record(
-        _channel: u8,
-        _record: crate::ankyra::velocity_sweep_encoding::VelocitySweepCanonicalRecord,
     ) {
     }
 }
@@ -515,20 +479,6 @@ where
         event: crate::trace::events::CommissionTraceEvent,
     ) {
         Hooks::record_commission_trace_event(self.channel, event);
-    }
-
-    fn record_velocity_trace_observation_impl(
-        &mut self,
-        observation: crate::trace::stream::VelocityTraceObservation,
-    ) {
-        Hooks::record_velocity_trace_observation(self.channel, observation);
-    }
-
-    fn record_velocity_sweep_trace_record_impl(
-        &mut self,
-        record: crate::ankyra::velocity_sweep_encoding::VelocitySweepCanonicalRecord,
-    ) {
-        Hooks::record_velocity_sweep_trace_record(self.channel, record);
     }
 }
 
@@ -773,20 +723,6 @@ where
     fn record_commission_trace_event(&mut self, event: crate::trace::events::CommissionTraceEvent) {
         self.record_commission_trace_event_impl(event);
     }
-
-    fn record_velocity_trace_observation(
-        &mut self,
-        observation: crate::trace::stream::VelocityTraceObservation,
-    ) {
-        self.record_velocity_trace_observation_impl(observation);
-    }
-
-    fn record_velocity_sweep_trace_record(
-        &mut self,
-        record: crate::ankyra::velocity_sweep_encoding::VelocitySweepCanonicalRecord,
-    ) {
-        self.record_velocity_sweep_trace_record_impl(record);
-    }
 }
 
 /// Complete commissioning backend capability bundle.
@@ -817,7 +753,6 @@ mod tests {
     use super::*;
 
     use core::convert::Infallible;
-    use core::sync::atomic::AtomicI32;
     use core::sync::atomic::{
         AtomicBool, AtomicU8, AtomicU16, AtomicU32, AtomicU64, Ordering::Relaxed,
     };
@@ -895,7 +830,6 @@ mod tests {
     static LAST_DELAY_US: AtomicU32 = AtomicU32::new(0);
     static LAST_TRACE_CHANNEL: AtomicU8 = AtomicU8::new(u8::MAX);
     static LAST_TRACE_EVENT_ID: AtomicU16 = AtomicU16::new(0);
-    static LAST_VELOCITY_DELTA: AtomicI32 = AtomicI32::new(0);
     #[derive(Default)]
     struct RecordingSpi {
         writes: Vec<(u8, u32)>,
@@ -994,14 +928,6 @@ mod tests {
             LAST_TRACE_CHANNEL.store(channel, Relaxed);
             LAST_TRACE_EVENT_ID.store(event.event_id, Relaxed);
         }
-
-        fn record_velocity_trace_observation(
-            channel: u8,
-            observation: crate::trace::stream::VelocityTraceObservation,
-        ) {
-            LAST_TRACE_CHANNEL.store(channel, Relaxed);
-            LAST_VELOCITY_DELTA.store(observation.delta_counts, Relaxed);
-        }
     }
 
     fn reset_hooks() {
@@ -1010,7 +936,6 @@ mod tests {
         LAST_DELAY_US.store(0, Relaxed);
         LAST_TRACE_CHANNEL.store(u8::MAX, Relaxed);
         LAST_TRACE_EVENT_ID.store(0, Relaxed);
-        LAST_VELOCITY_DELTA.store(0, Relaxed);
         TEST_TMC_STATE.motor_sentinel.store(0, Relaxed);
         TEST_TMC_STATE.safe_state_incomplete.store(false, Relaxed);
         TEST_TMC_STATE
@@ -1343,32 +1268,5 @@ mod tests {
                 std::vec![(PID_POSITION_TARGET.addr(), 0x0102_0304)]
             );
         });
-    }
-
-    #[test]
-    fn shared_backend_forwards_velocity_trace_observations() {
-        let _guard = TEST_LOCK
-            .lock()
-            .expect("commissioning backend test lock is available");
-        reset_hooks();
-        let mut tmc = Tmc4671Spi::new(RecordingSpi::default());
-        let mut enable_pin = RecordingPin::default();
-        let mut backend =
-            SharedCommissioningBackend::<RecordingSpi, RecordingPin, RecordingHooks>::new(
-                3,
-                &mut tmc,
-                &mut enable_pin,
-                &TEST_TMC_STATE,
-            );
-
-        backend.record_velocity_trace_observation_impl(
-            crate::trace::stream::VelocityTraceObservation {
-                delta_counts: -7,
-                ..Default::default()
-            },
-        );
-
-        assert_eq!(LAST_TRACE_CHANNEL.load(Relaxed), 3);
-        assert_eq!(LAST_VELOCITY_DELTA.load(Relaxed), -7);
     }
 }
