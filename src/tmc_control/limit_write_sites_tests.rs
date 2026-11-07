@@ -35,7 +35,7 @@ const LIMIT_WRITE_EXEMPTIONS: &[(&str, &str, &str)] = &[
     ),
     (
         "tmc_diagnostics/torque_sample.rs",
-        "run_position_torque_offset_sample_request",
+        "apply_position_offset_sample",
         "offset diagnostic: lowers the limit by the offset magnitude before writing the offset",
     ),
     (
