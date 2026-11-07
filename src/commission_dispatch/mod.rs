@@ -4,6 +4,9 @@
 mod characterization_tests;
 pub mod post_actions;
 pub mod replies;
+pub mod reply_sender;
+#[cfg(test)]
+mod reply_sender_tests;
 mod restore;
 pub mod restore_machine;
 #[cfg(test)]
