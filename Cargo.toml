@@ -46,7 +46,6 @@ missing_panics_doc = "allow"
 cast_possible_truncation = "allow"
 cast_sign_loss = "allow"
 # Lints that fire in this crate today; drop an entry once its findings are fixed.
-borrow_as_ptr = "allow"
 cast_lossless = "allow"
 cast_possible_wrap = "allow"
 cast_precision_loss = "allow"

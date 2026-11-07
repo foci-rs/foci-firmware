@@ -1235,7 +1235,10 @@ mod tests {
                     7, &mut tmc, &mut enable_pin, &TEST_TMC_STATE
                 );
 
-                assert!(core::ptr::eq(backend.tmc_state(), &TEST_TMC_STATE));
+                assert!(core::ptr::eq(
+                    backend.tmc_state(),
+                    &raw const TEST_TMC_STATE
+                ));
                 assert_eq!(
                     backend.commission_tmc_config().pwm_maxcnt,
                     TEST_CONFIG.pwm_maxcnt

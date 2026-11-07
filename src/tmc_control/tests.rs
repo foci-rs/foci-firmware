@@ -896,8 +896,8 @@ fn state_refs_carry_channel_state_without_ownership() {
     let stepper = crate::state::stepper::StepperChannelState::new();
     let refs = TmcControlStateRefs::new(&tmc, &stepper);
 
-    assert!(core::ptr::eq(refs.tmc, &tmc));
-    assert!(core::ptr::eq(refs.stepper, &stepper));
+    assert!(core::ptr::eq(refs.tmc, &raw const tmc));
+    assert!(core::ptr::eq(refs.stepper, &raw const stepper));
 }
 
 #[test]
