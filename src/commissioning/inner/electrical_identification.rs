@@ -498,7 +498,14 @@ fn begin_inductance_restore<B: CommissioningBackend>(
 fn inductance_restore_write(
     operation: InductanceRestoreOperation,
 ) -> (Register, u32, Option<InductanceRestoreOperation>) {
-    use InductanceRestoreOperation::*;
+    use InductanceRestoreOperation::{
+        CanonicalMotionStop, CanonicalPhiSelection, CanonicalPwmChop, CanonicalTorqueFluxOffset,
+        CanonicalTorqueFluxTarget, CanonicalUqUdExt, CanonicalVelocityOffset,
+        CanonicalVoltageLimit, FluxErrorClear, FluxErrorSelect, PositionErrorClear,
+        PositionErrorSelect, RetainedMotionStop, RetainedOpenloopVelocity, RetainedPhiSelection,
+        RetainedUqUdExt, TorqueErrorClear, TorqueErrorSelect, VelocityErrorClear,
+        VelocityErrorSelect,
+    };
     use foci_tmc4671::registers::*;
 
     match operation {
