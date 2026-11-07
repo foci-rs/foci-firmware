@@ -596,7 +596,7 @@ impl TmcControlRuntime {
     pub(crate) fn restore_status_error_for_test(&self) -> Option<CommissionError> {
         self.restore_machine
             .as_ref()
-            .map(|machine| machine.status_error())
+            .map(super::super::commission_dispatch::restore_machine::TerminalRestoreMachine::status_error)
     }
 
     /// Install a new commissioning engine, replacing any existing one.

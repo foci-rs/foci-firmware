@@ -4917,7 +4917,7 @@ fn drained_set_current_while_held_converges(run_ma: u32) {
         assert_eq!(
             rig.tmc_state
                 .peek_pending_run_limit()
-                .map(|limit| limit.register_value()),
+                .map(foci_tmc4671::current_limit::PidTorqueFluxLimit::register_value),
             Some(requested)
         );
         let release_start = rig.log.len();

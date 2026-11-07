@@ -622,7 +622,7 @@ mod tests {
     fn homing_test_guard() -> MutexGuard<'static, ()> {
         HOMING_TEST_LOCK
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn reset_homing_triggered() {

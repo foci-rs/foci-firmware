@@ -314,7 +314,7 @@ impl UsbPumpBackend for Backend<'_> {
         tr(format!(
             "run_once ends: rpos={} usb_wake={}",
             self.dev.rpos,
-            USB_WAKE.with(|w| w.get())
+            USB_WAKE.with(std::cell::Cell::get)
         ));
     }
     fn driver_wake_pending(&mut self) -> bool {
@@ -515,7 +515,7 @@ fn run(
         d.report_pending = rng.chance(report_p);
         d.isr();
         let mut guard = 0;
-        while USB_WAKE.with(|w| w.get()) {
+        while USB_WAKE.with(std::cell::Cell::get) {
             pollster::block_on(run_once(&mut backend, &counters));
             backend.dev.deliver();
             backend.dev.isr();
@@ -687,7 +687,7 @@ fn a_zero_length_packet_followed_by_a_frame_is_dispatched() {
     backend.dev.deliver();
     backend.dev.isr();
     let mut guard = 0;
-    while USB_WAKE.with(|w| w.get()) {
+    while USB_WAKE.with(std::cell::Cell::get) {
         pollster::block_on(run_once(&mut backend, &counters));
         backend.dev.deliver();
         backend.dev.isr();
