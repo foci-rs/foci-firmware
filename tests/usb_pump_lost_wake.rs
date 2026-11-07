@@ -211,9 +211,8 @@ impl Dev {
                 Some(Entry::Data(_)) => {
                     if let Some(Entry::Data(p)) = self.fifo.pop_front() {
                         break p;
-                    } else {
-                        unreachable!()
                     }
+                    unreachable!()
                 }
             }
         };
