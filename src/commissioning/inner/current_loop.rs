@@ -1317,7 +1317,7 @@ async fn stop_after_current_sample_error<B: CommissioningBackend>(
     Ok(deadline_us)
 }
 
-pub(crate) async fn step_current_tune<B: CommissioningBackend>(
+pub(crate) fn step_current_tune<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     profile: CommissionProfile,
     backend: &mut B,
@@ -2188,8 +2188,7 @@ mod tests {
             let mut backend = MockBackend::new();
             backend.current_limit_value = current_limit(4000);
 
-            let result =
-                step_current_tune(&mut phase, CommissionProfile::Balanced, &mut backend).await;
+            let result = step_current_tune(&mut phase, CommissionProfile::Balanced, &mut backend);
 
             assert!(matches!(
                 result,
@@ -2235,7 +2234,7 @@ mod tests {
             backend.current_limit_value = current_limit(2816);
 
             let result =
-                step_current_tune(&mut phase, CommissionProfile::Conservative, &mut backend).await;
+                step_current_tune(&mut phase, CommissionProfile::Conservative, &mut backend);
 
             assert!(matches!(
                 result,
@@ -2279,8 +2278,7 @@ mod tests {
             let mut backend = MockBackend::new();
             backend.current_limit_value = current_limit(2816);
 
-            let result =
-                step_current_tune(&mut phase, CommissionProfile::Stiff, &mut backend).await;
+            let result = step_current_tune(&mut phase, CommissionProfile::Stiff, &mut backend);
 
             assert!(matches!(
                 result,
@@ -2336,8 +2334,7 @@ mod tests {
             let mut backend = MockBackend::new();
             backend.current_limit_value = current_limit(1111);
 
-            let result =
-                step_current_tune(&mut phase, CommissionProfile::Stiff, &mut backend).await;
+            let result = step_current_tune(&mut phase, CommissionProfile::Stiff, &mut backend);
 
             assert!(
                 matches!(
@@ -2360,8 +2357,7 @@ mod tests {
             let mut backend = MockBackend::new();
             backend.current_limit_value = current_limit(1111);
 
-            let result =
-                step_current_tune(&mut phase, CommissionProfile::Balanced, &mut backend).await;
+            let result = step_current_tune(&mut phase, CommissionProfile::Balanced, &mut backend);
 
             assert!(
                 matches!(
@@ -2405,8 +2401,7 @@ mod tests {
             backend.current_limit_value = current_limit(1_000);
             backend.operational_voltage_limit_value = 29_000;
 
-            let result =
-                step_current_tune(&mut phase, CommissionProfile::Balanced, &mut backend).await;
+            let result = step_current_tune(&mut phase, CommissionProfile::Balanced, &mut backend);
 
             assert!(matches!(
                 result,
@@ -2446,8 +2441,7 @@ mod tests {
             backend.current_limit_value = current_limit(2816);
             backend.operational_voltage_limit_value = 1_999;
 
-            let result =
-                step_current_tune(&mut phase, CommissionProfile::Balanced, &mut backend).await;
+            let result = step_current_tune(&mut phase, CommissionProfile::Balanced, &mut backend);
 
             assert!(matches!(
                 result,
@@ -2487,8 +2481,7 @@ mod tests {
             backend.current_limit_value = current_limit(2816);
             backend.operational_voltage_limit_value = 29_000;
 
-            let result =
-                step_current_tune(&mut phase, CommissionProfile::Stiff, &mut backend).await;
+            let result = step_current_tune(&mut phase, CommissionProfile::Stiff, &mut backend);
 
             assert!(matches!(
                 result,
@@ -2528,8 +2521,7 @@ mod tests {
             backend.current_limit_value = current_limit(1000);
             backend.operational_voltage_limit_value = 29_000;
 
-            let result =
-                step_current_tune(&mut phase, CommissionProfile::Stiff, &mut backend).await;
+            let result = step_current_tune(&mut phase, CommissionProfile::Stiff, &mut backend);
 
             assert!(matches!(
                 result,
@@ -2558,8 +2550,7 @@ mod tests {
             let mut backend = MockBackend::new();
             backend.current_limit_value = current_limit(4000);
 
-            let result =
-                step_current_tune(&mut phase, CommissionProfile::Balanced, &mut backend).await;
+            let result = step_current_tune(&mut phase, CommissionProfile::Balanced, &mut backend);
 
             assert!(matches!(
                 result,
@@ -2599,8 +2590,7 @@ mod tests {
             let mut backend = MockBackend::new();
             backend.current_limit_value = current_limit(4000);
 
-            let result =
-                step_current_tune(&mut phase, CommissionProfile::Balanced, &mut backend).await;
+            let result = step_current_tune(&mut phase, CommissionProfile::Balanced, &mut backend);
 
             assert!(matches!(
                 result,
@@ -2630,8 +2620,7 @@ mod tests {
             let mut backend = MockBackend::new();
             backend.current_limit_value = current_limit(4000);
 
-            let result =
-                step_current_tune(&mut phase, CommissionProfile::Stiff, &mut backend).await;
+            let result = step_current_tune(&mut phase, CommissionProfile::Stiff, &mut backend);
 
             assert!(
                 matches!(

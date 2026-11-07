@@ -456,9 +456,7 @@ async fn step_inner_dispatch<B: CommissioningBackend>(
             )
             .await
         }
-        InnerPhase::CurrentTune { .. } => {
-            current_loop::step_current_tune(phase, profile, backend).await
-        }
+        InnerPhase::CurrentTune { .. } => current_loop::step_current_tune(phase, profile, backend),
         InnerPhase::CurrentValidate { .. } => {
             current_loop::step_current_validate(phase, buf, profile, sequence, adc_cal, backend)
                 .await
