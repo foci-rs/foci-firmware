@@ -242,26 +242,18 @@ where
                 },
             ..
         } => {
-            let gains = InnerLoopGains {
-                flux_p,
-                flux_i,
-                torque_p,
-                torque_i,
-            };
-            let write_status =
-                apply_live_inner_gains(runtime.stored_gains_mut(), board.tmc_state(), tmc, gains)
-                    .await;
-            if let Some(outcome) = live_gain_failure_outcome(write_status) {
-                defmt::warn!("PID gains live write failed");
-                return outcome;
-            }
-            defmt::info!(
-                "PID gains received: flux P={} I={}, torque P={} I={}",
-                flux_p,
-                flux_i,
-                torque_p,
-                torque_i,
-            );
+            return handle_set_pid_gains_request(
+                InnerLoopGains {
+                    flux_p,
+                    flux_i,
+                    torque_p,
+                    torque_i,
+                },
+                runtime,
+                tmc,
+                board,
+            )
+            .await;
         }
         TmcRequest {
             kind:
@@ -273,24 +265,17 @@ where
                 },
             ..
         } => {
-            let gains = OuterLoopGains {
-                position_p,
-                position_i,
-                velocity_p,
-                velocity_i,
-            };
-            let write_status = apply_live_outer_gains(board.tmc_state(), tmc, gains).await;
-            if let Some(outcome) = live_gain_failure_outcome(write_status) {
-                defmt::warn!("Position gains live write failed");
-                return outcome;
-            }
-            defmt::info!(
-                "Position gains received: pos P={} I={}, vel P={} I={}",
-                position_p,
-                position_i,
-                velocity_p,
-                velocity_i,
-            );
+            return handle_set_position_gains_request(
+                OuterLoopGains {
+                    position_p,
+                    position_i,
+                    velocity_p,
+                    velocity_i,
+                },
+                tmc,
+                board,
+            )
+            .await;
         }
         TmcRequest {
             kind: TmcRequestKind::Commission { oid, profile },
@@ -480,70 +465,19 @@ where
                 },
             ..
         } => {
-            let scale =
-                match crate::motion_scale::MotionScale::new(encoder_ppr, planner_steps_per_rev) {
-                    Ok(scale) => scale,
-                    Err(error) => {
-                        board.report_motion_scale_rejection(oid, error.into());
-                        return TmcControlRequestOutcome::shutdown(
-                            ShutdownReason::RequestValidationFailed,
-                            board.normal_tail(),
-                        );
-                    }
-                };
-            let rejection = if runtime.is_motor_enabled() {
-                Some(crate::motion_scale::MotionScaleRejection::RuntimeEnabled)
-            } else if board
-                .tmc_state()
-                .motor_armed
-                .load(core::sync::atomic::Ordering::Relaxed)
-            {
-                Some(crate::motion_scale::MotionScaleRejection::MotorArmed)
-            } else if !board.motion_scale_queue_empty() {
-                Some(crate::motion_scale::MotionScaleRejection::QueueNotEmpty)
-            } else if board
-                .stepper_state()
-                .timer_active_mirror
-                .load(core::sync::atomic::Ordering::Relaxed)
-            {
-                Some(crate::motion_scale::MotionScaleRejection::TimerActive)
-            } else {
-                None
-            };
-            if let Some(rejection) = rejection {
-                board.report_motion_scale_rejection(oid, rejection);
-                return TmcControlRequestOutcome::shutdown(
-                    ShutdownReason::RequestValidationFailed,
-                    board.normal_tail(),
-                );
-            }
-            let tmc_state = board.tmc_state();
-            let stepper_state = board.stepper_state();
-            if let Err(rejection) =
-                apply_motion_scale(tmc, tmc_state, stepper_state, scale, |mapper| {
-                    board.install_motion_scale_mapper(mapper)
-                })
-                .await
-            {
-                board.report_motion_scale_rejection(oid, rejection);
-                return TmcControlRequestOutcome::shutdown_then_refresh_velocity_scale(
-                    ShutdownReason::RequestValidationFailed,
-                    board.normal_tail(),
-                );
-            }
-            return TmcControlRequestOutcome::refresh_velocity_scale(board.normal_tail());
+            return handle_set_motion_scale_request(
+                MotionScaleRequest {
+                    oid,
+                    encoder_ppr,
+                    planner_steps_per_rev,
+                },
+                runtime,
+                tmc,
+                board,
+            )
+            .await;
         }
-        other => {
-            if let Err(error) = board.dispatch_register_request(other, tmc).await {
-                let reason = match error {
-                    RegisterRequestError::CurrentLimitInvalid => {
-                        ShutdownReason::CurrentLimitInvalid
-                    }
-                    RegisterRequestError::Other => ShutdownReason::RequestValidationFailed,
-                };
-                return TmcControlRequestOutcome::shutdown(reason, board.normal_tail());
-            }
-        }
+        other => return handle_register_request(other, tmc, board).await,
     }
 
     normal_outcome(board.normal_tail())
@@ -760,6 +694,153 @@ where
         return TmcControlRequestOutcome::skip_tick_tail();
     }
     board.run_dev_test_spin(tmc, revolutions).await;
+    normal_outcome(board.normal_tail())
+}
+
+/// Apply live inner-loop gains, shutting down if the chip write fails.
+async fn handle_set_pid_gains_request<Spi, Board>(
+    gains: InnerLoopGains,
+    runtime: &mut TmcControlRuntime,
+    tmc: &mut Tmc4671Spi<Spi>,
+    board: &mut Board,
+) -> TmcControlRequestOutcome
+where
+    Spi: SpiDevice<u8>,
+    Board: TmcRequestBoard<Spi>,
+{
+    let write_status =
+        apply_live_inner_gains(runtime.stored_gains_mut(), board.tmc_state(), tmc, gains).await;
+    if let Some(outcome) = live_gain_failure_outcome(write_status) {
+        defmt::warn!("PID gains live write failed");
+        return outcome;
+    }
+    defmt::info!(
+        "PID gains received: flux P={} I={}, torque P={} I={}",
+        gains.flux_p,
+        gains.flux_i,
+        gains.torque_p,
+        gains.torque_i,
+    );
+    normal_outcome(board.normal_tail())
+}
+
+/// Apply live outer-loop gains, shutting down if the chip write fails.
+async fn handle_set_position_gains_request<Spi, Board>(
+    gains: OuterLoopGains,
+    tmc: &mut Tmc4671Spi<Spi>,
+    board: &mut Board,
+) -> TmcControlRequestOutcome
+where
+    Spi: SpiDevice<u8>,
+    Board: TmcRequestBoard<Spi>,
+{
+    let write_status = apply_live_outer_gains(board.tmc_state(), tmc, gains).await;
+    if let Some(outcome) = live_gain_failure_outcome(write_status) {
+        defmt::warn!("Position gains live write failed");
+        return outcome;
+    }
+    defmt::info!(
+        "Position gains received: pos P={} I={}, vel P={} I={}",
+        gains.position_p,
+        gains.position_i,
+        gains.velocity_p,
+        gains.velocity_i,
+    );
+    normal_outcome(board.normal_tail())
+}
+
+/// The fields of a `SetMotionScale` request.
+struct MotionScaleRequest {
+    oid: u8,
+    encoder_ppr: u32,
+    planner_steps_per_rev: u32,
+}
+
+/// Validate and apply a motion-scale request, shutting down on any rejection.
+async fn handle_set_motion_scale_request<Spi, Board>(
+    request: MotionScaleRequest,
+    runtime: &mut TmcControlRuntime,
+    tmc: &mut Tmc4671Spi<Spi>,
+    board: &mut Board,
+) -> TmcControlRequestOutcome
+where
+    Spi: SpiDevice<u8>,
+    Board: TmcRequestBoard<Spi>,
+{
+    let MotionScaleRequest {
+        oid,
+        encoder_ppr,
+        planner_steps_per_rev,
+    } = request;
+    let scale = match crate::motion_scale::MotionScale::new(encoder_ppr, planner_steps_per_rev) {
+        Ok(scale) => scale,
+        Err(error) => {
+            board.report_motion_scale_rejection(oid, error.into());
+            return TmcControlRequestOutcome::shutdown(
+                ShutdownReason::RequestValidationFailed,
+                board.normal_tail(),
+            );
+        }
+    };
+    let rejection = if runtime.is_motor_enabled() {
+        Some(crate::motion_scale::MotionScaleRejection::RuntimeEnabled)
+    } else if board
+        .tmc_state()
+        .motor_armed
+        .load(core::sync::atomic::Ordering::Relaxed)
+    {
+        Some(crate::motion_scale::MotionScaleRejection::MotorArmed)
+    } else if !board.motion_scale_queue_empty() {
+        Some(crate::motion_scale::MotionScaleRejection::QueueNotEmpty)
+    } else if board
+        .stepper_state()
+        .timer_active_mirror
+        .load(core::sync::atomic::Ordering::Relaxed)
+    {
+        Some(crate::motion_scale::MotionScaleRejection::TimerActive)
+    } else {
+        None
+    };
+    if let Some(rejection) = rejection {
+        board.report_motion_scale_rejection(oid, rejection);
+        return TmcControlRequestOutcome::shutdown(
+            ShutdownReason::RequestValidationFailed,
+            board.normal_tail(),
+        );
+    }
+    let tmc_state = board.tmc_state();
+    let stepper_state = board.stepper_state();
+    if let Err(rejection) = apply_motion_scale(tmc, tmc_state, stepper_state, scale, |mapper| {
+        board.install_motion_scale_mapper(mapper)
+    })
+    .await
+    {
+        board.report_motion_scale_rejection(oid, rejection);
+        return TmcControlRequestOutcome::shutdown_then_refresh_velocity_scale(
+            ShutdownReason::RequestValidationFailed,
+            board.normal_tail(),
+        );
+    }
+    TmcControlRequestOutcome::refresh_velocity_scale(board.normal_tail())
+}
+
+/// Hand a plain register or configuration request to the board's dispatcher.
+async fn handle_register_request<Spi, Board>(
+    req: TmcRequest,
+    tmc: &mut Tmc4671Spi<Spi>,
+    board: &mut Board,
+) -> TmcControlRequestOutcome
+where
+    Spi: SpiDevice<u8>,
+    Board: TmcRequestBoard<Spi>,
+{
+    if let Err(error) = board.dispatch_register_request(req, tmc).await {
+        let reason = match error {
+            RegisterRequestError::CurrentLimitInvalid => ShutdownReason::CurrentLimitInvalid,
+            RegisterRequestError::Other => ShutdownReason::RequestValidationFailed,
+        };
+        return TmcControlRequestOutcome::shutdown(reason, board.normal_tail());
+    }
     normal_outcome(board.normal_tail())
 }
 
