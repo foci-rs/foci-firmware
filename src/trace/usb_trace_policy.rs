@@ -1,4 +1,4 @@
-//! Pure trace-mode and pre-configuration counter policy, shared with the host tests.
+//! Pure trace-mode and pre-configuration counter policy shared by both boards.
 
 use core::sync::atomic::{AtomicU8, AtomicU16, Ordering};
 
