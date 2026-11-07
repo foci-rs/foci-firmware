@@ -10,3 +10,8 @@ pub mod pressure;
 pub mod stream;
 
 pub mod transport;
+pub mod usb_trace_policy;
+
+#[cfg(test)]
+#[path = "usb_trace_policy_tests.rs"]
+mod usb_trace_policy_tests;
