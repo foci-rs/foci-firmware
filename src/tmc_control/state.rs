@@ -1122,12 +1122,10 @@ impl TmcControlRuntime {
                     .interval_add
                     .load(Relaxed)
                     .clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
-            let selected_gain_permille = if interval_add < 0 {
-                accel_gain_permille
-            } else if interval_add > 0 {
-                decel_gain_permille
-            } else {
-                0
+            let selected_gain_permille = match interval_add.cmp(&0) {
+                core::cmp::Ordering::Less => accel_gain_permille,
+                core::cmp::Ordering::Greater => decel_gain_permille,
+                core::cmp::Ordering::Equal => 0,
             };
             let offset = if offset_allowed {
                 let forward = refs.stepper.direction.load(Relaxed);

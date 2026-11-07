@@ -48,7 +48,6 @@ cast_sign_loss = "allow"
 # Lints that fire in this crate today; drop an entry once its findings are fixed.
 cast_possible_wrap = "allow"
 cast_precision_loss = "allow"
-comparison_chain = "allow"
 decimal_bitwise_operands = "allow"
 default_trait_access = "allow"
 fn_params_excessive_bools = "allow"

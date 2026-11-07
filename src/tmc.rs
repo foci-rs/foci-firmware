@@ -710,12 +710,10 @@ pub fn compute_planner_accel_torque_offset_split(
     gains: AccelFeedforwardGains,
     torque_limit: u32,
 ) -> i16 {
-    let gain_permille = if interval_add < 0 {
-        gains.accel_permille
-    } else if interval_add > 0 {
-        gains.decel_permille
-    } else {
-        0
+    let gain_permille = match interval_add.cmp(&0) {
+        core::cmp::Ordering::Less => gains.accel_permille,
+        core::cmp::Ordering::Greater => gains.decel_permille,
+        core::cmp::Ordering::Equal => 0,
     };
     compute_planner_accel_torque_offset(
         scale,
