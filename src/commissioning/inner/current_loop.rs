@@ -1421,7 +1421,7 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     _buf: &mut TransientBuffer,
     _profile: CommissionProfile,
     sequence: InnerSequence,
-    adc_cal: &Option<crate::commissioning::types::AdcCalResult>,
+    adc_cal: Option<&crate::commissioning::types::AdcCalResult>,
     backend: &mut B,
 ) -> StepResult {
     use foci_tmc4671::registers::{
@@ -1900,7 +1900,7 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
             let resistance = data.resistance_result;
             let axis0 = resistance.axis0;
             let axis1 = resistance.axis1;
-            let alignment = adc_cal.as_ref();
+            let alignment = adc_cal;
             let result = InnerResult {
                 status: data.final_status,
                 r_count_milli: data.model.r_count_milli,
@@ -2991,7 +2991,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &None,
+                None,
                 &mut backend,
             )
             .await;
@@ -3033,7 +3033,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &None,
+                None,
                 &mut backend,
             )
             .await;
@@ -3073,7 +3073,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &adc_cal,
+                adc_cal.as_ref(),
                 &mut backend,
             )
             .await;
@@ -3187,7 +3187,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &None,
+                None,
                 &mut backend,
             )
             .await;
@@ -3242,7 +3242,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &None,
+                None,
                 &mut backend,
             )
             .await;
@@ -3279,7 +3279,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &None,
+                None,
                 &mut backend,
             )
             .await;
@@ -3355,7 +3355,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &None,
+                None,
                 &mut backend,
             )
             .await;
@@ -3504,7 +3504,7 @@ mod tests {
                             &mut buf,
                             CommissionProfile::Balanced,
                             InnerSequence::Commission,
-                            &None,
+                            None,
                             &mut backend,
                         )
                         .await;
@@ -3547,7 +3547,7 @@ mod tests {
                             &mut buf,
                             CommissionProfile::Balanced,
                             InnerSequence::Commission,
-                            &None,
+                            None,
                             &mut backend,
                         )
                         .await;
@@ -3568,7 +3568,7 @@ mod tests {
                             &mut buf,
                             CommissionProfile::Balanced,
                             InnerSequence::Commission,
-                            &None,
+                            None,
                             &mut backend,
                         )
                         .await;
@@ -3594,7 +3594,7 @@ mod tests {
                             &mut buf,
                             CommissionProfile::Balanced,
                             InnerSequence::Commission,
-                            &None,
+                            None,
                             &mut backend,
                         )
                         .await;
@@ -3670,7 +3670,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &None,
+                None,
                 &mut backend,
             )
             .await;
@@ -3696,7 +3696,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &None,
+                None,
                 &mut backend,
             )
             .await;
@@ -3775,7 +3775,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &None,
+                None,
                 &mut backend,
             )
             .await;
@@ -3969,7 +3969,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &None,
+                None,
                 &mut backend,
             )
             .await;
@@ -3995,7 +3995,7 @@ mod tests {
                     &mut buf,
                     CommissionProfile::Balanced,
                     InnerSequence::Commission,
-                    &None,
+                    None,
                     &mut backend,
                 )
                 .await,
@@ -4006,7 +4006,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &None,
+                None,
                 &mut backend,
             )
             .await;
@@ -4054,7 +4054,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &None,
+                None,
                 &mut backend,
             )
             .await;
@@ -4081,7 +4081,7 @@ mod tests {
                 &mut buf,
                 CommissionProfile::Balanced,
                 InnerSequence::Commission,
-                &None,
+                None,
                 &mut backend,
             )
             .await;

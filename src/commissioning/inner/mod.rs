@@ -458,8 +458,15 @@ async fn step_inner_dispatch<B: CommissioningBackend>(
         }
         InnerPhase::CurrentTune { .. } => current_loop::step_current_tune(phase, profile, backend),
         InnerPhase::CurrentValidate { .. } => {
-            current_loop::step_current_validate(phase, buf, profile, sequence, adc_cal, backend)
-                .await
+            current_loop::step_current_validate(
+                phase,
+                buf,
+                profile,
+                sequence,
+                adc_cal.as_ref(),
+                backend,
+            )
+            .await
         }
         InnerPhase::GainFloorMeasurement { .. } => {
             gain_floor::step_gain_floor_measurement(phase, backend).await
