@@ -250,7 +250,7 @@ pub fn classify_current_axis_sample(
         };
     }
 
-    let target_abs = sample.target.unsigned_abs().max(1) as u32;
+    let target_abs = u32::from(sample.target.unsigned_abs().max(1));
     let same_axis_count = sample.same_axis_actual.unsigned_abs();
     let response_permille =
         Permille::checked_ratio(u64::from(same_axis_count), u64::from(target_abs))
@@ -260,7 +260,7 @@ pub fn classify_current_axis_sample(
     let cross_axis_permille =
         Permille::checked_ratio(u64::from(cross_axis_count), u64::from(target_abs))
             .expect("nonzero current-axis target");
-    let output_limit = sample.output_limit.max(1) as u32;
+    let output_limit = u32::from(sample.output_limit.max(1));
     let voltage_output_permille = Permille::checked_ratio(
         u64::from(sample.output_limited.unsigned_abs()),
         u64::from(output_limit),
@@ -269,7 +269,7 @@ pub fn classify_current_axis_sample(
     let encoder_delta_counts = sample
         .encoder_delta_counts
         .unsigned_abs()
-        .min(u16::MAX as u32) as u16;
+        .min(u32::from(u16::MAX)) as u16;
 
     let status = if (sample.target > 0 && sample.same_axis_actual < 0)
         || (sample.target < 0 && sample.same_axis_actual > 0)
@@ -366,7 +366,7 @@ fn physical_current_bandwidth_hz_for_p_raw(l_count_micro: u32, p_raw: u16) -> Op
         return None;
     }
     let l_count_seconds = l_count_micro as f32 * 1e-6;
-    Some(p_raw as f32 / (2.0 * core::f32::consts::PI * l_count_seconds * CURRENT_P_Q8_8_SCALE))
+    Some(f32::from(p_raw) / (2.0 * core::f32::consts::PI * l_count_seconds * CURRENT_P_Q8_8_SCALE))
 }
 
 fn bandwidth_period_us(bandwidth_hz: f32) -> Option<u32> {
@@ -507,7 +507,8 @@ fn retry_max_lambda_permille(_profile: CommissionProfile) -> u16 {
 }
 
 fn scale_lambda_permille(lambda_us: u32, permille: u16) -> u32 {
-    ((lambda_us.max(1) as u64 * permille.max(1) as u64) / 1000).min(u32::MAX as u64) as u32
+    ((u64::from(lambda_us.max(1)) * u64::from(permille.max(1))) / 1000).min(u64::from(u32::MAX))
+        as u32
 }
 
 fn scale_gain_for_lambda(
@@ -537,8 +538,8 @@ fn scale_bandwidth_for_lambda(
         return bandwidth_hz;
     }
 
-    ((bandwidth_hz as u64 * previous_lambda_us as u64) / next_lambda_us as u64).min(u32::MAX as u64)
-        as u32
+    ((u64::from(bandwidth_hz) * u64::from(previous_lambda_us)) / u64::from(next_lambda_us))
+        .min(u64::from(u32::MAX)) as u32
 }
 
 fn cap_higher_retry_at_physical_limit(

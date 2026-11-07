@@ -46,7 +46,7 @@ pub(crate) async fn step_coil_check<B: CommissioningBackend>(
                 if backend.write_register(PHI_E_EXT, phi_e).await.is_err() {
                     return super::fail_inner(phase, CommissionError::Spi);
                 }
-                let voltage = backend.excitation_voltage() as u32;
+                let voltage = u32::from(backend.excitation_voltage());
                 if backend
                     .write_register(UQ_UD_EXT, voltage & 0xFFFF)
                     .await
@@ -124,8 +124,8 @@ pub(crate) async fn step_coil_check<B: CommissioningBackend>(
                         DIAG_COIL_CHECK_B_SAMPLE
                     },
                     status: u8::from(sample_failed),
-                    value0: obs.expected as u16 as u32,
-                    value1: obs.other as u16 as u32,
+                    value0: u32::from(obs.expected as u16),
+                    value1: u32::from(obs.other as u16),
                     value2: raw,
                 });
 
@@ -348,7 +348,7 @@ mod tests {
             let mut diagnostics = CommissionDiagnostics::default();
             let mut backend = MockBackend::new();
             backend.current_limit_value = current_limit(2816);
-            let raw = ((-20i16 as u16 as u32) << 16) | 120u16 as u32;
+            let raw = (u32::from(-20i16 as u16) << 16) | u32::from(120u16);
             backend.registers.insert(ADC_IWY_IUX.addr(), raw).unwrap();
 
             let result = super::super::step_inner(
@@ -375,7 +375,7 @@ mod tests {
             assert_eq!(items[0].phase, CommissionPhase::CoilCheck.to_u8());
             assert_eq!(items[0].status, 1);
             assert_eq!(items[0].value0, 120);
-            assert_eq!(items[0].value1, -20i16 as u16 as u32);
+            assert_eq!(items[0].value1, u32::from(-20i16 as u16));
             assert_eq!(items[0].value2, raw);
         });
     }

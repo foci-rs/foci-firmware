@@ -71,7 +71,7 @@ pub fn estimate_phase_delay(
     let f_hz = input.realized_frequency_millihz as f32 / 1000.0;
     let r = input.r_count_milli as f32 / 1000.0;
     let i_mag = i_milli / 1000.0;
-    let u = input.ud_count as f32;
+    let u = f32::from(input.ud_count);
 
     if r * i_mag > u {
         return Err(PhaseDelayRejection::ResistiveDropExceedsDrive);
@@ -97,7 +97,7 @@ pub fn estimate_phase_delay(
         + cosf(psi).abs() * input.iq_rms_milli_count as f32)
         / 1000.0;
     let sigma_theta_us =
-        1_000_000.0 * sigma_perp / (i_mag * sqrtf(input.sample_count as f32) * two_pi_f);
+        1_000_000.0 * sigma_perp / (i_mag * sqrtf(f32::from(input.sample_count)) * two_pi_f);
 
     let excess_centideg = excess_rad * 180.0 / core::f32::consts::PI * 100.0;
 

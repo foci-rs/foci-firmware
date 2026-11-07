@@ -240,7 +240,7 @@ impl FakeResistanceBackend {
         } else {
             self.zero_current_for_window()
         };
-        let half = (value as i16) as u16 as u32;
+        let half = u32::from((value as i16) as u16);
         (half << 16) | half
     }
 }

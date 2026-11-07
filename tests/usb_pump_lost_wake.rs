@@ -75,7 +75,7 @@ fn crc16(buf: &[u8]) -> u16 {
     for b in buf {
         let b = *b ^ ((crc & 0xFF) as u8);
         let b = b ^ (b << 4);
-        let b16 = b as u16;
+        let b16 = u16::from(b);
         crc = ((b16 << 8) | (crc >> 8)) ^ (b16 >> 4) ^ (b16 << 3);
     }
     crc
@@ -432,9 +432,9 @@ impl Host {
             }
             let f: Vec<u8> = self.rx.drain(..len).collect();
             assert_eq!(f[len - 1], SYNC, "device frame not sync-terminated");
-            let c = ((f[len - 3] as u16) << 8) | f[len - 2] as u16;
+            let c = (u16::from(f[len - 3]) << 8) | u16::from(f[len - 2]);
             assert_eq!(c, crc16(&f[..len - 3]), "device frame crc");
-            let rseq_delta = ((f[1] as u64).wrapping_sub(self.receive_seq)) & SEQ_MASK as u64;
+            let rseq_delta = (u64::from(f[1]).wrapping_sub(self.receive_seq)) & u64::from(SEQ_MASK);
             let rseq = self.receive_seq + rseq_delta;
             if rseq != self.receive_seq {
                 if rseq > self.send_seq && self.receive_seq != 1 {

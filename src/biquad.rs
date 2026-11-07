@@ -32,9 +32,9 @@ pub fn butterworth_lowpass(cutoff_hz: u16, pwm_maxcnt: u16, max_hz: u16) -> Opti
         return None;
     }
 
-    let t = (pwm_maxcnt as f32 + 1.0) * 10.0e-9_f32;
+    let t = (f32::from(pwm_maxcnt) + 1.0) * 10.0e-9_f32;
 
-    let omega_c = 2.0 * core::f32::consts::PI * cutoff_hz as f32;
+    let omega_c = 2.0 * core::f32::consts::PI * f32::from(cutoff_hz);
 
     let omega_w = (2.0 / t) * libm::tanf(omega_c * t / 2.0);
 

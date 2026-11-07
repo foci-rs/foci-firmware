@@ -322,8 +322,8 @@ mod tests {
         let scale = MotionScale::new(1_000, 3_200).unwrap();
         let rpm = scale.planner_rpm_scale(84_000_000).unwrap();
         let ppwm = scale.planner_velocity_scale(84_000_000, 25_000).unwrap();
-        let lhs = (rpm.numerator() as u128) * (ppwm.denominator() as u128) * 65_536;
-        let rhs = (ppwm.numerator() as u128) * (rpm.denominator() as u128) * 60 * 25_000;
+        let lhs = u128::from(rpm.numerator()) * u128::from(ppwm.denominator()) * 65_536;
+        let rhs = u128::from(ppwm.numerator()) * u128::from(rpm.denominator()) * 60 * 25_000;
         assert_eq!(lhs, rhs);
     }
 

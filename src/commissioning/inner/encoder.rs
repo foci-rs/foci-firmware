@@ -421,8 +421,8 @@ pub(crate) async fn step_encoder_check<B: CommissioningBackend>(
                 return StepResult::ReadyNow;
             }
 
-            let phi = (ENCODER_DIRECTION_TARGET_PHI_E as u64 * *step as u64
-                / ENCODER_DIRECTION_STEPS as u64) as u32;
+            let phi = (u64::from(ENCODER_DIRECTION_TARGET_PHI_E) * u64::from(*step)
+                / u64::from(ENCODER_DIRECTION_STEPS)) as u32;
             let _ = backend.write_register(PHI_E_EXT, phi).await;
 
             let next_deadline = match crate::commissioning::schedule::next_grid_deadline(
@@ -864,7 +864,7 @@ pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
                     StepResult::PhaseChanged(CommissionPhase::ClosedLoopActivation)
                 }
                 InnerSequence::Selftest | InnerSequence::Commission => {
-                    let voltage = backend.excitation_voltage() as u32;
+                    let voltage = u32::from(backend.excitation_voltage());
                     *phase = InnerPhase::ElectricalIdentification {
                         state: ElectricalIdentificationState::ResistanceStart,
                         data: ElectricalIdentificationData::new(voltage, backend.current_limit()),

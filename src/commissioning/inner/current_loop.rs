@@ -176,8 +176,8 @@ fn gain_floor_torque_step_amplitudes(resistance_current_ceiling_count: u16) -> [
 
 fn validation_target_register(axis: CurrentValidationAxis, target: i16) -> u32 {
     match axis {
-        CurrentValidationAxis::Flux => target as u16 as u32,
-        CurrentValidationAxis::Torque => (target as u16 as u32) << 16,
+        CurrentValidationAxis::Flux => u32::from(target as u16),
+        CurrentValidationAxis::Torque => u32::from(target as u16) << 16,
     }
 }
 
@@ -254,8 +254,8 @@ fn validation_envelope(
     }
 
     Some(ValidationEnvelope {
-        flux_step_amplitude: flux_requested.min(u16::MAX as u32) as u16,
-        torque_step_amplitude: torque_requested.min(u16::MAX as u32) as u16,
+        flux_step_amplitude: flux_requested.min(u32::from(u16::MAX)) as u16,
+        torque_step_amplitude: torque_requested.min(u32::from(u16::MAX)) as u16,
         pidout_limit,
         current_limited,
         voltage_limited,
@@ -713,7 +713,7 @@ async fn read_axis_sample<B: CommissioningBackend>(
         .map_err(|_| CurrentSampleError::Io)?;
     let sub = INTERIM_FOC_UQ_UD_LIMITED;
     backend
-        .write_register(sub.addr, sub.sub_addr as u32)
+        .write_register(sub.addr, u32::from(sub.sub_addr))
         .await
         .map_err(|_| CurrentSampleError::Io)?;
     let foc_limited = backend
@@ -735,7 +735,7 @@ async fn read_axis_sample<B: CommissioningBackend>(
         AxisSampleRegisters {
             pid_torque_flux_actual: pid_actual,
             interim_foc_uq_ud_limited: foc_limited,
-            output_limit: output_limit.min(u16::MAX as u32) as u16,
+            output_limit: output_limit.min(u32::from(u16::MAX)) as u16,
             encoder_start,
             encoder_end,
             encoder_domain,
@@ -867,7 +867,7 @@ async fn read_axis_directional_evidence_for_gate<B: CommissioningBackend>(
         same_axis_actual: (same_axis_total / count) as i16,
         cross_axis_actual: (cross_axis_total / count) as i16,
         output_limited: output_limited_peak,
-        output_limit: output_limit.min(u16::MAX as u32) as u16,
+        output_limit: output_limit.min(u32::from(u16::MAX)) as u16,
         encoder_delta_counts: encoder_delta_peak,
         status_flags: status_flags_or,
     };
@@ -1157,7 +1157,7 @@ fn failed_axis_failure_evidence(
     evidence.candidate_applied_axis_split_permille = previous.candidate_applied_axis_split_permille;
     evidence.candidate_axis_split_clamped = previous.candidate_axis_split_clamped;
     evidence.current_validation_axes = previous.current_validation_axes;
-    evidence.retry_budget_exhausted = retry_budget_exhausted as u8;
+    evidence.retry_budget_exhausted = u8::from(retry_budget_exhausted);
     evidence
 }
 
@@ -2024,12 +2024,12 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
                 current_validation_step_amplitude: data.flux_step_amplitude,
                 current_validation_flux_step_amplitude: data.flux_step_amplitude,
                 current_validation_torque_step_amplitude: data.torque_step_amplitude,
-                current_validation_pidout_limit: data.pidout_limit.min(u16::MAX as u32) as u16,
-                current_validation_current_limited: data.current_limited.min(u16::MAX as u32)
+                current_validation_pidout_limit: data.pidout_limit.min(u32::from(u16::MAX)) as u16,
+                current_validation_current_limited: data.current_limited.min(u32::from(u16::MAX))
                     as u16,
-                current_validation_voltage_limited: data.voltage_limited.min(u16::MAX as u32)
+                current_validation_voltage_limited: data.voltage_limited.min(u32::from(u16::MAX))
                     as u16,
-                current_validation_max_p: data.max_p.min(u16::MAX as u32) as u16,
+                current_validation_max_p: data.max_p.min(u32::from(u16::MAX)) as u16,
                 current_settled_validation_count: data.current_settled_validation_count,
                 current_settled_validation: data.current_settled_validation,
                 current_flux_validation_count: data.current_flux_validation_count,
@@ -2245,7 +2245,7 @@ mod tests {
                     assert_eq!(data.voltage_limited, 322);
                     assert_eq!(data.max_p, 1269);
                     assert!(
-                        u32::from(data.gains.flux_p) * data.flux_step_amplitude as u32
+                        u32::from(data.gains.flux_p) * u32::from(data.flux_step_amplitude)
                             <= CURRENT_VALIDATE_PIDOUT_LIMIT * 256 * 8 / 10
                     );
                 }
@@ -2294,7 +2294,7 @@ mod tests {
                         "flux settled gate should use the reviewed higher-SNR target"
                     );
                     assert!(
-                        u32::from(data.gains.flux_p) * data.flux_step_amplitude as u32
+                        u32::from(data.gains.flux_p) * u32::from(data.flux_step_amplitude)
                             <= data.pidout_limit * 256 * VALIDATION_PIDOUT_HEADROOM_PERMILLE / 1000
                     );
                 }
@@ -2493,7 +2493,7 @@ mod tests {
                     assert_eq!(data.gains.flux_p.raw(), 5618);
                     assert_eq!(data.pidout_limit, 6145);
                     assert!(
-                        u32::from(data.gains.flux_p) * data.flux_step_amplitude as u32
+                        u32::from(data.gains.flux_p) * u32::from(data.flux_step_amplitude)
                             <= data.pidout_limit * 256 * VALIDATION_PIDOUT_HEADROOM_PERMILLE / 1000
                     );
                 }
@@ -3142,12 +3142,12 @@ mod tests {
                 SpiOp::Write(PID_TORQUE_FLUX_TARGET.addr(), 0),
                 SpiOp::Write(
                     PID_ERROR_PID_TORQUE_ERROR_SUM.addr.addr(),
-                    PID_ERROR_PID_TORQUE_ERROR_SUM.sub_addr as u32,
+                    u32::from(PID_ERROR_PID_TORQUE_ERROR_SUM.sub_addr),
                 ),
                 SpiOp::Write(PID_ERROR_PID_TORQUE_ERROR_SUM.data.addr(), 0),
                 SpiOp::Write(
                     PID_ERROR_PID_FLUX_ERROR_SUM.addr.addr(),
-                    PID_ERROR_PID_FLUX_ERROR_SUM.sub_addr as u32,
+                    u32::from(PID_ERROR_PID_FLUX_ERROR_SUM.sub_addr),
                 ),
                 SpiOp::Write(PID_ERROR_PID_FLUX_ERROR_SUM.data.addr(), 0),
                 SpiOp::Write(PID_FLUX_P_FLUX_I.addr(), (11 << 16) | 12),
@@ -4545,7 +4545,7 @@ mod tests {
     }
 
     fn pack_halves(upper: i16, lower: i16) -> u32 {
-        ((upper as u16 as u32) << 16) | lower as u16 as u32
+        (u32::from(upper as u16) << 16) | u32::from(lower as u16)
     }
 
     fn nonzero_validation_target_write(log: &[SpiOp]) -> u32 {

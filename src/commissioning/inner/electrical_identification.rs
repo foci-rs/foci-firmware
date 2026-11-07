@@ -153,11 +153,11 @@ impl From<ModelAssemblyError> for CommissionError {
 }
 
 fn permille_diff(a: u32, b: u32) -> u32 {
-    let average = (a as u64 + b as u64) / 2;
+    let average = (u64::from(a) + u64::from(b)) / 2;
     if average == 0 {
         return 0;
     }
-    let diff = a.abs_diff(b) as u64;
+    let diff = u64::from(a.abs_diff(b));
     (diff * 1000 / average) as u32
 }
 
@@ -524,7 +524,7 @@ fn inductance_restore_write(
         CanonicalVoltageLimit => (PIDOUT_UQ_UD_LIMITS, 1024, Some(TorqueErrorSelect)),
         TorqueErrorSelect => (
             PID_ERROR_PID_TORQUE_ERROR_SUM.addr,
-            PID_ERROR_PID_TORQUE_ERROR_SUM.sub_addr as u32,
+            u32::from(PID_ERROR_PID_TORQUE_ERROR_SUM.sub_addr),
             Some(TorqueErrorClear),
         ),
         TorqueErrorClear => (
@@ -534,7 +534,7 @@ fn inductance_restore_write(
         ),
         FluxErrorSelect => (
             PID_ERROR_PID_FLUX_ERROR_SUM.addr,
-            PID_ERROR_PID_FLUX_ERROR_SUM.sub_addr as u32,
+            u32::from(PID_ERROR_PID_FLUX_ERROR_SUM.sub_addr),
             Some(FluxErrorClear),
         ),
         FluxErrorClear => (
@@ -544,7 +544,7 @@ fn inductance_restore_write(
         ),
         VelocityErrorSelect => (
             PID_ERROR_PID_VELOCITY_ERROR_SUM.addr,
-            PID_ERROR_PID_VELOCITY_ERROR_SUM.sub_addr as u32,
+            u32::from(PID_ERROR_PID_VELOCITY_ERROR_SUM.sub_addr),
             Some(VelocityErrorClear),
         ),
         VelocityErrorClear => (
@@ -554,7 +554,7 @@ fn inductance_restore_write(
         ),
         PositionErrorSelect => (
             PID_ERROR_PID_POSITION_ERROR_SUM.addr,
-            PID_ERROR_PID_POSITION_ERROR_SUM.sub_addr as u32,
+            u32::from(PID_ERROR_PID_POSITION_ERROR_SUM.sub_addr),
             Some(PositionErrorClear),
         ),
         PositionErrorClear => (PID_ERROR_PID_POSITION_ERROR_SUM.data, 0, None),
@@ -2511,22 +2511,22 @@ mod tests {
             (PIDOUT_UQ_UD_LIMITS.addr(), 1024),
             (
                 PID_ERROR_PID_TORQUE_ERROR_SUM.addr.addr(),
-                PID_ERROR_PID_TORQUE_ERROR_SUM.sub_addr as u32,
+                u32::from(PID_ERROR_PID_TORQUE_ERROR_SUM.sub_addr),
             ),
             (PID_ERROR_PID_TORQUE_ERROR_SUM.data.addr(), 0),
             (
                 PID_ERROR_PID_FLUX_ERROR_SUM.addr.addr(),
-                PID_ERROR_PID_FLUX_ERROR_SUM.sub_addr as u32,
+                u32::from(PID_ERROR_PID_FLUX_ERROR_SUM.sub_addr),
             ),
             (PID_ERROR_PID_FLUX_ERROR_SUM.data.addr(), 0),
             (
                 PID_ERROR_PID_VELOCITY_ERROR_SUM.addr.addr(),
-                PID_ERROR_PID_VELOCITY_ERROR_SUM.sub_addr as u32,
+                u32::from(PID_ERROR_PID_VELOCITY_ERROR_SUM.sub_addr),
             ),
             (PID_ERROR_PID_VELOCITY_ERROR_SUM.data.addr(), 0),
             (
                 PID_ERROR_PID_POSITION_ERROR_SUM.addr.addr(),
-                PID_ERROR_PID_POSITION_ERROR_SUM.sub_addr as u32,
+                u32::from(PID_ERROR_PID_POSITION_ERROR_SUM.sub_addr),
             ),
             (PID_ERROR_PID_POSITION_ERROR_SUM.data.addr(), 0),
         ]
@@ -2998,7 +2998,7 @@ mod tests {
             let mut backend = MockBackend::new();
             backend.enable_pin = true;
             backend.set_openloop_phi_sequence(&[1_000], 0);
-            backend.set_pid_torque_flux_actual_sequence(&[((-84i16 as u16 as u32) << 16) | 20]);
+            backend.set_pid_torque_flux_actual_sequence(&[(u32::from(-84i16 as u16) << 16) | 20]);
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
 
@@ -3049,7 +3049,7 @@ mod tests {
             backend.enable_pin = true;
             backend.elapsed_us_value = u64::from(INDUCTANCE_AC_SAMPLE_PERIOD_US);
             backend.set_openloop_phi_sequence(&[1_000], 0);
-            backend.set_pid_torque_flux_actual_sequence(&[((-84i16 as u16 as u32) << 16) | 20]);
+            backend.set_pid_torque_flux_actual_sequence(&[(u32::from(-84i16 as u16) << 16) | 20]);
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
 
@@ -3103,7 +3103,7 @@ mod tests {
 
             let mut phi_samples = heapless::Vec::<u32, 128>::new();
             let mut current_samples = heapless::Vec::<u32, 128>::new();
-            let actual = ((-84i16 as u16 as u32) << 16) | 20u32;
+            let actual = (u32::from(-84i16 as u16) << 16) | 20u32;
             for index in 1..=100u32 {
                 phi_samples.push(index.wrapping_mul(5_243) & 0xffff).ok();
                 current_samples.push(actual).ok();
@@ -3148,7 +3148,7 @@ mod tests {
             let mut backend = MockBackend::new();
             backend.set_elapsed_us_sequence(&[1_000, 1_000, 1_080, 1_080, 1_090]);
             backend.set_openloop_phi_sequence(&[1_000], 0);
-            backend.set_pid_torque_flux_actual_sequence(&[((-84i16 as u16 as u32) << 16) | 20]);
+            backend.set_pid_torque_flux_actual_sequence(&[(u32::from(-84i16 as u16) << 16) | 20]);
             let mut selftest = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
 
@@ -3188,7 +3188,7 @@ mod tests {
             backend.elapsed_us_value = 10_020;
             backend.set_elapsed_us_sequence(&[10_000, 10_000, 10_020, 10_020, 10_100]);
             backend.set_openloop_phi_sequence(&[1_000], 0);
-            backend.set_pid_torque_flux_actual_sequence(&[((-84i16 as u16 as u32) << 16) | 20]);
+            backend.set_pid_torque_flux_actual_sequence(&[(u32::from(-84i16 as u16) << 16) | 20]);
             let mut selftest = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
 
@@ -3230,7 +3230,7 @@ mod tests {
             let mut backend = MockBackend::new();
             backend.enable_pin = true;
             backend.set_openloop_phi_sequence(&[1_000, 2_000, 3_000, 4_000], 0);
-            let actual = ((-84i16 as u16 as u32) << 16) | 20;
+            let actual = (u32::from(-84i16 as u16) << 16) | 20;
             backend.set_pid_torque_flux_actual_sequence(&[actual; 4]);
             let mut selftest = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -3361,7 +3361,7 @@ mod tests {
             let mut backend = MockBackend::new();
             backend.enable_pin = true;
             backend.set_openloop_phi_sequence(&[26_214, 39_321, 13_107, 26_214, 0, 13_107], 0);
-            let actual = ((-84i16 as u16 as u32) << 16) | 20;
+            let actual = (u32::from(-84i16 as u16) << 16) | 20;
             backend.set_pid_torque_flux_actual_sequence(&[actual; 6]);
             let mut selftest = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -3427,7 +3427,7 @@ mod tests {
             backend.enable_pin = true;
             backend.elapsed_us_value = 100;
             backend.set_openloop_phi_sequence(&[1_000], 0);
-            backend.set_pid_torque_flux_actual_sequence(&[((-84i16 as u16 as u32) << 16) | 20]);
+            backend.set_pid_torque_flux_actual_sequence(&[(u32::from(-84i16 as u16) << 16) | 20]);
             let mut selftest = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
 
@@ -3491,7 +3491,7 @@ mod tests {
 
             let mut phi_samples = heapless::Vec::<u32, 128>::new();
             let mut current_samples = heapless::Vec::<u32, 128>::new();
-            let actual = ((-84i16 as u16 as u32) << 16) | 20u32;
+            let actual = (u32::from(-84i16 as u16) << 16) | 20u32;
             for index in 0..=100u32 {
                 phi_samples
                     .push(u32::from(fixed_window_phi(index, 100)))
@@ -3553,7 +3553,7 @@ mod tests {
 
             let mut phi_samples = heapless::Vec::<u32, 128>::new();
             let mut current_samples = heapless::Vec::<u32, 128>::new();
-            let actual = ((-84i16 as u16 as u32) << 16) | 20u32;
+            let actual = (u32::from(-84i16 as u16) << 16) | 20u32;
             for index in 1..=100u32 {
                 phi_samples
                     .push(u32::from(fixed_window_phi(index, 90)))
@@ -4036,7 +4036,7 @@ mod tests {
                 .insert(foci_tmc4671::registers::ABN_DECODER_COUNT.addr(), 2000);
             let mut phi_samples = heapless::Vec::<u32, 128>::new();
             let mut current_samples = heapless::Vec::<u32, 128>::new();
-            let actual = ((-84i16 as u16 as u32) << 16) | 20u32;
+            let actual = (u32::from(-84i16 as u16) << 16) | 20u32;
             for index in 1..=100u32 {
                 phi_samples
                     .push(u32::from(fixed_window_phi(index, 100)))

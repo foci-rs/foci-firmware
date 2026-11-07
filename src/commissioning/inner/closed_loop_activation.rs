@@ -876,7 +876,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
 
         ClosedLoopActivationState::SustainedHoldStart => {
             let now = backend.elapsed_us();
-            let Some(deadline_us) = now.checked_add(HOLD_GATE_DWELL_US as u64) else {
+            let Some(deadline_us) = now.checked_add(u64::from(HOLD_GATE_DWELL_US)) else {
                 return super::fail_inner(phase, CommissionError::InvalidSchedule);
             };
             *cle_state = ClosedLoopActivationState::SustainedHoldSample {
@@ -1206,7 +1206,7 @@ mod tests {
     }
 
     fn pack_torque_flux_actual(torque: i16, flux: i16) -> u32 {
-        ((torque as u16 as u32) << 16) | flux as u16 as u32
+        (u32::from(torque as u16) << 16) | u32::from(flux as u16)
     }
 
     fn seed_armed_state_registers(backend: &mut MockBackend) {
@@ -2383,15 +2383,15 @@ mod tests {
             let mut phase = closed_loop_phase_at(ClosedLoopActivationState::SustainedHoldSample {
                 accumulator,
                 started_us: 0,
-                next_sample_us: HOLD_GATE_SAMPLE_PERIOD_US as u64,
-                deadline_us: HOLD_GATE_SAMPLE_PERIOD_US as u64,
+                next_sample_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US),
+                deadline_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US),
                 requested_sample_period_us: HOLD_GATE_SAMPLE_PERIOD_US as u16,
                 sample_overrun: false,
             });
             let mut adc_cal = None;
             let mut backend = MockBackend::new();
             backend.enable_pin = true;
-            backend.elapsed_us_value = HOLD_GATE_SAMPLE_PERIOD_US as u64;
+            backend.elapsed_us_value = u64::from(HOLD_GATE_SAMPLE_PERIOD_US);
             backend
                 .registers
                 .insert(PID_POSITION_ACTUAL.addr(), 17)
@@ -2445,15 +2445,15 @@ mod tests {
             let mut phase = closed_loop_phase_at(ClosedLoopActivationState::SustainedHoldSample {
                 accumulator,
                 started_us: 0,
-                next_sample_us: HOLD_GATE_SAMPLE_PERIOD_US as u64,
-                deadline_us: HOLD_GATE_SAMPLE_PERIOD_US as u64,
+                next_sample_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US),
+                deadline_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US),
                 requested_sample_period_us: HOLD_GATE_SAMPLE_PERIOD_US as u16,
                 sample_overrun: false,
             });
             let mut adc_cal = None;
             let mut backend = MockBackend::new();
             backend.enable_pin = true;
-            backend.elapsed_us_value = HOLD_GATE_SAMPLE_PERIOD_US as u64;
+            backend.elapsed_us_value = u64::from(HOLD_GATE_SAMPLE_PERIOD_US);
             backend.registers.insert(PID_POSITION_ACTUAL.addr(), 6).ok();
             backend
                 .registers
@@ -2511,15 +2511,15 @@ mod tests {
             let mut phase = closed_loop_phase_at(ClosedLoopActivationState::SustainedHoldSample {
                 accumulator,
                 started_us: 0,
-                next_sample_us: HOLD_GATE_SAMPLE_PERIOD_US as u64,
-                deadline_us: HOLD_GATE_SAMPLE_PERIOD_US as u64,
+                next_sample_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US),
+                deadline_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US),
                 requested_sample_period_us: HOLD_GATE_SAMPLE_PERIOD_US as u16,
                 sample_overrun: false,
             });
             let mut adc_cal = None;
             let mut backend = MockBackend::new();
             backend.enable_pin = true;
-            backend.elapsed_us_value = HOLD_GATE_SAMPLE_PERIOD_US as u64;
+            backend.elapsed_us_value = u64::from(HOLD_GATE_SAMPLE_PERIOD_US);
             backend
                 .registers
                 .insert(PID_POSITION_ACTUAL.addr(), 17)
@@ -2576,15 +2576,15 @@ mod tests {
                 ClosedLoopActivationState::SustainedHoldSample {
                     accumulator,
                     started_us: 0,
-                    next_sample_us: HOLD_GATE_SAMPLE_PERIOD_US as u64,
-                    deadline_us: HOLD_GATE_SAMPLE_PERIOD_US as u64,
+                    next_sample_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US),
+                    deadline_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US),
                     requested_sample_period_us: HOLD_GATE_SAMPLE_PERIOD_US as u16,
                     sample_overrun: false,
                 },
             );
             let mut adc_cal = None;
             let mut backend = MockBackend::new();
-            backend.elapsed_us_value = HOLD_GATE_SAMPLE_PERIOD_US as u64;
+            backend.elapsed_us_value = u64::from(HOLD_GATE_SAMPLE_PERIOD_US);
             backend.registers.insert(PID_POSITION_ACTUAL.addr(), 4).ok();
             backend
                 .registers
@@ -2627,7 +2627,7 @@ mod tests {
                 ),
                 started_us: 0,
                 next_sample_us: 0,
-                deadline_us: HOLD_GATE_SAMPLE_PERIOD_US as u64,
+                deadline_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US),
                 requested_sample_period_us: HOLD_GATE_SAMPLE_PERIOD_US as u16,
                 sample_overrun: false,
             });
@@ -2666,14 +2666,14 @@ mod tests {
                     current_loop_actionable_status_mask(crate::config::FeedbackConfig::abn_abn()),
                 ),
                 started_us: 0,
-                next_sample_us: HOLD_GATE_SAMPLE_PERIOD_US as u64,
-                deadline_us: (HOLD_GATE_SAMPLE_PERIOD_US * 3) as u64,
+                next_sample_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US),
+                deadline_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US * 3),
                 requested_sample_period_us: HOLD_GATE_SAMPLE_PERIOD_US as u16,
                 sample_overrun: false,
             });
             let mut adc_cal = None;
             let mut backend = MockBackend::new();
-            backend.elapsed_us_value = HOLD_GATE_SAMPLE_PERIOD_US as u64 + 1;
+            backend.elapsed_us_value = u64::from(HOLD_GATE_SAMPLE_PERIOD_US) + 1;
             backend.registers.insert(PID_POSITION_ACTUAL.addr(), 0).ok();
             backend
                 .registers
@@ -2692,7 +2692,7 @@ mod tests {
 
             assert!(matches!(
                 result,
-                StepResult::At(next) if next == (HOLD_GATE_SAMPLE_PERIOD_US * 2) as u64
+                StepResult::At(next) if next == u64::from(HOLD_GATE_SAMPLE_PERIOD_US * 2)
             ));
             assert!(matches!(
                 phase,
@@ -2703,7 +2703,7 @@ mod tests {
                         ..
                     },
                     ..
-                } if next_sample_us == (HOLD_GATE_SAMPLE_PERIOD_US * 2) as u64
+                } if next_sample_us == u64::from(HOLD_GATE_SAMPLE_PERIOD_US * 2)
             ));
         });
     }
@@ -2725,15 +2725,15 @@ mod tests {
             let mut phase = closed_loop_phase_at(ClosedLoopActivationState::SustainedHoldSample {
                 accumulator,
                 started_us: 0,
-                next_sample_us: HOLD_GATE_SAMPLE_PERIOD_US as u64,
-                deadline_us: HOLD_GATE_SAMPLE_PERIOD_US as u64 + 1,
+                next_sample_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US),
+                deadline_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US) + 1,
                 requested_sample_period_us: HOLD_GATE_SAMPLE_PERIOD_US as u16,
                 sample_overrun: false,
             });
             let mut adc_cal = None;
             let mut backend = MockBackend::new();
             backend.enable_pin = true;
-            backend.elapsed_us_value = HOLD_GATE_SAMPLE_PERIOD_US as u64 + 1;
+            backend.elapsed_us_value = u64::from(HOLD_GATE_SAMPLE_PERIOD_US) + 1;
             backend.registers.insert(PID_POSITION_ACTUAL.addr(), 0).ok();
             backend
                 .registers

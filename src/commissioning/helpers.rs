@@ -9,7 +9,9 @@ pub(crate) async fn write_sub_register<B: CommissioningBackend>(
     sub: SubRegister,
     value: u32,
 ) {
-    let _ = backend.write_register(sub.addr, sub.sub_addr as u32).await;
+    let _ = backend
+        .write_register(sub.addr, u32::from(sub.sub_addr))
+        .await;
     let _ = backend.write_register(sub.data, value).await;
 }
 
@@ -20,7 +22,7 @@ pub(crate) async fn write_sub_register_checked<B: CommissioningBackend>(
     value: u32,
 ) -> Result<(), ()> {
     backend
-        .write_register(sub.addr, sub.sub_addr as u32)
+        .write_register(sub.addr, u32::from(sub.sub_addr))
         .await
         .map_err(|_| ())?;
     backend

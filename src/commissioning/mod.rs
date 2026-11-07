@@ -1017,7 +1017,7 @@ mod tests {
             assert_eq!(
                 events[0].payload,
                 [
-                    crate::commissioning::run_types::CommissionProfile::Balanced.to_u8() as i32,
+                    i32::from(crate::commissioning::run_types::CommissionProfile::Balanced.to_u8()),
                     42,
                 ]
             );
@@ -1027,7 +1027,7 @@ mod tests {
             );
             assert_eq!(
                 events[1].payload[0],
-                crate::commissioning::run_types::CommissionPhase::AdcCalibrate.to_u8() as i32
+                i32::from(crate::commissioning::run_types::CommissionPhase::AdcCalibrate.to_u8())
             );
             assert_eq!(events[1].payload[1], 0);
         });
@@ -1056,7 +1056,7 @@ mod tests {
             EngineKind::Commission,
             TraceEventLevel::Info,
             [
-                crate::commissioning::run_types::CommissionPhase::AdcCalibrate.to_u8() as i32,
+                i32::from(crate::commissioning::run_types::CommissionPhase::AdcCalibrate.to_u8()),
                 0,
             ],
         );
@@ -1066,7 +1066,7 @@ mod tests {
             EngineKind::Commission,
             TraceEventLevel::Info,
             [
-                crate::commissioning::run_types::CommissionPhase::CoilCheck.to_u8() as i32,
+                i32::from(crate::commissioning::run_types::CommissionPhase::CoilCheck.to_u8()),
                 1,
             ],
         );
@@ -1130,7 +1130,7 @@ mod tests {
             EngineKind::Commission,
             TraceEventLevel::Error,
             [
-                crate::commissioning::run_types::CommissionPhase::AdcCalibrate.to_u8() as i32,
+                i32::from(crate::commissioning::run_types::CommissionPhase::AdcCalibrate.to_u8()),
                 i32::from(status),
             ],
         );

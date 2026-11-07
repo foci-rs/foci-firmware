@@ -429,7 +429,7 @@ impl CommissionRegisterIo for MockBackend {
         }
         if self.script_resistance_current_proportional_to_ud {
             if addr == foci_tmc4671::registers::ADC_IWY_IUX.addr() {
-                let half = (self.last_uq_ud_ext_write & 0xffff) as u16 as u32;
+                let half = u32::from((self.last_uq_ud_ext_write & 0xffff) as u16);
                 return Ok((half << 16) | half);
             }
             if addr == foci_tmc4671::registers::STATUS_FLAGS.addr() {

@@ -1117,11 +1117,11 @@ impl TmcControlRuntime {
                 refs.tmc.load_current_limit(Relaxed),
             ));
             let interval = refs.stepper.interval.load(Relaxed);
-            let interval_add = refs
-                .stepper
-                .interval_add
-                .load(Relaxed)
-                .clamp(i16::MIN as i32, i16::MAX as i32) as i16;
+            let interval_add =
+                refs.stepper
+                    .interval_add
+                    .load(Relaxed)
+                    .clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
             let selected_gain_permille = if interval_add < 0 {
                 accel_gain_permille
             } else if interval_add > 0 {
@@ -1155,11 +1155,12 @@ impl TmcControlRuntime {
             if offset != 0 {
                 flags |= crate::trace::stream::ACCEL_FF_FLAG_NONZERO;
             }
-            if offset != 0 && offset.unsigned_abs() as u32 >= torque_limit.min(i16::MAX as u32) {
+            if offset != 0 && u32::from(offset.unsigned_abs()) >= torque_limit.min(i16::MAX as u32)
+            {
                 flags |= crate::trace::stream::ACCEL_FF_FLAG_CLAMPED;
             }
             let trace = self.trace_state_mut();
-            trace.cached_accel_torque_offset = offset as i32;
+            trace.cached_accel_torque_offset = i32::from(offset);
             trace.cached_accel_gain_permille = if !offset_allowed {
                 0
             } else {

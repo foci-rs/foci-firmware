@@ -59,7 +59,7 @@ pub(crate) async fn write_current_step_sub_register<B>(
 where
     B: embedded_hal_async::spi::SpiDevice<u8>,
 {
-    tmc.write_register(sub.addr, sub.sub_addr as u32)
+    tmc.write_register(sub.addr, u32::from(sub.sub_addr))
         .await
         .map_err(|_| ())?;
     tmc.write_register(sub.data, value).await.map_err(|_| ())

@@ -21,9 +21,10 @@ pub(crate) fn compute_velocity_p(
         );
     }
     let raw = velocity_p_raw as u32;
-    let gain = foci_tmc4671::pid::PidPGain::new(raw.min(u16::MAX as u32) as u16).map_err(|_| {
-        crate::commissioning::run_types::CommissionError::GainFloorVelocityGainUnrepresentable
-    })?;
+    let gain =
+        foci_tmc4671::pid::PidPGain::new(raw.min(u32::from(u16::MAX)) as u16).map_err(|_| {
+            crate::commissioning::run_types::CommissionError::GainFloorVelocityGainUnrepresentable
+        })?;
     if gain == foci_tmc4671::pid::PidPGain::ZERO
         || raw > u32::from(foci_tmc4671::pid::PidPGain::MAX.raw())
     {
@@ -39,7 +40,7 @@ pub(crate) fn compute_velocity_i(
 ) -> Result<foci_tmc4671::pid::PidIGain, crate::commissioning::run_types::CommissionError> {
     let raw = (u32::from(velocity_p.raw()) * VELOCITY_I_TO_P_NUMERATOR)
         .div_ceil(VELOCITY_I_TO_P_DENOMINATOR);
-    foci_tmc4671::pid::PidIGain::new(raw.min(u16::MAX as u32) as u16).map_err(|_| {
+    foci_tmc4671::pid::PidIGain::new(raw.min(u32::from(u16::MAX)) as u16).map_err(|_| {
         crate::commissioning::run_types::CommissionError::GainFloorVelocityGainUnrepresentable
     })
 }
@@ -56,9 +57,10 @@ pub(crate) fn compute_position_p(
         );
     }
     let raw = position_p_raw as u32;
-    let gain = foci_tmc4671::pid::PidPGain::new(raw.min(u16::MAX as u32) as u16).map_err(|_| {
-        crate::commissioning::run_types::CommissionError::GainFloorPositionGainUnrepresentable
-    })?;
+    let gain =
+        foci_tmc4671::pid::PidPGain::new(raw.min(u32::from(u16::MAX)) as u16).map_err(|_| {
+            crate::commissioning::run_types::CommissionError::GainFloorPositionGainUnrepresentable
+        })?;
     if gain == foci_tmc4671::pid::PidPGain::ZERO
         || raw > u32::from(foci_tmc4671::pid::PidPGain::MAX.raw())
     {

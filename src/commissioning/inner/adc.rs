@@ -132,7 +132,7 @@ pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
                 .await
                 .is_err()
                 || backend
-                    .write_register_verified(PWM_MAXCNT, backend.pwm_maxcnt() as u32)
+                    .write_register_verified(PWM_MAXCNT, u32::from(backend.pwm_maxcnt()))
                     .await
                     .is_err()
                 || backend
@@ -236,8 +236,8 @@ pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
             }
             match backend.read_register(ADC_IWY_IUX).await {
                 Ok(raw) => {
-                    let i_ux = (raw & 0xFFFF) as i16 as i32;
-                    let i_wy = ((raw >> 16) & 0xFFFF) as i16 as i32;
+                    let i_ux = i32::from((raw & 0xFFFF) as i16);
+                    let i_wy = i32::from(((raw >> 16) & 0xFFFF) as i16);
                     *sum_i0 += i_ux;
                     *sum_i1 += i_wy;
                     *count += 1;
@@ -267,7 +267,7 @@ pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
         }
 
         AdcCalState::Finalize { sum_i0, sum_i1 } => {
-            let n = ADC_CALIBRATION_SAMPLES as i32;
+            let n = i32::from(ADC_CALIBRATION_SAMPLES);
             let offset_i0 = (*sum_i0 / n) as i16 as u16;
             let offset_i1 = (*sum_i1 / n) as i16 as u16;
 
@@ -524,7 +524,7 @@ mod tests {
     }
 
     fn pack_signed_halves(low: i16, high: i16) -> u32 {
-        ((high as u16 as u32) << 16) | low as u16 as u32
+        (u32::from(high as u16) << 16) | u32::from(low as u16)
     }
 
     fn register_op_count(backend: &MockBackend) -> usize {

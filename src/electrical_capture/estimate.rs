@@ -818,7 +818,7 @@ fn phi_delta_counts_near_expected(
 /// Convert a frequency and elapsed interval to the nearest electrical-angle count delta.
 pub fn expected_phi_delta_counts(frequency_millihz: u32, elapsed_us: u32) -> Option<u32> {
     let numerator = u128::from(frequency_millihz)
-        .checked_mul(u128::from(u16::MAX as u32 + 1))?
+        .checked_mul(u128::from(u32::from(u16::MAX) + 1))?
         .checked_mul(u128::from(elapsed_us))?
         .checked_add(500_000_000)?;
     u32::try_from(numerator.checked_div(1_000_000_000)?).ok()
@@ -877,7 +877,7 @@ pub fn realized_frequency_millihz(phi_delta_counts: u32, elapsed_us: u32) -> Opt
         return None;
     }
     let numerator = u128::from(phi_delta_counts).checked_mul(1_000_000_000)?;
-    let denominator = u128::from(u16::MAX as u32 + 1).checked_mul(u128::from(elapsed_us))?;
+    let denominator = u128::from(u32::from(u16::MAX) + 1).checked_mul(u128::from(elapsed_us))?;
     let millihz = numerator
         .checked_add(denominator.checked_div(2)?)?
         .checked_div(denominator)?;

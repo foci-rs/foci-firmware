@@ -494,7 +494,7 @@ fn shared_dispatch_set_torque_filter_writes_biquad_and_updates_state() {
         assert_eq!(result, Ok(SharedTmcDispatch::Handled));
         assert!(spi.write_attempts.contains(&(
             CONFIG_BIQUAD_T_ENABLE.addr.addr(),
-            CONFIG_BIQUAD_T_ENABLE.sub_addr as u32,
+            u32::from(CONFIG_BIQUAD_T_ENABLE.sub_addr),
         )));
         assert!(
             spi.write_attempts
@@ -525,7 +525,7 @@ fn shared_dispatch_set_torque_filter_zero_disables_filter() {
         assert_eq!(result, Ok(SharedTmcDispatch::Handled));
         assert!(spi.write_attempts.contains(&(
             CONFIG_BIQUAD_T_ENABLE.addr.addr(),
-            CONFIG_BIQUAD_T_ENABLE.sub_addr as u32,
+            u32::from(CONFIG_BIQUAD_T_ENABLE.sub_addr),
         )));
         assert!(
             spi.write_attempts
@@ -625,7 +625,7 @@ fn scheduled_step_keeps_inductance_capture_inside_one_deadline_loop() {
         backend.advance_elapsed_on_delay = true;
         let mut phi_samples = heapless::Vec::<u32, 128>::new();
         let mut current_samples = heapless::Vec::<u32, 128>::new();
-        let actual = ((-84i16 as u16 as u32) << 16) | 20;
+        let actual = (u32::from(-84i16 as u16) << 16) | 20;
         for index in 1..=100u32 {
             phi_samples
                 .push((index.wrapping_mul(20 * 65_536) / 100) & 0xffff)
@@ -1168,22 +1168,22 @@ fn pid_error_settle_tick_waits_for_inactive_timer_then_clears() {
                 (PID_POSITION_ACTUAL.addr(), 1_000),
                 (
                     PID_ERROR_PID_TORQUE_ERROR_SUM.addr.addr(),
-                    PID_ERROR_PID_TORQUE_ERROR_SUM.sub_addr as u32,
+                    u32::from(PID_ERROR_PID_TORQUE_ERROR_SUM.sub_addr),
                 ),
                 (PID_ERROR_PID_TORQUE_ERROR_SUM.data.addr(), 0),
                 (
                     PID_ERROR_PID_FLUX_ERROR_SUM.addr.addr(),
-                    PID_ERROR_PID_FLUX_ERROR_SUM.sub_addr as u32,
+                    u32::from(PID_ERROR_PID_FLUX_ERROR_SUM.sub_addr),
                 ),
                 (PID_ERROR_PID_FLUX_ERROR_SUM.data.addr(), 0),
                 (
                     PID_ERROR_PID_VELOCITY_ERROR_SUM.addr.addr(),
-                    PID_ERROR_PID_VELOCITY_ERROR_SUM.sub_addr as u32,
+                    u32::from(PID_ERROR_PID_VELOCITY_ERROR_SUM.sub_addr),
                 ),
                 (PID_ERROR_PID_VELOCITY_ERROR_SUM.data.addr(), 0),
                 (
                     PID_ERROR_PID_POSITION_ERROR_SUM.addr.addr(),
-                    PID_ERROR_PID_POSITION_ERROR_SUM.sub_addr as u32,
+                    u32::from(PID_ERROR_PID_POSITION_ERROR_SUM.sub_addr),
                 ),
                 (PID_ERROR_PID_POSITION_ERROR_SUM.data.addr(), 0),
                 (STATUS_FLAGS.addr(), 0),
@@ -1272,7 +1272,7 @@ fn homing_channel_tick_restores_position_i_and_clears_integrator() {
                 (PID_POSITION_P_POSITION_I.addr(), (12u32 << 16) | 34),
                 (
                     PID_ERROR_PID_POSITION_ERROR_SUM.addr.addr(),
-                    PID_ERROR_PID_POSITION_ERROR_SUM.sub_addr as u32,
+                    u32::from(PID_ERROR_PID_POSITION_ERROR_SUM.sub_addr),
                 ),
                 (PID_ERROR_PID_POSITION_ERROR_SUM.data.addr(), 0),
             ]
@@ -1306,7 +1306,7 @@ fn homing_channel_tick_preserves_openffboard_ungated_restore() {
                 (PID_POSITION_P_POSITION_I.addr(), (7u32 << 16) | 9),
                 (
                     PID_ERROR_PID_POSITION_ERROR_SUM.addr.addr(),
-                    PID_ERROR_PID_POSITION_ERROR_SUM.sub_addr as u32,
+                    u32::from(PID_ERROR_PID_POSITION_ERROR_SUM.sub_addr),
                 ),
                 (PID_ERROR_PID_POSITION_ERROR_SUM.data.addr(), 0),
             ]
@@ -2849,7 +2849,7 @@ fn feedforward_tick_retries_failed_torque_flux_offset_clear() {
         assert_eq!(active_writes.len(), 2);
         assert_eq!(active_writes[0].0, PID_TORQUE_FLUX_LIMITS.addr());
         assert_eq!(active_writes[1].0, PID_TORQUE_FLUX_OFFSET.addr());
-        let active_offset = ((active_writes[1].1 >> 16) as u16) as i16 as i32;
+        let active_offset = i32::from(((active_writes[1].1 >> 16) as u16) as i16);
         assert_ne!(active_offset, 0);
         assert!(runtime.torque_flux_offset_was_active_for_test());
         let (active_gain, active_flags) = {

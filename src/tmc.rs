@@ -732,7 +732,7 @@ pub fn compute_planner_accel_torque_offset_split(
 
 /// Pack signed torque and flux targets for PID_TORQUE_FLUX_TARGET.
 pub fn pack_torque_flux_target(torque: i16, flux: i16) -> u32 {
-    ((torque as u16 as u32) << 16) | flux as u16 as u32
+    (u32::from(torque as u16) << 16) | u32::from(flux as u16)
 }
 
 /// Decode the signed upper 16 bits of a TMC4671 packed register.

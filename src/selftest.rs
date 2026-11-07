@@ -47,7 +47,7 @@ impl SelftestStageValue {
     pub fn adc_offsets(offset_i0: u16, offset_i1: u16) -> Self {
         Self {
             status: 0,
-            value: ((offset_i1 as u32) << 16) | offset_i0 as u32,
+            value: (u32::from(offset_i1) << 16) | u32::from(offset_i0),
         }
     }
 
@@ -56,7 +56,7 @@ impl SelftestStageValue {
     pub fn coil_current(current: i16) -> Self {
         Self {
             status: 0,
-            value: current as u16 as u32,
+            value: u32::from(current as u16),
         }
     }
 
@@ -244,7 +244,7 @@ mod selftest_results_tests {
                 phase: 5,
                 code,
                 status: 0,
-                value0: code as u32,
+                value0: u32::from(code),
                 value1: 0,
                 value2: 0,
             });

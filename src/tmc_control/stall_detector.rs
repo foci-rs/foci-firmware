@@ -107,7 +107,7 @@ impl StallDetector {
                 >= self.motion_noise_floor_units;
         self.prev_actual = actual;
         let mut baseline_valid = self.motion_warmup_ticks >= MOTION_WARMUP_TICKS;
-        let error_scaled = (error as u64) << BASELINE_FRAC_BITS;
+        let error_scaled = u64::from(error) << BASELINE_FRAC_BITS;
         if motion_confirmed {
             if self.motion_warmup_ticks < MOTION_WARMUP_TICKS {
                 self.motion_warmup_ticks += 1;
@@ -129,7 +129,7 @@ impl StallDetector {
         if baseline_valid && margin_delta_scaled > self.peak_margin_delta_scaled {
             self.peak_margin_delta_scaled = margin_delta_scaled;
         }
-        let margin_units_scaled = (self.margin_units as u64) << BASELINE_FRAC_BITS;
+        let margin_units_scaled = u64::from(self.margin_units) << BASELINE_FRAC_BITS;
         let margin_hit = baseline_valid && margin_delta_scaled >= margin_units_scaled;
         self.margin_consecutive = if margin_hit {
             self.margin_consecutive.saturating_add(1)

@@ -207,7 +207,7 @@ async fn write_backend_sub_register<B: CommissioningBackend>(
     value: u32,
 ) -> Result<(), B::Error> {
     backend
-        .write_register(sub.addr, sub.sub_addr as u32)
+        .write_register(sub.addr, u32::from(sub.sub_addr))
         .await?;
     backend.write_register(sub.data, value).await
 }
@@ -482,7 +482,7 @@ mod tests {
         let has_sub_write = |sub: foci_tmc4671::registers::SubRegister, data_val: u32| {
             writes.windows(2).any(|pair| {
                 pair[0].0 == sub.addr.addr()
-                    && pair[0].1 == sub.sub_addr as u32
+                    && pair[0].1 == u32::from(sub.sub_addr)
                     && pair[1].0 == sub.data.addr()
                     && pair[1].1 == data_val
             })
@@ -543,7 +543,7 @@ mod tests {
                 .collect();
             let has_sub_write = |sub: foci_tmc4671::registers::SubRegister, value: u32| {
                 writes.windows(2).any(|pair| {
-                    pair[0] == (sub.addr.addr(), sub.sub_addr as u32)
+                    pair[0] == (sub.addr.addr(), u32::from(sub.sub_addr))
                         && pair[1] == (sub.data.addr(), value)
                 })
             };

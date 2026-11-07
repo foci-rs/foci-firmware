@@ -75,7 +75,7 @@ pub fn fit_resistance_axis(
         }
         let x = i64::from(point.current_delta_count);
         let y = i64::from(point.voltage_delta_count);
-        let predicted_num = slope_num * x + intercept_count as i64 * denom;
+        let predicted_num = slope_num * x + i64::from(intercept_count) * denom;
         let residual = y * denom - predicted_num;
         let scaled = residual / denom;
         residual_sq += scaled * scaled;

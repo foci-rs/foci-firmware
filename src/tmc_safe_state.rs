@@ -244,22 +244,22 @@ mod tests {
                     (PIDOUT_UQ_UD_LIMITS.addr(), 1024),
                     (
                         PID_ERROR_PID_TORQUE_ERROR_SUM.addr.addr(),
-                        PID_ERROR_PID_TORQUE_ERROR_SUM.sub_addr as u32,
+                        u32::from(PID_ERROR_PID_TORQUE_ERROR_SUM.sub_addr),
                     ),
                     (PID_ERROR_PID_TORQUE_ERROR_SUM.data.addr(), 0),
                     (
                         PID_ERROR_PID_FLUX_ERROR_SUM.addr.addr(),
-                        PID_ERROR_PID_FLUX_ERROR_SUM.sub_addr as u32,
+                        u32::from(PID_ERROR_PID_FLUX_ERROR_SUM.sub_addr),
                     ),
                     (PID_ERROR_PID_FLUX_ERROR_SUM.data.addr(), 0),
                     (
                         PID_ERROR_PID_VELOCITY_ERROR_SUM.addr.addr(),
-                        PID_ERROR_PID_VELOCITY_ERROR_SUM.sub_addr as u32,
+                        u32::from(PID_ERROR_PID_VELOCITY_ERROR_SUM.sub_addr),
                     ),
                     (PID_ERROR_PID_VELOCITY_ERROR_SUM.data.addr(), 0),
                     (
                         PID_ERROR_PID_POSITION_ERROR_SUM.addr.addr(),
-                        PID_ERROR_PID_POSITION_ERROR_SUM.sub_addr as u32,
+                        u32::from(PID_ERROR_PID_POSITION_ERROR_SUM.sub_addr),
                     ),
                     (PID_ERROR_PID_POSITION_ERROR_SUM.data.addr(), 0),
                 ]
