@@ -152,6 +152,26 @@ impl TerminalRestoreMachine {
         self.terminal.status_error
     }
 
+    /// Name of the cursor the next poll starts on.
+    #[cfg(test)]
+    pub(crate) fn cursor_kind(&self) -> &'static str {
+        match self.cursor {
+            RestoreCursor::SelftestRestoreGains(_) => "SelftestRestoreGains",
+            RestoreCursor::InnerFailedSafeState(_) => "InnerFailedSafeState",
+            RestoreCursor::InnerFailedRestoreGains(_) => "InnerFailedRestoreGains",
+            RestoreCursor::CalibrateRestoreGains(_) => "CalibrateRestoreGains",
+            RestoreCursor::CalibrateApplyFilters(_) => "CalibrateApplyFilters",
+            RestoreCursor::CalibrateArm(_) => "CalibrateArm",
+            RestoreCursor::CalibrateDisarm(..) => "CalibrateDisarm",
+            RestoreCursor::CommissionClassify => "CommissionClassify",
+            RestoreCursor::CommissionWriteCurrentLimit(_) => "CommissionWriteCurrentLimit",
+            RestoreCursor::CommissionArm(..) => "CommissionArm",
+            RestoreCursor::CommissionDisarm(..) => "CommissionDisarm",
+            RestoreCursor::ForceSafeDisarm => "ForceSafeDisarm",
+            RestoreCursor::Finished => "Finished",
+        }
+    }
+
     /// Return this machine's board-local TMC channel.
     pub const fn channel(&self) -> u8 {
         self.channel

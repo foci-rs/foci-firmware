@@ -1,0 +1,162 @@
+calibrate_done_success | CalibrateRestoreGains | W4e=0000003e | Pending
+calibrate_done_success | CalibrateRestoreGains | R4d | Pending
+calibrate_done_success | CalibrateRestoreGains | W58=00000000 | Pending
+calibrate_done_success | CalibrateRestoreGains | W5a=00000000 | Pending
+calibrate_done_success | CalibrateRestoreGains | W60=0007a120 | Pending
+calibrate_done_success | CalibrateRestoreGains | W5e=00001234 | Pending
+calibrate_done_success | CalibrateApplyFilters |  | Pending
+calibrate_done_success | CalibrateArm | DRAIN | Pending
+calibrate_done_success | CalibrateArm | R1b | Pending
+calibrate_done_success | CalibrateArm | W4e=0000003e | Pending
+calibrate_done_success | CalibrateArm | R4d | Pending
+calibrate_done_success | CalibrateArm | W65=00000000 | Pending
+calibrate_done_success | CalibrateArm | W5e=00001234 | Pending
+calibrate_done_success | CalibrateArm | R63 | Pending
+calibrate_done_success | CalibrateArm | EN1 LCMotorEnabled=1 | Done status=Some(0) stop_trace=false stepper=ArmPreservePosition
+calibrate_done_gain_restore_failure | CalibrateRestoreGains | W4e=0000003e | Pending
+calibrate_done_gain_restore_failure | CalibrateRestoreGains | R4d | Pending
+calibrate_done_gain_restore_failure | CalibrateRestoreGains | W54=0064000a | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | LCMotorArmed=0 EN0 W63=00000000 R63 | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W64=00000000 R64 | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W65=00000000 R65 | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W24=00000000 R24 | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W52=00000000 R52 | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W1a=00000000 R1a | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W67=00000000 R67 | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W5d=00000400 R5d | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W6d=00000004 | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W6d=00000005 | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W6d=00000006 | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W6d=00000007 | Pending
+calibrate_done_gain_restore_failure | CalibrateDisarm | W6c=00000000 LCMotorEnabled=0 | Done status=Some(1) stop_trace=false stepper=Stop
+calibrate_done_arm_failure | CalibrateRestoreGains | W4e=0000003e | Pending
+calibrate_done_arm_failure | CalibrateRestoreGains | R4d | Pending
+calibrate_done_arm_failure | CalibrateRestoreGains | W58=00000000 | Pending
+calibrate_done_arm_failure | CalibrateRestoreGains | W5a=00000000 | Pending
+calibrate_done_arm_failure | CalibrateRestoreGains | W60=0007a120 | Pending
+calibrate_done_arm_failure | CalibrateRestoreGains | W5e=00000000 | Pending
+calibrate_done_arm_failure | CalibrateApplyFilters |  | Pending
+calibrate_done_arm_failure | CalibrateArm | DRAIN | Pending
+calibrate_done_arm_failure | CalibrateArm |  | Pending
+calibrate_done_arm_failure | CalibrateDisarm | LCMotorArmed=0 EN0 W63=00000000 R63 | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W64=00000000 R64 | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W65=00000000 R65 | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W24=00000000 R24 | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W52=00000000 R52 | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W1a=00000000 R1a | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W67=00000000 R67 | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W5d=00000400 R5d | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W6d=00000004 | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W6d=00000005 | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W6d=00000006 | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W6d=00000007 | Pending
+calibrate_done_arm_failure | CalibrateDisarm | W6c=00000000 LCMotorEnabled=0 | Done status=Some(2) stop_trace=false stepper=Stop
+inner_failed_calibrate | InnerFailedSafeState | EN0 W63=00000000 R63 | Pending
+inner_failed_calibrate | InnerFailedSafeState | W64=00000000 R64 | Pending
+inner_failed_calibrate | InnerFailedSafeState | W65=00000000 R65 | Pending
+inner_failed_calibrate | InnerFailedSafeState | W24=00000000 R24 | Pending
+inner_failed_calibrate | InnerFailedSafeState | W52=00000000 R52 | Pending
+inner_failed_calibrate | InnerFailedSafeState | W1a=00000000 R1a | Pending
+inner_failed_calibrate | InnerFailedSafeState | W67=00000000 R67 | Pending
+inner_failed_calibrate | InnerFailedSafeState | W5d=00000400 R5d | Pending
+inner_failed_calibrate | InnerFailedSafeState | W6d=00000004 | Pending
+inner_failed_calibrate | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_calibrate | InnerFailedSafeState | W6d=00000005 | Pending
+inner_failed_calibrate | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_calibrate | InnerFailedSafeState | W6d=00000006 | Pending
+inner_failed_calibrate | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_calibrate | InnerFailedSafeState | W6d=00000007 | Pending
+inner_failed_calibrate | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_calibrate | InnerFailedRestoreGains | W4e=0000003e | Pending
+inner_failed_calibrate | InnerFailedRestoreGains | R4d | Pending
+inner_failed_calibrate | InnerFailedRestoreGains | W58=00000000 | Pending
+inner_failed_calibrate | InnerFailedRestoreGains | W5a=00000000 | Pending
+inner_failed_calibrate | InnerFailedRestoreGains | W60=0007a120 | Pending
+inner_failed_calibrate | InnerFailedRestoreGains | W5e=00000000 | Done status=Some(8) stop_trace=true stepper=None
+inner_failed_selftest | InnerFailedSafeState | EN0 W63=00000000 R63 | Pending
+inner_failed_selftest | InnerFailedSafeState | W64=00000000 R64 | Pending
+inner_failed_selftest | InnerFailedSafeState | W65=00000000 R65 | Pending
+inner_failed_selftest | InnerFailedSafeState | W24=00000000 R24 | Pending
+inner_failed_selftest | InnerFailedSafeState | W52=00000000 R52 | Pending
+inner_failed_selftest | InnerFailedSafeState | W1a=00000000 R1a | Pending
+inner_failed_selftest | InnerFailedSafeState | W67=00000000 R67 | Pending
+inner_failed_selftest | InnerFailedSafeState | W5d=00000400 R5d | Pending
+inner_failed_selftest | InnerFailedSafeState | W6d=00000004 | Pending
+inner_failed_selftest | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_selftest | InnerFailedSafeState | W6d=00000005 | Pending
+inner_failed_selftest | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_selftest | InnerFailedSafeState | W6d=00000006 | Pending
+inner_failed_selftest | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_selftest | InnerFailedSafeState | W6d=00000007 | Pending
+inner_failed_selftest | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_selftest | InnerFailedRestoreGains | W4e=0000003e | Pending
+inner_failed_selftest | InnerFailedRestoreGains | R4d | Pending
+inner_failed_selftest | InnerFailedRestoreGains | W54=0064000a | Pending
+inner_failed_selftest | InnerFailedRestoreGains | W56=00c80014 | Pending
+inner_failed_selftest | InnerFailedRestoreGains | W58=00000000 | Pending
+inner_failed_selftest | InnerFailedRestoreGains | W5a=00000000 | Pending
+inner_failed_selftest | InnerFailedRestoreGains | W60=0007a120 | Pending
+inner_failed_selftest | InnerFailedRestoreGains | W5e=00000000 | Done status=Some(3) stop_trace=true stepper=None
+inner_failed_commission | InnerFailedSafeState | EN0 W63=00000000 R63 | Pending
+inner_failed_commission | InnerFailedSafeState | W64=00000000 R64 | Pending
+inner_failed_commission | InnerFailedSafeState | W65=00000000 R65 | Pending
+inner_failed_commission | InnerFailedSafeState | W24=00000000 R24 | Pending
+inner_failed_commission | InnerFailedSafeState | W52=00000000 R52 | Pending
+inner_failed_commission | InnerFailedSafeState | W1a=00000000 R1a | Pending
+inner_failed_commission | InnerFailedSafeState | W67=00000000 R67 | Pending
+inner_failed_commission | InnerFailedSafeState | W5d=00000400 R5d | Pending
+inner_failed_commission | InnerFailedSafeState | W6d=00000004 | Pending
+inner_failed_commission | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_commission | InnerFailedSafeState | W6d=00000005 | Pending
+inner_failed_commission | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_commission | InnerFailedSafeState | W6d=00000006 | Pending
+inner_failed_commission | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_commission | InnerFailedSafeState | W6d=00000007 | Pending
+inner_failed_commission | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_commission | InnerFailedRestoreGains |  | Done status=Some(2) stop_trace=true stepper=None
+selftest_done | SelftestRestoreGains | W4e=0000003e | Pending
+selftest_done | SelftestRestoreGains | R4d | Pending
+selftest_done | SelftestRestoreGains | W54=0064000a | Pending
+selftest_done | SelftestRestoreGains | W56=00c80014 | Pending
+selftest_done | SelftestRestoreGains | W58=00000000 | Pending
+selftest_done | SelftestRestoreGains | W5a=00000000 | Pending
+selftest_done | SelftestRestoreGains | W60=0007a120 | Pending
+selftest_done | SelftestRestoreGains | W5e=00000000 | Done status=Some(0) stop_trace=false stepper=None
+selftest_done_gain_restore_failure | SelftestRestoreGains | W4e=0000003e | Pending
+selftest_done_gain_restore_failure | SelftestRestoreGains | R4d | Pending
+selftest_done_gain_restore_failure | SelftestRestoreGains | W54=0064000a | Done status=Some(0) stop_trace=false stepper=None
+commission_done_success | CommissionClassify | W5e=00001234 | Pending
+commission_done_success | CommissionArm | DRAIN | Pending
+commission_done_success | CommissionArm | R1b | Pending
+commission_done_success | CommissionArm | W4e=0000003e | Pending
+commission_done_success | CommissionArm | R4d | Pending
+commission_done_success | CommissionArm | W65=00000000 | Pending
+commission_done_success | CommissionArm | W5e=00001234 | Pending
+commission_done_success | CommissionArm | R63 | Pending
+commission_done_success | CommissionArm | EN1 LCMotorEnabled=1 | Done status=Some(0) stop_trace=true stepper=ArmPreservePosition
+commission_done_failed_status | CommissionClassify |  | Done status=Some(9) stop_trace=true stepper=Stop
+commission_done_arm_failure | CommissionClassify | W5e=00000000 | Pending
+commission_done_arm_failure | CommissionArm | DRAIN | Pending
+commission_done_arm_failure | CommissionArm |  | Pending
+commission_done_arm_failure | CommissionDisarm | LCMotorArmed=0 EN0 W63=00000000 R63 | Pending
+commission_done_arm_failure | CommissionDisarm | W64=00000000 R64 | Pending
+commission_done_arm_failure | CommissionDisarm | W65=00000000 R65 | Pending
+commission_done_arm_failure | CommissionDisarm | W24=00000000 R24 | Pending
+commission_done_arm_failure | CommissionDisarm | W52=00000000 R52 | Pending
+commission_done_arm_failure | CommissionDisarm | W1a=00000000 R1a | Pending
+commission_done_arm_failure | CommissionDisarm | W67=00000000 R67 | Pending
+commission_done_arm_failure | CommissionDisarm | W5d=00000400 R5d | Pending
+commission_done_arm_failure | CommissionDisarm | W6d=00000004 | Pending
+commission_done_arm_failure | CommissionDisarm | W6c=00000000 | Pending
+commission_done_arm_failure | CommissionDisarm | W6d=00000005 | Pending
+commission_done_arm_failure | CommissionDisarm | W6c=00000000 | Pending
+commission_done_arm_failure | CommissionDisarm | W6d=00000006 | Pending
+commission_done_arm_failure | CommissionDisarm | W6c=00000000 | Pending
+commission_done_arm_failure | CommissionDisarm | W6d=00000007 | Pending
+commission_done_arm_failure | CommissionDisarm | W6c=00000000 LCMotorEnabled=0 | Done status=Some(18) stop_trace=true stepper=Stop

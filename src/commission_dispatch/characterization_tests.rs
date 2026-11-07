@@ -7,6 +7,8 @@ use crate::commissioning::run_types::CommissionProfile;
 use crate::tmc_control::lifecycle::LifecycleFlag;
 use foci_firmware_macros::fixture_test;
 
+mod pins;
+
 const TEST_MOTOR_SENTINEL: u32 = 0x0002_0032;
 const TEST_RUN_CURRENT_LIMIT: u16 = 0x1234;
 

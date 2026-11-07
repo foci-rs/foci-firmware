@@ -52,12 +52,27 @@ pub enum SpiOp {
     DrainPendingConfig,
 }
 
+/// A recorded operation together with the register a read addressed, in issue order.
+///
+/// `SpiOp::Read` carries no address, so two reads of different registers look identical in
+/// `spi_log`. This view adds it without changing `spi_log` or anything that asserts on it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AddressedOp {
+    Read(u8),
+    Write(u8, u32),
+    EnablePin(bool),
+    Lifecycle { flag: LifecycleFlag, value: bool },
+    DrainPendingConfig,
+}
+
 /// Mock implementation of `CommissioningBackend` for host-side unit tests.
 pub struct MockBackend {
     pub registers: heapless::LinearMap<u8, u32, 64>,
     config_selected_subregister: u8,
     advanced_pi_representation: u32,
     pub spi_log: std::vec::Vec<SpiOp>,
+    /// `(index into spi_log, register address)` for every `SpiOp::Read`.
+    pub addressed_reads: std::vec::Vec<(usize, u8)>,
     pub register_pair_reads: usize,
     pub capture_register_reads: usize,
     /// Fails the capture-register read whose 1-based count equals this value.
@@ -134,6 +149,31 @@ pub struct MockBackend {
 }
 
 impl MockBackend {
+    /// `spi_log` with each read's register address filled in.
+    pub fn addressed_ops(&self) -> std::vec::Vec<AddressedOp> {
+        self.spi_log
+            .iter()
+            .enumerate()
+            .map(|(index, op)| match *op {
+                SpiOp::Read => {
+                    let addr = self
+                        .addressed_reads
+                        .iter()
+                        .find(|(at, _)| *at == index)
+                        .map(|(_, addr)| *addr)
+                        .expect("every logged read has an address");
+                    AddressedOp::Read(addr)
+                }
+                SpiOp::Write(addr, value) => AddressedOp::Write(addr, value),
+                SpiOp::EnablePin(state) => AddressedOp::EnablePin(state),
+                SpiOp::Lifecycle { flag, value } => AddressedOp::Lifecycle { flag, value },
+                SpiOp::DrainPendingConfig => AddressedOp::DrainPendingConfig,
+            })
+            .collect()
+    }
+}
+
+impl MockBackend {
     /// Construct a `MockBackend` with sensible defaults for unit tests.
     pub fn new() -> Self {
         Self {
@@ -142,6 +182,7 @@ impl MockBackend {
             advanced_pi_representation:
                 foci_tmc4671::registers::ADVANCED_PI_REPRESENT_P_Q8_8_I_Q4_12,
             spi_log: std::vec::Vec::new(),
+            addressed_reads: std::vec::Vec::new(),
             register_pair_reads: 0,
             capture_register_reads: 0,
             fail_capture_read_at: None,
@@ -317,6 +358,7 @@ impl CommissionRegisterIo for MockBackend {
         self.elapsed_us_value = self
             .elapsed_us_value
             .saturating_add(self.spi_elapsed_step_us);
+        self.addressed_reads.push((self.spi_log.len(), addr));
         self.spi_log.push(SpiOp::Read);
         if let Some((failure_addr, remaining)) = self.fail_reads_remaining.as_mut()
             && *failure_addr == addr
@@ -634,6 +676,7 @@ impl CommissionEncoderRead for MockBackend {
 
     async fn try_read_mechanical_encoder_position_counts(&mut self) -> Result<u32, Self::Error> {
         let addr = foci_tmc4671::registers::ABN_DECODER_COUNT.addr();
+        self.addressed_reads.push((self.spi_log.len(), addr));
         self.spi_log.push(SpiOp::Read);
         if self.fail_on_read == Some(addr) {
             return Err(MockSpiError);
