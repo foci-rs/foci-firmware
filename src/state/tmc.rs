@@ -174,8 +174,8 @@ pub struct TmcChannelState {
     offset_headroom_reserved: AtomicBool,
     pending_run_limit: AtomicU16,
     pub motor_armed: AtomicBool,
-    /// Mirrors the physical enable-pin GPIO level; written only by
-    /// `SharedCommissioningBackend::set_commission_enable_pin`.
+    /// Mirrors the physical enable-pin GPIO level; written only by the
+    /// `CommissionMotorControl::set_enable_pin` impl on `SharedCommissioningBackend`.
     pub enable_pin_asserted: AtomicBool,
     /// Captured at commission time from the `MOTOR_TYPE_N_POLE_PAIRS` write; zero means no
     /// commission yet

@@ -848,7 +848,7 @@ mod tests {
     }
 
     #[fixture_test]
-    fn set_commission_enable_pin_updates_enable_pin_asserted() {
+    fn set_enable_pin_updates_enable_pin_asserted() {
         let _guard = TEST_LOCK
             .lock()
             .expect("commissioning backend test lock is available");
