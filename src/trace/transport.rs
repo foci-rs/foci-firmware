@@ -328,8 +328,8 @@ pub fn should_emit_status(
 
 /// Build a structured event frame using a board-supplied header.
 pub fn build_event_frame(header: FrameHeader, sample: EventSample) -> FrameBuf {
-    assert!(header.frame_type == FRAME_TYPE_EVENT);
-    assert!(header.payload_len == EVENT_PAYLOAD_LEN as u16);
+    assert_eq!(header.frame_type, FRAME_TYPE_EVENT);
+    assert_eq!(header.payload_len, EVENT_PAYLOAD_LEN as u16);
 
     let mut payload = [0u8; EVENT_PAYLOAD_LEN];
     encode_event_payload(&sample, &mut payload);
@@ -343,8 +343,8 @@ pub fn build_event_frame(header: FrameHeader, sample: EventSample) -> FrameBuf {
 
 /// Build a status frame using a board-supplied header.
 pub fn build_status_frame(header: FrameHeader, sample: StatusSample) -> FrameBuf {
-    assert!(header.frame_type == FRAME_TYPE_STATUS);
-    assert!(header.payload_len == STATUS_PAYLOAD_LEN as u16);
+    assert_eq!(header.frame_type, FRAME_TYPE_STATUS);
+    assert_eq!(header.payload_len, STATUS_PAYLOAD_LEN as u16);
 
     let mut payload = [0u8; STATUS_PAYLOAD_LEN];
     encode_status_payload(&sample, &mut payload);

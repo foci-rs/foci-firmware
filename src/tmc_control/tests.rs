@@ -1597,7 +1597,7 @@ fn homing_state_1_deferral_does_not_consume_the_retry_budget() {
                 .await;
             assert_eq!(result, HomingMaintenanceResult::Deferred);
         }
-        assert!(runtime.homing_state_1_retries_for_test() == 0);
+        assert_eq!(runtime.homing_state_1_retries_for_test(), 0);
     });
 }
 
