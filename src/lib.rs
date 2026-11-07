@@ -1,6 +1,21 @@
 //! Board-agnostic FOCI firmware library.
 
 #![no_std]
+// Lints that fire only in test code; production code is still checked for them.
+#![cfg_attr(
+    test,
+    allow(
+        clippy::decimal_bitwise_operands,
+        clippy::default_trait_access,
+        clippy::large_types_passed_by_value,
+        clippy::match_wildcard_for_single_variants,
+        clippy::needless_continue,
+        clippy::ref_option,
+        clippy::should_panic_without_expect,
+        clippy::trivially_copy_pass_by_ref,
+        clippy::unnecessary_wraps
+    )
+)]
 
 #[cfg(test)]
 extern crate std;
