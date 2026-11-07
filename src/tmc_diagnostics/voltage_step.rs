@@ -4,7 +4,7 @@ use crate::commissioning::encoder_domain::EncoderDomain;
 use crate::tmc::{TmcRequest, TmcRequestKind};
 use crate::tmc_register_values::{MOTION_POSITION_ADVANCED_PI, MOTION_STOPPED, MOTION_UQ_UD_EXT};
 
-use super::helpers::{RunnerFailure, checked_delay_ms};
+use super::helpers::{RunnerFailure, checked_delay_ms, diagnostic_ready};
 use super::helpers::{pack_voltage_ext, split_signed_halves};
 use super::{
     CURRENT_STEP_STATUS_HOST_LIVENESS, CURRENT_STEP_STATUS_NOT_READY, CURRENT_STEP_STATUS_SPI,
@@ -37,17 +37,6 @@ fn reborrow_liveness_check<'a>(
 struct VoltageStepSetup {
     tmc_state: &'static crate::state::tmc::TmcChannelState,
     saved_mode: u32,
-}
-
-/// Whether the readiness snapshot and runtime allow an open-loop voltage step.
-fn voltage_step_ready(
-    runtime: &crate::tmc_control::TmcControlRuntime,
-    readiness: super::DiagnosticReadiness,
-) -> bool {
-    runtime.is_motor_enabled()
-        && runtime.is_calibrated()
-        && !readiness.homing_active
-        && !readiness.stepper_active
 }
 
 /// Read the saved motion mode and refuse unless it is advanced-PI position mode.
@@ -304,7 +293,7 @@ where
                 },
             ..
         } => {
-            if !voltage_step_ready(runtime, readiness) {
+            if !diagnostic_ready(runtime, readiness) {
                 return handled_voltage_step(empty_voltage_step_report(
                     oid,
                     CURRENT_STEP_STATUS_NOT_READY,

@@ -1,8 +1,20 @@
 use foci_tmc4671::spi::Tmc4671Spi;
 
-use super::DiagnosticDelay;
+use super::{DiagnosticDelay, DiagnosticReadiness};
 
 pub(crate) const HOST_LIVENESS_POLL_SLICE_MS: u64 = 100;
+
+/// Whether an active diagnostic may run: the motor is enabled and calibrated, and neither homing
+/// nor stepping is active.
+pub(super) fn diagnostic_ready(
+    runtime: &crate::tmc_control::TmcControlRuntime,
+    readiness: DiagnosticReadiness,
+) -> bool {
+    runtime.is_motor_enabled()
+        && runtime.is_calibrated()
+        && !readiness.homing_active
+        && !readiness.stepper_active
+}
 
 /// Delay `ms` milliseconds in sliced sub-waits, checking `host_liveness_expired` between
 /// slices. Returns `Err(())` as soon as the check reports expired.

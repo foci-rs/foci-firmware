@@ -4,7 +4,7 @@ use crate::commissioning::encoder_domain::EncoderDomain;
 use crate::tmc::{CurrentStepAxis, TmcRequest, TmcRequestKind};
 use crate::tmc_register_values::{MOTION_POSITION_ADVANCED_PI, MOTION_TORQUE_ADVANCED_PI};
 
-use super::helpers::{RunnerFailure, checked_delay_ms};
+use super::helpers::{RunnerFailure, checked_delay_ms, diagnostic_ready};
 use super::helpers::{clear_current_step_integrators, split_signed_halves};
 use super::{
     CURRENT_STEP_STATUS_HOST_LIVENESS, CURRENT_STEP_STATUS_NOT_READY, CURRENT_STEP_STATUS_SPI,
@@ -139,17 +139,6 @@ fn decode_current_step_request(kind: TmcRequestKind) -> CurrentStepRequest {
         },
         _ => unreachable!(),
     }
-}
-
-/// Whether the readiness snapshot and runtime allow a current step.
-fn current_step_ready(
-    runtime: &crate::tmc_control::TmcControlRuntime,
-    readiness: super::DiagnosticReadiness,
-) -> bool {
-    runtime.is_motor_enabled()
-        && runtime.is_calibrated()
-        && !readiness.homing_active
-        && !readiness.stepper_active
 }
 
 /// Read the motion mode and position to restore afterwards, as `(saved_mode, position_actual)`.
@@ -379,7 +368,7 @@ where
                 duration_ms,
                 voltage_limit,
             );
-            if !current_step_ready(runtime, readiness) {
+            if !diagnostic_ready(runtime, readiness) {
                 report.status = CURRENT_STEP_STATUS_NOT_READY;
                 return handled_current_step(reply, report);
             }
