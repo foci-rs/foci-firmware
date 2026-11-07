@@ -748,3 +748,29 @@ fn selftest_done_reaches_the_sender_field_for_field() {
     assert_eq!([i64::from(sent.oid), i64::from(sent.status)], [101, 102]);
     assert_eq!(sender.order, ["selftest_done"]);
 }
+
+#[test]
+fn resistance_run_reports_a_power_stage_that_did_not_trip_as_zero() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_resistance_run(ResistanceRunReport {
+        oid: 101,
+        status: 102,
+        selected_r_count_slope_milli: 103,
+        gain_path_count_slope_milli: 104,
+        warning_flags: 105,
+        status_flags_or: 106,
+        peak_abs_current_count: 107,
+        max_abs_steady_mean_current_count: 108,
+        current_ceiling_count: 109,
+        power_stage_tripped: false,
+        pwm_maxcnt_readback: 111,
+        bbm_readback: 112,
+        dsadc_mdec_readback: 113,
+        pwm_sv_chop_readback: 114,
+    });
+
+    let sent = sender
+        .resistance_run
+        .expect("resistance run reply was not sent");
+    assert_eq!(sent.power_stage_tripped, 0);
+}
