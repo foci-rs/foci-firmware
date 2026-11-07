@@ -384,7 +384,7 @@ impl<'a, Spi, Pin, Hooks> SharedCommissioningBackend<'a, Spi, Pin, Hooks> {
     }
 }
 
-impl<'a, Spi, Pin, Hooks> CommissionTmcSpiAccess for SharedCommissioningBackend<'a, Spi, Pin, Hooks>
+impl<Spi, Pin, Hooks> CommissionTmcSpiAccess for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
 where
     Spi: SpiDevice<u8>,
 {
@@ -395,16 +395,13 @@ where
     }
 }
 
-impl<'a, Spi, Pin, Hooks> CommissionTmcStateAccess
-    for SharedCommissioningBackend<'a, Spi, Pin, Hooks>
-{
+impl<Spi, Pin, Hooks> CommissionTmcStateAccess for SharedCommissioningBackend<'_, Spi, Pin, Hooks> {
     fn tmc_state(&self) -> &'static crate::state::tmc::TmcChannelState {
         self.tmc_state
     }
 }
 
-impl<'a, Spi, Pin, Hooks> CommissionEnablePinAccess
-    for SharedCommissioningBackend<'a, Spi, Pin, Hooks>
+impl<Spi, Pin, Hooks> CommissionEnablePinAccess for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
 where
     Pin: OutputPin<Error = Infallible>,
 {
@@ -420,7 +417,7 @@ where
     }
 }
 
-impl<'a, Spi, Pin, Hooks> CommissionConfigAccess for SharedCommissioningBackend<'a, Spi, Pin, Hooks>
+impl<Spi, Pin, Hooks> CommissionConfigAccess for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
 where
     Hooks: CommissionBackendHooks,
 {
@@ -433,8 +430,7 @@ where
     }
 }
 
-impl<'a, Spi, Pin, Hooks> CommissionPendingConfig
-    for SharedCommissioningBackend<'a, Spi, Pin, Hooks>
+impl<Spi, Pin, Hooks> CommissionPendingConfig for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
 where
     Spi: SpiDevice<u8>,
     Hooks: CommissionBackendHooks,
@@ -453,7 +449,7 @@ where
     }
 }
 
-impl<'a, Spi, Pin, Hooks> CommissionTimingAccess for SharedCommissioningBackend<'a, Spi, Pin, Hooks>
+impl<Spi, Pin, Hooks> CommissionTimingAccess for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
 where
     Hooks: CommissionBackendHooks,
 {
@@ -470,7 +466,7 @@ where
     }
 }
 
-impl<'a, Spi, Pin, Hooks> CommissionTraceAccess for SharedCommissioningBackend<'a, Spi, Pin, Hooks>
+impl<Spi, Pin, Hooks> CommissionTraceAccess for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
 where
     Hooks: CommissionBackendHooks,
 {
