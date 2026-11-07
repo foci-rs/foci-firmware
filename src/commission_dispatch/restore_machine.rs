@@ -69,6 +69,20 @@ enum RestoreCursor {
     Finished,
 }
 
+/// A disarm in progress, and the status code to report once it finishes.
+#[derive(Clone, Copy)]
+struct DisarmProgress {
+    step: SafeStateRestoreStep,
+    status: u8,
+}
+
+/// A re-arm in progress, and the outer gains to publish once it succeeds.
+#[derive(Clone, Copy)]
+struct ArmProgress {
+    outer_gains: OuterLoopGains,
+    step: Option<ArmMotorElectricalStep>,
+}
+
 /// Owned, borrow-free, per-channel terminal restore driven one backend
 /// operation at a time.
 pub struct TerminalRestoreMachine {
@@ -228,7 +242,12 @@ impl TerminalRestoreMachine {
                 }
                 RestoreCursor::CalibrateDisarm(step, status) => {
                     return self
-                        .poll_calibrate_disarm((step, status), engine, backend, state)
+                        .poll_calibrate_disarm(
+                            DisarmProgress { step, status },
+                            engine,
+                            backend,
+                            state,
+                        )
                         .await;
                 }
                 RestoreCursor::CommissionClassify => {
@@ -243,12 +262,22 @@ impl TerminalRestoreMachine {
                 }
                 RestoreCursor::CommissionArm(outer_gains, step) => {
                     return self
-                        .poll_commission_arm((outer_gains, step), engine, backend, state)
+                        .poll_commission_arm(
+                            ArmProgress { outer_gains, step },
+                            engine,
+                            backend,
+                            state,
+                        )
                         .await;
                 }
                 RestoreCursor::CommissionDisarm(step, status) => {
                     return self
-                        .poll_commission_disarm((step, status), engine, backend, state)
+                        .poll_commission_disarm(
+                            DisarmProgress { step, status },
+                            engine,
+                            backend,
+                            state,
+                        )
                         .await;
                 }
                 RestoreCursor::ForceSafeDisarm => {
@@ -548,11 +577,12 @@ impl TerminalRestoreMachine {
     /// Disarm after a failed calibrate restore, then deliver the failure reply.
     async fn poll_calibrate_disarm<B: CommissioningBackend>(
         &mut self,
-        (mut step, status): (SafeStateRestoreStep, u8),
+        progress: DisarmProgress,
         engine: &mut Option<CommissioningEngine>,
         backend: &mut B,
         state: &mut DispatchState<'_>,
     ) -> RestoreStep {
+        let DisarmProgress { mut step, status } = progress;
         if poll_disarm_motor(&mut step, backend, state).await {
             self.cursor = RestoreCursor::CalibrateDisarm(step, status);
             return RestoreStep::Pending;
@@ -602,11 +632,12 @@ impl TerminalRestoreMachine {
     /// Re-arm the motor after a commission and publish its gains, or fall back to disarm.
     async fn poll_commission_arm<B: CommissioningBackend>(
         &mut self,
-        (outer_gains, step): (OuterLoopGains, Option<ArmMotorElectricalStep>),
+        progress: ArmProgress,
         engine: &mut Option<CommissioningEngine>,
         backend: &mut B,
         state: &mut DispatchState<'_>,
     ) -> RestoreStep {
+        let ArmProgress { outer_gains, step } = progress;
         *state.calibrated = true;
         let mut step = step.unwrap_or_else(ArmMotorElectricalStep::start);
         match step.advance(backend, state).await {
@@ -667,11 +698,12 @@ impl TerminalRestoreMachine {
     /// Disarm after a failed commission restore, then deliver the result.
     async fn poll_commission_disarm<B: CommissioningBackend>(
         &mut self,
-        (mut step, status): (SafeStateRestoreStep, u8),
+        progress: DisarmProgress,
         engine: &mut Option<CommissioningEngine>,
         backend: &mut B,
         state: &mut DispatchState<'_>,
     ) -> RestoreStep {
+        let DisarmProgress { mut step, status } = progress;
         if poll_disarm_motor(&mut step, backend, state).await {
             self.cursor = RestoreCursor::CommissionDisarm(step, status);
             return RestoreStep::Pending;
