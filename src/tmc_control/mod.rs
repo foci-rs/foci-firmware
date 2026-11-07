@@ -17,6 +17,7 @@ pub mod interlock;
 pub mod lifecycle;
 pub mod pending_config;
 pub mod pi_representation;
+pub mod register_dispatch;
 pub mod request;
 pub mod request_writes;
 pub mod scheduler;
@@ -29,6 +30,8 @@ pub mod state;
 mod limit_write_sites_tests;
 #[cfg(test)]
 mod pi_representation_tests;
+#[cfg(test)]
+mod register_dispatch_tests;
 #[cfg(test)]
 pub(crate) mod test_spi;
 #[cfg(test)]
