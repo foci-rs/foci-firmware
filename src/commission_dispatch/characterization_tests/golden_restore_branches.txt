@@ -174,7 +174,7 @@ inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W6d=00000007 
 inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W6c=00000000 | Pending
 inner_failed_calibrate_gain_restore_error | InnerFailedRestoreGains | W4e=0000003e | Pending
 inner_failed_calibrate_gain_restore_error | InnerFailedRestoreGains | R4d | Pending
-inner_failed_calibrate_gain_restore_error | InnerFailedRestoreGains | W54=0064000a | Done status=Some(1) stop_trace=true stepper=None
+inner_failed_calibrate_gain_restore_error | InnerFailedRestoreGains | W54=0064000a | Done status=Some(14) stop_trace=true stepper=None
 inner_failed_selftest_gain_restore_error | InnerFailedSafeState | EN0 W63=00000000 R63 | Pending
 inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W64=00000000 R64 | Pending
 inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W65=00000000 R65 | Pending
@@ -193,4 +193,4 @@ inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W6d=00000007 |
 inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W6c=00000000 | Pending
 inner_failed_selftest_gain_restore_error | InnerFailedRestoreGains | W4e=0000003e | Pending
 inner_failed_selftest_gain_restore_error | InnerFailedRestoreGains | R4d | Pending
-inner_failed_selftest_gain_restore_error | InnerFailedRestoreGains | W54=0064000a | Done status=Some(3) stop_trace=true stepper=None
+inner_failed_selftest_gain_restore_error | InnerFailedRestoreGains | W54=0064000a | Done status=Some(2) stop_trace=true stepper=None

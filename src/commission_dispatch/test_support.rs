@@ -72,6 +72,9 @@ pub struct MockBackend {
     advanced_pi_representation: u32,
     pub spi_log: std::vec::Vec<SpiOp>,
     /// `(index into spi_log, register address)` for every `SpiOp::Read`.
+    ///
+    /// Indices refer to `spi_log` as it stood when each read happened. A test that clears
+    /// `spi_log` must not call `addressed_ops`, which would pair stale indices with new entries.
     pub addressed_reads: std::vec::Vec<(usize, u8)>,
     pub register_pair_reads: usize,
     pub capture_register_reads: usize,

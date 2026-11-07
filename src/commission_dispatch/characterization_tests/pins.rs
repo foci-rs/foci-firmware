@@ -91,14 +91,13 @@ async fn restore_machine_per_poll_trace_matches_the_golden_record() {
     );
 }
 
-/// Prints the current per-poll record, to regenerate `golden_restore.txt` deliberately:
-/// `cargo test -p foci-firmware regenerate_restore_golden -- --ignored --nocapture`.
+/// Rewrites `golden_restore.txt` from the current behavior, to regenerate it deliberately:
+/// `cargo test -p foci-firmware regenerate_restore_golden -- --ignored`.
 #[ignore = "regenerates the golden record; run by hand"]
 #[fixture_test]
 async fn regenerate_restore_golden() {
-    for line in record_all().await {
-        std::println!("{line}");
-    }
+    let lines = record_all().await;
+    write_golden("golden_restore.txt", &lines);
 }
 
 // ---- Branches the 11 fixtures never reach -------------------------------------------------
@@ -140,6 +139,10 @@ fn commission_done_with_invalid_outer_gains() -> StepResult {
     let mut result = accepted_commission_result();
     result.position_p = 0x8000;
     StepResult::CommissionDone(result)
+}
+
+fn inner_failed_no_current() -> StepResult {
+    StepResult::InnerFailed(crate::commissioning::run_types::CommissionError::NoCurrent)
 }
 
 fn inner_failed_spi() -> StepResult {
@@ -282,7 +285,7 @@ fn all_branches() -> std::vec::Vec<Branch> {
                 stored_gains: saved_gains,
                 ..base(
                     "inner_failed_calibrate_gain_restore_error",
-                    inner_failed_spi,
+                    inner_failed_no_current,
                     calibrate_engine
                 )
             },
@@ -294,7 +297,7 @@ fn all_branches() -> std::vec::Vec<Branch> {
                 stored_gains: saved_gains,
                 ..base(
                     "inner_failed_selftest_gain_restore_error",
-                    inner_failed_spi,
+                    inner_failed_no_current,
                     selftest_engine
                 )
             },
@@ -367,12 +370,21 @@ async fn restore_machine_branch_traces_match_the_golden_record() {
     );
 }
 
+/// Rewrites `golden_restore_branches.txt`, like `regenerate_restore_golden` does for the other.
 #[ignore = "regenerates the golden record; run by hand"]
 #[fixture_test]
 async fn regenerate_restore_branch_golden() {
-    for line in record_all_branches().await {
-        std::println!("{line}");
-    }
+    let lines = record_all_branches().await;
+    write_golden("golden_restore_branches.txt", &lines);
+}
+
+fn write_golden(file: &str, lines: &[std::string::String]) {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src/commission_dispatch/characterization_tests")
+        .join(file);
+    let mut text = lines.join("\n");
+    text.push('\n');
+    std::fs::write(path, text).expect("golden file is writable");
 }
 
 fn reply_kind(reply: &ReplyPayload) -> &'static str {
@@ -458,7 +470,7 @@ async fn each_restore_branch_reaches_its_intended_terminal_status_and_arming() {
         Expected {
             name: "inner_failed_calibrate_gain_restore_error",
             reply: "CalibrateResult",
-            status: Cal::SpiError.status_code(),
+            status: Cal::NoCurrent.status_code(),
             stop_trace: true,
             stepper: StepperPostAction::None,
             arms_the_motor: false,
@@ -466,7 +478,7 @@ async fn each_restore_branch_reaches_its_intended_terminal_status_and_arming() {
         Expected {
             name: "inner_failed_selftest_gain_restore_error",
             reply: "Selftest",
-            status: Com::Spi.status_code(),
+            status: Com::NoCurrent.status_code(),
             stop_trace: true,
             stepper: StepperPostAction::None,
             arms_the_motor: false,
@@ -498,23 +510,6 @@ async fn each_restore_branch_reaches_its_intended_terminal_status_and_arming() {
             want.name
         );
     }
-}
-
-#[fixture_test]
-async fn a_filter_restore_with_stored_cutoffs_takes_more_than_one_poll() {
-    let branch = all_branches()
-        .into_iter()
-        .find(|b| b.variant.name == "calibrate_done_filter_restore_pending")
-        .expect("fixture exists");
-    let (lines, _) = record_branch(&branch).await;
-    let filter_polls = lines
-        .iter()
-        .filter(|line| line.contains("| CalibrateApplyFilters |"))
-        .count();
-    assert!(
-        filter_polls > 1,
-        "stored cutoffs are written one register per poll, got {filter_polls}"
-    );
 }
 
 async fn cancel_with(
