@@ -729,7 +729,7 @@ fn trace_of(
         }
     };
     TraceSummary {
-        events: backend.spi_log.to_vec(),
+        events: backend.spi_log.clone(),
         outcome_tag,
         terminal_cause,
         engine_consumed: engine.is_none(),
