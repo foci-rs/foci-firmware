@@ -232,170 +232,86 @@ impl TerminalRestoreMachine {
                         .await;
                 }
                 RestoreCursor::CommissionClassify => {
-                    let TerminalPayload::CommissionDone(commission_result) =
-                        self.terminal.payload.clone()
-                    else {
-                        unreachable!("commission cursor without a commission payload")
-                    };
-                    let status = commission_status_code(commission_result.inner.status);
-                    if matches!(
-                        commission_result.inner.status,
-                        crate::commissioning::run_types::CommissionStatus::Failed(_)
-                    ) {
-                        state.tmc.motor_armed.store(false, Relaxed);
-                        *state.calibrated = false;
-                        *state.motor_enabled = false;
-                        state.tmc.commission_in_flight.store(false, Relaxed);
-                        let consumed = self.take_engine(engine);
-                        let oid = consumed.oid();
-                        defmt::error!("foci_commission failed: oid={} status={}", oid, status);
-                        return RestoreStep::Done(CommissionOutcome::Terminal {
-                            reply: ReplyPayload::CommissionResult {
-                                oid,
-                                status,
-                                result: commission_result,
-                            },
-                            actions: PostActions {
-                                stop_trace: true,
-                                stepper: StepperPostAction::Stop,
-                            },
-                        });
-                    }
-
-                    match validate_outer_gains(
-                        commission_result.position_p,
-                        commission_result.position_i,
-                        commission_result.velocity_p,
-                        commission_result.velocity_i,
-                    ) {
-                        Ok(gains) => {
-                            self.cursor = RestoreCursor::CommissionWriteCurrentLimit(gains);
-                        }
-                        Err(_) => {
-                            self.cursor = RestoreCursor::CommissionDisarm(
-                                SafeStateRestoreStep::default(),
-                                CommissionError::CurrentValidationFailed.status_code(),
-                            );
-                        }
+                    if let Some(step) = self.poll_commission_classify(engine, state) {
+                        return step;
                     }
                 }
                 RestoreCursor::CommissionWriteCurrentLimit(gains) => {
-                    if backend
-                        .write_register(
-                            foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS,
-                            crate::tmc_control::current_limit::operational_limit_register(
-                                state.tmc,
-                            ),
-                        )
-                        .await
-                        .is_err()
-                    {
-                        defmt::error!("CommissionDone: current-limit restore SPI failed");
-                        self.cursor = RestoreCursor::CommissionDisarm(
-                            SafeStateRestoreStep::default(),
-                            CommissionError::Spi.status_code(),
-                        );
-                    } else {
-                        self.cursor = RestoreCursor::CommissionArm(gains, None);
-                    }
-                    return RestoreStep::Pending;
+                    return self
+                        .poll_commission_write_current_limit(gains, backend, state)
+                        .await;
                 }
                 RestoreCursor::CommissionArm(outer_gains, step) => {
-                    *state.calibrated = true;
-                    let mut step = step.unwrap_or_else(ArmMotorElectricalStep::start);
-                    match step.advance(backend, state).await {
-                        None => {
-                            self.cursor = RestoreCursor::CommissionArm(outer_gains, Some(step));
-                        }
-                        Some(Err(error)) => {
-                            defmt::error!("CommissionDone: arm sentinel verify failed: {}", error);
-                            self.cursor = RestoreCursor::CommissionDisarm(
-                                SafeStateRestoreStep::default(),
-                                error.status_code(),
-                            );
-                        }
-                        Some(Ok(())) => {
-                            let TerminalPayload::CommissionDone(commission_result) =
-                                self.terminal.payload.clone()
-                            else {
-                                unreachable!("commission cursor without a commission payload")
-                            };
-                            let inner = &commission_result.inner;
-                            *state.stored_gains = Some(crate::pid::InnerLoopGains {
-                                flux_p: foci_tmc4671::pid::PidPGain::new(inner.flux_p)
-                                    .expect("commissioned flux P must be valid"),
-                                flux_i: foci_tmc4671::pid::PidIGain::new(inner.flux_i)
-                                    .expect("commissioned flux I must be valid"),
-                                torque_p: foci_tmc4671::pid::PidPGain::new(inner.torque_p)
-                                    .expect("commissioned torque P must be valid"),
-                                torque_i: foci_tmc4671::pid::PidIGain::new(inner.torque_i)
-                                    .expect("commissioned torque I must be valid"),
-                            });
-                            state.tmc.store_outer_gains(outer_gains, Relaxed);
-                            state
-                                .tmc
-                                .velocity_limit_cfg
-                                .store(commission_result.velocity_limit, Relaxed);
-                            state.tmc.commission_in_flight.store(false, Relaxed);
-
-                            let status = commission_status_code(inner.status);
-                            let consumed = self.take_engine(engine);
-                            let oid = consumed.oid();
-                            defmt::info!("foci_commission complete: oid={} status={}", oid, status);
-                            return RestoreStep::Done(CommissionOutcome::Terminal {
-                                reply: ReplyPayload::CommissionResult {
-                                    oid,
-                                    status,
-                                    result: commission_result,
-                                },
-                                actions: PostActions {
-                                    stop_trace: true,
-                                    stepper: StepperPostAction::ArmPreservePosition,
-                                },
-                            });
-                        }
-                    }
-                    return RestoreStep::Pending;
+                    return self
+                        .poll_commission_arm((outer_gains, step), engine, backend, state)
+                        .await;
                 }
-                RestoreCursor::CommissionDisarm(mut step, status) => {
-                    if poll_disarm_motor(&mut step, backend, state).await {
-                        self.cursor = RestoreCursor::CommissionDisarm(step, status);
-                        return RestoreStep::Pending;
-                    }
-                    let TerminalPayload::CommissionDone(commission_result) =
-                        self.terminal.payload.clone()
-                    else {
-                        unreachable!("commission cursor without a commission payload")
-                    };
-                    state.tmc.commission_in_flight.store(false, Relaxed);
-                    let consumed = self.take_engine(engine);
-                    return RestoreStep::Done(CommissionOutcome::Terminal {
-                        reply: ReplyPayload::CommissionResult {
-                            oid: consumed.oid(),
-                            status,
-                            result: commission_result,
-                        },
-                        actions: PostActions {
-                            stop_trace: true,
-                            stepper: StepperPostAction::Stop,
-                        },
-                    });
+                RestoreCursor::CommissionDisarm(step, status) => {
+                    return self
+                        .poll_commission_disarm((step, status), engine, backend, state)
+                        .await;
                 }
                 RestoreCursor::ForceSafeDisarm => {
-                    crate::tmc_control::lifecycle::disarm_motor(backend, state).await;
-                    state.tmc.commission_in_flight.store(false, Relaxed);
-                    let status_error = self.terminal.status_error;
-                    let consumed = self.take_engine(engine);
-                    return RestoreStep::Done(CommissionOutcome::Terminal {
-                        reply: self.cancelled_reply(consumed.oid(), status_error),
-                        actions: PostActions {
-                            stop_trace: true,
-                            stepper: StepperPostAction::Stop,
-                        },
-                    });
+                    return self.poll_force_safe_disarm(engine, backend, state).await;
                 }
             }
         }
+    }
+
+    /// Classify a finished commission: deliver a failure, or move on to the current-limit write.
+    ///
+    /// Returns `None` when the cursor advanced and the same poll should continue.
+    fn poll_commission_classify(
+        &mut self,
+        engine: &mut Option<CommissioningEngine>,
+        state: &mut DispatchState<'_>,
+    ) -> Option<RestoreStep> {
+        let TerminalPayload::CommissionDone(commission_result) = self.terminal.payload.clone()
+        else {
+            unreachable!("commission cursor without a commission payload")
+        };
+        let status = commission_status_code(commission_result.inner.status);
+        if matches!(
+            commission_result.inner.status,
+            crate::commissioning::run_types::CommissionStatus::Failed(_)
+        ) {
+            state.tmc.motor_armed.store(false, Relaxed);
+            *state.calibrated = false;
+            *state.motor_enabled = false;
+            state.tmc.commission_in_flight.store(false, Relaxed);
+            let consumed = self.take_engine(engine);
+            let oid = consumed.oid();
+            defmt::error!("foci_commission failed: oid={} status={}", oid, status);
+            return Some(RestoreStep::Done(CommissionOutcome::Terminal {
+                reply: ReplyPayload::CommissionResult {
+                    oid,
+                    status,
+                    result: commission_result,
+                },
+                actions: PostActions {
+                    stop_trace: true,
+                    stepper: StepperPostAction::Stop,
+                },
+            }));
+        }
+
+        match validate_outer_gains(
+            commission_result.position_p,
+            commission_result.position_i,
+            commission_result.velocity_p,
+            commission_result.velocity_i,
+        ) {
+            Ok(gains) => {
+                self.cursor = RestoreCursor::CommissionWriteCurrentLimit(gains);
+            }
+            Err(_) => {
+                self.cursor = RestoreCursor::CommissionDisarm(
+                    SafeStateRestoreStep::default(),
+                    CommissionError::CurrentValidationFailed.status_code(),
+                );
+            }
+        }
+        None
     }
 
     /// Restore the saved gains after a self-test, then deliver its reply.
@@ -652,6 +568,148 @@ impl TerminalRestoreMachine {
             },
             actions: PostActions {
                 stop_trace: false,
+                stepper: StepperPostAction::Stop,
+            },
+        })
+    }
+
+    /// Write the operational current limit after a successful commission.
+    async fn poll_commission_write_current_limit<B: CommissioningBackend>(
+        &mut self,
+        gains: OuterLoopGains,
+        backend: &mut B,
+        state: &mut DispatchState<'_>,
+    ) -> RestoreStep {
+        if backend
+            .write_register(
+                foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS,
+                crate::tmc_control::current_limit::operational_limit_register(state.tmc),
+            )
+            .await
+            .is_err()
+        {
+            defmt::error!("CommissionDone: current-limit restore SPI failed");
+            self.cursor = RestoreCursor::CommissionDisarm(
+                SafeStateRestoreStep::default(),
+                CommissionError::Spi.status_code(),
+            );
+        } else {
+            self.cursor = RestoreCursor::CommissionArm(gains, None);
+        }
+        RestoreStep::Pending
+    }
+
+    /// Re-arm the motor after a commission and publish its gains, or fall back to disarm.
+    async fn poll_commission_arm<B: CommissioningBackend>(
+        &mut self,
+        (outer_gains, step): (OuterLoopGains, Option<ArmMotorElectricalStep>),
+        engine: &mut Option<CommissioningEngine>,
+        backend: &mut B,
+        state: &mut DispatchState<'_>,
+    ) -> RestoreStep {
+        *state.calibrated = true;
+        let mut step = step.unwrap_or_else(ArmMotorElectricalStep::start);
+        match step.advance(backend, state).await {
+            None => {
+                self.cursor = RestoreCursor::CommissionArm(outer_gains, Some(step));
+            }
+            Some(Err(error)) => {
+                defmt::error!("CommissionDone: arm sentinel verify failed: {}", error);
+                self.cursor = RestoreCursor::CommissionDisarm(
+                    SafeStateRestoreStep::default(),
+                    error.status_code(),
+                );
+            }
+            Some(Ok(())) => {
+                let TerminalPayload::CommissionDone(commission_result) =
+                    self.terminal.payload.clone()
+                else {
+                    unreachable!("commission cursor without a commission payload")
+                };
+                let inner = &commission_result.inner;
+                *state.stored_gains = Some(crate::pid::InnerLoopGains {
+                    flux_p: foci_tmc4671::pid::PidPGain::new(inner.flux_p)
+                        .expect("commissioned flux P must be valid"),
+                    flux_i: foci_tmc4671::pid::PidIGain::new(inner.flux_i)
+                        .expect("commissioned flux I must be valid"),
+                    torque_p: foci_tmc4671::pid::PidPGain::new(inner.torque_p)
+                        .expect("commissioned torque P must be valid"),
+                    torque_i: foci_tmc4671::pid::PidIGain::new(inner.torque_i)
+                        .expect("commissioned torque I must be valid"),
+                });
+                state.tmc.store_outer_gains(outer_gains, Relaxed);
+                state
+                    .tmc
+                    .velocity_limit_cfg
+                    .store(commission_result.velocity_limit, Relaxed);
+                state.tmc.commission_in_flight.store(false, Relaxed);
+
+                let status = commission_status_code(inner.status);
+                let consumed = self.take_engine(engine);
+                let oid = consumed.oid();
+                defmt::info!("foci_commission complete: oid={} status={}", oid, status);
+                return RestoreStep::Done(CommissionOutcome::Terminal {
+                    reply: ReplyPayload::CommissionResult {
+                        oid,
+                        status,
+                        result: commission_result,
+                    },
+                    actions: PostActions {
+                        stop_trace: true,
+                        stepper: StepperPostAction::ArmPreservePosition,
+                    },
+                });
+            }
+        }
+        RestoreStep::Pending
+    }
+
+    /// Disarm after a failed commission restore, then deliver the result.
+    async fn poll_commission_disarm<B: CommissioningBackend>(
+        &mut self,
+        (mut step, status): (SafeStateRestoreStep, u8),
+        engine: &mut Option<CommissioningEngine>,
+        backend: &mut B,
+        state: &mut DispatchState<'_>,
+    ) -> RestoreStep {
+        if poll_disarm_motor(&mut step, backend, state).await {
+            self.cursor = RestoreCursor::CommissionDisarm(step, status);
+            return RestoreStep::Pending;
+        }
+        let TerminalPayload::CommissionDone(commission_result) = self.terminal.payload.clone()
+        else {
+            unreachable!("commission cursor without a commission payload")
+        };
+        state.tmc.commission_in_flight.store(false, Relaxed);
+        let consumed = self.take_engine(engine);
+        RestoreStep::Done(CommissionOutcome::Terminal {
+            reply: ReplyPayload::CommissionResult {
+                oid: consumed.oid(),
+                status,
+                result: commission_result,
+            },
+            actions: PostActions {
+                stop_trace: true,
+                stepper: StepperPostAction::Stop,
+            },
+        })
+    }
+
+    /// De-energize unconditionally and deliver the cancelled reply.
+    async fn poll_force_safe_disarm<B: CommissioningBackend>(
+        &mut self,
+        engine: &mut Option<CommissioningEngine>,
+        backend: &mut B,
+        state: &mut DispatchState<'_>,
+    ) -> RestoreStep {
+        crate::tmc_control::lifecycle::disarm_motor(backend, state).await;
+        state.tmc.commission_in_flight.store(false, Relaxed);
+        let status_error = self.terminal.status_error;
+        let consumed = self.take_engine(engine);
+        RestoreStep::Done(CommissionOutcome::Terminal {
+            reply: self.cancelled_reply(consumed.oid(), status_error),
+            actions: PostActions {
+                stop_trace: true,
                 stepper: StepperPostAction::Stop,
             },
         })
