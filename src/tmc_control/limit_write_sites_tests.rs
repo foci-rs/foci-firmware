@@ -96,7 +96,7 @@ fn brace_delta(line: &str) -> i32 {
             (true, '\\') => {
                 chars.next();
             }
-            (true, '"') | (false, '"') => in_string = !in_string,
+            (true | false, '"') => in_string = !in_string,
             (false, '/') if chars.peek() == Some(&'/') => break,
             (false, '{') => delta += 1,
             (false, '}') => delta -= 1,
