@@ -324,7 +324,7 @@ mod tests {
             COUNTS_PER_REV,
         );
         let mut actual = 0u32;
-        for _ in 0..MOTION_WARMUP_TICKS + 1 {
+        for _ in 0..=MOTION_WARMUP_TICKS {
             actual += 70;
             det.observe(actual + 2, actual);
         }
