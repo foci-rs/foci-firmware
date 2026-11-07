@@ -198,229 +198,39 @@ impl TerminalRestoreMachine {
                 RestoreCursor::Finished => {
                     unreachable!("terminal restore polled after it reported its terminal")
                 }
-
                 RestoreCursor::SelftestRestoreGains(step) => {
-                    let mut step = step.unwrap_or_else(|| {
-                        state.tmc.commission_in_flight.store(false, Relaxed);
-                        restore::CalibrateGainsRestoreStep::start(*state.stored_gains)
-                    });
-                    if let Some(result) = step.advance(backend, state.tmc).await {
-                        if result.is_err() {
-                            defmt::error!("SelftestDone: saved gain restore SPI failed");
-                        }
-                        let mut consumed = self.take_engine(engine);
-                        let oid = consumed.oid();
-                        let results = consumed.take_selftest_results();
-                        let diagnostics = consumed.take_diagnostics();
-                        return RestoreStep::Done(CommissionOutcome::Terminal {
-                            reply: ReplyPayload::Selftest {
-                                oid,
-                                results,
-                                diagnostics,
-                                done_status: 0,
-                            },
-                            actions: PostActions::NONE,
-                        });
-                    }
-                    self.cursor = RestoreCursor::SelftestRestoreGains(Some(step));
-                    return RestoreStep::Pending;
+                    return self
+                        .poll_selftest_restore_gains(step, engine, backend, state)
+                        .await;
                 }
-
-                RestoreCursor::InnerFailedSafeState(mut step) => {
-                    if step.is_start() {
-                        state.tmc.commission_in_flight.store(false, Relaxed);
-                    }
-                    if step.advance(backend).await {
-                        self.cursor = RestoreCursor::InnerFailedSafeState(step);
-                    } else {
-                        self.cursor = RestoreCursor::InnerFailedRestoreGains(None);
-                    }
-                    return RestoreStep::Pending;
+                RestoreCursor::InnerFailedSafeState(step) => {
+                    return self
+                        .poll_inner_failed_safe_state(step, backend, state)
+                        .await;
                 }
                 RestoreCursor::InnerFailedRestoreGains(step) => {
-                    let kind = Self::engine_kind(engine.as_ref());
-                    if matches!(kind, EngineKind::Selftest | EngineKind::Calibrate) {
-                        let mut s = step.unwrap_or_else(|| {
-                            restore::CalibrateGainsRestoreStep::start(*state.stored_gains)
-                        });
-                        if let Some(result) = s.advance(backend, state.tmc).await {
-                            if result.is_err() {
-                                defmt::error!("InnerFailed: saved gain restore SPI failed");
-                            }
-                        } else {
-                            self.cursor = RestoreCursor::InnerFailedRestoreGains(Some(s));
-                            return RestoreStep::Pending;
-                        }
-                    }
-                    let TerminalPayload::InnerFailed(error) = self.terminal.payload.clone() else {
-                        unreachable!("inner-failed cursor without an inner-failed payload")
-                    };
-                    let mut consumed = self.take_engine(engine);
-                    let oid = consumed.oid();
-                    let selftest_results = consumed.take_selftest_results();
-                    let diagnostics = consumed.take_diagnostics();
-                    let reply = match kind {
-                        EngineKind::Calibrate => ReplyPayload::CalibrateResult {
-                            oid,
-                            status: super::calibration_status_from_commission_error(error),
-                            result: zero_adc_cal_result(),
-                            diagnostics,
-                        },
-                        EngineKind::Selftest => ReplyPayload::Selftest {
-                            oid,
-                            results: selftest_results,
-                            diagnostics,
-                            done_status: error.status_code(),
-                        },
-                        EngineKind::Commission => ReplyPayload::CommissionPhase {
-                            oid,
-                            phase: 0,
-                            status: error.status_code(),
-                            diagnostics,
-                        },
-                    };
-                    return RestoreStep::Done(CommissionOutcome::Terminal {
-                        reply,
-                        actions: PostActions {
-                            stop_trace: true,
-                            stepper: StepperPostAction::None,
-                        },
-                    });
+                    return self
+                        .poll_inner_failed_restore_gains(step, engine, backend, state)
+                        .await;
                 }
-
                 RestoreCursor::CalibrateRestoreGains(step) => {
-                    let mut step = step.unwrap_or_else(|| {
-                        state.tmc.motor_armed.store(false, Relaxed);
-                        restore::CalibrateGainsRestoreStep::start(*state.stored_gains)
-                    });
-                    match step.advance(backend, state.tmc).await {
-                        None => {
-                            self.cursor = RestoreCursor::CalibrateRestoreGains(Some(step));
-                        }
-                        Some(Ok(())) => {
-                            self.cursor = RestoreCursor::CalibrateApplyFilters(None);
-                        }
-                        Some(Err(kind)) => {
-                            defmt::error!("CalibrateDone: saved gain restore SPI failed");
-                            let status = match kind {
-                                restore::GainsRestoreErrorKind::PiRepresentation => {
-                                    crate::calibration::CalibrationError::ChipResetDetected
-                                        .status_code()
-                                }
-                                restore::GainsRestoreErrorKind::Spi
-                                | restore::GainsRestoreErrorKind::InvalidGains => {
-                                    crate::calibration::CalibrationError::SpiError.status_code()
-                                }
-                            };
-                            self.cursor = RestoreCursor::CalibrateDisarm(
-                                SafeStateRestoreStep::default(),
-                                status,
-                            );
-                        }
-                    }
-                    return RestoreStep::Pending;
+                    return self
+                        .poll_calibrate_restore_gains(step, backend, state)
+                        .await;
                 }
                 RestoreCursor::CalibrateApplyFilters(step) => {
-                    let mut step = step.unwrap_or_else(|| {
-                        crate::tmc_control::filters::FilterCutoffsStep::from_stored(
-                            state.tmc,
-                            self.pwm_maxcnt,
-                        )
-                    });
-                    match step.advance(backend).await {
-                        None => {
-                            self.cursor = RestoreCursor::CalibrateApplyFilters(Some(step));
-                        }
-                        Some(Ok(())) => {
-                            self.cursor = RestoreCursor::CalibrateArm(None);
-                        }
-                        Some(Err(())) => {
-                            defmt::error!("CalibrateDone: stored filter restore SPI failed");
-                            self.cursor = RestoreCursor::CalibrateDisarm(
-                                SafeStateRestoreStep::default(),
-                                crate::calibration::CalibrationError::SpiError.status_code(),
-                            );
-                        }
-                    }
-                    return RestoreStep::Pending;
+                    return self
+                        .poll_calibrate_apply_filters(step.as_ref(), backend, state)
+                        .await;
                 }
                 RestoreCursor::CalibrateArm(step) => {
-                    *state.calibrated = true;
-                    let mut step = step.unwrap_or_else(ArmMotorElectricalStep::start);
-                    match step.advance(backend, state).await {
-                        None => {
-                            self.cursor = RestoreCursor::CalibrateArm(Some(step));
-                        }
-                        Some(Ok(())) => {
-                            let TerminalPayload::CalibrateDone(cal_result) =
-                                self.terminal.payload.clone()
-                            else {
-                                unreachable!("calibrate cursor without a calibrate payload")
-                            };
-                            state.tmc.commission_in_flight.store(false, Relaxed);
-                            let consumed = self.take_engine(engine);
-                            return RestoreStep::Done(CommissionOutcome::Terminal {
-                                reply: ReplyPayload::CalibrateResult {
-                                    oid: consumed.oid(),
-                                    status: 0,
-                                    result: cal_result,
-                                    diagnostics: crate::selftest::CommissionDiagnostics::default(),
-                                },
-                                actions: PostActions {
-                                    stop_trace: false,
-                                    stepper: StepperPostAction::ArmPreservePosition,
-                                },
-                            });
-                        }
-                        Some(Err(error)) => {
-                            defmt::error!("CalibrateDone: arm sentinel verify failed: {}", error);
-                            let status = match error {
-                                CommissionError::ChipResetDetected => {
-                                    crate::calibration::CalibrationError::ChipResetDetected
-                                        .status_code()
-                                }
-                                CommissionError::FaultInterlock => {
-                                    crate::calibration::CalibrationError::FaultInterlock
-                                        .status_code()
-                                }
-                                CommissionError::InvalidCurrentLimit => {
-                                    crate::calibration::CalibrationError::ConfigFault.status_code()
-                                }
-                                CommissionError::SafeStateIncomplete => {
-                                    crate::calibration::CalibrationError::SafeStateIncomplete
-                                        .status_code()
-                                }
-                                _ => crate::calibration::CalibrationError::SpiError.status_code(),
-                            };
-                            self.cursor = RestoreCursor::CalibrateDisarm(
-                                SafeStateRestoreStep::default(),
-                                status,
-                            );
-                        }
-                    }
-                    return RestoreStep::Pending;
+                    return self.poll_calibrate_arm(step, engine, backend, state).await;
                 }
-                RestoreCursor::CalibrateDisarm(mut step, status) => {
-                    if poll_disarm_motor(&mut step, backend, state).await {
-                        self.cursor = RestoreCursor::CalibrateDisarm(step, status);
-                        return RestoreStep::Pending;
-                    }
-                    state.tmc.commission_in_flight.store(false, Relaxed);
-                    let consumed = self.take_engine(engine);
-                    return RestoreStep::Done(CommissionOutcome::Terminal {
-                        reply: ReplyPayload::CalibrateResult {
-                            oid: consumed.oid(),
-                            status,
-                            result: zero_adc_cal_result(),
-                            diagnostics: crate::selftest::CommissionDiagnostics::default(),
-                        },
-                        actions: PostActions {
-                            stop_trace: false,
-                            stepper: StepperPostAction::Stop,
-                        },
-                    });
+                RestoreCursor::CalibrateDisarm(step, status) => {
+                    return self
+                        .poll_calibrate_disarm((step, status), engine, backend, state)
+                        .await;
                 }
-
                 RestoreCursor::CommissionClassify => {
                     let TerminalPayload::CommissionDone(commission_result) =
                         self.terminal.payload.clone()
@@ -571,7 +381,6 @@ impl TerminalRestoreMachine {
                         },
                     });
                 }
-
                 RestoreCursor::ForceSafeDisarm => {
                     crate::tmc_control::lifecycle::disarm_motor(backend, state).await;
                     state.tmc.commission_in_flight.store(false, Relaxed);
@@ -587,6 +396,265 @@ impl TerminalRestoreMachine {
                 }
             }
         }
+    }
+
+    /// Restore the saved gains after a self-test, then deliver its reply.
+    async fn poll_selftest_restore_gains<B: CommissioningBackend>(
+        &mut self,
+        step: Option<restore::CalibrateGainsRestoreStep>,
+        engine: &mut Option<CommissioningEngine>,
+        backend: &mut B,
+        state: &mut DispatchState<'_>,
+    ) -> RestoreStep {
+        let mut step = step.unwrap_or_else(|| {
+            state.tmc.commission_in_flight.store(false, Relaxed);
+            restore::CalibrateGainsRestoreStep::start(*state.stored_gains)
+        });
+        if let Some(result) = step.advance(backend, state.tmc).await {
+            if result.is_err() {
+                defmt::error!("SelftestDone: saved gain restore SPI failed");
+            }
+            let mut consumed = self.take_engine(engine);
+            let oid = consumed.oid();
+            let results = consumed.take_selftest_results();
+            let diagnostics = consumed.take_diagnostics();
+            return RestoreStep::Done(CommissionOutcome::Terminal {
+                reply: ReplyPayload::Selftest {
+                    oid,
+                    results,
+                    diagnostics,
+                    done_status: 0,
+                },
+                actions: PostActions::NONE,
+            });
+        }
+        self.cursor = RestoreCursor::SelftestRestoreGains(Some(step));
+        RestoreStep::Pending
+    }
+
+    /// Run the safe-state steps after an inner failure, one operation per poll.
+    async fn poll_inner_failed_safe_state<B: CommissioningBackend>(
+        &mut self,
+        mut step: SafeStateRestoreStep,
+        backend: &mut B,
+        state: &mut DispatchState<'_>,
+    ) -> RestoreStep {
+        if step.is_start() {
+            state.tmc.commission_in_flight.store(false, Relaxed);
+        }
+        if step.advance(backend).await {
+            self.cursor = RestoreCursor::InnerFailedSafeState(step);
+        } else {
+            self.cursor = RestoreCursor::InnerFailedRestoreGains(None);
+        }
+        RestoreStep::Pending
+    }
+
+    /// Restore the saved gains after an inner failure, then deliver the failure reply.
+    async fn poll_inner_failed_restore_gains<B: CommissioningBackend>(
+        &mut self,
+        step: Option<restore::CalibrateGainsRestoreStep>,
+        engine: &mut Option<CommissioningEngine>,
+        backend: &mut B,
+        state: &mut DispatchState<'_>,
+    ) -> RestoreStep {
+        let kind = Self::engine_kind(engine.as_ref());
+        if matches!(kind, EngineKind::Selftest | EngineKind::Calibrate) {
+            let mut s = step
+                .unwrap_or_else(|| restore::CalibrateGainsRestoreStep::start(*state.stored_gains));
+            if let Some(result) = s.advance(backend, state.tmc).await {
+                if result.is_err() {
+                    defmt::error!("InnerFailed: saved gain restore SPI failed");
+                }
+            } else {
+                self.cursor = RestoreCursor::InnerFailedRestoreGains(Some(s));
+                return RestoreStep::Pending;
+            }
+        }
+        let TerminalPayload::InnerFailed(error) = self.terminal.payload.clone() else {
+            unreachable!("inner-failed cursor without an inner-failed payload")
+        };
+        let mut consumed = self.take_engine(engine);
+        let oid = consumed.oid();
+        let selftest_results = consumed.take_selftest_results();
+        let diagnostics = consumed.take_diagnostics();
+        let reply = match kind {
+            EngineKind::Calibrate => ReplyPayload::CalibrateResult {
+                oid,
+                status: super::calibration_status_from_commission_error(error),
+                result: zero_adc_cal_result(),
+                diagnostics,
+            },
+            EngineKind::Selftest => ReplyPayload::Selftest {
+                oid,
+                results: selftest_results,
+                diagnostics,
+                done_status: error.status_code(),
+            },
+            EngineKind::Commission => ReplyPayload::CommissionPhase {
+                oid,
+                phase: 0,
+                status: error.status_code(),
+                diagnostics,
+            },
+        };
+        RestoreStep::Done(CommissionOutcome::Terminal {
+            reply,
+            actions: PostActions {
+                stop_trace: true,
+                stepper: StepperPostAction::None,
+            },
+        })
+    }
+
+    /// Restore the saved gains after a calibrate, one operation per poll.
+    async fn poll_calibrate_restore_gains<B: CommissioningBackend>(
+        &mut self,
+        step: Option<restore::CalibrateGainsRestoreStep>,
+        backend: &mut B,
+        state: &mut DispatchState<'_>,
+    ) -> RestoreStep {
+        let mut step = step.unwrap_or_else(|| {
+            state.tmc.motor_armed.store(false, Relaxed);
+            restore::CalibrateGainsRestoreStep::start(*state.stored_gains)
+        });
+        match step.advance(backend, state.tmc).await {
+            None => {
+                self.cursor = RestoreCursor::CalibrateRestoreGains(Some(step));
+            }
+            Some(Ok(())) => {
+                self.cursor = RestoreCursor::CalibrateApplyFilters(None);
+            }
+            Some(Err(kind)) => {
+                defmt::error!("CalibrateDone: saved gain restore SPI failed");
+                let status = match kind {
+                    restore::GainsRestoreErrorKind::PiRepresentation => {
+                        crate::calibration::CalibrationError::ChipResetDetected.status_code()
+                    }
+                    restore::GainsRestoreErrorKind::Spi
+                    | restore::GainsRestoreErrorKind::InvalidGains => {
+                        crate::calibration::CalibrationError::SpiError.status_code()
+                    }
+                };
+                self.cursor =
+                    RestoreCursor::CalibrateDisarm(SafeStateRestoreStep::default(), status);
+            }
+        }
+        RestoreStep::Pending
+    }
+
+    /// Re-apply the stored filter cutoffs after a calibrate, one operation per poll.
+    async fn poll_calibrate_apply_filters<B: CommissioningBackend>(
+        &mut self,
+        step: Option<&crate::tmc_control::filters::FilterCutoffsStep>,
+        backend: &mut B,
+        state: &mut DispatchState<'_>,
+    ) -> RestoreStep {
+        let mut step = step.copied().unwrap_or_else(|| {
+            crate::tmc_control::filters::FilterCutoffsStep::from_stored(state.tmc, self.pwm_maxcnt)
+        });
+        match step.advance(backend).await {
+            None => {
+                self.cursor = RestoreCursor::CalibrateApplyFilters(Some(step));
+            }
+            Some(Ok(())) => {
+                self.cursor = RestoreCursor::CalibrateArm(None);
+            }
+            Some(Err(())) => {
+                defmt::error!("CalibrateDone: stored filter restore SPI failed");
+                self.cursor = RestoreCursor::CalibrateDisarm(
+                    SafeStateRestoreStep::default(),
+                    crate::calibration::CalibrationError::SpiError.status_code(),
+                );
+            }
+        }
+        RestoreStep::Pending
+    }
+
+    /// Re-arm the motor after a calibrate and deliver the result, or fall back to disarm.
+    async fn poll_calibrate_arm<B: CommissioningBackend>(
+        &mut self,
+        step: Option<ArmMotorElectricalStep>,
+        engine: &mut Option<CommissioningEngine>,
+        backend: &mut B,
+        state: &mut DispatchState<'_>,
+    ) -> RestoreStep {
+        *state.calibrated = true;
+        let mut step = step.unwrap_or_else(ArmMotorElectricalStep::start);
+        match step.advance(backend, state).await {
+            None => {
+                self.cursor = RestoreCursor::CalibrateArm(Some(step));
+            }
+            Some(Ok(())) => {
+                let TerminalPayload::CalibrateDone(cal_result) = self.terminal.payload.clone()
+                else {
+                    unreachable!("calibrate cursor without a calibrate payload")
+                };
+                state.tmc.commission_in_flight.store(false, Relaxed);
+                let consumed = self.take_engine(engine);
+                return RestoreStep::Done(CommissionOutcome::Terminal {
+                    reply: ReplyPayload::CalibrateResult {
+                        oid: consumed.oid(),
+                        status: 0,
+                        result: cal_result,
+                        diagnostics: crate::selftest::CommissionDiagnostics::default(),
+                    },
+                    actions: PostActions {
+                        stop_trace: false,
+                        stepper: StepperPostAction::ArmPreservePosition,
+                    },
+                });
+            }
+            Some(Err(error)) => {
+                defmt::error!("CalibrateDone: arm sentinel verify failed: {}", error);
+                let status = match error {
+                    CommissionError::ChipResetDetected => {
+                        crate::calibration::CalibrationError::ChipResetDetected.status_code()
+                    }
+                    CommissionError::FaultInterlock => {
+                        crate::calibration::CalibrationError::FaultInterlock.status_code()
+                    }
+                    CommissionError::InvalidCurrentLimit => {
+                        crate::calibration::CalibrationError::ConfigFault.status_code()
+                    }
+                    CommissionError::SafeStateIncomplete => {
+                        crate::calibration::CalibrationError::SafeStateIncomplete.status_code()
+                    }
+                    _ => crate::calibration::CalibrationError::SpiError.status_code(),
+                };
+                self.cursor =
+                    RestoreCursor::CalibrateDisarm(SafeStateRestoreStep::default(), status);
+            }
+        }
+        RestoreStep::Pending
+    }
+
+    /// Disarm after a failed calibrate restore, then deliver the failure reply.
+    async fn poll_calibrate_disarm<B: CommissioningBackend>(
+        &mut self,
+        (mut step, status): (SafeStateRestoreStep, u8),
+        engine: &mut Option<CommissioningEngine>,
+        backend: &mut B,
+        state: &mut DispatchState<'_>,
+    ) -> RestoreStep {
+        if poll_disarm_motor(&mut step, backend, state).await {
+            self.cursor = RestoreCursor::CalibrateDisarm(step, status);
+            return RestoreStep::Pending;
+        }
+        state.tmc.commission_in_flight.store(false, Relaxed);
+        let consumed = self.take_engine(engine);
+        RestoreStep::Done(CommissionOutcome::Terminal {
+            reply: ReplyPayload::CalibrateResult {
+                oid: consumed.oid(),
+                status,
+                result: zero_adc_cal_result(),
+                diagnostics: crate::selftest::CommissionDiagnostics::default(),
+            },
+            actions: PostActions {
+                stop_trace: false,
+                stepper: StepperPostAction::Stop,
+            },
+        })
     }
 
     /// Run the remaining mandatory disarm/safe-state steps and consume the
