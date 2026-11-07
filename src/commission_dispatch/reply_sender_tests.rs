@@ -12,8 +12,14 @@ use crate::ankyra::replies::{
     FociTraceModeState,
 };
 use crate::commissioning::run_types::CommissionPhase;
-use crate::selftest::CommissionDiagnostic;
-use crate::tmc_diagnostics::CommissionTimingReport;
+use crate::commissioning::types::{AdcCalResult, AdcResidualEvidence};
+use crate::selftest::{CommissionDiagnostic, SelftestStageValue};
+use crate::tmc_diagnostics::{
+    ClosedLoopActivationReport, CommissionTimingReport, CurrentLoopFiltersReport,
+    CurrentLoopHoldReport, CurrentLoopRunReport, CurrentValidationAxisReport,
+    InductanceEstimateReport, InductanceFrameReport, InductanceRunReport, ResistanceAxisReport,
+    ResistanceRunReport,
+};
 use crate::trace::sampling::TraceMode;
 
 #[derive(Default)]
@@ -23,8 +29,20 @@ struct RecordingSender {
     detail: Option<FociCommissionDetail>,
     phase: Option<FociCommissionPhase>,
     trace_mode: Option<FociTraceModeState>,
+    resistance_run: Option<FociResistanceRun>,
+    resistance_axis: Option<FociResistanceAxis>,
+    inductance_run: Option<FociInductanceRun>,
+    inductance_frame: Option<FociInductanceFrame>,
+    inductance_estimate: Option<FociInductanceEstimate>,
+    current_loop_hold: Option<FociCurrentLoopHold>,
+    closed_loop_activation: Option<FociClosedLoopActivation>,
+    current_loop_filters: Option<FociCurrentLoopFilters>,
+    current_loop_run: Option<FociCurrentLoopRun>,
+    current_validation_axis: Option<FociCurrentValidationAxis>,
+    calibrate_result: Option<FociCalibrateResult>,
+    selftest_result: Option<FociSelftestResult>,
+    selftest_done: Option<FociSelftestDone>,
     order: std::vec::Vec<&'static str>,
-    others: usize,
 }
 
 macro_rules! record {
@@ -38,29 +56,25 @@ macro_rules! record {
     )*};
 }
 
-macro_rules! count_only {
-    ($($reply:ident),* $(,)?) => {$(
-        impl SendReply<$reply> for RecordingSender {
-            fn send(&mut self, _payload: $reply) {
-                self.others += 1;
-            }
-        }
-    )*};
-}
-
 record! {
     FociCommissionTiming => timing,
     FociCommissionDone => done,
     FociCommissionDetail => detail,
     FociCommissionPhase => phase,
     FociTraceModeState => trace_mode,
-}
-
-count_only! {
-    FociCalibrateResult, FociClosedLoopActivation, FociCurrentLoopFilters, FociCurrentLoopHold,
-    FociCurrentLoopRun, FociCurrentValidationAxis, FociInductanceEstimate, FociInductanceFrame,
-    FociInductanceRun, FociResistanceAxis, FociResistanceRun, FociSelftestDone,
-    FociSelftestResult,
+    FociResistanceRun => resistance_run,
+    FociResistanceAxis => resistance_axis,
+    FociInductanceRun => inductance_run,
+    FociInductanceFrame => inductance_frame,
+    FociInductanceEstimate => inductance_estimate,
+    FociCurrentLoopHold => current_loop_hold,
+    FociClosedLoopActivation => closed_loop_activation,
+    FociCurrentLoopFilters => current_loop_filters,
+    FociCurrentLoopRun => current_loop_run,
+    FociCurrentValidationAxis => current_validation_axis,
+    FociCalibrateResult => calibrate_result,
+    FociSelftestResult => selftest_result,
+    FociSelftestDone => selftest_done,
 }
 
 #[test]
@@ -97,7 +111,7 @@ fn timing_report_reaches_the_sender_field_for_field() {
         ],
         [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     );
-    assert_eq!(sender.others, 0);
+    assert_eq!(sender.order, ["timing"]);
 }
 
 #[test]
@@ -227,4 +241,510 @@ fn trace_mode_state_reports_the_mode_wire_value() {
     let sent = sender.trace_mode.expect("trace mode reply was not sent");
     assert_eq!(sent.oid, 2);
     assert_eq!(sent.mode, TraceMode::Diagnostic as u8);
+}
+
+#[test]
+fn resistance_run_reaches_the_sender_field_for_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_resistance_run(ResistanceRunReport {
+        oid: 101,
+        status: 102,
+        selected_r_count_slope_milli: -103,
+        gain_path_count_slope_milli: -104,
+        warning_flags: 105,
+        status_flags_or: 106,
+        peak_abs_current_count: 107,
+        max_abs_steady_mean_current_count: 108,
+        current_ceiling_count: 109,
+        power_stage_tripped: true,
+        pwm_maxcnt_readback: 111,
+        bbm_readback: 112,
+        dsadc_mdec_readback: 113,
+        pwm_sv_chop_readback: 114,
+    });
+
+    let sent = sender
+        .resistance_run
+        .expect("resistance run reply was not sent");
+    assert_eq!(
+        [
+            i64::from(sent.oid),
+            i64::from(sent.status),
+            i64::from(sent.selected_r_count_slope_milli),
+            i64::from(sent.gain_path_count_slope_milli),
+            i64::from(sent.warning_flags),
+            i64::from(sent.status_flags_or),
+            i64::from(sent.peak_abs_current_count),
+            i64::from(sent.max_abs_steady_mean_current_count),
+            i64::from(sent.current_ceiling_count),
+            i64::from(sent.power_stage_tripped),
+            i64::from(sent.pwm_maxcnt_readback),
+            i64::from(sent.bbm_readback),
+            i64::from(sent.dsadc_mdec_readback),
+            i64::from(sent.pwm_sv_chop_readback),
+        ],
+        [
+            101, 102, -103, -104, 105, 106, 107, 108, 109, 1, 111, 112, 113, 114
+        ]
+    );
+    assert_eq!(sender.order, ["resistance_run"]);
+}
+
+#[test]
+fn resistance_axis_reaches_the_sender_field_for_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_resistance_axis(ResistanceAxisReport {
+        oid: 101,
+        electrical_axis: 102,
+        phi_e_ext: 103,
+        r_count_slope_milli: -104,
+        intercept_count: -105,
+        rmse_permille: 106,
+        selected_mask: 107,
+        excluded_point_mask: 108,
+        selected_count: 109,
+        signed_count_slope_milli: -110,
+        signed_asymmetry_permille: 111,
+        drift_permille: 112,
+        warning_flags: 113,
+    });
+
+    let sent = sender
+        .resistance_axis
+        .expect("resistance axis reply was not sent");
+    assert_eq!(
+        [
+            i64::from(sent.oid),
+            i64::from(sent.electrical_axis),
+            i64::from(sent.phi_e_ext),
+            i64::from(sent.r_count_slope_milli),
+            i64::from(sent.intercept_count),
+            i64::from(sent.rmse_permille),
+            i64::from(sent.selected_mask),
+            i64::from(sent.excluded_point_mask),
+            i64::from(sent.selected_count),
+            i64::from(sent.signed_count_slope_milli),
+            i64::from(sent.signed_asymmetry_permille),
+            i64::from(sent.drift_permille),
+            i64::from(sent.warning_flags),
+        ],
+        [
+            101, 102, 103, -104, -105, 106, 107, 108, 109, -110, 111, 112, 113
+        ]
+    );
+    assert_eq!(sender.order, ["resistance_axis"]);
+}
+
+#[test]
+fn inductance_run_reaches_the_sender_field_for_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_inductance_run(InductanceRunReport {
+        oid: 101,
+        source: 102,
+        status: 103,
+        warning_flags: 104,
+        ud_count: -105,
+        realized_frequency_millihz: 106,
+        elapsed_us: 107,
+        openloop_phi_delta_counts: 108,
+        sample_count: 109,
+        encoder_delta_counts: -110,
+        status_flags_or: 111,
+    });
+
+    let sent = sender
+        .inductance_run
+        .expect("inductance run reply was not sent");
+    assert_eq!(
+        [
+            i64::from(sent.oid),
+            i64::from(sent.source),
+            i64::from(sent.status),
+            i64::from(sent.warning_flags),
+            i64::from(sent.ud_count),
+            i64::from(sent.realized_frequency_millihz),
+            i64::from(sent.elapsed_us),
+            i64::from(sent.openloop_phi_delta_counts),
+            i64::from(sent.sample_count),
+            i64::from(sent.encoder_delta_counts),
+            i64::from(sent.status_flags_or),
+        ],
+        [101, 102, 103, 104, -105, 106, 107, 108, 109, -110, 111]
+    );
+    assert_eq!(sender.order, ["inductance_run"]);
+}
+
+#[test]
+fn inductance_frame_reaches_the_sender_field_for_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_inductance_frame(InductanceFrameReport {
+        oid: 101,
+        id_mean_milli_count: -102,
+        iq_mean_milli_count: -103,
+        id_rms_milli_count: 104,
+        iq_rms_milli_count: 105,
+        drift_permille: 106,
+        zero_id_mean_milli_count: -107,
+        zero_iq_mean_milli_count: -108,
+    });
+
+    let sent = sender
+        .inductance_frame
+        .expect("inductance frame reply was not sent");
+    assert_eq!(
+        [
+            i64::from(sent.oid),
+            i64::from(sent.id_mean_milli_count),
+            i64::from(sent.iq_mean_milli_count),
+            i64::from(sent.id_rms_milli_count),
+            i64::from(sent.iq_rms_milli_count),
+            i64::from(sent.drift_permille),
+            i64::from(sent.zero_id_mean_milli_count),
+            i64::from(sent.zero_iq_mean_milli_count),
+        ],
+        [101, -102, -103, 104, 105, 106, -107, -108]
+    );
+    assert_eq!(sender.order, ["inductance_frame"]);
+}
+
+#[test]
+fn inductance_estimate_reaches_the_sender_field_for_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_inductance_estimate(InductanceEstimateReport {
+        oid: 101,
+        x_average_count_ratio_milli: 102,
+        x_d_count_ratio_milli: 103,
+        x_q_count_ratio_milli: 104,
+        saliency_status: 105,
+        saliency_permille: 106,
+        x_mag_nominal_count_ratio_milli: 107,
+        x_mag_shift_minus_permille: 108,
+        x_mag_shift_plus_permille: 109,
+        x_mag_vs_quad_permille: 110,
+    });
+
+    let sent = sender
+        .inductance_estimate
+        .expect("inductance estimate reply was not sent");
+    assert_eq!(
+        [
+            i64::from(sent.oid),
+            i64::from(sent.x_average_count_ratio_milli),
+            i64::from(sent.x_d_count_ratio_milli),
+            i64::from(sent.x_q_count_ratio_milli),
+            i64::from(sent.saliency_status),
+            i64::from(sent.saliency_permille),
+            i64::from(sent.x_mag_nominal_count_ratio_milli),
+            i64::from(sent.x_mag_shift_minus_permille),
+            i64::from(sent.x_mag_shift_plus_permille),
+            i64::from(sent.x_mag_vs_quad_permille),
+        ],
+        [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]
+    );
+    assert_eq!(sender.order, ["inductance_estimate"]);
+}
+
+#[test]
+fn current_loop_hold_reaches_the_sender_field_for_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_current_loop_hold(CurrentLoopHoldReport {
+        oid: 101,
+        hold_status: 102,
+        warning_flags: 103,
+        elapsed_us: 104,
+        requested_sample_period_us: 105,
+        sample_count: 106,
+        position_span_count: 107,
+        position_drift_count: 108,
+        torque_mean_count: -109,
+        torque_rms_count: 110,
+        torque_peak_to_peak_count: 111,
+        torque_crossing_count: 112,
+        flux_mean_count: -113,
+        flux_rms_count: 114,
+        flux_peak_to_peak_count: 115,
+        flux_crossing_count: 116,
+        status_flags_or: 117,
+        actionable_status_count: 118,
+    });
+
+    let sent = sender
+        .current_loop_hold
+        .expect("current-loop hold reply was not sent");
+    assert_eq!(
+        [
+            i64::from(sent.oid),
+            i64::from(sent.hold_status),
+            i64::from(sent.warning_flags),
+            i64::from(sent.elapsed_us),
+            i64::from(sent.requested_sample_period_us),
+            i64::from(sent.sample_count),
+            i64::from(sent.position_span_count),
+            i64::from(sent.position_drift_count),
+            i64::from(sent.torque_mean_count),
+            i64::from(sent.torque_rms_count),
+            i64::from(sent.torque_peak_to_peak_count),
+            i64::from(sent.torque_crossing_count),
+            i64::from(sent.flux_mean_count),
+            i64::from(sent.flux_rms_count),
+            i64::from(sent.flux_peak_to_peak_count),
+            i64::from(sent.flux_crossing_count),
+            i64::from(sent.status_flags_or),
+            i64::from(sent.actionable_status_count),
+        ],
+        [
+            101, 102, 103, 104, 105, 106, 107, 108, -109, 110, 111, 112, -113, 114, 115, 116, 117,
+            118
+        ]
+    );
+    assert_eq!(sender.order, ["current_loop_hold"]);
+}
+
+#[test]
+fn closed_loop_activation_reaches_the_sender_field_for_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_closed_loop_activation(ClosedLoopActivationReport {
+        oid: 101,
+        entry_status: 102,
+        position_1: -103,
+        position_2: -104,
+        drift_count: 105,
+        threshold_count: 106,
+        runaway: 107,
+    });
+
+    let sent = sender
+        .closed_loop_activation
+        .expect("closed-loop activation reply was not sent");
+    assert_eq!(
+        [
+            i64::from(sent.oid),
+            i64::from(sent.entry_status),
+            i64::from(sent.position_1),
+            i64::from(sent.position_2),
+            i64::from(sent.drift_count),
+            i64::from(sent.threshold_count),
+            i64::from(sent.runaway),
+        ],
+        [101, 102, -103, -104, 105, 106, 107]
+    );
+    assert_eq!(sender.order, ["closed_loop_activation"]);
+}
+
+#[test]
+fn current_loop_filters_reaches_the_sender_field_for_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_current_loop_filters(CurrentLoopFiltersReport {
+        oid: 101,
+        velocity_filter_hz: 102,
+        torque_filter_hz: 103,
+        position_filter_hz: 104,
+        flux_filter_hz: 105,
+    });
+
+    let sent = sender
+        .current_loop_filters
+        .expect("current-loop filters reply was not sent");
+    assert_eq!(
+        [
+            i64::from(sent.oid),
+            i64::from(sent.velocity_filter_hz),
+            i64::from(sent.torque_filter_hz),
+            i64::from(sent.position_filter_hz),
+            i64::from(sent.flux_filter_hz),
+        ],
+        [101, 102, 103, 104, 105]
+    );
+    assert_eq!(sender.order, ["current_loop_filters"]);
+}
+
+#[test]
+fn current_loop_run_reaches_the_sender_field_for_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_current_loop_run(CurrentLoopRunReport {
+        oid: 101,
+        status: 102,
+        gains_source: 103,
+        candidate_gains_source: 104,
+        axis_split_source: 105,
+        candidate_axis_split_source: 106,
+        gains_tier: 107,
+        candidate_gains_tier: 108,
+        measured_axis_split_permille: 109,
+        candidate_measured_axis_split_permille: 110,
+        applied_axis_split_permille: 111,
+        candidate_applied_axis_split_permille: 112,
+        axis_split_clamped: 113,
+        candidate_axis_split_clamped: 114,
+        candidate_flux_p: 115,
+        candidate_flux_i: 116,
+        candidate_torque_p: 117,
+        candidate_torque_i: 118,
+        candidate_attempt: 119,
+        current_validation_axes: 120,
+        flux_validation_sample_count: 121,
+        torque_validation_sample_count: 122,
+        retry_budget_exhausted: 123,
+        failure_reason: 124,
+    });
+
+    let sent = sender
+        .current_loop_run
+        .expect("current-loop run reply was not sent");
+    assert_eq!(
+        [
+            i64::from(sent.oid),
+            i64::from(sent.status),
+            i64::from(sent.gains_source),
+            i64::from(sent.candidate_gains_source),
+            i64::from(sent.axis_split_source),
+            i64::from(sent.candidate_axis_split_source),
+            i64::from(sent.gains_tier),
+            i64::from(sent.candidate_gains_tier),
+            i64::from(sent.measured_axis_split_permille),
+            i64::from(sent.candidate_measured_axis_split_permille),
+            i64::from(sent.applied_axis_split_permille),
+            i64::from(sent.candidate_applied_axis_split_permille),
+            i64::from(sent.axis_split_clamped),
+            i64::from(sent.candidate_axis_split_clamped),
+            i64::from(sent.candidate_flux_p),
+            i64::from(sent.candidate_flux_i),
+            i64::from(sent.candidate_torque_p),
+            i64::from(sent.candidate_torque_i),
+            i64::from(sent.candidate_attempt),
+            i64::from(sent.current_validation_axes),
+            i64::from(sent.flux_validation_sample_count),
+            i64::from(sent.torque_validation_sample_count),
+            i64::from(sent.retry_budget_exhausted),
+            i64::from(sent.failure_reason),
+        ],
+        [
+            101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117,
+            118, 119, 120, 121, 122, 123, 124
+        ]
+    );
+    assert_eq!(sender.order, ["current_loop_run"]);
+}
+
+#[test]
+fn current_validation_axis_reaches_the_sender_field_for_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_current_validation_axis(CurrentValidationAxisReport {
+        oid: 101,
+        axis: 102,
+        sample_index: 103,
+        status: 104,
+        attempt: 105,
+        target: -106,
+        sample_delay_ms: 107,
+        positive_response_permille: 108,
+        negative_response_permille: 109,
+        cross_axis_permille: 110,
+        cross_axis_peak_permille: 111,
+        voltage_output_permille: 112,
+        encoder_delta_counts: 113,
+        positive_encoder_delta_counts: -114,
+        negative_encoder_delta_counts: -115,
+        status_flags_or: 116,
+    });
+
+    let sent = sender
+        .current_validation_axis
+        .expect("current-validation axis reply was not sent");
+    assert_eq!(
+        [
+            i64::from(sent.oid),
+            i64::from(sent.axis),
+            i64::from(sent.sample_index),
+            i64::from(sent.status),
+            i64::from(sent.attempt),
+            i64::from(sent.target),
+            i64::from(sent.sample_delay_ms),
+            i64::from(sent.positive_response_permille),
+            i64::from(sent.negative_response_permille),
+            i64::from(sent.cross_axis_permille),
+            i64::from(sent.cross_axis_peak_permille),
+            i64::from(sent.voltage_output_permille),
+            i64::from(sent.encoder_delta_counts),
+            i64::from(sent.positive_encoder_delta_counts),
+            i64::from(sent.negative_encoder_delta_counts),
+            i64::from(sent.status_flags_or),
+        ],
+        [
+            101, 102, 103, 104, 105, -106, 107, 108, 109, 110, 111, 112, 113, -114, -115, 116
+        ]
+    );
+    assert_eq!(sender.order, ["current_validation_axis"]);
+}
+
+#[test]
+fn calibrate_result_reaches_the_sender_field_for_field() {
+    let result = AdcCalResult {
+        adc_i0: 103,
+        adc_i1: 104,
+        encoder_count: 105,
+        encoder_alignment_electrical_residual_counts: 106,
+        encoder_alignment_stability_counts: 107,
+        encoder_alignment_movement_counts: 108,
+        encoder_alignment_min_movement_counts: 109,
+        encoder_alignment_counts_per_electrical_rev: 110,
+        adc_residual_chop0: AdcResidualEvidence::EMPTY,
+        adc_residual_chop7: AdcResidualEvidence::EMPTY,
+    };
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_calibrate_result(101, 102, &result);
+
+    let sent = sender
+        .calibrate_result
+        .expect("calibrate result reply was not sent");
+    assert_eq!(
+        [
+            i64::from(sent.oid),
+            i64::from(sent.status),
+            i64::from(sent.adc_i0),
+            i64::from(sent.adc_i1),
+            i64::from(sent.encoder_count),
+        ],
+        [101, 102, 103, 104, 105]
+    );
+    assert_eq!(sender.order, ["calibrate_result"]);
+}
+
+#[test]
+fn selftest_result_reaches_the_sender_field_for_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_selftest_result(
+        101,
+        102,
+        SelftestStageValue {
+            status: 103,
+            value: 104,
+        },
+    );
+
+    let sent = sender
+        .selftest_result
+        .expect("selftest result reply was not sent");
+    assert_eq!(
+        [
+            i64::from(sent.oid),
+            i64::from(sent.stage),
+            i64::from(sent.status),
+            i64::from(sent.value),
+        ],
+        [101, 102, 103, 104]
+    );
+    assert_eq!(sender.order, ["selftest_result"]);
+}
+
+#[test]
+fn selftest_done_reaches_the_sender_field_for_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_selftest_done(101, 102);
+
+    let sent = sender
+        .selftest_done
+        .expect("selftest done reply was not sent");
+    assert_eq!([i64::from(sent.oid), i64::from(sent.status)], [101, 102]);
+    assert_eq!(sender.order, ["selftest_done"]);
 }
