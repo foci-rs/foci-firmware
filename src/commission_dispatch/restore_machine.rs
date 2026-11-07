@@ -77,8 +77,6 @@ pub struct TerminalRestoreMachine {
     cursor: RestoreCursor,
     terminal: OwnedTerminalData,
     engine_consumed: bool,
-    #[cfg(test)]
-    entered_single_op_arm_this_poll: bool,
 }
 
 impl TerminalRestoreMachine {
@@ -116,8 +114,6 @@ impl TerminalRestoreMachine {
             cursor,
             terminal: OwnedTerminalData::new(payload),
             engine_consumed: false,
-            #[cfg(test)]
-            entered_single_op_arm_this_poll: false,
         }
     }
 
@@ -138,8 +134,6 @@ impl TerminalRestoreMachine {
             cursor: RestoreCursor::ForceSafeDisarm,
             terminal,
             engine_consumed: false,
-            #[cfg(test)]
-            entered_single_op_arm_this_poll: false,
         }
     }
 
@@ -182,11 +176,6 @@ impl TerminalRestoreMachine {
         !matches!(self.cursor, RestoreCursor::Finished)
     }
 
-    #[cfg(test)]
-    pub(crate) fn entered_single_op_arm_this_poll(&self) -> bool {
-        self.entered_single_op_arm_this_poll
-    }
-
     /// Advance the restore by at most one awaited backend operation.
     ///
     /// Returns [`RestoreStep::Done`] once the terminal outcome is ready.
@@ -204,10 +193,6 @@ impl TerminalRestoreMachine {
             self.channel, state.channel,
             "FATAL: terminal restore polled with another channel's dispatch state"
         );
-        #[cfg(test)]
-        {
-            self.entered_single_op_arm_this_poll = false;
-        }
         loop {
             match self.cursor {
                 RestoreCursor::Finished => {
@@ -336,10 +321,6 @@ impl TerminalRestoreMachine {
                     return RestoreStep::Pending;
                 }
                 RestoreCursor::CalibrateApplyFilters(step) => {
-                    #[cfg(test)]
-                    {
-                        self.entered_single_op_arm_this_poll = true;
-                    }
                     let mut step = step.unwrap_or_else(|| {
                         crate::tmc_control::filters::FilterCutoffsStep::from_stored(
                             state.tmc,
@@ -364,10 +345,6 @@ impl TerminalRestoreMachine {
                     return RestoreStep::Pending;
                 }
                 RestoreCursor::CalibrateArm(step) => {
-                    #[cfg(test)]
-                    {
-                        self.entered_single_op_arm_this_poll = true;
-                    }
                     *state.calibrated = true;
                     let mut step = step.unwrap_or_else(ArmMotorElectricalStep::start);
                     match step.advance(backend, state).await {
@@ -514,10 +491,6 @@ impl TerminalRestoreMachine {
                     return RestoreStep::Pending;
                 }
                 RestoreCursor::CommissionArm(outer_gains, step) => {
-                    #[cfg(test)]
-                    {
-                        self.entered_single_op_arm_this_poll = true;
-                    }
                     *state.calibrated = true;
                     let mut step = step.unwrap_or_else(ArmMotorElectricalStep::start);
                     match step.advance(backend, state).await {

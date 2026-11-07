@@ -895,11 +895,15 @@ async fn assert_single_op_arm_budget(variant: &TerminalVariant) {
             "{}: machine did not terminate",
             variant.name
         );
+        let entering_target_arm = matches!(
+            machine.cursor_kind(),
+            "CalibrateApplyFilters" | "CalibrateArm" | "CommissionArm"
+        );
         let mut state = dispatch_state(&mut calibrated, &mut motor_enabled, &mut gains);
         let outcome = machine
             .poll_step(&mut engine, &mut backend, &mut state)
             .await;
-        if machine.entered_single_op_arm_this_poll() {
+        if entering_target_arm {
             saw_target_arm = true;
             let raw = backend.spi_log[previous_len..]
                 .iter()
