@@ -797,6 +797,8 @@ mod tests {
     use crate::tmc_control::actions::{BoardAction, ShutdownReason, StepperAction};
     use foci_firmware_macros::fixture_test;
 
+    mod pins;
+
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     struct MockSpiError;
 
@@ -812,6 +814,7 @@ mod tests {
         read_requests: std::vec::Vec<u8>,
         fail_writes_to: Option<u8>,
         read_value: u32,
+        read_queue: std::collections::VecDeque<u32>,
     }
 
     impl Default for RuntimeMockSpi {
@@ -822,6 +825,7 @@ mod tests {
                 read_requests: std::vec::Vec::new(),
                 fail_writes_to: None,
                 read_value: foci_tmc4671::registers::ADVANCED_PI_REPRESENT_P_Q8_8_I_Q4_12,
+                read_queue: std::collections::VecDeque::new(),
             }
         }
     }
@@ -829,6 +833,13 @@ mod tests {
     impl RuntimeMockSpi {
         fn fail_writes_to(mut self, addr: u8) -> Self {
             self.fail_writes_to = Some(addr);
+            self
+        }
+
+        /// Answer the next reads with these values, in order, before falling back to
+        /// `read_value`.
+        fn with_reads(mut self, values: &[u32]) -> Self {
+            self.read_queue.extend(values.iter().copied());
             self
         }
     }
@@ -854,7 +865,10 @@ mod tests {
                         self.writes.push((addr, value));
                     }
                     Operation::Write(buf) if buf.len() == 1 => self.read_requests.push(buf[0]),
-                    Operation::Read(buf) => buf.copy_from_slice(&self.read_value.to_be_bytes()),
+                    Operation::Read(buf) => {
+                        let value = self.read_queue.pop_front().unwrap_or(self.read_value);
+                        buf.copy_from_slice(&value.to_be_bytes());
+                    }
                     Operation::Write(_) | Operation::DelayNs(_) => {}
                     Operation::Transfer(read, write) => read.copy_from_slice(write),
                     Operation::TransferInPlace(_) => {}
