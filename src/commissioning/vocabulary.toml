@@ -17,8 +17,17 @@
 # miss/sentinel value, never a real phase. The wire codes were renumbered when
 # the outer tuning phases were removed; captures taken before that renumbering
 # do not decode against this vocabulary.
+# [[error]] entries are the CommissionError wire codes, in strictly ascending code order. Every code
+# ever assigned stays here. retired = true means the firmware no longer has a variant and never
+# sends the code, but the host tables still name it so old logs and captures decode. A code is
+# never reused or renumbered. Error code 0 is success and 41 was never assigned. doc must not
+# state the code; the generator adds it. reason is klipper's console name, trace_name defaults to
+# the snake_case ident, phrase overrides the operator failure phrase, hard_fault marks codes the
+# host treats as hard faults. tools/vocabulary_baseline.json must change with any new code or
+# retirement.
 [reserved]
 phase = [0]
+error = [0, 41]
 
 [[phase]]
 ident = "AdcCalibrate"
@@ -102,3 +111,894 @@ between current-loop validation and closed-loop activation on the
 fresh-commission path only. Declared after ClosedLoopActivation, not
 between CurrentValidate and ClosedLoopActivation, to keep the
 declaration order stable — wire code 11."""
+
+[[error]]
+ident = "MotorEnabled"
+wire_code = 1
+doc = "Motor was already enabled when commissioning was requested."
+reason = "motor already enabled"
+retired = false
+
+[[error]]
+ident = "NoCurrent"
+wire_code = 2
+doc = "No current was detected in the motor windings during the coil check."
+reason = "no current detected"
+retired = false
+
+[[error]]
+ident = "Spi"
+wire_code = 3
+doc = "SPI communication with the TMC4671 failed."
+reason = "SPI communication error"
+retired = false
+hard_fault = true
+
+[[error]]
+ident = "AdcFault"
+wire_code = 4
+doc = "ADC calibration produced offsets outside the expected range."
+reason = "ADC calibration fault"
+retired = false
+
+[[error]]
+ident = "CoilFault"
+wire_code = 5
+doc = "Coil connectivity check failed (open circuit or short)."
+reason = "coil connectivity fault"
+retired = false
+
+[[error]]
+ident = "PhaseFault"
+wire_code = 6
+doc = "Phase wiring check: current appeared on the wrong ADC channel."
+reason = "phase wiring fault"
+retired = false
+
+[[error]]
+ident = "EncoderFault"
+wire_code = 7
+doc = "Encoder was not detected or direction could not be determined."
+reason = "encoder fault"
+retired = false
+
+[[error]]
+ident = "ElectricalIdentificationFailed"
+wire_code = 8
+doc = "Electrical identification (R, L) failed to converge."
+reason = "electrical identification failed"
+retired = true
+trace_name = "electrical_id_failed"
+
+[[error]]
+ident = "CurrentValidationFailed"
+wire_code = 9
+doc = "Current-loop step-response validation failed after retry."
+reason = "current validation failed"
+retired = false
+hard_fault = true
+
+[[error]]
+ident = "MechanicalIdFailed"
+wire_code = 10
+doc = "Reserved for historical decoding: the retired mechanical-identification phase's failure code. No live phase raises this."
+reason = "mechanical identification failed"
+retired = true
+
+[[error]]
+ident = "VelocityValidationFailed"
+wire_code = 11
+doc = "Velocity-loop step-response validation failed after retry."
+reason = "velocity validation failed"
+retired = true
+
+[[error]]
+ident = "PositionTuneFailed"
+wire_code = 12
+doc = "`PositionTune`'s two-bound sweep could not accept a position P."
+reason = "position tune failed"
+retired = true
+
+[[error]]
+ident = "EncoderNotAligned"
+wire_code = 13
+doc = "Encoder alignment was not confirmed before outer commissioning."
+reason = "encoder not aligned"
+retired = true
+
+[[error]]
+ident = "Shutdown"
+wire_code = 14
+doc = "Hardware shutdown was requested (M112 / e-stop) while commissioning."
+reason = "shutdown requested"
+retired = false
+hard_fault = true
+
+[[error]]
+ident = "AlreadyRunning"
+wire_code = 15
+doc = "A commissioning run was already in progress."
+reason = "commissioning already running"
+retired = false
+
+[[error]]
+ident = "QueueFull"
+wire_code = 16
+doc = "The commissioning command queue was full."
+reason = "command queue full"
+retired = false
+
+[[error]]
+ident = "SafetyEnvelopeViolation"
+wire_code = 17
+doc = "Outer safety envelope violated (velocity/position/torque limit exceeded). Always a safety fault: motor must be hard-disabled."
+reason = "safety envelope violation"
+retired = true
+hard_fault = true
+
+[[error]]
+ident = "ChipResetDetected"
+wire_code = 18
+doc = "Sentinel register mismatch at arm time \u2014 chip silently lost the state established at commission. Channel must be re-commissioned before any further arm attempt."
+reason = "CHIP_RESET_DETECTED (TMC4671 lost state, re-commission required)"
+retired = false
+phrase = "the TMC4671 lost its calibration state and needs to be re-commissioned"
+
+[[error]]
+ident = "ResistanceIdFailed"
+wire_code = 19
+doc = "Shared multi-point resistance identification failed a quality gate or backend transaction during electrical identification before the firmware could classify the specific resistance cause."
+reason = "resistance identification failed"
+retired = false
+
+[[error]]
+ident = "ResistanceAdcNotReady"
+wire_code = 20
+doc = "Resistance identification could not run because ADC calibration was not ready."
+reason = "resistance ADC not ready"
+retired = false
+
+[[error]]
+ident = "ResistanceNotArmed"
+wire_code = 21
+doc = "Resistance identification could not run because the motor was not armed."
+reason = "resistance diagnostic not armed"
+retired = false
+
+[[error]]
+ident = "ResistanceWrongPowerStage"
+wire_code = 22
+doc = "Resistance identification found an unexpected power-stage setup."
+reason = "resistance wrong power stage"
+retired = false
+
+[[error]]
+ident = "ResistanceInsufficientLinearPoints"
+wire_code = 23
+doc = "Resistance identification did not find enough linear-region points."
+reason = "resistance insufficient linear points"
+retired = false
+
+[[error]]
+ident = "ResistanceThermalDrift"
+wire_code = 24
+doc = "Resistance identification rejected thermal drift across the signed anchor."
+reason = "resistance thermal drift"
+retired = false
+
+[[error]]
+ident = "ResistanceElectricalAxisMismatch"
+wire_code = 25
+doc = "Resistance identification found mismatched electrical-axis slopes."
+reason = "resistance electrical axis mismatch"
+retired = false
+
+[[error]]
+ident = "ResistanceHighResidual"
+wire_code = 26
+doc = "Resistance identification rejected a high linear-fit residual."
+reason = "resistance high fit residual"
+retired = false
+
+[[error]]
+ident = "ResistanceInvalidMotorType"
+wire_code = 27
+doc = "Resistance identification ran with an unsupported motor type."
+reason = "resistance invalid motor type"
+retired = false
+
+[[error]]
+ident = "ResistancePeakCurrentExceeded"
+wire_code = 28
+doc = "Resistance identification exceeded the profile current limit."
+reason = "resistance peak current exceeded"
+retired = false
+
+[[error]]
+ident = "ResistanceUnsupportedProfile"
+wire_code = 29
+doc = "Resistance identification received an unsupported profile."
+reason = "resistance unsupported profile"
+retired = false
+
+[[error]]
+ident = "ResistanceParameterOutOfBounds"
+wire_code = 30
+doc = "Resistance identification received an out-of-bounds profile parameter."
+reason = "resistance parameter out of bounds"
+retired = false
+
+[[error]]
+ident = "ResistanceMeasurementEnvelopeUnsupported"
+wire_code = 31
+doc = "Resistance identification could not find a safe measurement envelope."
+reason = "resistance measurement envelope unsupported"
+retired = false
+
+[[error]]
+ident = "InductanceVelocityTimeout"
+wire_code = 32
+doc = "Inductance identification did not reach the commanded open-loop velocity."
+reason = "inductance open-loop velocity timeout"
+retired = false
+
+[[error]]
+ident = "InductanceCaptureRejected"
+wire_code = 33
+doc = "Inductance identification rejected the AC capture quality gates."
+reason = "inductance AC capture rejected"
+retired = false
+
+[[error]]
+ident = "InductanceEncoderMotion"
+wire_code = 34
+doc = "Inductance identification saw encoder motion during the AC capture."
+reason = "inductance encoder motion during AC capture"
+retired = false
+
+[[error]]
+ident = "InductanceCaptureWindow"
+wire_code = 35
+doc = "Inductance identification did not complete the required phi window."
+reason = "inductance capture window incomplete"
+retired = false
+
+[[error]]
+ident = "InductanceFrequencyOutOfRange"
+wire_code = 36
+doc = "Inductance identification measured an out-of-range field frequency."
+reason = "inductance realized frequency out of range"
+retired = false
+
+[[error]]
+ident = "InductanceLowQuadratureSignal"
+wire_code = 37
+doc = "Inductance identification did not measure enough quadrature signal."
+reason = "inductance quadrature current too low"
+retired = false
+
+[[error]]
+ident = "InductanceMissingResistanceEvidence"
+wire_code = 38
+doc = "Inductance identification was missing resistance evidence."
+reason = "inductance missing resistance evidence"
+retired = false
+
+[[error]]
+ident = "InductanceReactanceInvalid"
+wire_code = 39
+doc = "Inductance identification could not compute a valid reactance."
+reason = "inductance reactance calculation invalid"
+retired = false
+
+[[error]]
+ident = "InductanceDriftInvalid"
+wire_code = 40
+doc = "Inductance identification could not compute the drift cross-check."
+reason = "inductance drift calculation invalid"
+retired = false
+
+[[error]]
+ident = "CurrentHoldFailed"
+wire_code = 42
+doc = "Sustained current-loop hold validation failed."
+reason = "sustained hold validation failed"
+retired = false
+hard_fault = true
+
+[[error]]
+ident = "ClosedLoopActivationUnstable"
+wire_code = 43
+doc = "Closed-loop entry stability check saw runaway or drift."
+reason = "closed-loop entry stability failed"
+retired = false
+
+[[error]]
+ident = "ElectricalModelNoSamples"
+wire_code = 44
+doc = "Electrical model assembly had no usable current or inductance samples."
+reason = "electrical model had no usable samples"
+retired = false
+
+[[error]]
+ident = "ElectricalModelScaleZero"
+wire_code = 45
+doc = "Electrical model assembly rounded the inductance scale to zero."
+reason = "electrical model scale rounded to zero"
+retired = false
+
+[[error]]
+ident = "ElectricalThetaTooLarge"
+wire_code = 46
+doc = "Electrical model assembly rejected theta as too large relative to tau."
+reason = "electrical theta too large for measured tau"
+retired = false
+
+[[error]]
+ident = "InvalidSchedule"
+wire_code = 47
+doc = "A commissioning state returned an invalid or unrepresentable deadline."
+reason = "invalid_schedule"
+retired = false
+phrase = "an invalid measurement schedule"
+
+[[error]]
+ident = "ResistanceTimingRejected"
+wire_code = 48
+doc = "Resistance acquisition violated its timing envelope."
+reason = "resistance_timing"
+retired = false
+phrase = "a resistance-measurement timing fault"
+
+[[error]]
+ident = "ResistanceDeadlineExceeded"
+wire_code = 49
+doc = "Resistance acquisition exceeded its phase-local deadline."
+reason = "resistance_timeout"
+retired = false
+phrase = "a resistance-measurement timeout"
+
+[[error]]
+ident = "InductanceTimingRejected"
+wire_code = 50
+doc = "Inductance acquisition violated its timing envelope."
+reason = "inductance_timing"
+retired = true
+phrase = "an inductance-measurement timing fault"
+
+[[error]]
+ident = "DelayTimingRejected"
+wire_code = 51
+doc = "Electrical-delay acquisition violated its timing envelope."
+reason = "delay_timing"
+retired = true
+phrase = "a measurement delay timing fault"
+
+[[error]]
+ident = "AnalysisOverrun"
+wire_code = 52
+doc = "Velocity-sweep analysis exceeded its declared cooperative budget."
+reason = "velocity sweep analysis overrun"
+retired = true
+
+[[error]]
+ident = "VelocityRestNotConfirmed"
+wire_code = 53
+doc = "A completed velocity rest analysis did not confirm rest."
+reason = "velocity rest not confirmed"
+retired = true
+
+[[error]]
+ident = "InvalidCurrentLimit"
+wire_code = 54
+doc = "A torque-flux limit was zero or otherwise unrepresentable."
+reason = "invalid current limit"
+retired = false
+
+[[error]]
+ident = "EvidenceBufferFull"
+wire_code = 55
+doc = "A bounded evidence buffer reached capacity."
+reason = "evidence buffer full"
+retired = true
+
+[[error]]
+ident = "RungIndexOutOfRange"
+wire_code = 56
+doc = "A rung index addressed a slot beyond the frozen plan's rung count."
+reason = "rung index out of range"
+retired = true
+
+[[error]]
+ident = "PlanContractChanged"
+wire_code = 57
+doc = "A frozen plan input (encoder counts per revolution or current limit) changed after the plan was admitted."
+reason = "frozen plan input changed mid-campaign"
+retired = true
+
+[[error]]
+ident = "RecoveryPlanFailed"
+wire_code = 58
+doc = "Rung-origin recovery could not be planned."
+reason = "rung-origin recovery planning failed"
+retired = true
+
+[[error]]
+ident = "EncoderDomainInvalid"
+wire_code = 59
+doc = "An encoder domain could not be constructed, or an encoder sample was rejected by it."
+reason = "encoder domain invalid"
+retired = true
+
+[[error]]
+ident = "MissingCaptureState"
+wire_code = 60
+doc = "Retained capture state was absent where an invariant requires it."
+reason = "missing capture state"
+retired = true
+
+[[error]]
+ident = "SearchGridInvalid"
+wire_code = 61
+doc = "A breakaway search grid was structurally invalid."
+reason = "search grid invalid"
+retired = true
+
+[[error]]
+ident = "TargetRateInvalid"
+wire_code = 62
+doc = "A directional target rate could not be represented."
+reason = "target rate invalid"
+retired = true
+
+[[error]]
+ident = "ZeroElapsedSample"
+wire_code = 63
+doc = "Two consecutive encoder samples reported the same timestamp, so the interval between them was zero and no rate is derivable."
+reason = "zero-elapsed encoder sample"
+retired = true
+
+[[error]]
+ident = "CampaignPlanInvalid"
+wire_code = 64
+doc = "A campaign plan, ladder, envelope, or sub-plan could not be constructed before motion."
+reason = "campaign plan could not be constructed"
+retired = true
+
+[[error]]
+ident = "IntegralAuthorityDenied"
+wire_code = 65
+doc = "Integral authority could not be bound from an accepted confirmation."
+reason = "velocity-integral authority denied"
+retired = true
+
+[[error]]
+ident = "DiscoveryBandNotSelected"
+wire_code = 66
+doc = "Discovery finished without a selected in-band ladder, so a path requiring a nominated band had nothing to act on."
+reason = "discovery selected no in-band ladder"
+retired = true
+
+[[error]]
+ident = "SchedulePeriodZero"
+wire_code = 67
+doc = "A periodic sampling grid was configured with a zero period."
+reason = "sampling grid period is zero"
+retired = false
+
+[[error]]
+ident = "ScheduleEarlyInvocation"
+wire_code = 68
+doc = "A grid deadline was advanced before its previous deadline was due, so the elapsed-time subtraction had no defined result."
+reason = "grid deadline advanced before it was due"
+retired = false
+
+[[error]]
+ident = "ScheduleDeadlineOverflow"
+wire_code = 69
+doc = "Advancing a grid deadline overflowed."
+reason = "grid deadline arithmetic overflowed"
+retired = false
+
+[[error]]
+ident = "PrimitiveAlreadyOpen"
+wire_code = 70
+doc = "A safety primitive was opened while one was already open."
+reason = "safety primitive already open"
+retired = true
+
+[[error]]
+ident = "PrimitiveStartInFuture"
+wire_code = 71
+doc = "The outer safety check found the active primitive's start timestamp ahead of the current time."
+reason = "primitive start timestamp is in the future"
+retired = true
+
+[[error]]
+ident = "RecoveryOriginMismatch"
+wire_code = 72
+doc = "Origin recovery found the axis away from the offset it recorded before the stroke."
+reason = "origin recovery start offset mismatch"
+retired = true
+
+[[error]]
+ident = "ResistanceNonPositiveSlope"
+wire_code = 73
+doc = "Resistance identification's fitted or signed-anchor slope was zero or negative -- a physically impossible reading indicating reversed current polarity or a sign error, not a data-quality gate failure."
+reason = "resistance nonpositive slope (reversed current polarity or sign error)"
+retired = false
+phrase = "a resistance measurement with reversed current polarity or a sign error"
+
+[[error]]
+ident = "Cancelled"
+wire_code = 74
+doc = "Operator-requested cancel reached GPIO-first safe-state gracefully; the MCU stays running and `commission_in_flight` is cleared."
+reason = "cancelled"
+retired = false
+
+[[error]]
+ident = "SafeStateIncomplete"
+wire_code = 75
+doc = "The most recent safe-state restore pass had one or more write failures; `arm_motor_electrical` refuses to arm until a subsequent restore pass completes with zero failures."
+reason = "safe-state cleanup incomplete"
+retired = false
+
+[[error]]
+ident = "InductanceCurrentEnvelope"
+wire_code = 76
+doc = "Inductance excitation exceeded the diagnostic-current envelope."
+reason = "inductance current envelope exceeded"
+retired = false
+
+[[error]]
+ident = "FaultInterlock"
+wire_code = 77
+doc = "A fault was latched or the STATUS pin was asserted at an interlock check, so a `STATUS_FLAGS` clear or an enable-pin assertion was refused."
+reason = "fault interlock refused the request"
+retired = false
+
+[[error]]
+ident = "HostLivenessExpired"
+wire_code = 78
+doc = "The host-liveness lease expired during an active diagnostic runner's checked delay -- not a genuine backend I/O failure."
+reason = "host liveness lease expired"
+retired = false
+
+[[error]]
+ident = "PidGainInvalid"
+wire_code = 79
+doc = "A PID gain derived during commissioning encoded a negative Q8.8/Q4.12 value."
+reason = "pid gain invalid"
+retired = true
+
+[[error]]
+ident = "MalformedInterval"
+wire_code = 80
+doc = "A stored or computed closed interval had an inverted or otherwise invalid bound pair."
+reason = "malformed interval"
+retired = true
+
+[[error]]
+ident = "MissingRateTableEntry"
+wire_code = 81
+doc = "A derived rate table had no configured entry for the requested rung, direction, or acquisition kind."
+reason = "missing rate table entry"
+retired = true
+
+[[error]]
+ident = "MismatchedObservation"
+wire_code = 82
+doc = "A direction, gain, or interval was inconsistent across an integral rung's four observations."
+reason = "mismatched observation"
+retired = true
+
+[[error]]
+ident = "ElapsedTimeConversionInvalid"
+wire_code = 83
+doc = "A narrowing conversion on an elapsed-time delta during recovery capture could not be represented."
+reason = "elapsed time conversion invalid"
+retired = false
+
+[[error]]
+ident = "VelocityEnvelopeCeilingZero"
+wire_code = 84
+doc = "The outer velocity envelope's effective ceiling was configured as zero."
+reason = "velocity envelope ceiling zero"
+retired = true
+
+[[error]]
+ident = "VelocityEnvelopeExceedsCeiling"
+wire_code = 85
+doc = "The velocity envelope derived from the commissioning amplitude exceeded the outer safety envelope's effective ceiling -- a planning fault, not a runtime trip."
+reason = "velocity envelope exceeds ceiling"
+retired = true
+
+[[error]]
+ident = "SafetyTimingGapInvalid"
+wire_code = 86
+doc = "A realized encoder-read gap exceeded a 32-bit microsecond count."
+reason = "safety timing gap invalid"
+retired = true
+
+[[error]]
+ident = "NetDisplacementOverflow"
+wire_code = 87
+doc = "The accumulated net displacement over one zero-target settle-capture window exceeded what an `i32` can represent."
+reason = "net displacement overflow"
+retired = true
+
+[[error]]
+ident = "TimingNonMonotonic"
+wire_code = 88
+doc = "A capture's sample-slot selection saw time move backwards or violated poll ordering."
+reason = "capture timing: time moved backwards or violated poll ordering"
+retired = false
+
+[[error]]
+ident = "TimingArithmeticOverflow"
+wire_code = 89
+doc = "A capture's checked deadline, interval, or derived-angle arithmetic overflowed."
+reason = "capture timing: deadline or interval arithmetic overflowed"
+retired = false
+
+[[error]]
+ident = "TimingExcessiveLateness"
+wire_code = 90
+doc = "A capture's sample-start lateness exceeded one quarter of its requested period."
+reason = "capture timing: sample-start lateness exceeded one quarter period"
+retired = false
+
+[[error]]
+ident = "TimingServiceOverrun"
+wire_code = 91
+doc = "A capture's sample service took longer than one requested period."
+reason = "capture timing: sample service exceeded one requested period"
+retired = false
+
+[[error]]
+ident = "TimingMissedSamples"
+wire_code = 92
+doc = "A capture missed more sample slots than its method permits."
+reason = "capture timing: missed more sample slots than permitted"
+retired = false
+
+[[error]]
+ident = "TimingConsecutiveMisses"
+wire_code = 93
+doc = "A capture's observation gap skipped too many consecutive sample slots."
+reason = "capture timing: too many consecutive missed sample slots"
+retired = false
+
+[[error]]
+ident = "TimingSpiWallExceedsPoll"
+wire_code = 94
+doc = "A capture's time attributed to SPI exceeded its poll wall time."
+reason = "capture timing: SPI time exceeded poll wall time"
+retired = false
+
+[[error]]
+ident = "TimingTelemetryOverflow"
+wire_code = 95
+doc = "A capture's telemetry counter or duration saturated its storage type."
+reason = "capture timing: telemetry counter or duration saturated"
+retired = false
+
+[[error]]
+ident = "TimingTimestampRange"
+wire_code = 96
+doc = "A capture timestamp offset could not be represented by its container."
+reason = "capture timing: timestamp offset out of range"
+retired = false
+
+[[error]]
+ident = "CaptureBufferDesync"
+wire_code = 97
+doc = "A capture's two parallel evidence buffers diverged in length."
+reason = "capture buffer desync (internal invariant violation)"
+retired = true
+phrase = "an internal capture-buffer synchronization fault"
+
+[[error]]
+ident = "VelocityConfidenceEstimationFailed"
+wire_code = 98
+doc = "A velocity-observation confidence estimate could not be computed."
+reason = "velocity confidence estimation failed"
+retired = true
+
+[[error]]
+ident = "VelocityRateCalculationFailed"
+wire_code = 99
+doc = "A velocity-observation settled-rate calculation could not be computed."
+reason = "velocity rate calculation failed"
+retired = true
+
+[[error]]
+ident = "VelocityConversionInvalid"
+wire_code = 100
+doc = "A velocity-observation narrowing numeric conversion could not be represented."
+reason = "velocity conversion invalid"
+retired = true
+
+[[error]]
+ident = "VelocityDisturbanceCalculationFailed"
+wire_code = 101
+doc = "A velocity-observation equivalent-disturbance calculation could not be computed."
+reason = "velocity disturbance calculation failed"
+retired = true
+
+[[error]]
+ident = "VelocityBlockGeometryInvalid"
+wire_code = 102
+doc = "A velocity-observation's post-fit block geometry (shift count, suffix-length divisibility, or block count) was invalid."
+reason = "velocity block geometry invalid"
+retired = true
+
+[[error]]
+ident = "VelocityIntervalInvalid"
+wire_code = 103
+doc = "A velocity-observation's settled-rate confidence interval was unrepresentable or inverted."
+reason = "velocity interval invalid"
+retired = true
+
+[[error]]
+ident = "VelocityLagOneEvaluationFailed"
+wire_code = 104
+doc = "A velocity-observation's lag-one family evaluation could not be computed."
+reason = "velocity lag-one evaluation failed"
+retired = true
+
+[[error]]
+ident = "VelocityAnalysisPollFailed"
+wire_code = 105
+doc = "A stationarity or scored-rest-confirmation poll returned an internal error."
+reason = "velocity analysis poll failed"
+retired = true
+
+[[error]]
+ident = "VelocityUnexpectedPollVariant"
+wire_code = 106
+doc = "A stationarity or rest-structural poll returned a result variant the caller does not handle in its current context."
+reason = "velocity unexpected poll variant"
+retired = true
+
+[[error]]
+ident = "VelocityWrongDirection"
+wire_code = 107
+doc = "A velocity or breakaway observation showed motion in the wrong direction."
+reason = "velocity wrong direction"
+retired = true
+
+[[error]]
+ident = "VelocityInvalidEvidence"
+wire_code = 108
+doc = "A velocity or breakaway observation's controller-domain evidence was invalid."
+reason = "velocity invalid evidence"
+retired = true
+
+[[error]]
+ident = "VelocityIntegralPlanInvalid"
+wire_code = 109
+doc = "A breakaway-to-integral plan could not be constructed."
+reason = "velocity integral plan invalid"
+retired = true
+
+[[error]]
+ident = "GainFloorInsufficientLinearPoints"
+wire_code = 110
+doc = "The gain-floor `accel_per_count` quadratic fit failed its sample-count, excitation, residual, or step-consistency gates."
+reason = "gain floor insufficient linear points"
+retired = false
+phrase = "not enough clean position samples during the gain-floor measurement to fit a response"
+
+[[error]]
+ident = "GainFloorNonPositiveSlope"
+wire_code = 111
+doc = "The gain-floor fit produced an implausible `accel_raw` sign or step ordering."
+reason = "gain floor non-positive slope"
+retired = false
+phrase = "the gain-floor measurement showed zero, negative, or wrong-direction acceleration"
+
+[[error]]
+ident = "GainFloorCurrentFitRejected"
+wire_code = 112
+doc = "Reserved; never produced."
+reason = "gain floor current fit rejected (legacy, not produced by current firmware)"
+retired = true
+phrase = "legacy code from older firmware: the gain floor had no usable current-loop bandwidth"
+
+[[error]]
+ident = "GainFloorInsufficientCoverage"
+wire_code = 113
+doc = "A per-slot sample deadline was missed during the gain-floor capture (immediate trip, not deferred to end-of-capture)."
+reason = "gain floor insufficient coverage"
+retired = false
+phrase = "the gain-floor measurement missed a sample deadline before it could finish"
+
+[[error]]
+ident = "GainFloorPeakCurrentExceeded"
+wire_code = 114
+doc = "Actual current exceeded the containment ceiling during the gain-floor torque step."
+reason = "gain floor peak current exceeded"
+retired = false
+phrase = "motor current exceeded its safety limit during the gain-floor measurement"
+
+[[error]]
+ident = "GainFloorMotionEnvelopeExceeded"
+wire_code = 115
+doc = "Displacement exceeded the motion abort bound during the gain-floor torque step."
+reason = "gain floor motion envelope exceeded"
+retired = false
+phrase = "the motor moved further than allowed during the gain-floor measurement"
+
+[[error]]
+ident = "GainFloorVelocityGainUnrepresentable"
+wire_code = 116
+doc = "Computed `velocity_p_raw` rounds to `PidPGain::ZERO` or exceeds `PidPGain::MAX`."
+reason = "gain floor velocity gain unrepresentable"
+retired = false
+phrase = "the computed gain-floor velocity gain is outside the range the firmware can represent"
+
+[[error]]
+ident = "GainFloorPositionGainUnrepresentable"
+wire_code = 117
+doc = "Computed `position_p_raw` rounds to `PidPGain::ZERO` or exceeds `PidPGain::MAX`."
+reason = "gain floor position gain unrepresentable"
+retired = false
+phrase = "the computed gain-floor position gain is outside the range the firmware can represent"
+
+[[error]]
+ident = "GainFloorStepOvershoot"
+wire_code = 118
+doc = "A gain-floor torque step overshot its target beyond the allowed ringing."
+reason = "gain floor step overshoot"
+retired = false
+phrase = "the current loop overshot the gain-floor torque step; the selected profile's current-loop bandwidth is too high for this motor"
+
+[[error]]
+ident = "CoilCurrentEnvelope"
+wire_code = 119
+doc = "Coil-check excitation exceeded the diagnostic-current envelope."
+reason = "coil check current envelope exceeded"
+retired = false
+
+[[error]]
+ident = "CurrentValidationEnvelopeUnreachable"
+wire_code = 120
+doc = "The current-validation step cannot fit under the voltage rail ceiling at the configured run current with the profile's current-loop bandwidth."
+reason = "current validation envelope unreachable"
+retired = false
+phrase = "the selected profile's current-loop bandwidth needs more run current than this motor is configured for; raise the run current or choose a less stiff profile"
+
+[[error]]
+ident = "CurrentGainUnrepresentable"
+wire_code = 121
+doc = "The synthesized current-loop gain for the profile's bandwidth exceeds what the TMC4671 PI registers can represent."
+reason = "current gain unrepresentable"
+retired = false
+phrase = "this motor's inductance is too high for the selected profile's current-loop bandwidth on this bus voltage; choose a less stiff profile"
+
+[[error]]
+ident = "ResistanceBusVoltageOutOfRange"
+wire_code = 122
+doc = "Resistance identification read a bus voltage outside 18 to 60 V."
+reason = "resistance bus voltage out of range"
+retired = false
+phrase = "the measured supply voltage was outside the 18 to 60 volt range the resistance sweep supports; check the supply and the VM divider configuration"
+
+[[error]]
+ident = "DiscoveryHardClip"
+wire_code = 123
+doc = "Additive discovery's velocity-loop output reached the hard current limit before any rung was in band."
+reason = "discovery velocity output reached the hard current limit"
+retired = true
+phrase = "the velocity loop reached the hard current limit before any rung was in band; raise the run current or lower the tuning velocity"
+hard_fault = true
+
+[[error]]
+ident = "DiscoveryCurrentGuardStatus"
+wire_code = 124
+doc = "The TMC status word carried an actionable bit when additive discovery read the current guard."
+reason = "discovery current guard saw an actionable TMC status"
+retired = true
+phrase = "the TMC4671 status word reported a PWM rail, circular limit or ADC clip while discovery was running; the motor was disabled and needs re-enabling before a retry"
+hard_fault = true
