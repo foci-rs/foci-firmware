@@ -1419,7 +1419,7 @@ pub(crate) fn step_current_tune<B: CommissioningBackend>(
 pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     _buf: &mut TransientBuffer,
-    _profile: CommissionProfile,
+    profile: CommissionProfile,
     sequence: InnerSequence,
     adc_cal: Option<&crate::commissioning::types::AdcCalResult>,
     backend: &mut B,
@@ -1801,7 +1801,7 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
                     CurrentAxisRetryDecision::RetryHigherBandwidth
                     | CurrentAxisRetryDecision::RetryLowerBandwidth => {
                         let retry_gains =
-                            retry_current_loop_gains(data.gains, retry_decision, _profile);
+                            retry_current_loop_gains(data.gains, retry_decision, profile);
                         match retry_gains {
                             Ok(gains) => {
                                 data.gains = gains;
