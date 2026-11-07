@@ -292,49 +292,6 @@ pub trait CommissionPendingConfig {
     ) -> Result<(), PendingConfigItem>;
 }
 
-/// Opt-in access to a production TMC4671 SPI driver for shared backend impls.
-pub trait CommissionTmcSpiAccess {
-    type Spi: SpiDevice<u8>;
-
-    fn tmc_spi(&mut self) -> &mut Tmc4671Spi<Self::Spi>;
-}
-
-/// Opt-in access to a production TMC channel state for shared backend impls.
-pub trait CommissionTmcStateAccess {
-    fn tmc_state(&self) -> &'static crate::state::tmc::TmcChannelState;
-}
-
-/// Opt-in enable-pin hook for shared motor-control backend impls.
-pub trait CommissionEnablePinAccess {
-    fn set_commission_enable_pin(&mut self, state: bool);
-}
-
-/// Opt-in board configuration access for shared backend impls.
-pub trait CommissionConfigAccess {
-    fn commission_tmc_config(&self) -> &'static TmcConfig;
-
-    fn commission_feedback_config(&self) -> crate::config::FeedbackConfig;
-}
-
-/// Opt-in timing hooks for shared commissioning timing impls.
-#[allow(async_fn_in_trait)]
-pub trait CommissionTimingAccess {
-    fn commission_elapsed_us(&self) -> u64;
-
-    fn commission_is_shutdown_requested(&self) -> bool;
-
-    async fn commission_delay_us(&mut self, us: u32);
-}
-
-/// Opt-in trace hook for shared commissioning trace impls.
-pub trait CommissionTraceAccess {
-    fn record_commission_trace_event_impl(
-        &mut self,
-        _event: crate::trace::events::CommissionTraceEvent,
-    ) {
-    }
-}
-
 /// Board-specific hooks used by [`SharedCommissioningBackend`].
 #[allow(async_fn_in_trait)]
 pub trait CommissionBackendHooks {
@@ -365,6 +322,19 @@ pub struct SharedCommissioningBackend<'a, Spi, Pin, Hooks> {
     _hooks: PhantomData<fn() -> Hooks>,
 }
 
+impl<Spi, Pin, Hooks> SharedCommissioningBackend<'_, Spi, Pin, Hooks> {
+    /// Raw access to the TMC4671 SPI driver for the per-channel driver's bootstrap, status audit
+    /// and maintenance work.
+    pub fn tmc_spi(&mut self) -> &mut Tmc4671Spi<Spi> {
+        self.tmc
+    }
+
+    /// The runtime state of the TMC channel this backend drives.
+    pub fn tmc_state(&self) -> &'static crate::state::tmc::TmcChannelState {
+        self.tmc_state
+    }
+}
+
 impl<'a, Spi, Pin, Hooks> SharedCommissioningBackend<'a, Spi, Pin, Hooks> {
     /// Create a shared commissioning backend from board-owned hardware handles.
     #[must_use]
@@ -381,52 +351,6 @@ impl<'a, Spi, Pin, Hooks> SharedCommissioningBackend<'a, Spi, Pin, Hooks> {
             tmc_state,
             _hooks: PhantomData,
         }
-    }
-}
-
-impl<Spi, Pin, Hooks> CommissionTmcSpiAccess for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
-where
-    Spi: SpiDevice<u8>,
-{
-    type Spi = Spi;
-
-    fn tmc_spi(&mut self) -> &mut Tmc4671Spi<Self::Spi> {
-        self.tmc
-    }
-}
-
-impl<Spi, Pin, Hooks> CommissionTmcStateAccess for SharedCommissioningBackend<'_, Spi, Pin, Hooks> {
-    fn tmc_state(&self) -> &'static crate::state::tmc::TmcChannelState {
-        self.tmc_state
-    }
-}
-
-impl<Spi, Pin, Hooks> CommissionEnablePinAccess for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
-where
-    Pin: OutputPin<Error = Infallible>,
-{
-    fn set_commission_enable_pin(&mut self, state: bool) {
-        if state {
-            let _ = self.enable_pin.set_high();
-        } else {
-            let _ = self.enable_pin.set_low();
-        }
-        self.tmc_state()
-            .enable_pin_asserted
-            .store(state, core::sync::atomic::Ordering::Relaxed);
-    }
-}
-
-impl<Spi, Pin, Hooks> CommissionConfigAccess for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
-where
-    Hooks: CommissionBackendHooks,
-{
-    fn commission_tmc_config(&self) -> &'static TmcConfig {
-        Hooks::commission_tmc_config()
-    }
-
-    fn commission_feedback_config(&self) -> crate::config::FeedbackConfig {
-        Hooks::commission_feedback_configs()[self.channel as usize]
     }
 }
 
@@ -449,48 +373,18 @@ where
     }
 }
 
-impl<Spi, Pin, Hooks> CommissionTimingAccess for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
+impl<Spi, Pin, Hooks> CommissionRegisterIo for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
 where
-    Hooks: CommissionBackendHooks,
+    Spi: SpiDevice<u8> + embedded_hal::spi::SpiDevice<u8>,
 {
-    fn commission_elapsed_us(&self) -> u64 {
-        Hooks::commission_elapsed_us()
-    }
-
-    fn commission_is_shutdown_requested(&self) -> bool {
-        Hooks::commission_is_shutdown_requested()
-    }
-
-    async fn commission_delay_us(&mut self, us: u32) {
-        Hooks::commission_delay_us(us).await;
-    }
-}
-
-impl<Spi, Pin, Hooks> CommissionTraceAccess for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
-where
-    Hooks: CommissionBackendHooks,
-{
-    fn record_commission_trace_event_impl(
-        &mut self,
-        event: crate::trace::events::CommissionTraceEvent,
-    ) {
-        Hooks::record_commission_trace_event(self.channel, event);
-    }
-}
-
-impl<T> CommissionRegisterIo for T
-where
-    T: CommissionTmcSpiAccess,
-    T::Spi: embedded_hal::spi::SpiDevice<u8>,
-{
-    type Error = SpiError<<T::Spi as ErrorType>::Error>;
+    type Error = SpiError<<Spi as ErrorType>::Error>;
 
     async fn read_register(&mut self, reg: Register) -> Result<u32, Self::Error> {
-        self.tmc_spi().read_register(reg).await
+        self.tmc.read_register(reg).await
     }
 
     async fn read_capture_register(&mut self, reg: Register) -> Result<u32, Self::Error> {
-        self.tmc_spi().read_register_blocking(reg)
+        self.tmc.read_register_blocking(reg)
     }
 
     async fn read_register_pair(
@@ -498,11 +392,11 @@ where
         first: Register,
         second: Register,
     ) -> Result<(u32, u32), Self::Error> {
-        self.tmc_spi().read_register_pair_blocking(first, second)
+        self.tmc.read_register_pair_blocking(first, second)
     }
 
     async fn write_register(&mut self, reg: Register, val: u32) -> Result<(), Self::Error> {
-        self.tmc_spi().write_register(reg, val).await
+        self.tmc.write_register(reg, val).await
     }
 
     async fn write_register_verified(
@@ -510,7 +404,7 @@ where
         reg: Register,
         val: u32,
     ) -> Result<(), Self::Error> {
-        self.tmc_spi().write_register_verified(reg, val).await
+        self.tmc.write_register_verified(reg, val).await
     }
 
     async fn read_register_verified(
@@ -518,43 +412,46 @@ where
         reg: Register,
         expected: u32,
     ) -> Result<u32, Self::Error> {
-        self.tmc_spi().read_register_verified(reg, expected).await
+        self.tmc.read_register_verified(reg, expected).await
     }
 }
 
-impl<T> CommissionEncoderRead for T
+impl<Spi, Pin, Hooks> CommissionEncoderRead for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
 where
-    T: CommissionTmcSpiAccess,
-    T::Spi: embedded_hal::spi::SpiDevice<u8>,
+    Spi: SpiDevice<u8> + embedded_hal::spi::SpiDevice<u8>,
 {
     async fn read_mechanical_encoder_position_counts(&mut self) -> u32 {
-        self.tmc_spi()
-            .read_register(ABN_DECODER_COUNT)
-            .await
-            .unwrap_or(0)
+        self.tmc.read_register(ABN_DECODER_COUNT).await.unwrap_or(0)
     }
 
     async fn try_read_mechanical_encoder_position_counts(&mut self) -> Result<u32, Self::Error> {
-        self.tmc_spi().read_register(ABN_DECODER_COUNT).await
+        self.tmc.read_register(ABN_DECODER_COUNT).await
     }
 }
 
-impl<T> CommissionMotorControl for T
+impl<Spi, Pin, Hooks> CommissionMotorControl for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
 where
-    T: CommissionTmcStateAccess + CommissionEnablePinAccess,
+    Pin: OutputPin<Error = Infallible>,
 {
     fn store_motor_sentinel(&self, value: u32) {
-        self.tmc_state()
+        self.tmc_state
             .motor_sentinel
             .store(value, core::sync::atomic::Ordering::Relaxed);
     }
 
     fn set_enable_pin(&mut self, state: bool) {
-        self.set_commission_enable_pin(state);
+        if state {
+            let _ = self.enable_pin.set_high();
+        } else {
+            let _ = self.enable_pin.set_low();
+        }
+        self.tmc_state
+            .enable_pin_asserted
+            .store(state, core::sync::atomic::Ordering::Relaxed);
     }
 
     fn interlock_tripped(&self) -> bool {
-        crate::tmc_control::interlock::fault_interlock_tripped(self.tmc_state())
+        crate::tmc_control::interlock::fault_interlock_tripped(self.tmc_state)
     }
 
     fn record_safe_state_report(
@@ -564,7 +461,7 @@ where
     ) {
         use core::sync::atomic::Ordering::Relaxed;
 
-        let tmc = self.tmc_state();
+        let tmc = self.tmc_state;
         let last_pass_failed = report.failed_writes > 0;
         tmc.safe_state_incomplete.store(true, Relaxed);
         tmc.safe_state_last_pass_failed
@@ -584,61 +481,61 @@ where
     }
 }
 
-impl<T> CommissionBoardConfig for T
+impl<Spi, Pin, Hooks> CommissionBoardConfig for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
 where
-    T: CommissionTmcStateAccess + CommissionConfigAccess,
+    Hooks: CommissionBackendHooks,
 {
     fn current_limit(&self) -> PidTorqueFluxLimit {
-        self.tmc_state()
+        self.tmc_state
             .load_current_limit(core::sync::atomic::Ordering::Relaxed)
     }
 
     fn pwm_maxcnt(&self) -> u16 {
-        self.commission_tmc_config().pwm_maxcnt
+        Hooks::commission_tmc_config().pwm_maxcnt
     }
 
     fn bbm_register(&self) -> u32 {
-        self.commission_tmc_config().bbm_register()
+        Hooks::commission_tmc_config().bbm_register()
     }
 
     fn dsadc_mdec_register(&self) -> u32 {
-        self.commission_tmc_config().dsadc_mdec_register()
+        Hooks::commission_tmc_config().dsadc_mdec_register()
     }
 
     fn excitation_voltage(&self) -> u16 {
-        self.commission_tmc_config().excitation_voltage
+        Hooks::commission_tmc_config().excitation_voltage
     }
 
     fn tmc_config(&self) -> &TmcConfig {
-        self.commission_tmc_config()
+        Hooks::commission_tmc_config()
     }
 
     fn adc_vm_offset(&self) -> Option<crate::state::tmc::AdcVmOffsetSnapshot> {
-        self.tmc_state().adc_vm_offset_snapshot()
+        self.tmc_state.adc_vm_offset_snapshot()
     }
 
     fn feedback_config(&self) -> crate::config::FeedbackConfig {
-        self.commission_feedback_config()
+        Hooks::commission_feedback_configs()[self.channel as usize]
     }
 
     fn configured_torque_filter_hz(&self) -> Option<u16> {
-        self.tmc_state()
+        self.tmc_state
             .torque_filter_hz
             .load(core::sync::atomic::Ordering::Relaxed)
     }
 
     fn configured_flux_filter_hz(&self) -> Option<u16> {
-        self.tmc_state()
+        self.tmc_state
             .flux_filter_hz
             .load(core::sync::atomic::Ordering::Relaxed)
     }
 
     fn configured_physical_step_width(&self) -> Option<u32> {
-        self.tmc_state().physical_step_width()
+        self.tmc_state.physical_step_width()
     }
 
     fn mechanical_encoder_quadrature_counts_per_rev(&self) -> u32 {
-        self.tmc_state()
+        self.tmc_state
             .encoder_ppr
             .load(core::sync::atomic::Ordering::Relaxed)
             .saturating_mul(4)
@@ -646,7 +543,7 @@ where
 
     fn motor_pole_pairs(&self) -> u16 {
         MotorTypeNPolePairs::from(
-            self.tmc_state()
+            self.tmc_state
                 .motor_sentinel
                 .load(core::sync::atomic::Ordering::Relaxed),
         )
@@ -654,32 +551,32 @@ where
     }
 
     fn adc_offsets_ready(&self) -> bool {
-        self.tmc_state()
+        self.tmc_state
             .motor_sentinel
             .load(core::sync::atomic::Ordering::Relaxed)
             != 0
     }
 
     fn operational_velocity_limit(&self) -> u32 {
-        self.tmc_state()
+        self.tmc_state
             .velocity_limit_cfg
             .load(core::sync::atomic::Ordering::Relaxed)
     }
 
     fn operational_voltage_limit(&self) -> u32 {
-        self.tmc_state()
+        self.tmc_state
             .voltage_limit_cfg
             .load(core::sync::atomic::Ordering::Relaxed)
     }
 
     fn stall_threshold_units(&self) -> u32 {
-        self.tmc_state()
+        self.tmc_state
             .stall_ceiling_units
             .load(core::sync::atomic::Ordering::Relaxed)
     }
 
     fn velocity_feedforward_gain_permille(&self) -> u32 {
-        let channel = self.tmc_state();
+        let channel = self.tmc_state;
         if channel
             .velocity_feedforward
             .load(core::sync::atomic::Ordering::Relaxed)
@@ -695,29 +592,29 @@ where
     }
 }
 
-impl<T> CommissionTiming for T
+impl<Spi, Pin, Hooks> CommissionTiming for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
 where
-    T: CommissionTimingAccess,
+    Hooks: CommissionBackendHooks,
 {
     fn elapsed_us(&self) -> u64 {
-        self.commission_elapsed_us()
+        Hooks::commission_elapsed_us()
     }
 
     fn is_shutdown_requested(&self) -> bool {
-        self.commission_is_shutdown_requested()
+        Hooks::commission_is_shutdown_requested()
     }
 
     async fn delay_us(&mut self, us: u32) {
-        self.commission_delay_us(us).await;
+        Hooks::commission_delay_us(us).await;
     }
 }
 
-impl<T> CommissionTrace for T
+impl<Spi, Pin, Hooks> CommissionTrace for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
 where
-    T: CommissionTraceAccess,
+    Hooks: CommissionBackendHooks,
 {
     fn record_commission_trace_event(&mut self, event: crate::trace::events::CommissionTraceEvent) {
-        self.record_commission_trace_event_impl(event);
+        Hooks::record_commission_trace_event(self.channel, event);
     }
 }
 
@@ -968,10 +865,10 @@ mod tests {
                 &TEST_TMC_STATE,
             );
 
-        backend.set_commission_enable_pin(true);
+        backend.set_enable_pin(true);
         assert!(TEST_TMC_STATE.enable_pin_asserted.load(Relaxed));
 
-        backend.set_commission_enable_pin(false);
+        backend.set_enable_pin(false);
         assert!(!TEST_TMC_STATE.enable_pin_asserted.load(Relaxed));
     }
 
@@ -1235,17 +1132,14 @@ mod tests {
                     backend.tmc_state(),
                     &raw const TEST_TMC_STATE
                 ));
-                assert_eq!(
-                    backend.commission_tmc_config().pwm_maxcnt,
-                    TEST_CONFIG.pwm_maxcnt
-                );
-                assert_eq!(backend.commission_elapsed_us(), 123_456);
-                assert!(backend.commission_is_shutdown_requested());
+                assert_eq!(backend.tmc_config().pwm_maxcnt, TEST_CONFIG.pwm_maxcnt);
+                assert_eq!(backend.elapsed_us(), 123_456);
+                assert!(backend.is_shutdown_requested());
 
-                backend.commission_delay_us(250).await;
-                backend.record_commission_trace_event_impl(trace_event);
-                backend.set_commission_enable_pin(true);
-                backend.set_commission_enable_pin(false);
+                backend.delay_us(250).await;
+                backend.record_commission_trace_event(trace_event);
+                backend.set_enable_pin(true);
+                backend.set_enable_pin(false);
                 backend
                     .tmc_spi()
                     .write_register(PID_POSITION_TARGET, 0x0102_0304)

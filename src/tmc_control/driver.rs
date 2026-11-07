@@ -2,10 +2,10 @@
 
 use core::sync::atomic::Ordering::Relaxed;
 
+use embedded_hal_async::spi::SpiDevice;
+
 use crate::commission_dispatch::{PostActions, ReplyPayload};
-use crate::commissioning::backend::{
-    CommissionTmcSpiAccess, CommissionTmcStateAccess, CommissioningBackend,
-};
+use crate::commissioning::backend::{CommissioningBackend, SharedCommissioningBackend};
 use crate::commissioning::schedule::{CommissionEvent, CommissionPoll, CommissionTerminal};
 use crate::commissioning::types::EngineKind;
 use crate::state::tmc::TmcChannelState;
@@ -222,9 +222,15 @@ impl ChannelDriver {
     }
 
     /// Run one bounded unit of work.
-    pub async fn drive<B>(&mut self, unit: Unit, backend: &mut B, ctx: DriveCtx<'_>) -> UnitOutcome
+    pub async fn drive<'b, Spi, Pin, Hooks>(
+        &mut self,
+        unit: Unit,
+        backend: &mut SharedCommissioningBackend<'b, Spi, Pin, Hooks>,
+        ctx: DriveCtx<'_>,
+    ) -> UnitOutcome
     where
-        B: CommissioningBackend + CommissionTmcSpiAccess + CommissionTmcStateAccess,
+        Spi: SpiDevice<u8>,
+        SharedCommissioningBackend<'b, Spi, Pin, Hooks>: CommissioningBackend,
     {
         match (unit.class, self.phase) {
             (UnitClass::Bootstrap, DriverPhase::Bootstrap(step)) => {
@@ -249,14 +255,15 @@ impl ChannelDriver {
         }
     }
 
-    async fn drive_bootstrap<B>(
+    async fn drive_bootstrap<'b, Spi, Pin, Hooks>(
         &mut self,
         step: BootstrapStep,
-        backend: &mut B,
+        backend: &mut SharedCommissioningBackend<'b, Spi, Pin, Hooks>,
         ctx: &DriveCtx<'_>,
     ) -> UnitOutcome
     where
-        B: CommissioningBackend + CommissionTmcSpiAccess + CommissionTmcStateAccess,
+        Spi: SpiDevice<u8>,
+        SharedCommissioningBackend<'b, Spi, Pin, Hooks>: CommissioningBackend,
     {
         let tmc_state = backend.tmc_state();
         let next = match step {
@@ -346,9 +353,14 @@ impl ChannelDriver {
         latched || own
     }
 
-    async fn drive_fast<B>(&mut self, backend: &mut B, ctx: &DriveCtx<'_>) -> UnitOutcome
+    async fn drive_fast<'b, Spi, Pin, Hooks>(
+        &mut self,
+        backend: &mut SharedCommissioningBackend<'b, Spi, Pin, Hooks>,
+        ctx: &DriveCtx<'_>,
+    ) -> UnitOutcome
     where
-        B: CommissioningBackend + CommissionTmcSpiAccess + CommissionTmcStateAccess,
+        Spi: SpiDevice<u8>,
+        SharedCommissioningBackend<'b, Spi, Pin, Hooks>: CommissioningBackend,
     {
         let tmc_state = backend.tmc_state();
         let refs = self.refs(tmc_state);
@@ -390,9 +402,14 @@ impl ChannelDriver {
         }
     }
 
-    async fn drive_maintenance<B>(&mut self, backend: &mut B, ctx: &DriveCtx<'_>) -> UnitOutcome
+    async fn drive_maintenance<'b, Spi, Pin, Hooks>(
+        &mut self,
+        backend: &mut SharedCommissioningBackend<'b, Spi, Pin, Hooks>,
+        ctx: &DriveCtx<'_>,
+    ) -> UnitOutcome
     where
-        B: CommissioningBackend + CommissionTmcSpiAccess + CommissionTmcStateAccess,
+        Spi: SpiDevice<u8>,
+        SharedCommissioningBackend<'b, Spi, Pin, Hooks>: CommissioningBackend,
     {
         let tmc_state = backend.tmc_state();
         let refs = self.refs(tmc_state);
@@ -431,9 +448,14 @@ impl ChannelDriver {
         UnitOutcome::Maintenance { homing }
     }
 
-    async fn drive_audit<B>(&mut self, backend: &mut B, ctx: &DriveCtx<'_>) -> UnitOutcome
+    async fn drive_audit<'b, Spi, Pin, Hooks>(
+        &mut self,
+        backend: &mut SharedCommissioningBackend<'b, Spi, Pin, Hooks>,
+        ctx: &DriveCtx<'_>,
+    ) -> UnitOutcome
     where
-        B: CommissioningBackend + CommissionTmcSpiAccess + CommissionTmcStateAccess,
+        Spi: SpiDevice<u8>,
+        SharedCommissioningBackend<'b, Spi, Pin, Hooks>: CommissioningBackend,
     {
         let flags = match backend
             .tmc_spi()
@@ -470,9 +492,14 @@ impl ChannelDriver {
         UnitOutcome::Audit(result)
     }
 
-    async fn drive_commission<B>(&mut self, backend: &mut B, ctx: DriveCtx<'_>) -> UnitOutcome
+    async fn drive_commission<'b, Spi, Pin, Hooks>(
+        &mut self,
+        backend: &mut SharedCommissioningBackend<'b, Spi, Pin, Hooks>,
+        ctx: DriveCtx<'_>,
+    ) -> UnitOutcome
     where
-        B: CommissioningBackend + CommissionTmcSpiAccess + CommissionTmcStateAccess,
+        Spi: SpiDevice<u8>,
+        SharedCommissioningBackend<'b, Spi, Pin, Hooks>: CommissioningBackend,
     {
         let tmc_state = backend.tmc_state();
         let stepper =
@@ -620,12 +647,13 @@ impl ChannelDriver {
         outcome
     }
 
-    async fn carry_feedforward_ticks_while_commissioning<B>(
+    async fn carry_feedforward_ticks_while_commissioning<'b, Spi, Pin, Hooks>(
         &mut self,
-        backend: &mut B,
+        backend: &mut SharedCommissioningBackend<'b, Spi, Pin, Hooks>,
         ctx: &DriveCtx<'_>,
     ) where
-        B: CommissioningBackend + CommissionTmcSpiAccess + CommissionTmcStateAccess,
+        Spi: SpiDevice<u8>,
+        SharedCommissioningBackend<'b, Spi, Pin, Hooks>: CommissioningBackend,
     {
         let tmc_state = backend.tmc_state();
         let refs = self.refs(tmc_state);
