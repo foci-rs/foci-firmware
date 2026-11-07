@@ -23,6 +23,7 @@ struct RecordingSender {
     detail: Option<FociCommissionDetail>,
     phase: Option<FociCommissionPhase>,
     trace_mode: Option<FociTraceModeState>,
+    order: std::vec::Vec<&'static str>,
     others: usize,
 }
 
@@ -30,6 +31,7 @@ macro_rules! record {
     ($($reply:ident => $field:ident),* $(,)?) => {$(
         impl SendReply<$reply> for RecordingSender {
             fn send(&mut self, payload: $reply) {
+                self.order.push(stringify!($field));
                 self.$field = Some(payload);
             }
         }
@@ -189,7 +191,7 @@ fn phase_reply_carries_the_wire_code_for_the_phase() {
 }
 
 #[test]
-fn terminal_phase_payload_sends_its_diagnostics_and_the_phase_reply() {
+fn terminal_phase_payload_sends_its_diagnostics_before_the_phase_reply() {
     let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
     diagnostics.push(CommissionDiagnostic {
         phase: 7,
@@ -211,6 +213,7 @@ fn terminal_phase_payload_sends_its_diagnostics_and_the_phase_reply() {
         },
     );
 
+    assert_eq!(sender.order, ["detail", "phase"]);
     assert_eq!(sender.detail.expect("diagnostic was not sent").phase, 7);
     let phase = sender.phase.expect("phase reply was not sent");
     assert_eq!((phase.oid, phase.phase, phase.status), (3, 7, 12));
