@@ -233,7 +233,7 @@ impl TerminalRestoreMachine {
                     return RestoreStep::Pending;
                 }
                 RestoreCursor::InnerFailedRestoreGains(step) => {
-                    let kind = self.engine_kind(engine);
+                    let kind = Self::engine_kind(engine.as_ref());
                     if matches!(kind, EngineKind::Selftest | EngineKind::Calibrate) {
                         let mut s = step.unwrap_or_else(|| {
                             restore::CalibrateGainsRestoreStep::start(*state.stored_gains)
@@ -615,9 +615,8 @@ impl TerminalRestoreMachine {
         }
     }
 
-    fn engine_kind(&self, engine: &Option<CommissioningEngine>) -> EngineKind {
+    fn engine_kind(engine: Option<&CommissioningEngine>) -> EngineKind {
         engine
-            .as_ref()
             .expect("engine slot None during terminal restore")
             .kind()
     }

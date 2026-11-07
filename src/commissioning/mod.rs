@@ -501,7 +501,7 @@ impl CommissioningEngine {
                 .motor_armed
                 .store(false, core::sync::atomic::Ordering::Relaxed);
             crate::tmc_safe_state::restore_safe_state_via_backend(backend).await;
-            return self.abort(CommissionError::Shutdown);
+            return StepResult::InnerFailed(CommissionError::Shutdown);
         }
 
         self.emit_trace_start(backend);
@@ -568,10 +568,6 @@ impl CommissioningEngine {
                 return result;
             }
         }
-    }
-
-    fn abort(&mut self, error: CommissionError) -> StepResult {
-        StepResult::InnerFailed(error)
     }
 }
 
