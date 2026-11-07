@@ -14,6 +14,8 @@ use foci_tmc4671::registers::{
 };
 use foci_tmc4671::spi::Tmc4671Spi;
 
+mod pins;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct MockSpiError;
 
