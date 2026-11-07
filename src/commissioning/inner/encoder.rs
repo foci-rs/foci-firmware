@@ -1109,8 +1109,7 @@ mod tests {
             .await;
             assert!(
                 result.is_ok(),
-                "wrap-near samples should be accepted, got {:?}",
-                result
+                "wrap-near samples should be accepted, got {result:?}"
             );
             assert_eq!(result.unwrap().raw_counts(), 1);
         });
@@ -1159,7 +1158,7 @@ mod tests {
             .await;
             match result {
                 Err(crate::commissioning::run_types::CommissionError::EncoderFault) => {}
-                other => panic!("expected EncoderFault, got {:?}", other),
+                other => panic!("expected EncoderFault, got {other:?}"),
             }
             let events: heapless::Vec<_, 4> = diagnostics.iter().collect();
             assert_eq!(events.len(), 1);

@@ -900,8 +900,7 @@ mod tests {
         ] {
             assert!(
                 !rig.spi().attempted_write_to(reg),
-                "{:?} written during bootstrap",
-                reg
+                "{reg:?} written during bootstrap"
             );
         }
     }
@@ -982,8 +981,7 @@ mod tests {
 
             assert!(
                 !driver.maintenance_obligations_clear(),
-                "{} must invalidate maintenance quiescence",
-                name
+                "{name} must invalidate maintenance quiescence"
             );
         }
     }
@@ -1021,8 +1019,7 @@ mod tests {
 
             assert!(
                 driver.maintenance_obligations_clear(),
-                "{} must not create maintenance work by itself",
-                name
+                "{name} must not create maintenance work by itself"
             );
         }
     }

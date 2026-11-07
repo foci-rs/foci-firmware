@@ -1412,9 +1412,7 @@ mod tests {
                 .count();
             assert!(
                 raw_after <= 1,
-                "tick {}: advance() issued {} raw register op(s), expected at most 1",
-                ticks,
-                raw_after
+                "tick {ticks}: advance() issued {raw_after} raw register op(s), expected at most 1"
             );
             ticks += 1;
             if result.is_some() {

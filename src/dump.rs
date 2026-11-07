@@ -89,7 +89,7 @@ mod tests {
     #[test]
     fn dump_registers_all_valid_addresses() {
         for &addr in DUMP_REGISTERS {
-            assert!(addr <= 0x7F, "addr {:#04X} exceeds 7-bit range", addr);
+            assert!(addr <= 0x7F, "addr {addr:#04X} exceeds 7-bit range");
         }
     }
 
@@ -119,8 +119,7 @@ mod tests {
         for &(addr, _) in DUMP_SUB_REGISTERS {
             assert!(
                 addr >= 0x80,
-                "sub-register synthetic addr {:#04X} must be >= 0x80",
-                addr
+                "sub-register synthetic addr {addr:#04X} must be >= 0x80"
             );
         }
     }
@@ -129,13 +128,12 @@ mod tests {
     fn synthetic_addresses_do_not_collide_across_lists() {
         let mut seen = heapless::index_set::FnvIndexSet::<u8, 32>::new();
         for &(addr, _) in DUMP_SUB_REGISTERS {
-            assert!(seen.insert(addr).unwrap(), "dup {:#04X}", addr);
+            assert!(seen.insert(addr).unwrap(), "dup {addr:#04X}");
         }
         for addr in [DUMP_CLAMP_LATCHED_ADDR, DUMP_CLAMP_COUNT_ADDR] {
             assert!(
                 seen.insert(addr).unwrap(),
-                "clamp addr {:#04X} collides",
-                addr
+                "clamp addr {addr:#04X} collides"
             );
         }
     }
