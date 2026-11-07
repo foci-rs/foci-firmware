@@ -153,7 +153,7 @@ impl From<ModelAssemblyError> for CommissionError {
 }
 
 fn permille_diff(a: u32, b: u32) -> u32 {
-    let average = (u64::from(a) + u64::from(b)) / 2;
+    let average = u64::midpoint(u64::from(a), u64::from(b));
     if average == 0 {
         return 0;
     }
@@ -2084,7 +2084,7 @@ mod tests {
 
     fn resistance_result(slope0_milli: i32, slope1_milli: i32) -> ResistanceRunResult {
         ResistanceRunResult {
-            selected_r_count_slope_milli: (slope0_milli + slope1_milli) / 2,
+            selected_r_count_slope_milli: i32::midpoint(slope0_milli, slope1_milli),
             baseline_flags: 0,
             status_flags_or: 0,
             new_flags: 0,

@@ -145,9 +145,11 @@ pub fn evaluate_resistance_result(
     let diff = axis0
         .r_count_slope_milli
         .abs_diff(axis1.r_count_slope_milli);
-    let avg =
-        ((axis0.r_count_slope_milli.unsigned_abs() + axis1.r_count_slope_milli.unsigned_abs()) / 2)
-            .max(1);
+    let avg = u32::midpoint(
+        axis0.r_count_slope_milli.unsigned_abs(),
+        axis1.r_count_slope_milli.unsigned_abs(),
+    )
+    .max(1);
     let mismatch_permille = Permille::checked_ratio(u64::from(diff), u64::from(avg))
         .expect("avg is at least 1 via .max(1)")
         .raw();
@@ -164,7 +166,10 @@ pub fn evaluate_resistance_result(
     }
 
     Ok(ResistanceRunResult {
-        selected_r_count_slope_milli: (axis0.r_count_slope_milli + axis1.r_count_slope_milli) / 2,
+        selected_r_count_slope_milli: i32::midpoint(
+            axis0.r_count_slope_milli,
+            axis1.r_count_slope_milli,
+        ),
         baseline_flags,
         status_flags_or,
         new_flags: status_flags_or & !baseline_flags,
@@ -183,7 +188,7 @@ fn int_sqrt(value: u64) -> u64 {
     let mut y = x.div_ceil(2);
     while y < x {
         x = y;
-        y = (x + value / x) / 2;
+        y = u64::midpoint(x, value / x);
     }
     x
 }

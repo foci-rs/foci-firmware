@@ -1184,7 +1184,8 @@ mod tests {
         let q15 = 32_767.0;
         let v = |z: f64| 4.0 * sigma_x_sq * z / (w * w * q15 * q15);
         let (v_cc, v_ss, v_cs) = (v(z_cc), v(z_ss), v(z_cs));
-        let lambda_max = (v_cc + v_ss) / 2.0 + (((v_cc - v_ss) / 2.0).powi(2) + v_cs * v_cs).sqrt();
+        let lambda_max =
+            f64::midpoint(v_cc, v_ss) + (((v_cc - v_ss) / 2.0).powi(2) + v_cs * v_cs).sqrt();
         lambda_max.sqrt()
     }
 

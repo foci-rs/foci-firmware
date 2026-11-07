@@ -34,7 +34,7 @@ impl ResistanceRunner {
                 ResistancePoll::ReadyNow
             }
             WindowPurpose::PointTrailing(index) => {
-                let zero = (self.axis.leading_zero + mean) / 2;
+                let zero = i32::midpoint(self.axis.leading_zero, mean);
                 let current = self.axis.energized_current - zero;
                 let ud = self.profile.ud_points[index as usize];
                 if ud == self.profile.signed_anchor_ud {
@@ -59,7 +59,7 @@ impl ResistanceRunner {
             }
             WindowPurpose::RepeatedZero => {
                 self.axis.repeated_positive =
-                    self.axis.energized_current - (self.axis.leading_zero + mean) / 2;
+                    self.axis.energized_current - i32::midpoint(self.axis.leading_zero, mean);
                 self.axis.leading_zero = mean;
                 let anchor = self
                     .axis
@@ -80,7 +80,7 @@ impl ResistanceRunner {
             }
             WindowPurpose::NegativeZero => {
                 self.axis.negative_current =
-                    self.axis.energized_current - (self.axis.leading_zero + mean) / 2;
+                    self.axis.energized_current - i32::midpoint(self.axis.leading_zero, mean);
                 self.state = ResistanceState::EvaluateAxis;
                 ResistancePoll::ReadyNow
             }
