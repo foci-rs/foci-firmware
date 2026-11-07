@@ -217,21 +217,21 @@ where
         TmcRequest {
             kind: TmcRequestKind::SetEnable(enabled),
             ..
-        } => return handle_set_enable_request(enabled, runtime, tmc, board).await,
+        } => handle_set_enable_request(enabled, runtime, tmc, board).await,
         TmcRequest {
             kind: TmcRequestKind::Calibrate { oid },
             ..
-        } => return handle_calibrate_request(oid, runtime, tmc, board).await,
+        } => handle_calibrate_request(oid, runtime, tmc, board).await,
         #[cfg(feature = "dev")]
         TmcRequest {
             kind: TmcRequestKind::Init,
             ..
-        } => return handle_dev_init_request(runtime, tmc, board).await,
+        } => handle_dev_init_request(runtime, tmc, board).await,
         #[cfg(feature = "dev")]
         TmcRequest {
             kind: TmcRequestKind::TestSpin { revolutions },
             ..
-        } => return handle_dev_test_spin_request(revolutions, runtime, tmc, board).await,
+        } => handle_dev_test_spin_request(revolutions, runtime, tmc, board).await,
         TmcRequest {
             kind:
                 TmcRequestKind::SetPidGains {
@@ -242,7 +242,7 @@ where
                 },
             ..
         } => {
-            return handle_set_pid_gains_request(
+            handle_set_pid_gains_request(
                 InnerLoopGains {
                     flux_p,
                     flux_i,
@@ -253,7 +253,7 @@ where
                 tmc,
                 board,
             )
-            .await;
+            .await
         }
         TmcRequest {
             kind:
@@ -265,7 +265,7 @@ where
                 },
             ..
         } => {
-            return handle_set_position_gains_request(
+            handle_set_position_gains_request(
                 OuterLoopGains {
                     position_p,
                     position_i,
@@ -275,162 +275,16 @@ where
                 tmc,
                 board,
             )
-            .await;
+            .await
         }
         TmcRequest {
             kind: TmcRequestKind::Commission { oid, profile },
             ..
-        } => {
-            if board.commissioning_blocked(runtime) {
-                board
-                    .tmc_state()
-                    .commission_in_flight
-                    .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_failure::<Board, Spi>(
-                    board,
-                    commission_phase_failure_payload(
-                        oid,
-                        CommissionError::AlreadyRunning.status_code(),
-                    ),
-                );
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            if runtime.is_motor_enabled() {
-                board
-                    .tmc_state()
-                    .commission_in_flight
-                    .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_failure::<Board, Spi>(
-                    board,
-                    commission_phase_failure_payload(
-                        oid,
-                        CommissionError::MotorEnabled.status_code(),
-                    ),
-                );
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            if runtime
-                .release_offset_headroom(tmc, board.tmc_state())
-                .await
-                .is_err()
-            {
-                board
-                    .tmc_state()
-                    .commission_in_flight
-                    .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_failure::<Board, Spi>(
-                    board,
-                    commission_phase_failure_payload(oid, CommissionError::Spi.status_code()),
-                );
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            if !pi_representation_available(tmc, board.tmc_state()).await {
-                board
-                    .tmc_state()
-                    .commission_in_flight
-                    .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_failure::<Board, Spi>(
-                    board,
-                    commission_phase_failure_payload(
-                        oid,
-                        CommissionError::ChipResetDetected.status_code(),
-                    ),
-                );
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            let current_limit = board
-                .tmc_state()
-                .load_current_limit(core::sync::atomic::Ordering::Relaxed);
-            if current_limit.raw() == 0 {
-                board
-                    .tmc_state()
-                    .commission_in_flight
-                    .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_failure::<Board, Spi>(
-                    board,
-                    commission_phase_failure_payload(oid, CommissionError::NoCurrent.status_code()),
-                );
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            if !pi_representation_available(tmc, board.tmc_state()).await {
-                board
-                    .tmc_state()
-                    .commission_in_flight
-                    .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_failure::<Board, Spi>(
-                    board,
-                    selftest_failure_payload(oid, CommissionError::ChipResetDetected.status_code()),
-                );
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            runtime.clear_calibrated();
-            board
-                .tmc_state()
-                .cancel_requested
-                .store(false, core::sync::atomic::Ordering::Relaxed);
-            runtime.set_commission_engine(
-                CommissioningEngine::new_commission_for_tmc_with_trace_seq(
-                    oid,
-                    board.tmc_state(),
-                    CommissionProfile::from_u8(profile),
-                    board.next_commission_trace_seq(),
-                ),
-            );
-        }
+        } => handle_commission_request(oid, profile, runtime, tmc, board).await,
         TmcRequest {
             kind: TmcRequestKind::SelfTest { oid },
             ..
-        } => {
-            if board.commissioning_blocked(runtime) {
-                board
-                    .tmc_state()
-                    .commission_in_flight
-                    .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_failure::<Board, Spi>(
-                    board,
-                    selftest_failure_payload(oid, CommissionError::AlreadyRunning.status_code()),
-                );
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            if runtime.is_motor_enabled() {
-                defmt::warn!("foci_selftest rejected: motor enabled");
-                board
-                    .tmc_state()
-                    .commission_in_flight
-                    .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_failure::<Board, Spi>(
-                    board,
-                    selftest_failure_payload(oid, CommissionError::MotorEnabled.status_code()),
-                );
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            if runtime
-                .release_offset_headroom(tmc, board.tmc_state())
-                .await
-                .is_err()
-            {
-                board
-                    .tmc_state()
-                    .commission_in_flight
-                    .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_failure::<Board, Spi>(
-                    board,
-                    selftest_failure_payload(oid, CommissionError::Spi.status_code()),
-                );
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            board
-                .tmc_state()
-                .cancel_requested
-                .store(false, core::sync::atomic::Ordering::Relaxed);
-            runtime.set_commission_engine(
-                CommissioningEngine::new_selftest_for_tmc_with_trace_seq(
-                    oid,
-                    board.tmc_state(),
-                    board.next_commission_trace_seq(),
-                ),
-            );
-        }
+        } => handle_selftest_request(oid, runtime, tmc, board).await,
         #[cfg(feature = "diagnostics")]
         diagnostic_req @ TmcRequest {
             kind:
@@ -441,21 +295,7 @@ where
                 | TmcRequestKind::VoltageStepTest { .. }
                 | TmcRequestKind::ResistanceTest { .. },
             ..
-        } => {
-            if runtime
-                .release_offset_headroom(tmc, board.tmc_state())
-                .await
-                .is_err()
-            {
-                defmt::error!("Diagnostic refused: offset headroom release failed");
-            } else if !pi_representation_available(tmc, board.tmc_state()).await {
-                defmt::error!("Diagnostic rejected: PI representation unavailable");
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            board
-                .run_diagnostic_request(diagnostic_req, runtime, tmc)
-                .await;
-        }
+        } => handle_diagnostic_request(diagnostic_req, runtime, tmc, board).await,
         TmcRequest {
             kind:
                 TmcRequestKind::SetMotionScale {
@@ -465,7 +305,7 @@ where
                 },
             ..
         } => {
-            return handle_set_motion_scale_request(
+            handle_set_motion_scale_request(
                 MotionScaleRequest {
                     oid,
                     encoder_ppr,
@@ -475,12 +315,10 @@ where
                 tmc,
                 board,
             )
-            .await;
+            .await
         }
-        other => return handle_register_request(other, tmc, board).await,
+        other => handle_register_request(other, tmc, board).await,
     }
-
-    normal_outcome(board.normal_tail())
 }
 
 /// Handle a motor enable or disable request.
@@ -746,6 +584,194 @@ where
         gains.velocity_p,
         gains.velocity_i,
     );
+    normal_outcome(board.normal_tail())
+}
+
+/// Handle a commission request, refusing while blocked, enabled, or without a verified chip.
+async fn handle_commission_request<Spi, Board>(
+    oid: u8,
+    profile: u8,
+    runtime: &mut TmcControlRuntime,
+    tmc: &mut Tmc4671Spi<Spi>,
+    board: &mut Board,
+) -> TmcControlRequestOutcome
+where
+    Spi: SpiDevice<u8>,
+    Board: TmcRequestBoard<Spi>,
+{
+    if board.commissioning_blocked(runtime) {
+        board
+            .tmc_state()
+            .commission_in_flight
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+        emit_failure::<Board, Spi>(
+            board,
+            commission_phase_failure_payload(oid, CommissionError::AlreadyRunning.status_code()),
+        );
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    if runtime.is_motor_enabled() {
+        board
+            .tmc_state()
+            .commission_in_flight
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+        emit_failure::<Board, Spi>(
+            board,
+            commission_phase_failure_payload(oid, CommissionError::MotorEnabled.status_code()),
+        );
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    if runtime
+        .release_offset_headroom(tmc, board.tmc_state())
+        .await
+        .is_err()
+    {
+        board
+            .tmc_state()
+            .commission_in_flight
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+        emit_failure::<Board, Spi>(
+            board,
+            commission_phase_failure_payload(oid, CommissionError::Spi.status_code()),
+        );
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    if !pi_representation_available(tmc, board.tmc_state()).await {
+        board
+            .tmc_state()
+            .commission_in_flight
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+        emit_failure::<Board, Spi>(
+            board,
+            commission_phase_failure_payload(oid, CommissionError::ChipResetDetected.status_code()),
+        );
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    let current_limit = board
+        .tmc_state()
+        .load_current_limit(core::sync::atomic::Ordering::Relaxed);
+    if current_limit.raw() == 0 {
+        board
+            .tmc_state()
+            .commission_in_flight
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+        emit_failure::<Board, Spi>(
+            board,
+            commission_phase_failure_payload(oid, CommissionError::NoCurrent.status_code()),
+        );
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    if !pi_representation_available(tmc, board.tmc_state()).await {
+        board
+            .tmc_state()
+            .commission_in_flight
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+        emit_failure::<Board, Spi>(
+            board,
+            selftest_failure_payload(oid, CommissionError::ChipResetDetected.status_code()),
+        );
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    runtime.clear_calibrated();
+    board
+        .tmc_state()
+        .cancel_requested
+        .store(false, core::sync::atomic::Ordering::Relaxed);
+    runtime.set_commission_engine(CommissioningEngine::new_commission_for_tmc_with_trace_seq(
+        oid,
+        board.tmc_state(),
+        CommissionProfile::from_u8(profile),
+        board.next_commission_trace_seq(),
+    ));
+    normal_outcome(board.normal_tail())
+}
+
+/// Handle a self-test request, refusing while commissioning or enabled.
+async fn handle_selftest_request<Spi, Board>(
+    oid: u8,
+    runtime: &mut TmcControlRuntime,
+    tmc: &mut Tmc4671Spi<Spi>,
+    board: &mut Board,
+) -> TmcControlRequestOutcome
+where
+    Spi: SpiDevice<u8>,
+    Board: TmcRequestBoard<Spi>,
+{
+    if board.commissioning_blocked(runtime) {
+        board
+            .tmc_state()
+            .commission_in_flight
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+        emit_failure::<Board, Spi>(
+            board,
+            selftest_failure_payload(oid, CommissionError::AlreadyRunning.status_code()),
+        );
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    if runtime.is_motor_enabled() {
+        defmt::warn!("foci_selftest rejected: motor enabled");
+        board
+            .tmc_state()
+            .commission_in_flight
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+        emit_failure::<Board, Spi>(
+            board,
+            selftest_failure_payload(oid, CommissionError::MotorEnabled.status_code()),
+        );
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    if runtime
+        .release_offset_headroom(tmc, board.tmc_state())
+        .await
+        .is_err()
+    {
+        board
+            .tmc_state()
+            .commission_in_flight
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+        emit_failure::<Board, Spi>(
+            board,
+            selftest_failure_payload(oid, CommissionError::Spi.status_code()),
+        );
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    board
+        .tmc_state()
+        .cancel_requested
+        .store(false, core::sync::atomic::Ordering::Relaxed);
+    runtime.set_commission_engine(CommissioningEngine::new_selftest_for_tmc_with_trace_seq(
+        oid,
+        board.tmc_state(),
+        board.next_commission_trace_seq(),
+    ));
+    normal_outcome(board.normal_tail())
+}
+
+/// Release the offset headroom and hand an active diagnostic request to the board.
+#[cfg(feature = "diagnostics")]
+async fn handle_diagnostic_request<Spi, Board>(
+    diagnostic_req: TmcRequest,
+    runtime: &mut TmcControlRuntime,
+    tmc: &mut Tmc4671Spi<Spi>,
+    board: &mut Board,
+) -> TmcControlRequestOutcome
+where
+    Spi: SpiDevice<u8>,
+    Board: TmcRequestBoard<Spi>,
+{
+    if runtime
+        .release_offset_headroom(tmc, board.tmc_state())
+        .await
+        .is_err()
+    {
+        defmt::error!("Diagnostic refused: offset headroom release failed");
+    } else if !pi_representation_available(tmc, board.tmc_state()).await {
+        defmt::error!("Diagnostic rejected: PI representation unavailable");
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    board
+        .run_diagnostic_request(diagnostic_req, runtime, tmc)
+        .await;
     normal_outcome(board.normal_tail())
 }
 
