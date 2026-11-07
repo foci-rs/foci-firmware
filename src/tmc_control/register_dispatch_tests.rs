@@ -1,3 +1,5 @@
+use core::cell::RefCell;
+
 use ::ankyra::SendReply;
 use embedded_hal_async::delay::DelayNs;
 use foci_tmc4671::spi::Tmc4671Spi;
@@ -9,11 +11,13 @@ use super::register_dispatch::{
 use super::test_spi::{RuntimeMockSpi, TEST_CONFIG};
 use crate::ankyra::replies::{FociDiagnostic, FociDumpDone, FociDumpValue, TmcRegisterValue};
 use crate::diagnostic::{FaultClass, operation};
-use crate::dump::{DUMP_REGISTERS, DUMP_SUB_REGISTERS};
+use crate::dump::{DUMP_REGISTERS, DUMP_SUB_REGISTERS, clamp_dump_values};
+use crate::state::tmc::tmc_channel;
 use crate::tmc::{TmcRequest, TmcRequestKind};
 
 #[derive(Debug, PartialEq, Eq)]
-enum Sent {
+enum Event {
+    Delay(u32),
     Diagnostic {
         fault: u8,
         operation: u8,
@@ -22,20 +26,23 @@ enum Sent {
     },
     DumpValue {
         oid: u8,
+        addr: u8,
+        value: u32,
     },
     DumpDone {
         oid: u8,
     },
 }
 
-#[derive(Default)]
-struct RecordingSender {
-    sent: std::vec::Vec<Sent>,
+type EventLog = RefCell<std::vec::Vec<Event>>;
+
+struct RecordingSender<'a> {
+    log: &'a EventLog,
 }
 
-impl SendReply<FociDiagnostic> for RecordingSender {
+impl SendReply<FociDiagnostic> for RecordingSender<'_> {
     fn send(&mut self, payload: FociDiagnostic) {
-        self.sent.push(Sent::Diagnostic {
+        self.log.borrow_mut().push(Event::Diagnostic {
             fault: payload.fault,
             operation: payload.operation,
             oid: payload.oid,
@@ -44,46 +51,56 @@ impl SendReply<FociDiagnostic> for RecordingSender {
     }
 }
 
-impl SendReply<FociDumpValue> for RecordingSender {
+impl SendReply<FociDumpValue> for RecordingSender<'_> {
     fn send(&mut self, payload: FociDumpValue) {
-        self.sent.push(Sent::DumpValue { oid: payload.oid });
+        self.log.borrow_mut().push(Event::DumpValue {
+            oid: payload.oid,
+            addr: payload.addr,
+            value: payload.value,
+        });
     }
 }
 
-impl SendReply<FociDumpDone> for RecordingSender {
+impl SendReply<FociDumpDone> for RecordingSender<'_> {
     fn send(&mut self, payload: FociDumpDone) {
-        self.sent.push(Sent::DumpDone { oid: payload.oid });
+        self.log
+            .borrow_mut()
+            .push(Event::DumpDone { oid: payload.oid });
     }
 }
 
-impl SendReply<TmcRegisterValue> for RecordingSender {
+impl SendReply<TmcRegisterValue> for RecordingSender<'_> {
     fn send(&mut self, _payload: TmcRegisterValue) {}
 }
 
-#[derive(Default)]
-struct RecordingDelay {
-    millis: std::vec::Vec<u32>,
+struct RecordingDelay<'a> {
+    log: &'a EventLog,
 }
 
-impl DelayNs for RecordingDelay {
+impl DelayNs for RecordingDelay<'_> {
     async fn delay_ns(&mut self, _ns: u32) {}
 
     async fn delay_ms(&mut self, ms: u32) {
-        self.millis.push(ms);
+        self.log.borrow_mut().push(Event::Delay(ms));
     }
 }
 
 struct Outcome {
     result: Result<(), RegisterRequestError>,
-    sent: std::vec::Vec<Sent>,
-    delays: std::vec::Vec<u32>,
+    events: std::vec::Vec<Event>,
     spi_touched: bool,
 }
 
-fn run<P: TmcChannelPolicy>(channel: u8, kind: TmcRequestKind, policy: &P) -> Outcome {
-    let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-    let mut sender = RecordingSender::default();
-    let mut delay = RecordingDelay::default();
+fn run<P: TmcChannelPolicy>(
+    channel: u8,
+    kind: TmcRequestKind,
+    spi: RuntimeMockSpi,
+    policy: &P,
+) -> Outcome {
+    let log = EventLog::default();
+    let mut tmc = Tmc4671Spi::new(spi);
+    let mut sender = RecordingSender { log: &log };
+    let mut delay = RecordingDelay { log: &log };
     let result = {
         let mut env = TmcDispatchEnv {
             config: &TEST_CONFIG,
@@ -100,14 +117,13 @@ fn run<P: TmcChannelPolicy>(channel: u8, kind: TmcRequestKind, policy: &P) -> Ou
     let bus = tmc.into_inner();
     Outcome {
         result,
-        sent: sender.sent,
-        delays: delay.millis,
+        events: log.into_inner(),
         spi_touched: !bus.read_requests.is_empty() || !bus.write_attempts.is_empty(),
     }
 }
 
-fn invalid_channel_diagnostic(channel: u8) -> Sent {
-    Sent::Diagnostic {
+fn invalid_channel_diagnostic(channel: u8) -> Event {
+    Event::Diagnostic {
         fault: FaultClass::InvalidChannel as u8,
         operation: operation::TMC_CONTROL,
         oid: 255,
@@ -119,56 +135,87 @@ fn dump(oid: u8) -> TmcRequestKind {
     TmcRequestKind::DumpRegisters { oid }
 }
 
-#[test]
-fn dump_sends_every_value_then_done_and_yields_before_each_reply() {
-    let outcome = run(0, dump(7), &SingleTmcChannel);
+fn distinct_reads() -> RuntimeMockSpi {
+    let mut spi = RuntimeMockSpi::default();
+    for index in 0..(DUMP_REGISTERS.len() + DUMP_SUB_REGISTERS.len()) as u32 {
+        spi = spi.with_read(1000 + index);
+    }
+    spi
+}
 
-    let values = DUMP_REGISTERS.len() + DUMP_SUB_REGISTERS.len() + 2;
+#[test]
+fn dump_interleaves_a_yield_before_every_reply_and_sends_the_values_read() {
+    let oid = 7;
+    let outcome = run(0, dump(oid), distinct_reads(), &SingleTmcChannel);
+
+    let state = tmc_channel(0).expect("channel 0 state exists");
+    let clamp = clamp_dump_values(state.velocity_clamp_latched(), state.velocity_clamp_count());
+    let mut expected = std::vec::Vec::new();
+    for (index, &addr) in DUMP_REGISTERS.iter().enumerate() {
+        expected.push(Event::Delay(1));
+        expected.push(Event::DumpValue {
+            oid,
+            addr,
+            value: 1000 + index as u32,
+        });
+    }
+    for (index, &(addr, _)) in DUMP_SUB_REGISTERS.iter().enumerate() {
+        expected.push(Event::Delay(1));
+        expected.push(Event::DumpValue {
+            oid,
+            addr,
+            value: 1000 + (DUMP_REGISTERS.len() + index) as u32,
+        });
+    }
+    for &(addr, value) in &clamp {
+        expected.push(Event::Delay(1));
+        expected.push(Event::DumpValue { oid, addr, value });
+    }
+    expected.push(Event::Delay(1));
+    expected.push(Event::DumpDone { oid });
+
     assert_eq!(outcome.result, Ok(()));
-    assert_eq!(outcome.sent.len(), values + 1);
-    assert!(
-        outcome.sent[..values]
-            .iter()
-            .all(|sent| *sent == Sent::DumpValue { oid: 7 })
-    );
-    assert_eq!(outcome.sent[values], Sent::DumpDone { oid: 7 });
-    assert_eq!(outcome.delays, std::vec![1; values + 1]);
+    assert_eq!(outcome.events, expected);
 }
 
 #[test]
 fn single_channel_policy_rejects_channel_one_before_touching_the_bus() {
-    let outcome = run(1, dump(7), &SingleTmcChannel);
+    let outcome = run(1, dump(7), RuntimeMockSpi::default(), &SingleTmcChannel);
 
     assert_eq!(outcome.result, Err(RegisterRequestError::Other));
-    assert_eq!(outcome.sent, [invalid_channel_diagnostic(1)]);
-    assert!(outcome.delays.is_empty());
+    assert_eq!(outcome.events, [invalid_channel_diagnostic(1)]);
     assert!(!outcome.spi_touched);
 }
 
 #[test]
 fn any_channel_policy_accepts_channel_one_that_the_state_tables_hold() {
-    let outcome = run(1, dump(7), &AnyTmcChannel);
+    let outcome = run(1, dump(7), RuntimeMockSpi::default(), &AnyTmcChannel);
 
     assert_eq!(outcome.result, Ok(()));
-    assert_eq!(outcome.sent.last(), Some(&Sent::DumpDone { oid: 7 }));
+    assert_eq!(outcome.events.last(), Some(&Event::DumpDone { oid: 7 }));
 }
 
 #[test]
 fn both_policies_reject_a_channel_the_state_tables_do_not_hold() {
-    let single = run(2, dump(7), &SingleTmcChannel);
-    let any = run(2, dump(7), &AnyTmcChannel);
+    let single = run(2, dump(7), RuntimeMockSpi::default(), &SingleTmcChannel);
+    let any = run(2, dump(7), RuntimeMockSpi::default(), &AnyTmcChannel);
 
     for outcome in [single, any] {
         assert_eq!(outcome.result, Err(RegisterRequestError::Other));
-        assert_eq!(outcome.sent, [invalid_channel_diagnostic(2)]);
+        assert_eq!(outcome.events, [invalid_channel_diagnostic(2)]);
         assert!(!outcome.spi_touched);
     }
 }
 
 #[test]
 fn a_request_the_main_loop_owns_is_not_handled_here() {
-    let outcome = run(0, TmcRequestKind::SelfTest { oid: 3 }, &SingleTmcChannel);
+    let outcome = run(
+        0,
+        TmcRequestKind::SelfTest { oid: 3 },
+        RuntimeMockSpi::default(),
+        &SingleTmcChannel,
+    );
 
     assert_eq!(outcome.result, Ok(()));
-    assert!(outcome.sent.is_empty());
+    assert!(outcome.events.is_empty());
 }
