@@ -156,7 +156,7 @@ impl core::fmt::Debug for TransientBuffer {
         f.debug_struct("TransientBuffer")
             .field("len", &self.len)
             .field("sample_period_us", &self.sample_period_us)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
