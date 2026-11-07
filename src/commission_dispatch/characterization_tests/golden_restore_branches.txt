@@ -1,0 +1,196 @@
+commission_done_invalid_outer_gains | CommissionClassify | LCMotorArmed=0 EN0 W63=00000000 R63 | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W64=00000000 R64 | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W65=00000000 R65 | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W24=00000000 R24 | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W52=00000000 R52 | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W1a=00000000 R1a | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W67=00000000 R67 | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W5d=00000400 R5d | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W6d=00000004 | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W6c=00000000 | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W6d=00000005 | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W6c=00000000 | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W6d=00000006 | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W6c=00000000 | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W6d=00000007 | Pending
+commission_done_invalid_outer_gains | CommissionDisarm | W6c=00000000 LCMotorEnabled=0 | Done status=Some(9) stop_trace=true stepper=Stop
+calibrate_done_gain_restore_pi_mismatch | CalibrateRestoreGains | W4e=0000003e | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateRestoreGains | R4d | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | LCMotorArmed=0 EN0 W63=00000000 R63 | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W64=00000000 R64 | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W65=00000000 R65 | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W24=00000000 R24 | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W52=00000000 R52 | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W1a=00000000 R1a | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W67=00000000 R67 | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W5d=00000400 R5d | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W6d=00000004 | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W6d=00000005 | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W6d=00000006 | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W6d=00000007 | Pending
+calibrate_done_gain_restore_pi_mismatch | CalibrateDisarm | W6c=00000000 LCMotorEnabled=0 | Done status=Some(2) stop_trace=false stepper=Stop
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateRestoreGains | W4e=0000003e | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateRestoreGains | R4d | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateRestoreGains | W54=0064000a | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateRestoreGains | W56=00c80014 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateRestoreGains |  | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | LCMotorArmed=0 EN0 W63=00000000 R63 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W64=00000000 R64 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W65=00000000 R65 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W24=00000000 R24 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W52=00000000 R52 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W1a=00000000 R1a | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W67=00000000 R67 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W5d=00000400 R5d | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W6d=00000004 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W6d=00000005 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W6d=00000006 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W6d=00000007 | Pending
+calibrate_done_gain_restore_invalid_outer_gains | CalibrateDisarm | W6c=00000000 LCMotorEnabled=0 | Done status=Some(1) stop_trace=false stepper=Stop
+calibrate_done_filter_restore_pending | CalibrateRestoreGains | W4e=0000003e | Pending
+calibrate_done_filter_restore_pending | CalibrateRestoreGains | R4d | Pending
+calibrate_done_filter_restore_pending | CalibrateRestoreGains | W58=00000000 | Pending
+calibrate_done_filter_restore_pending | CalibrateRestoreGains | W5a=00000000 | Pending
+calibrate_done_filter_restore_pending | CalibrateRestoreGains | W60=0007a120 | Pending
+calibrate_done_filter_restore_pending | CalibrateRestoreGains | W5e=00001234 | Pending
+calibrate_done_filter_restore_pending | CalibrateApplyFilters | W4e=00000011 | Pending
+calibrate_done_filter_restore_pending | CalibrateApplyFilters | W4d=1488fbc0 | Pending
+calibrate_done_filter_restore_pending | CalibrateApplyFilters | W4e=00000012 | Pending
+calibrate_done_filter_restore_pending | CalibrateApplyFilters | W4d=f8263ca0 | Pending
+calibrate_done_filter_restore_pending | CalibrateApplyFilters | W4e=00000014 | Pending
+calibrate_done_filter_restore_pending | CalibrateApplyFilters | W4d=04d431f0 | Pending
+calibrate_done_filter_restore_pending | CalibrateApplyFilters | W4e=00000015 | Pending
+calibrate_done_filter_restore_pending | CalibrateApplyFilters | W4d=09a863e0 | Pending
+calibrate_done_filter_restore_pending | CalibrateApplyFilters | W4e=00000016 | Pending
+calibrate_done_filter_restore_pending | CalibrateApplyFilters | W4d=04d431f0 | Pending
+calibrate_done_filter_restore_pending | CalibrateApplyFilters | W4e=00000017 | Pending
+calibrate_done_filter_restore_pending | CalibrateApplyFilters | W4d=00000001 | Pending
+calibrate_done_filter_restore_pending | CalibrateArm | DRAIN | Pending
+calibrate_done_filter_restore_pending | CalibrateArm | R1b | Pending
+calibrate_done_filter_restore_pending | CalibrateArm | W4e=0000003e | Pending
+calibrate_done_filter_restore_pending | CalibrateArm | R4d | Pending
+calibrate_done_filter_restore_pending | CalibrateArm | W65=00000000 | Pending
+calibrate_done_filter_restore_pending | CalibrateArm | W5e=00001234 | Pending
+calibrate_done_filter_restore_pending | CalibrateArm | R63 | Pending
+calibrate_done_filter_restore_pending | CalibrateArm | EN1 LCMotorEnabled=1 | Done status=Some(0) stop_trace=false stepper=ArmPreservePosition
+calibrate_done_filter_restore_failure | CalibrateRestoreGains | W4e=0000003e | Pending
+calibrate_done_filter_restore_failure | CalibrateRestoreGains | R4d | Pending
+calibrate_done_filter_restore_failure | CalibrateRestoreGains | W58=00000000 | Pending
+calibrate_done_filter_restore_failure | CalibrateRestoreGains | W5a=00000000 | Pending
+calibrate_done_filter_restore_failure | CalibrateRestoreGains | W60=0007a120 | Pending
+calibrate_done_filter_restore_failure | CalibrateRestoreGains | W5e=00001234 | Pending
+calibrate_done_filter_restore_failure | CalibrateApplyFilters | W4e=00000011 | Pending
+calibrate_done_filter_restore_failure | CalibrateApplyFilters | W4d=1488fbc0 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | LCMotorArmed=0 EN0 W63=00000000 R63 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W64=00000000 R64 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W65=00000000 R65 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W24=00000000 R24 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W52=00000000 R52 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W1a=00000000 R1a | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W67=00000000 R67 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W5d=00000400 R5d | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W6d=00000004 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W6d=00000005 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W6d=00000006 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W6d=00000007 | Pending
+calibrate_done_filter_restore_failure | CalibrateDisarm | W6c=00000000 LCMotorEnabled=0 | Done status=Some(1) stop_trace=false stepper=Stop
+calibrate_done_arm_invalid_current_limit | CalibrateRestoreGains | W4e=0000003e | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateRestoreGains | R4d | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateRestoreGains | W58=00000000 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateRestoreGains | W5a=00000000 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateRestoreGains | W60=0007a120 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateRestoreGains | W5e=00000000 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateApplyFilters |  | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateArm | DRAIN | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateArm | R1b | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateArm | W4e=0000003e | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateArm | R4d | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateArm | W65=00000000 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateArm |  | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | LCMotorArmed=0 EN0 W63=00000000 R63 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W64=00000000 R64 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W65=00000000 R65 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W24=00000000 R24 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W52=00000000 R52 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W1a=00000000 R1a | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W67=00000000 R67 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W5d=00000400 R5d | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W6d=00000004 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W6d=00000005 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W6d=00000006 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W6d=00000007 | Pending
+calibrate_done_arm_invalid_current_limit | CalibrateDisarm | W6c=00000000 LCMotorEnabled=0 | Done status=Some(7) stop_trace=false stepper=Stop
+calibrate_done_arm_safe_state_incomplete | CalibrateRestoreGains | W4e=0000003e | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateRestoreGains | R4d | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateRestoreGains | W58=00000000 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateRestoreGains | W5a=00000000 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateRestoreGains | W60=0007a120 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateRestoreGains | W5e=00001234 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateApplyFilters |  | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateArm |  | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | LCMotorArmed=0 EN0 W63=00000000 R63 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W64=00000000 R64 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W65=00000000 R65 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W24=00000000 R24 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W52=00000000 R52 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W1a=00000000 R1a | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W67=00000000 R67 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W5d=00000400 R5d | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W6d=00000004 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W6d=00000005 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W6d=00000006 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W6c=00000000 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W6d=00000007 | Pending
+calibrate_done_arm_safe_state_incomplete | CalibrateDisarm | W6c=00000000 LCMotorEnabled=0 | Done status=Some(20) stop_trace=false stepper=Stop
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | EN0 W63=00000000 R63 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W64=00000000 R64 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W65=00000000 R65 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W24=00000000 R24 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W52=00000000 R52 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W1a=00000000 R1a | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W67=00000000 R67 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W5d=00000400 R5d | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W6d=00000004 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W6d=00000005 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W6d=00000006 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W6d=00000007 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedRestoreGains | W4e=0000003e | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedRestoreGains | R4d | Pending
+inner_failed_calibrate_gain_restore_error | InnerFailedRestoreGains | W54=0064000a | Done status=Some(1) stop_trace=true stepper=None
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | EN0 W63=00000000 R63 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W64=00000000 R64 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W65=00000000 R65 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W24=00000000 R24 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W52=00000000 R52 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W1a=00000000 R1a | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W67=00000000 R67 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W5d=00000400 R5d | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W6d=00000004 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W6d=00000005 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W6d=00000006 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W6d=00000007 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedSafeState | W6c=00000000 | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedRestoreGains | W4e=0000003e | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedRestoreGains | R4d | Pending
+inner_failed_selftest_gain_restore_error | InnerFailedRestoreGains | W54=0064000a | Done status=Some(3) stop_trace=true stepper=None

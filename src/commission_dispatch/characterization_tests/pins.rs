@@ -100,3 +100,484 @@ async fn regenerate_restore_golden() {
         std::println!("{line}");
     }
 }
+
+// ---- Branches the 11 fixtures never reach -------------------------------------------------
+
+const GOLDEN_BRANCH_TRACE: &str = include_str!("golden_restore_branches.txt");
+
+/// A fixture plus a hook that runs after the motor sentinel is seeded, for faults the seed
+/// would otherwise overwrite (such as a zero current limit).
+struct Branch {
+    variant: TerminalVariant,
+    after_seed: fn(&mut MockBackend),
+}
+
+fn nothing(_: &mut MockBackend) {}
+
+fn base(
+    name: &'static str,
+    result: fn() -> StepResult,
+    engine: fn() -> CommissioningEngine,
+) -> TerminalVariant {
+    TerminalVariant {
+        name,
+        result,
+        engine,
+        prepare: no_prepare,
+        seed_sentinel: false,
+        entry_calibrated: false,
+        entry_motor_enabled: false,
+        stored_gains: no_gains,
+        reaches_single_op_arm: false,
+    }
+}
+
+fn calibrate_done() -> StepResult {
+    StepResult::CalibrateDone(sample_adc_cal_result())
+}
+
+fn commission_done_with_invalid_outer_gains() -> StepResult {
+    let mut result = accepted_commission_result();
+    result.position_p = 0x8000;
+    StepResult::CommissionDone(result)
+}
+
+fn inner_failed_spi() -> StepResult {
+    StepResult::InnerFailed(crate::commissioning::run_types::CommissionError::Spi)
+}
+
+fn pi_read_mismatch(backend: &mut MockBackend) {
+    backend.read_override = Some((
+        foci_tmc4671::registers::CONFIG_ADVANCED_PI_REPRESENT
+            .data
+            .addr(),
+        0,
+    ));
+}
+
+fn corrupt_outer_gain_storage(backend: &mut MockBackend) {
+    backend.tmc_state.corrupt_outer_gain_for_test(0x8000);
+}
+
+fn stored_torque_filter(backend: &mut MockBackend) {
+    backend
+        .tmc_state
+        .torque_filter_hz
+        .store(Some(4_000), core::sync::atomic::Ordering::Relaxed);
+}
+
+fn stored_torque_filter_and_failing_write(backend: &mut MockBackend) {
+    stored_torque_filter(backend);
+    backend.fail_writes_remaining = Some((FILTER_WRITE_ADDR, 1));
+}
+
+fn zero_current_limit(backend: &mut MockBackend) {
+    backend.tmc_state.store_current_limit(
+        foci_tmc4671::current_limit::PidTorqueFluxLimit::ZERO,
+        core::sync::atomic::Ordering::Relaxed,
+    );
+}
+
+fn failed_last_safe_state_pass(backend: &mut MockBackend) {
+    backend
+        .tmc_state
+        .safe_state_last_pass_failed
+        .store(true, core::sync::atomic::Ordering::Relaxed);
+}
+
+/// The data register the filter restore writes to. Nothing before the filter restore writes it,
+/// so failing its first write fails the filter restore and nothing earlier.
+const FILTER_WRITE_ADDR: u8 = 0x4d;
+
+fn all_branches() -> std::vec::Vec<Branch> {
+    std::vec![
+        Branch {
+            variant: TerminalVariant {
+                seed_sentinel: true,
+                ..base(
+                    "commission_done_invalid_outer_gains",
+                    commission_done_with_invalid_outer_gains,
+                    commission_engine,
+                )
+            },
+            after_seed: nothing,
+        },
+        Branch {
+            variant: TerminalVariant {
+                prepare: pi_read_mismatch,
+                stored_gains: saved_gains,
+                seed_sentinel: true,
+                ..base(
+                    "calibrate_done_gain_restore_pi_mismatch",
+                    calibrate_done,
+                    calibrate_engine
+                )
+            },
+            after_seed: nothing,
+        },
+        Branch {
+            variant: TerminalVariant {
+                prepare: corrupt_outer_gain_storage,
+                stored_gains: saved_gains,
+                seed_sentinel: true,
+                ..base(
+                    "calibrate_done_gain_restore_invalid_outer_gains",
+                    calibrate_done,
+                    calibrate_engine,
+                )
+            },
+            after_seed: nothing,
+        },
+        Branch {
+            variant: TerminalVariant {
+                prepare: stored_torque_filter,
+                seed_sentinel: true,
+                reaches_single_op_arm: true,
+                ..base(
+                    "calibrate_done_filter_restore_pending",
+                    calibrate_done,
+                    calibrate_engine
+                )
+            },
+            after_seed: nothing,
+        },
+        Branch {
+            variant: TerminalVariant {
+                prepare: stored_torque_filter_and_failing_write,
+                seed_sentinel: true,
+                ..base(
+                    "calibrate_done_filter_restore_failure",
+                    calibrate_done,
+                    calibrate_engine
+                )
+            },
+            after_seed: nothing,
+        },
+        Branch {
+            variant: TerminalVariant {
+                seed_sentinel: true,
+                ..base(
+                    "calibrate_done_arm_invalid_current_limit",
+                    calibrate_done,
+                    calibrate_engine,
+                )
+            },
+            after_seed: zero_current_limit,
+        },
+        Branch {
+            variant: TerminalVariant {
+                prepare: failed_last_safe_state_pass,
+                seed_sentinel: true,
+                ..base(
+                    "calibrate_done_arm_safe_state_incomplete",
+                    calibrate_done,
+                    calibrate_engine,
+                )
+            },
+            after_seed: nothing,
+        },
+        Branch {
+            variant: TerminalVariant {
+                prepare: fail_flux_gain_write,
+                stored_gains: saved_gains,
+                ..base(
+                    "inner_failed_calibrate_gain_restore_error",
+                    inner_failed_spi,
+                    calibrate_engine
+                )
+            },
+            after_seed: nothing,
+        },
+        Branch {
+            variant: TerminalVariant {
+                prepare: fail_flux_gain_write,
+                stored_gains: saved_gains,
+                ..base(
+                    "inner_failed_selftest_gain_restore_error",
+                    inner_failed_spi,
+                    selftest_engine
+                )
+            },
+            after_seed: nothing,
+        },
+    ]
+}
+
+/// Like `record_variant`, but runs a branch fixture and also returns its final outcome.
+async fn record_branch(branch: &Branch) -> (std::vec::Vec<std::string::String>, CommissionOutcome) {
+    let variant = &branch.variant;
+    let mut backend = MockBackend::new();
+    reset_channel0();
+    (variant.prepare)(&mut backend);
+    if variant.seed_sentinel {
+        seed_motor_sentinel(&mut backend).await;
+    }
+    (branch.after_seed)(&mut backend);
+    let mut calibrated = variant.entry_calibrated;
+    let mut motor_enabled = variant.entry_motor_enabled;
+    let mut gains = (variant.stored_gains)();
+    let mut engine = Some((variant.engine)());
+
+    let mut machine = TerminalRestoreMachine::start((variant.result)(), 0, 4095);
+    let mut lines = std::vec::Vec::new();
+    for _ in 0..64 {
+        let cursor = machine.cursor_kind();
+        let before = backend.addressed_ops().len();
+        let mut state = dispatch_state(&mut calibrated, &mut motor_enabled, &mut gains);
+        let step = machine
+            .poll_step(&mut engine, &mut backend, &mut state)
+            .await;
+        let ops: std::vec::Vec<std::string::String> = backend.addressed_ops()[before..]
+            .iter()
+            .map(render_op)
+            .collect();
+        lines.push(std::format!(
+            "{} | {cursor} | {} | {}",
+            variant.name,
+            ops.join(" "),
+            render_result(&step)
+        ));
+        if let RestoreStep::Done(outcome) = step {
+            assert!(engine.is_none(), "{}: engine consumed", variant.name);
+            return (lines, outcome);
+        }
+    }
+    panic!("{}: restore machine did not terminate", variant.name);
+}
+
+async fn record_all_branches() -> std::vec::Vec<std::string::String> {
+    let mut lines = std::vec::Vec::new();
+    for branch in &all_branches() {
+        lines.extend(record_branch(branch).await.0);
+    }
+    lines
+}
+
+#[fixture_test]
+async fn restore_machine_branch_traces_match_the_golden_record() {
+    let recorded = record_all_branches().await;
+    let expected: std::vec::Vec<&str> = GOLDEN_BRANCH_TRACE.lines().collect();
+    assert_eq!(
+        recorded
+            .iter()
+            .map(std::string::String::as_str)
+            .collect::<std::vec::Vec<_>>(),
+        expected,
+        "a restore branch's per-poll behavior changed"
+    );
+}
+
+#[ignore = "regenerates the golden record; run by hand"]
+#[fixture_test]
+async fn regenerate_restore_branch_golden() {
+    for line in record_all_branches().await {
+        std::println!("{line}");
+    }
+}
+
+fn reply_kind(reply: &ReplyPayload) -> &'static str {
+    match reply {
+        ReplyPayload::CommissionPhase { .. } => "CommissionPhase",
+        ReplyPayload::CommissionResult { .. } => "CommissionResult",
+        ReplyPayload::CalibrateResult { .. } => "CalibrateResult",
+        ReplyPayload::Selftest { .. } => "Selftest",
+    }
+}
+
+struct Expected {
+    name: &'static str,
+    reply: &'static str,
+    status: u8,
+    stop_trace: bool,
+    stepper: StepperPostAction,
+    arms_the_motor: bool,
+}
+
+#[fixture_test]
+async fn each_restore_branch_reaches_its_intended_terminal_status_and_arming() {
+    use crate::calibration::CalibrationError as Cal;
+    use crate::commissioning::run_types::CommissionError as Com;
+
+    let expected = [
+        Expected {
+            name: "commission_done_invalid_outer_gains",
+            reply: "CommissionResult",
+            status: Com::CurrentValidationFailed.status_code(),
+            stop_trace: true,
+            stepper: StepperPostAction::Stop,
+            arms_the_motor: false,
+        },
+        Expected {
+            name: "calibrate_done_gain_restore_pi_mismatch",
+            reply: "CalibrateResult",
+            status: Cal::ChipResetDetected.status_code(),
+            stop_trace: false,
+            stepper: StepperPostAction::Stop,
+            arms_the_motor: false,
+        },
+        Expected {
+            name: "calibrate_done_gain_restore_invalid_outer_gains",
+            reply: "CalibrateResult",
+            status: Cal::SpiError.status_code(),
+            stop_trace: false,
+            stepper: StepperPostAction::Stop,
+            arms_the_motor: false,
+        },
+        Expected {
+            name: "calibrate_done_filter_restore_pending",
+            reply: "CalibrateResult",
+            status: 0,
+            stop_trace: false,
+            stepper: StepperPostAction::ArmPreservePosition,
+            arms_the_motor: true,
+        },
+        Expected {
+            name: "calibrate_done_filter_restore_failure",
+            reply: "CalibrateResult",
+            status: Cal::SpiError.status_code(),
+            stop_trace: false,
+            stepper: StepperPostAction::Stop,
+            arms_the_motor: false,
+        },
+        Expected {
+            name: "calibrate_done_arm_invalid_current_limit",
+            reply: "CalibrateResult",
+            status: Cal::ConfigFault.status_code(),
+            stop_trace: false,
+            stepper: StepperPostAction::Stop,
+            arms_the_motor: false,
+        },
+        Expected {
+            name: "calibrate_done_arm_safe_state_incomplete",
+            reply: "CalibrateResult",
+            status: Cal::SafeStateIncomplete.status_code(),
+            stop_trace: false,
+            stepper: StepperPostAction::Stop,
+            arms_the_motor: false,
+        },
+        Expected {
+            name: "inner_failed_calibrate_gain_restore_error",
+            reply: "CalibrateResult",
+            status: Cal::SpiError.status_code(),
+            stop_trace: true,
+            stepper: StepperPostAction::None,
+            arms_the_motor: false,
+        },
+        Expected {
+            name: "inner_failed_selftest_gain_restore_error",
+            reply: "Selftest",
+            status: Com::Spi.status_code(),
+            stop_trace: true,
+            stepper: StepperPostAction::None,
+            arms_the_motor: false,
+        },
+    ];
+
+    for branch in &all_branches() {
+        let want = expected
+            .iter()
+            .find(|e| e.name == branch.variant.name)
+            .unwrap_or_else(|| panic!("{}: no expectation", branch.variant.name));
+        let (lines, outcome) = record_branch(branch).await;
+        let CommissionOutcome::Terminal { reply, actions } = outcome else {
+            panic!("{}: expected a terminal outcome", want.name);
+        };
+        assert_eq!(reply_kind(&reply), want.reply, "{}", want.name);
+        assert_eq!(
+            terminal_shape(&reply),
+            Some(u16::from(want.status)),
+            "{}",
+            want.name
+        );
+        assert_eq!(actions.stop_trace, want.stop_trace, "{}", want.name);
+        assert_eq!(actions.stepper, want.stepper, "{}", want.name);
+        let armed = lines.iter().any(|line| line.contains("EN1"));
+        assert_eq!(
+            armed, want.arms_the_motor,
+            "{}: enable pin driven high",
+            want.name
+        );
+    }
+}
+
+#[fixture_test]
+async fn a_filter_restore_with_stored_cutoffs_takes_more_than_one_poll() {
+    let branch = all_branches()
+        .into_iter()
+        .find(|b| b.variant.name == "calibrate_done_filter_restore_pending")
+        .expect("fixture exists");
+    let (lines, _) = record_branch(&branch).await;
+    let filter_polls = lines
+        .iter()
+        .filter(|line| line.contains("| CalibrateApplyFilters |"))
+        .count();
+    assert!(
+        filter_polls > 1,
+        "stored cutoffs are written one register per poll, got {filter_polls}"
+    );
+}
+
+async fn cancel_with(
+    machine: &mut TerminalRestoreMachine,
+    engine: CommissioningEngine,
+) -> CommissionOutcome {
+    let mut backend = MockBackend::new();
+    reset_channel0();
+    let (mut calibrated, mut motor_enabled, mut gains) = fresh_state_locals();
+    let mut state = dispatch_state(&mut calibrated, &mut motor_enabled, &mut gains);
+    let mut engine = Some(engine);
+    machine
+        .force_safe_terminal(&mut engine, &mut backend, &mut state)
+        .await
+}
+
+#[fixture_test]
+async fn a_cancelled_selftest_restore_reports_cancelled_in_a_selftest_reply() {
+    let mut machine = TerminalRestoreMachine::start_cancelled(EngineKind::Selftest, 0, 4095);
+    let outcome = cancel_with(&mut machine, selftest_engine()).await;
+
+    let CommissionOutcome::Terminal { reply, actions } = outcome else {
+        panic!("expected a terminal outcome");
+    };
+    assert_eq!(reply_kind(&reply), "Selftest");
+    assert_eq!(
+        terminal_shape(&reply),
+        Some(u16::from(
+            crate::commissioning::run_types::CommissionError::Cancelled.status_code()
+        ))
+    );
+    assert!(actions.stop_trace);
+    assert_eq!(actions.stepper, StepperPostAction::Stop);
+}
+
+/// A cancelled restore that was draining an inner failure replies with a calibrate result for
+/// every engine kind, including selftest and commission. That is how it behaves today.
+#[fixture_test]
+async fn a_cancelled_inner_failed_restore_replies_with_a_calibrate_result_for_every_engine() {
+    let cancelled = crate::commissioning::run_types::CommissionError::Cancelled;
+    type EngineFactory = fn() -> CommissioningEngine;
+    let engines: [(&str, EngineFactory); 3] = [
+        ("calibrate", calibrate_engine),
+        ("selftest", selftest_engine),
+        ("commission", commission_engine),
+    ];
+    for (kind, engine) in engines {
+        let mut machine = TerminalRestoreMachine::start(inner_failed_spi(), 0, 4095);
+        machine.set_status_error(cancelled);
+        let outcome = cancel_with(&mut machine, engine()).await;
+
+        let CommissionOutcome::Terminal { reply, actions } = outcome else {
+            panic!("{kind}: expected a terminal outcome");
+        };
+        assert_eq!(reply_kind(&reply), "CalibrateResult", "{kind}");
+        assert_eq!(
+            terminal_shape(&reply),
+            Some(u16::from(
+                crate::commission_dispatch::calibration_status_from_commission_error(cancelled)
+            )),
+            "{kind}"
+        );
+        assert!(actions.stop_trace, "{kind}");
+        assert_eq!(actions.stepper, StepperPostAction::Stop, "{kind}");
+    }
+}
