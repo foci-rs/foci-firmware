@@ -302,7 +302,9 @@ where
 }
 
 /// Best-effort return to zero target, the saved voltage limit, position hold and the saved mode.
-async fn restore_current_step<B>(
+///
+/// Shared by the current-step and current-torque-sample runners, which restore identically.
+pub(super) async fn restore_current_step<B>(
     tmc: &mut Tmc4671Spi<B>,
     saved_voltage_limit: u32,
     position_actual: u32,
