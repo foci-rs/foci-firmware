@@ -217,185 +217,21 @@ where
         TmcRequest {
             kind: TmcRequestKind::SetEnable(enabled),
             ..
-        } => {
-            if enabled {
-                if !runtime.is_calibrated() {
-                    if board.commissioning_blocked(runtime) {
-                        defmt::warn!("Auto-calibrate rejected: commissioning already active");
-                        return TmcControlRequestOutcome::skip_tick_tail();
-                    }
-                    if !crate::tmc::auto_calibrate_on_enable_allowed(board.channel()) {
-                        defmt::warn!("Auto-calibrate rejected: host gate closed");
-                        return TmcControlRequestOutcome::skip_tick_tail();
-                    }
-                    if runtime
-                        .release_offset_headroom(tmc, board.tmc_state())
-                        .await
-                        .is_err()
-                    {
-                        defmt::warn!("Auto-calibrate rejected: offset headroom release failed");
-                        return TmcControlRequestOutcome::skip_tick_tail();
-                    }
-                }
-                if !pi_representation_available(tmc, board.tmc_state()).await {
-                    defmt::error!("Motor enable rejected: PI representation unavailable");
-                    return TmcControlRequestOutcome::skip_tick_tail();
-                }
-                if !runtime.is_calibrated() {
-                    if board
-                        .tmc_state()
-                        .commission_in_flight
-                        .swap(true, core::sync::atomic::Ordering::Relaxed)
-                    {
-                        defmt::warn!("Auto-calibrate skipped: commission in flight");
-                        return TmcControlRequestOutcome::skip_tick_tail();
-                    }
-                    board
-                        .tmc_state()
-                        .cancel_requested
-                        .store(false, core::sync::atomic::Ordering::Relaxed);
-                    defmt::info!("Auto-calibrating on enable");
-                    runtime.set_commission_engine(
-                        CommissioningEngine::new_calibrate_for_tmc_with_gains_and_trace_seq(
-                            0,
-                            board.tmc_state(),
-                            runtime.stored_gains(),
-                            board.default_current_filter_hz(),
-                            board.next_commission_trace_seq(),
-                        ),
-                    );
-                    return TmcControlRequestOutcome::skip_tick_tail();
-                }
-
-                if runtime.is_motor_enabled() {
-                    defmt::info!("Motor enable sync (already armed)");
-                    return TmcControlRequestOutcome::skip_tick_tail();
-                }
-
-                if let Some(post_action) = runtime.prepare_enable_request(board.tmc_state()) {
-                    if let Err(error) = board.arm_motor(runtime, tmc, post_action).await {
-                        defmt::error!("Motor enable rejected by sentinel verify: {}", error);
-                        board.disarm_motor(runtime, tmc).await;
-                        return TmcControlRequestOutcome::skip_tick_tail();
-                    }
-
-                    defmt::info!("Motor enabled (calibrated, step/dir armed)");
-                    board.emit_motor_arm_event();
-                }
-            } else {
-                let actions = runtime.prepare_disable_request();
-                board.apply_stepper_actions(actions);
-
-                board.disarm_motor(runtime, tmc).await;
-                board.emit_motor_disarm_event();
-
-                runtime.take_commission_engine();
-                defmt::info!("TMC4671 motor disabled");
-            }
-        }
+        } => return handle_set_enable_request(enabled, runtime, tmc, board).await,
         TmcRequest {
             kind: TmcRequestKind::Calibrate { oid },
             ..
-        } => {
-            if board.commissioning_blocked(runtime) {
-                defmt::warn!("foci_calibrate rejected: commission in flight");
-                board
-                    .tmc_state()
-                    .commission_in_flight
-                    .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_failure::<Board, Spi>(
-                    board,
-                    calibrate_failure_payload(oid, CalibrationError::InternalError.status_code()),
-                );
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            if runtime.is_motor_enabled() {
-                defmt::warn!("foci_calibrate rejected: motor already enabled");
-                board
-                    .tmc_state()
-                    .commission_in_flight
-                    .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_failure::<Board, Spi>(
-                    board,
-                    calibrate_failure_payload(oid, CalibrationError::AlreadyEnabled.status_code()),
-                );
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            if runtime
-                .release_offset_headroom(tmc, board.tmc_state())
-                .await
-                .is_err()
-            {
-                board
-                    .tmc_state()
-                    .commission_in_flight
-                    .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_failure::<Board, Spi>(
-                    board,
-                    calibrate_failure_payload(oid, CalibrationError::SpiError.status_code()),
-                );
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            if !pi_representation_available(tmc, board.tmc_state()).await {
-                board
-                    .tmc_state()
-                    .commission_in_flight
-                    .store(false, core::sync::atomic::Ordering::Relaxed);
-                emit_failure::<Board, Spi>(
-                    board,
-                    calibrate_failure_payload(
-                        oid,
-                        CalibrationError::ChipResetDetected.status_code(),
-                    ),
-                );
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            runtime.clear_calibrated();
-            board
-                .tmc_state()
-                .cancel_requested
-                .store(false, core::sync::atomic::Ordering::Relaxed);
-            runtime.set_commission_engine(
-                CommissioningEngine::new_calibrate_for_tmc_with_gains_and_trace_seq(
-                    oid,
-                    board.tmc_state(),
-                    runtime.stored_gains(),
-                    board.default_current_filter_hz(),
-                    board.next_commission_trace_seq(),
-                ),
-            );
-        }
+        } => return handle_calibrate_request(oid, runtime, tmc, board).await,
         #[cfg(feature = "dev")]
         TmcRequest {
             kind: TmcRequestKind::Init,
             ..
-        } => {
-            if runtime
-                .release_offset_headroom(tmc, board.tmc_state())
-                .await
-                .is_err()
-            {
-                defmt::error!("TMC4671 init rejected: offset headroom release failed");
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            defmt::info!("TMC4671 init: starting open-loop stepper config");
-            board.run_dev_init(tmc).await;
-        }
+        } => return handle_dev_init_request(runtime, tmc, board).await,
         #[cfg(feature = "dev")]
         TmcRequest {
             kind: TmcRequestKind::TestSpin { revolutions },
             ..
-        } => {
-            if runtime
-                .release_offset_headroom(tmc, board.tmc_state())
-                .await
-                .is_err()
-            {
-                defmt::error!("TMC4671 test spin rejected: offset headroom release failed");
-                return TmcControlRequestOutcome::skip_tick_tail();
-            }
-            board.run_dev_test_spin(tmc, revolutions).await;
-        }
+        } => return handle_dev_test_spin_request(revolutions, runtime, tmc, board).await,
         TmcRequest {
             kind:
                 TmcRequestKind::SetPidGains {
@@ -710,6 +546,220 @@ where
         }
     }
 
+    normal_outcome(board.normal_tail())
+}
+
+/// Handle a motor enable or disable request.
+async fn handle_set_enable_request<Spi, Board>(
+    enabled: bool,
+    runtime: &mut TmcControlRuntime,
+    tmc: &mut Tmc4671Spi<Spi>,
+    board: &mut Board,
+) -> TmcControlRequestOutcome
+where
+    Spi: SpiDevice<u8>,
+    Board: TmcRequestBoard<Spi>,
+{
+    if enabled {
+        if !runtime.is_calibrated() {
+            if board.commissioning_blocked(runtime) {
+                defmt::warn!("Auto-calibrate rejected: commissioning already active");
+                return TmcControlRequestOutcome::skip_tick_tail();
+            }
+            if !crate::tmc::auto_calibrate_on_enable_allowed(board.channel()) {
+                defmt::warn!("Auto-calibrate rejected: host gate closed");
+                return TmcControlRequestOutcome::skip_tick_tail();
+            }
+            if runtime
+                .release_offset_headroom(tmc, board.tmc_state())
+                .await
+                .is_err()
+            {
+                defmt::warn!("Auto-calibrate rejected: offset headroom release failed");
+                return TmcControlRequestOutcome::skip_tick_tail();
+            }
+        }
+        if !pi_representation_available(tmc, board.tmc_state()).await {
+            defmt::error!("Motor enable rejected: PI representation unavailable");
+            return TmcControlRequestOutcome::skip_tick_tail();
+        }
+        if !runtime.is_calibrated() {
+            if board
+                .tmc_state()
+                .commission_in_flight
+                .swap(true, core::sync::atomic::Ordering::Relaxed)
+            {
+                defmt::warn!("Auto-calibrate skipped: commission in flight");
+                return TmcControlRequestOutcome::skip_tick_tail();
+            }
+            board
+                .tmc_state()
+                .cancel_requested
+                .store(false, core::sync::atomic::Ordering::Relaxed);
+            defmt::info!("Auto-calibrating on enable");
+            runtime.set_commission_engine(
+                CommissioningEngine::new_calibrate_for_tmc_with_gains_and_trace_seq(
+                    0,
+                    board.tmc_state(),
+                    runtime.stored_gains(),
+                    board.default_current_filter_hz(),
+                    board.next_commission_trace_seq(),
+                ),
+            );
+            return TmcControlRequestOutcome::skip_tick_tail();
+        }
+
+        if runtime.is_motor_enabled() {
+            defmt::info!("Motor enable sync (already armed)");
+            return TmcControlRequestOutcome::skip_tick_tail();
+        }
+
+        if let Some(post_action) = runtime.prepare_enable_request(board.tmc_state()) {
+            if let Err(error) = board.arm_motor(runtime, tmc, post_action).await {
+                defmt::error!("Motor enable rejected by sentinel verify: {}", error);
+                board.disarm_motor(runtime, tmc).await;
+                return TmcControlRequestOutcome::skip_tick_tail();
+            }
+
+            defmt::info!("Motor enabled (calibrated, step/dir armed)");
+            board.emit_motor_arm_event();
+        }
+    } else {
+        let actions = runtime.prepare_disable_request();
+        board.apply_stepper_actions(actions);
+
+        board.disarm_motor(runtime, tmc).await;
+        board.emit_motor_disarm_event();
+
+        runtime.take_commission_engine();
+        defmt::info!("TMC4671 motor disabled");
+    }
+    normal_outcome(board.normal_tail())
+}
+
+/// Handle an explicit calibrate request, refusing while commissioning or enabled.
+async fn handle_calibrate_request<Spi, Board>(
+    oid: u8,
+    runtime: &mut TmcControlRuntime,
+    tmc: &mut Tmc4671Spi<Spi>,
+    board: &mut Board,
+) -> TmcControlRequestOutcome
+where
+    Spi: SpiDevice<u8>,
+    Board: TmcRequestBoard<Spi>,
+{
+    if board.commissioning_blocked(runtime) {
+        defmt::warn!("foci_calibrate rejected: commission in flight");
+        board
+            .tmc_state()
+            .commission_in_flight
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+        emit_failure::<Board, Spi>(
+            board,
+            calibrate_failure_payload(oid, CalibrationError::InternalError.status_code()),
+        );
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    if runtime.is_motor_enabled() {
+        defmt::warn!("foci_calibrate rejected: motor already enabled");
+        board
+            .tmc_state()
+            .commission_in_flight
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+        emit_failure::<Board, Spi>(
+            board,
+            calibrate_failure_payload(oid, CalibrationError::AlreadyEnabled.status_code()),
+        );
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    if runtime
+        .release_offset_headroom(tmc, board.tmc_state())
+        .await
+        .is_err()
+    {
+        board
+            .tmc_state()
+            .commission_in_flight
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+        emit_failure::<Board, Spi>(
+            board,
+            calibrate_failure_payload(oid, CalibrationError::SpiError.status_code()),
+        );
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    if !pi_representation_available(tmc, board.tmc_state()).await {
+        board
+            .tmc_state()
+            .commission_in_flight
+            .store(false, core::sync::atomic::Ordering::Relaxed);
+        emit_failure::<Board, Spi>(
+            board,
+            calibrate_failure_payload(oid, CalibrationError::ChipResetDetected.status_code()),
+        );
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    runtime.clear_calibrated();
+    board
+        .tmc_state()
+        .cancel_requested
+        .store(false, core::sync::atomic::Ordering::Relaxed);
+    runtime.set_commission_engine(
+        CommissioningEngine::new_calibrate_for_tmc_with_gains_and_trace_seq(
+            oid,
+            board.tmc_state(),
+            runtime.stored_gains(),
+            board.default_current_filter_hz(),
+            board.next_commission_trace_seq(),
+        ),
+    );
+    normal_outcome(board.normal_tail())
+}
+
+/// Handle the dev-only open-loop init request.
+#[cfg(feature = "dev")]
+async fn handle_dev_init_request<Spi, Board>(
+    runtime: &mut TmcControlRuntime,
+    tmc: &mut Tmc4671Spi<Spi>,
+    board: &mut Board,
+) -> TmcControlRequestOutcome
+where
+    Spi: SpiDevice<u8>,
+    Board: TmcRequestBoard<Spi>,
+{
+    if runtime
+        .release_offset_headroom(tmc, board.tmc_state())
+        .await
+        .is_err()
+    {
+        defmt::error!("TMC4671 init rejected: offset headroom release failed");
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    defmt::info!("TMC4671 init: starting open-loop stepper config");
+    board.run_dev_init(tmc).await;
+    normal_outcome(board.normal_tail())
+}
+
+/// Handle the dev-only open-loop test spin request.
+#[cfg(feature = "dev")]
+async fn handle_dev_test_spin_request<Spi, Board>(
+    revolutions: u8,
+    runtime: &mut TmcControlRuntime,
+    tmc: &mut Tmc4671Spi<Spi>,
+    board: &mut Board,
+) -> TmcControlRequestOutcome
+where
+    Spi: SpiDevice<u8>,
+    Board: TmcRequestBoard<Spi>,
+{
+    if runtime
+        .release_offset_headroom(tmc, board.tmc_state())
+        .await
+        .is_err()
+    {
+        defmt::error!("TMC4671 test spin rejected: offset headroom release failed");
+        return TmcControlRequestOutcome::skip_tick_tail();
+    }
+    board.run_dev_test_spin(tmc, revolutions).await;
     normal_outcome(board.normal_tail())
 }
 
