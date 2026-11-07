@@ -34,7 +34,7 @@ where
 }
 
 /// Snap the TMC4671 hold target to the measured actual position when within
-/// the settle deadband, then clear all PID error accumulators and STATUS_FLAGS.
+/// the settle deadband, then clear all PID error accumulators and `STATUS_FLAGS`.
 ///
 /// Firmware and Klipper logical step counts are unchanged. Per the TMC4671
 /// datasheet, writing `PID_POSITION_ACTUAL` also writes `PID_POSITION_TARGET`.

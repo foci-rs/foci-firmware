@@ -1,4 +1,4 @@
-//! ADC_VM startup offset capture helpers.
+//! `ADC_VM` startup offset capture helpers.
 
 use embedded_hal_async::spi::SpiDevice;
 use foci_tmc4671::registers::{ADC_AGPI_A_RAW_ADC_VM_RAW, ADC_RAW_ADDR, DS_ANALOG_INPUT_STAGE_CFG};
@@ -6,7 +6,7 @@ use foci_tmc4671::spi::Tmc4671Spi;
 
 /// `DS_ANALOG_INPUT_STAGE_CFG.ADC_VM` (bits 11:8) mode routing the internal VDD/2 reference.
 pub const ADC_VM_STAGE_MODE_VDD_HALF: u8 = 5;
-/// Number of mode-5 ADC_VM samples folded into the cached offset.
+/// Number of mode-5 `ADC_VM` samples folded into the cached offset.
 pub const ADC_VM_OFFSET_SAMPLE_COUNT: u8 = 8;
 /// Number of initial mode-5 reads discarded after switching the mux.
 pub const ADC_VM_OFFSET_SETTLE_READS: u8 = 2;
@@ -14,19 +14,19 @@ pub const ADC_VM_OFFSET_SETTLE_READS: u8 = 2;
 const ADC_VM_STAGE_SHIFT: u32 = 8;
 const ADC_VM_STAGE_MASK: u32 = 0x0f << ADC_VM_STAGE_SHIFT;
 
-/// Captured ADC_VM mode-5 offset evidence.
+/// Captured `ADC_VM` mode-5 offset evidence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
 pub struct AdcVmOffsetCapture {
     pub offset_raw: u16,
     pub sample_count: u8,
 }
 
-/// Return `stage_cfg` with the ADC_VM input-stage field set to `mode`.
+/// Return `stage_cfg` with the `ADC_VM` input-stage field set to `mode`.
 pub const fn adc_vm_stage_cfg_with_mode(stage_cfg: u32, mode: u8) -> u32 {
     (stage_cfg & !ADC_VM_STAGE_MASK) | (((mode as u32) << ADC_VM_STAGE_SHIFT) & ADC_VM_STAGE_MASK)
 }
 
-/// Averages VDD/2 samples as the ADC_VM offset, restoring the input-stage and ADC mux registers.
+/// Averages VDD/2 samples as the `ADC_VM` offset, restoring the input-stage and ADC mux registers.
 pub(crate) async fn capture_adc_vm_offset<Spi>(
     tmc: &mut Tmc4671Spi<Spi>,
 ) -> Result<AdcVmOffsetCapture, ()>

@@ -118,7 +118,7 @@ pub fn foci_dump_registers(ctx: &mut dyn FociRuntimeHost, oid: u8) {
     }
 }
 
-/// Return the cached ADC_VM mode-5 startup offset; does not touch TMC registers.
+/// Return the cached `ADC_VM` mode-5 startup offset; does not touch TMC registers.
 #[klipper_command]
 pub fn foci_adc_vm_offset(ctx: &mut dyn FociRuntimeHost, oid: u8) {
     let Some((_channel, state)) = foci_tmc_state_or_shutdown(ctx, oid) else {

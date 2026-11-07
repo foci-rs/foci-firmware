@@ -84,7 +84,7 @@ pub fn record_sample_step(
 /// Sentinel meaning "no `config_analog_in` has claimed this slot yet".
 pub const UNCONFIGURED_OID: u8 = 0xFF;
 
-/// Channel slots: Ouroboros uses three (TH0, TH1, MCU_TEMP), OpenFFBoard only index 0.
+/// Channel slots: Ouroboros uses three (TH0, TH1, `MCU_TEMP`), `OpenFFBoard` only index 0.
 pub const MAX_ANALOG_CHANNELS: usize = 3;
 
 /// One analog-in channel's configuration and progress, atomic so command handlers and the

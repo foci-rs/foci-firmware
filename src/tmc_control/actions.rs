@@ -20,9 +20,9 @@ pub enum ShutdownReason {
     LiveGainApplyFailed,
     /// Draining recorded connect-time TMC configuration to the chip failed.
     PendingConfigApplyFailed,
-    /// STATUS_FLAGS reported ADC current clipping.
+    /// `STATUS_FLAGS` reported ADC current clipping.
     AdcCurrentClipped,
-    /// STATUS_FLAGS reported a non-clipping TMC fault.
+    /// `STATUS_FLAGS` reported a non-clipping TMC fault.
     TmcFault,
 }
 
@@ -35,7 +35,7 @@ pub enum TmcControlRequestTail {
     SkipTickTail,
 }
 
-/// Board-local TMC request outcome shared by OpenFFBoard and Ouroboros shells.
+/// Board-local TMC request outcome shared by `OpenFFBoard` and Ouroboros shells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
 pub struct TmcControlRequestOutcome {
     /// Tick-tail behavior after request handling.

@@ -271,7 +271,7 @@ pub struct VelocityGains {
     pub velocity_limit: u32,
     /// Effective closed-loop velocity bandwidth in Hz.
     pub effective_bandwidth_hz: u32,
-    /// Closed-loop time constant lambda_vel in milliseconds.
+    /// Closed-loop time constant `lambda_vel` in milliseconds.
     pub lambda_vel_ms: u32,
 }
 

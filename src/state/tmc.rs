@@ -12,11 +12,11 @@ use crate::trace::control_state::ControlStateRecord;
 
 /// Maximum number of board-local TMC4671 channels supported by shared firmware.
 pub const MAX_TMC_CHANNELS: usize = 2;
-/// Conservative operational PIDOUT_UQ_UD_LIMITS value used after closed-loop entry.
+/// Conservative operational `PIDOUT_UQ_UD_LIMITS` value used after closed-loop entry.
 pub const DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT: u32 = 16_000;
-/// Lowest accepted raw PIDOUT_UQ_UD_LIMITS value.
+/// Lowest accepted raw `PIDOUT_UQ_UD_LIMITS` value.
 pub const MIN_OPERATIONAL_PIDOUT_UQ_UD_LIMIT: u32 = 0;
-/// Highest accepted diagnostic PIDOUT_UQ_UD_LIMITS value.
+/// Highest accepted diagnostic `PIDOUT_UQ_UD_LIMITS` value.
 pub const MAX_OPERATIONAL_PIDOUT_UQ_UD_LIMIT: u32 = 32_767;
 
 /// Bitmask constant for pending voltage limit configuration.
@@ -697,7 +697,7 @@ impl TmcChannelState {
             .then(|| self.step_width.load(Ordering::Relaxed))
     }
 
-    /// Store the ADC_VM mode-5 startup offset captured for this channel.
+    /// Store the `ADC_VM` mode-5 startup offset captured for this channel.
     pub fn store_adc_vm_offset(&self, offset_raw: u16, sample_count: u8) {
         use core::sync::atomic::Ordering::Relaxed;
 
@@ -705,7 +705,7 @@ impl TmcChannelState {
         self.adc_vm_offset_sample_count.store(sample_count, Relaxed);
     }
 
-    /// Return the cached ADC_VM startup offset when one has been captured.
+    /// Return the cached `ADC_VM` startup offset when one has been captured.
     pub fn adc_vm_offset_snapshot(&self) -> Option<AdcVmOffsetSnapshot> {
         use core::sync::atomic::Ordering::Relaxed;
 
@@ -813,10 +813,10 @@ mod motion_scale_tests {
     }
 }
 
-/// Cached ADC_VM mode-5 offset evidence for one TMC channel.
+/// Cached `ADC_VM` mode-5 offset evidence for one TMC channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
 pub struct AdcVmOffsetSnapshot {
-    /// Averaged raw ADC_VM count captured in mode 5 (`VDD/2`).
+    /// Averaged raw `ADC_VM` count captured in mode 5 (`VDD/2`).
     pub offset_raw: u16,
     pub sample_count: u8,
 }
@@ -848,11 +848,11 @@ pub fn reset_all_tmc_channels() {
     }
 }
 
-/// Emergency motor disable signal. Set by enter_shutdown(), consumed by tmc_control.
+/// Emergency motor disable signal. Set by `enter_shutdown()`, consumed by `tmc_control`.
 pub static TMC_DISABLE_SIGNAL: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
-/// Signal tmc_control to drain all pending requests. Set by config_reset
-/// (P2), cleared by tmc_control (P1) after draining.
+/// Signal `tmc_control` to drain all pending requests. Set by `config_reset`
+/// (P2), cleared by `tmc_control` (P1) after draining.
 pub static TMC_QUEUE_FLUSH: AtomicBool = AtomicBool::new(false);
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 //! `#[klipper_reply]` structs shared by every board.
 //!
-//! Ankyra derives each wire name from the struct identifier, converting PascalCase to
+//! Ankyra derives each wire name from the struct identifier, converting `PascalCase` to
 //! `snake_case`. Field declaration order is the wire order; reordering changes the format.
 
 use ankyra::prelude::klipper_reply;
@@ -60,11 +60,11 @@ pub struct FociCalibrateResult {
     pub encoder_count: u32,
 }
 
-/// Cached ADC_VM mode-5 startup offset.
+/// Cached `ADC_VM` mode-5 startup offset.
 #[klipper_reply]
 pub struct FociAdcVmOffsetResult {
     pub oid: u8,
-    /// Averaged raw ADC_VM offset, valid when `status == 0`.
+    /// Averaged raw `ADC_VM` offset, valid when `status == 0`.
     pub offset_raw: u16,
     pub sample_count: u8,
     /// Status code (0 = cached offset available, 1 = not ready).
@@ -332,11 +332,11 @@ pub struct FociStackWatermarkResult {
 #[klipper_reply]
 pub struct FociLastBootDiagnostic {
     pub oid: u8,
-    /// Fault origin: 0 = none, 1 = Rust panic, 2 = HardFault.
+    /// Fault origin: 0 = none, 1 = Rust panic, 2 = `HardFault`.
     pub fault_kind: u8,
     /// Source line of a captured Rust panic, or 0.
     pub line: u32,
-    /// Faulting program counter of a captured HardFault, or 0.
+    /// Faulting program counter of a captured `HardFault`, or 0.
     pub pc: u32,
     pub file_hash: u32,
 }
@@ -422,7 +422,7 @@ pub struct FociCurrentTorqueSampleResult {
     pub target: i16,
     pub flux_target: i16,
     pub sample_delay_ms: u16,
-    /// Temporary PIDOUT_UQ_UD_LIMITS used during the diagnostic.
+    /// Temporary `PIDOUT_UQ_UD_LIMITS` used during the diagnostic.
     pub voltage_limit: u16,
     pub torque_before: i16,
     pub torque_sample: i16,
@@ -458,9 +458,9 @@ pub struct FociVoltageStepResult {
     pub oid: u8,
     pub report_seq: u8,
     pub status: u8,
-    /// Requested signed q-axis voltage component for UQ_UD_EXT.
+    /// Requested signed q-axis voltage component for `UQ_UD_EXT`.
     pub uq_ext: i16,
-    /// Requested signed d-axis voltage component for UQ_UD_EXT.
+    /// Requested signed d-axis voltage component for `UQ_UD_EXT`.
     pub ud_ext: i16,
     pub sample_delay_ms: u16,
     pub torque_before: i16,
@@ -489,17 +489,17 @@ pub struct FociVoltageStepDetailResult {
 #[klipper_reply]
 pub struct FociResistanceProfile {
     pub oid: u8,
-    /// PWM_MAXCNT register value used during the sweep.
+    /// `PWM_MAXCNT` register value used during the sweep.
     pub pwm_maxcnt: u16,
     pub bbm_h: u8,
     pub bbm_l: u8,
-    /// DSADC_MDEC_A decimation/filter setting.
+    /// `DSADC_MDEC_A` decimation/filter setting.
     pub dsadc_mdec_a: u16,
-    /// DSADC_MDEC_B decimation/filter setting.
+    /// `DSADC_MDEC_B` decimation/filter setting.
     pub dsadc_mdec_b: u16,
     pub linear_current_threshold_count: u16,
     pub encoder_move_warn_counts: u16,
-    /// STATUS_FLAGS bitmask that raises the warning flag during a window.
+    /// `STATUS_FLAGS` bitmask that raises the warning flag during a window.
     pub status_flags_warn_mask: u32,
     /// Non-zero when the board's scale metadata has been validated.
     pub scale_metadata_validated: u8,
@@ -514,20 +514,20 @@ pub struct FociResistanceRun {
     pub gain_path_count_slope_milli: i32,
     /// Run-level warning bitfield.
     pub warning_flags: u32,
-    /// STATUS_FLAGS accumulated (OR) across the run.
+    /// `STATUS_FLAGS` accumulated (OR) across the run.
     pub status_flags_or: u32,
     pub peak_abs_current_count: u16,
     pub max_abs_steady_mean_current_count: u16,
     pub current_ceiling_count: u16,
     /// Non-zero when sample-level containment synchronously tripped the power stage.
     pub power_stage_tripped: u8,
-    /// PWM_MAXCNT readback captured during the run.
+    /// `PWM_MAXCNT` readback captured during the run.
     pub pwm_maxcnt_readback: u16,
-    /// Packed PWM_BBM_H_BBM_L readback captured during the run.
+    /// Packed `PWM_BBM_H_BBM_L` readback captured during the run.
     pub bbm_readback: u16,
-    /// Packed DSADC_MDEC_B_MDEC_A readback captured during the run.
+    /// Packed `DSADC_MDEC_B_MDEC_A` readback captured during the run.
     pub dsadc_mdec_readback: u32,
-    /// PWM_SV_CHOP readback captured during the run.
+    /// `PWM_SV_CHOP` readback captured during the run.
     pub pwm_sv_chop_readback: u32,
 }
 

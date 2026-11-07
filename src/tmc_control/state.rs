@@ -1648,23 +1648,23 @@ impl TmcControlRuntime {
 
 const STATUS_ADC_I_CLIPPED: u32 = 1 << 26;
 
-/// Whether a STATUS_FLAGS read indicates ADC current clipping; a failed read reports `false`.
+/// Whether a `STATUS_FLAGS` read indicates ADC current clipping; a failed read reports `false`.
 pub fn is_adc_current_clipped(status_flags: Result<u32, ()>) -> bool {
     matches!(status_flags, Ok(flags) if flags & STATUS_ADC_I_CLIPPED != 0)
 }
 
-/// Which emergency-disable shutdown message a STATUS_FLAGS poll selects.
+/// Which emergency-disable shutdown message a `STATUS_FLAGS` poll selects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
 pub enum EmergencyDisableFault {
     /// ADC current clipped (overcurrent); wins over the other variants.
     AdcCurrentClipped,
-    /// The STATUS_FLAGS read itself failed.
+    /// The `STATUS_FLAGS` read itself failed.
     StatusReadFailed,
     /// A non-ADC-clip fault bit was set, or no bit was set.
     Generic,
 }
 
-/// Classifies one STATUS_FLAGS poll outcome.
+/// Classifies one `STATUS_FLAGS` poll outcome.
 pub fn classify_emergency_disable_fault(status_flags: Result<u32, ()>) -> EmergencyDisableFault {
     if is_adc_current_clipped(status_flags) {
         EmergencyDisableFault::AdcCurrentClipped

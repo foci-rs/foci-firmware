@@ -17,6 +17,8 @@ mod phase_emission_tests;
 
 // Generated; its outer-only enums lost their users and are pruned when the vocabulary is regenerated.
 #[allow(dead_code)]
+// Generated from vocabulary.toml, whose doc text is copied verbatim.
+#[allow(clippy::doc_markdown)]
 pub(crate) mod vocabulary_generated;
 
 use crate::commissioning::inner::InnerPhase;

@@ -83,7 +83,7 @@ pub enum StepperPostAction {
 }
 
 /// RTIC-bound primitives the board fires after a Terminal outcome.
-/// Order: stop_trace -> stepper action -> emit reply.
+/// Order: `stop_trace` -> stepper action -> emit reply.
 #[derive(Debug, Clone, Copy, defmt::Format)]
 pub struct PostActions {
     pub stop_trace: bool,

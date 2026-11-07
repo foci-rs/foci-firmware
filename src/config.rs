@@ -1,6 +1,6 @@
 //! Board-specific TMC4671 hardware configuration.
 
-/// ADC_I_SELECT routing UX=I0, WY=I1, V=I2 with ADC_I0/ADC_I1 taken from the sigma-delta inputs.
+/// `ADC_I_SELECT` routing UX=I0, WY=I1, V=I2 with `ADC_I0/ADC_I1` taken from the sigma-delta inputs.
 pub const ADC_I_SELECT_UX_I0_V_I2_WY_I1: u32 = foci_tmc4671::registers::AdcISelect::new()
     .with_i0_select(0)
     .with_i1_select(1)
@@ -99,7 +99,7 @@ impl TmcConfig {
             .into_bits()
     }
 
-    /// DSADC_MDEC_B_MDEC_A register value: group A in bits 15:0, group B in bits 31:16.
+    /// `DSADC_MDEC_B_MDEC_A` register value: group A in bits 15:0, group B in bits 31:16.
     pub const fn dsadc_mdec_register(&self) -> u32 {
         ((self.dsadc_mdec_b as u32) << 16) | (self.dsadc_mdec_a as u32)
     }

@@ -19,7 +19,7 @@ pub const GENERIC_3950: SteinhartHartCoefficients = SteinhartHartCoefficients {
     c3: 0.000_000_163_283_41,
 };
 
-/// Assumed pullup for the synthesized MCU_TEMP channel -- must equal the
+/// Assumed pullup for the synthesized `MCU_TEMP` channel -- must equal the
 /// host config's `pullup_resistor:` for that sensor entry exactly.
 pub const ASSUMED_PULLUP_OHMS: f32 = 4700.0;
 

@@ -36,7 +36,7 @@ pub fn tmc_init(ctx: &mut dyn TmcWriteHost, oid: u8) {
     let _ = ctx.enqueue_request(crate::tmc::tmc_init(channel));
 }
 
-/// Test motor rotation by sweeping PHI_E_EXT through N revolutions (dev-only).
+/// Test motor rotation by sweeping `PHI_E_EXT` through N revolutions (dev-only).
 #[cfg(feature = "dev")]
 #[klipper_command]
 pub fn tmc_test_spin(ctx: &mut dyn TmcWriteHost, oid: u8, revolutions: u8) {
@@ -366,7 +366,7 @@ pub fn tmc_set_velocity_limit(ctx: &mut dyn ShutdownRecovery, oid: u8, limit: u3
     defmt::info!("Velocity limit: {}", limit);
 }
 
-/// Set PIDOUT_UQ_UD_LIMITS from a live diagnostic command.
+/// Set `PIDOUT_UQ_UD_LIMITS` from a live diagnostic command.
 #[klipper_command]
 pub fn tmc_set_voltage_limit(ctx: &mut dyn TmcWriteHost, oid: u8, voltage_limit: u32) {
     let Some((_channel, state)) = foci_tmc_state_or_shutdown(ctx, oid) else {

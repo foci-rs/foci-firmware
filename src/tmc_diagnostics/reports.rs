@@ -21,7 +21,7 @@ pub struct CurrentStepReport {
     pub flux_target: i16,
     /// Requested dwell duration in milliseconds.
     pub duration_ms: u16,
-    /// Temporary PIDOUT_UQ_UD_LIMITS value used during the diagnostic.
+    /// Temporary `PIDOUT_UQ_UD_LIMITS` value used during the diagnostic.
     pub voltage_limit: u16,
     /// Scalar current-step actual, or torque actual for current-vector-step, before the target.
     pub torque_before: i16,
@@ -64,7 +64,7 @@ pub struct CurrentTorqueSampleReport {
     pub flux_target: i16,
     /// Requested sample delay in milliseconds.
     pub sample_delay_ms: u16,
-    /// Temporary PIDOUT_UQ_UD_LIMITS value used during the diagnostic.
+    /// Temporary `PIDOUT_UQ_UD_LIMITS` value used during the diagnostic.
     pub voltage_limit: u16,
     /// Torque actual before applying the diagnostic target.
     pub torque_before: i16,
@@ -161,11 +161,11 @@ pub struct VoltageStepReport {
     pub pwm_ux_sample: i16,
     /// PWM WY monitor at the sample point.
     pub pwm_wy_sample: i16,
-    /// PWM_SV_CHOP register value at the sample point.
+    /// `PWM_SV_CHOP` register value at the sample point.
     pub pwm_sv_chop: u32,
-    /// PWM_BBM register value at the sample point.
+    /// `PWM_BBM` register value at the sample point.
     pub pwm_bbm: u32,
-    /// PWM_MAXCNT register value at the sample point.
+    /// `PWM_MAXCNT` register value at the sample point.
     pub pwm_maxcnt: u32,
     /// Electrical angle sample.
     pub phi_e_sample: i16,
@@ -283,21 +283,21 @@ pub fn empty_voltage_step_report(
 pub struct ResistanceProfileReport {
     /// Object id of the FOCI endpoint.
     pub oid: u8,
-    /// PWM_MAXCNT register value used during the sweep.
+    /// `PWM_MAXCNT` register value used during the sweep.
     pub pwm_maxcnt: u16,
     /// Break-before-make high-side count.
     pub bbm_h: u8,
     /// Break-before-make low-side count.
     pub bbm_l: u8,
-    /// DSADC_MDEC_A decimation/filter setting.
+    /// `DSADC_MDEC_A` decimation/filter setting.
     pub dsadc_mdec_a: u16,
-    /// DSADC_MDEC_B decimation/filter setting.
+    /// `DSADC_MDEC_B` decimation/filter setting.
     pub dsadc_mdec_b: u16,
     /// Linear-region current threshold in counts.
     pub linear_current_threshold_count: u16,
     /// Encoder-move warning threshold in counts.
     pub encoder_move_warn_counts: u16,
-    /// STATUS_FLAGS bitmask that raises the warning flag during a window.
+    /// `STATUS_FLAGS` bitmask that raises the warning flag during a window.
     pub status_flags_warn_mask: u32,
     /// Whether the board's scale metadata has been validated.
     pub scale_metadata_validated: bool,
@@ -319,7 +319,7 @@ pub struct ResistanceRunReport {
     pub gain_path_count_slope_milli: i32,
     /// Run-level warning bitfield.
     pub warning_flags: u32,
-    /// STATUS_FLAGS accumulated (OR) across the run.
+    /// `STATUS_FLAGS` accumulated (OR) across the run.
     pub status_flags_or: u32,
     /// Largest absolute individual current sample observed while energized.
     pub peak_abs_current_count: u16,
@@ -329,13 +329,13 @@ pub struct ResistanceRunReport {
     pub current_ceiling_count: u16,
     /// Whether sample-level containment synchronously tripped the power stage.
     pub power_stage_tripped: bool,
-    /// PWM_MAXCNT readback captured during the run.
+    /// `PWM_MAXCNT` readback captured during the run.
     pub pwm_maxcnt_readback: u16,
-    /// Packed PWM_BBM_H_BBM_L readback captured during the run.
+    /// Packed `PWM_BBM_H_BBM_L` readback captured during the run.
     pub bbm_readback: u16,
-    /// Packed DSADC_MDEC_B_MDEC_A readback captured during the run.
+    /// Packed `DSADC_MDEC_B_MDEC_A` readback captured during the run.
     pub dsadc_mdec_readback: u32,
-    /// PWM_SV_CHOP readback captured during the run.
+    /// `PWM_SV_CHOP` readback captured during the run.
     pub pwm_sv_chop_readback: u32,
 }
 

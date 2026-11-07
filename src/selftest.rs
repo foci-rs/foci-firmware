@@ -85,7 +85,7 @@ pub enum SelftestStage {
     CoilB = 3,
     PhaseWiring = 4,
     Encoder = 5,
-    /// Encoder direction relative to PHI_E (0 = forward, 1 = reversed).
+    /// Encoder direction relative to `PHI_E` (0 = forward, 1 = reversed).
     EncoderDirection = 6,
     RModelEvidence = 7,
     LModelEvidence = 8,

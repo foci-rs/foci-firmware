@@ -14,14 +14,14 @@ pub struct ElectricalAxis {
 }
 
 impl ElectricalAxis {
-    /// Electrical-axis index 0: PHI_E_EXT=0, human label phase0.
+    /// Electrical-axis index 0: `PHI_E_EXT=0`, human label phase0.
     pub const PHASE0: Self = Self {
         index: 0,
         phi_e_ext: 0,
         label: 0,
     };
 
-    /// Electrical-axis index 1: PHI_E_EXT=16384, human label phase90.
+    /// Electrical-axis index 1: `PHI_E_EXT=16384`, human label phase90.
     pub const PHASE90: Self = Self {
         index: 1,
         phi_e_ext: 16_384,
@@ -32,7 +32,7 @@ impl ElectricalAxis {
 /// One zero-subtracted resistance point in count space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
 pub struct ResistancePoint {
-    /// Requested UD_EXT count.
+    /// Requested `UD_EXT` count.
     pub requested_ud: i16,
     /// Mean limited UD count minus adjacent zero-window UD count.
     pub voltage_delta_count: i32,

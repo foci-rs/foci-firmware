@@ -46,9 +46,9 @@ pub fn step_held_for_homing(step_clock: u32) -> bool {
         && (step_clock.wrapping_sub(HOMING_START_CLOCK.load(Relaxed)) as i32) >= 0
 }
 
-/// TrSync OID that fired the trigger. 0xFF = no trigger pending.
-/// Written by TriggerDomain on first trigger, cleared by
-/// trsync_trigger command cleanup or config_reset.
+/// `TrSync` OID that fired the trigger. 0xFF = no trigger pending.
+/// Written by `TriggerDomain` on first trigger, cleared by
+/// `trsync_trigger` command cleanup or `config_reset`.
 pub static HOMING_TRIGGERED: AtomicU8 = AtomicU8::new(0xFF);
 
 /// Per-endstop pin identifier (enum value from `config_endstop`).

@@ -186,7 +186,7 @@ impl Dev {
             self.deliveries += 1;
         }
     }
-    /// irq_handler(): RXFLVL is level-triggered on a non-empty FIFO.
+    /// `irq_handler()`: RXFLVL is level-triggered on a non-empty FIFO.
     fn isr(&mut self) {
         if !self.fifo.is_empty() && self.rxflvlm {
             tr(format!("ISR fires (fifo_len={})", self.fifo.len()));

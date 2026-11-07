@@ -23,7 +23,7 @@ pub enum BootstrapStep {
     ChipId,
     /// Establish the PI representation.
     PiRepresentation,
-    /// Capture the ADC_VM zero offset (failure is a warning, not a park).
+    /// Capture the `ADC_VM` zero offset (failure is a warning, not a park).
     AdcVmOffset,
     /// `ADC_VM_LIMITS`, `STATUS_MASK`, and the `STATUS_FLAGS` clear.
     SafetyBootstrap,

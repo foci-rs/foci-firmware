@@ -270,9 +270,9 @@ pub struct CriticalSample {
     pub last_klipper_command_service_tick: u64,
     /// Wrapping missed/deferred step counter.
     pub missed_or_deferred_step_counter: u32,
-    /// TMC clipped current-loop input target torque from INTERIM_ADDR 0.
+    /// TMC clipped current-loop input target torque from `INTERIM_ADDR` 0.
     pub interim_pidin_target_torque: u32,
-    /// TMC packed torque target/actual current monitor from INTERIM_ADDR 21.
+    /// TMC packed torque target/actual current monitor from `INTERIM_ADDR` 21.
     pub interim_pid_torque_target_actual: u32,
     /// TMC interim FOC voltage request.
     pub interim_foc_uq_ud: u32,
@@ -304,19 +304,19 @@ pub struct CurrentPathSample {
 /// Control-detail sample.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ControlDetailSample {
-    /// INTERIM_PIDOUT_TARGET_TORQUE.
+    /// `INTERIM_PIDOUT_TARGET_TORQUE`.
     pub interim_pidout_target_torque: u32,
-    /// INTERIM_PIDOUT_TARGET_FLUX.
+    /// `INTERIM_PIDOUT_TARGET_FLUX`.
     pub interim_pidout_target_flux: u32,
-    /// INTERIM_PIDIN_TARGET_VELOCITY.
+    /// `INTERIM_PIDIN_TARGET_VELOCITY`.
     pub interim_pidin_target_velocity: u32,
-    /// INTERIM_PIDOUT_TARGET_VELOCITY.
+    /// `INTERIM_PIDOUT_TARGET_VELOCITY`.
     pub interim_pidout_target_velocity: u32,
-    /// PIDOUT_UQ_UD_LIMITS.
+    /// `PIDOUT_UQ_UD_LIMITS`.
     pub pidout_uq_ud_limits: u32,
-    /// PID_TORQUE_FLUX_LIMITS.
+    /// `PID_TORQUE_FLUX_LIMITS`.
     pub pid_torque_flux_limits: u32,
-    /// PID_VELOCITY_LIMIT.
+    /// `PID_VELOCITY_LIMIT`.
     pub pid_velocity_limit: u32,
 }
 

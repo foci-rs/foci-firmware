@@ -76,7 +76,7 @@ pub struct HoldGateSample {
 pub struct HoldGateMetrics {
     /// `HOLD_GATE_STATUS_*` result.
     pub status: u8,
-    /// ORed `HOLD_GATE_WARNING_*` flags.
+    /// `ORed` `HOLD_GATE_WARNING_*` flags.
     pub warning_flags: u16,
     /// Actual elapsed hold-window time.
     pub elapsed_us: u32,

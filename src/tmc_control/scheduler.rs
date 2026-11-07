@@ -2,7 +2,7 @@
 //!
 //! The scheduler is pure data: it owns every deadline the control loop
 //! services and returns one due unit per pick. It never touches SPI, GPIO, or
-//! board types. Both boards drive it, OpenFFBoard with `N = 1` and Ouroboros
+//! board types. Both boards drive it, `OpenFFBoard` with `N = 1` and Ouroboros
 //! with `N = 2`.
 
 use crate::commissioning::schedule::next_grid_deadline;

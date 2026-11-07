@@ -53,7 +53,7 @@ pub struct DiagnosticReadiness {
     pub homing_active: bool,
     /// Whether this request channel has active step pulses.
     pub stepper_active: bool,
-    /// Saved operational PIDOUT_UQ_UD_LIMITS value for this request channel.
+    /// Saved operational `PIDOUT_UQ_UD_LIMITS` value for this request channel.
     pub saved_voltage_limit: u32,
     /// The channel's captured `ADC_VM` offset, if the board sampled one at init.
     pub adc_vm_offset: Option<crate::state::tmc::AdcVmOffsetSnapshot>,

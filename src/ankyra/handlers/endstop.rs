@@ -51,7 +51,7 @@ pub fn config_endstop(ctx: &mut dyn EndstopConfigHost, oid: u8, pin: u8, pull_up
     ENDSTOP_PIN_IDS[idx].store(pin, core::sync::atomic::Ordering::Relaxed);
 }
 
-/// Arm an endstop for homing and link it to a TrSync.
+/// Arm an endstop for homing and link it to a `TrSync`.
 /// A `sample_count` of zero disarms; `trsync_oid` is not validated then.
 #[klipper_command]
 #[allow(clippy::too_many_arguments)]

@@ -138,7 +138,7 @@ pub enum TmcRequestKind {
         velocity_p: foci_tmc4671::pid::PidPGain,
         velocity_i: foci_tmc4671::pid::PidIGain,
     },
-    /// Set operational PIDOUT_UQ_UD_LIMITS for authority diagnostics.
+    /// Set operational `PIDOUT_UQ_UD_LIMITS` for authority diagnostics.
     SetVoltageLimit {
         voltage_limit: u32,
     },
@@ -150,7 +150,7 @@ pub enum TmcRequestKind {
         /// Signed current target in TMC4671 current counts.
         target: i16,
         duration_ms: u16,
-        /// Temporary PIDOUT_UQ_UD_LIMITS value for the diagnostic.
+        /// Temporary `PIDOUT_UQ_UD_LIMITS` value for the diagnostic.
         voltage_limit: u16,
     },
     /// Run a bounded current-vector step diagnostic while already enabled.
@@ -162,7 +162,7 @@ pub enum TmcRequestKind {
         /// Signed flux-current target in TMC4671 current counts.
         flux_target: i16,
         duration_ms: u16,
-        /// Temporary PIDOUT_UQ_UD_LIMITS value for the diagnostic.
+        /// Temporary `PIDOUT_UQ_UD_LIMITS` value for the diagnostic.
         voltage_limit: u16,
     },
     /// Run a bounded torque-current pulse and sample it before the old dwell floor.
@@ -175,7 +175,7 @@ pub enum TmcRequestKind {
         flux_target: i16,
         /// Delay between applying the target and sampling, in milliseconds.
         sample_delay_ms: u16,
-        /// Temporary PIDOUT_UQ_UD_LIMITS value for the diagnostic.
+        /// Temporary `PIDOUT_UQ_UD_LIMITS` value for the diagnostic.
         voltage_limit: u16,
     },
     /// Run a bounded torque-offset pulse in position mode and sample it.
@@ -186,16 +186,16 @@ pub enum TmcRequestKind {
         target: i16,
         /// Delay between applying the offset and sampling, in milliseconds.
         sample_delay_ms: u16,
-        /// Temporary PIDOUT_UQ_UD_LIMITS value for the diagnostic.
+        /// Temporary `PIDOUT_UQ_UD_LIMITS` value for the diagnostic.
         voltage_limit: u16,
     },
     /// Run a bounded open-loop voltage pulse and sample it.
     #[cfg(feature = "diagnostics")]
     VoltageStepTest {
         oid: u8,
-        /// Signed q-axis voltage component for UQ_UD_EXT.
+        /// Signed q-axis voltage component for `UQ_UD_EXT`.
         uq_ext: i16,
-        /// Signed d-axis voltage component for UQ_UD_EXT.
+        /// Signed d-axis voltage component for `UQ_UD_EXT`.
         ud_ext: i16,
         /// Delay between applying the voltage vector and sampling, in milliseconds.
         sample_delay_ms: u16,
@@ -223,7 +223,7 @@ pub enum TmcRequestKind {
     /// Trigger TMC4671 initialization sequence (dev-only).
     #[cfg(feature = "dev")]
     Init,
-    /// Test motor rotation by sweeping PHI_E_EXT (dev-only).
+    /// Test motor rotation by sweeping `PHI_E_EXT` (dev-only).
     #[cfg(feature = "dev")]
     TestSpin {
         revolutions: u8,
@@ -538,7 +538,7 @@ pub fn compute_planner_velocity_offset_scaled(
 /// Returns 0 if `step_interval == 0` or `gain_permille == 0` (motor idle or
 /// feedforward disabled).
 ///
-/// With a positive STEP_WIDTH, the TMC4671 STEP/DIR input reports a
+/// With a positive `STEP_WIDTH`, the TMC4671 STEP/DIR input reports a
 /// negative velocity for DIR high and a positive velocity for DIR low.
 pub fn compute_planner_velocity_offset_rpm(
     scale: crate::motion_scale::PlannerRpmScale,
@@ -730,7 +730,7 @@ pub fn compute_planner_accel_torque_offset_split(
     )
 }
 
-/// Pack signed torque and flux targets for PID_TORQUE_FLUX_TARGET.
+/// Pack signed torque and flux targets for `PID_TORQUE_FLUX_TARGET`.
 pub fn pack_torque_flux_target(torque: i16, flux: i16) -> u32 {
     (u32::from(torque as u16) << 16) | u32::from(flux as u16)
 }

@@ -81,7 +81,7 @@ pub enum CommissionError {
     MechanicalIdFailed,
     /// Velocity-loop step-response validation failed after retry. Code 11.
     VelocityValidationFailed,
-    /// PositionTune's two-bound sweep could not accept a position P. Code 12.
+    /// `PositionTune`'s two-bound sweep could not accept a position P. Code 12.
     PositionTuneFailed,
     /// Encoder alignment was not confirmed before outer commissioning. Code 13.
     EncoderNotAligned,
@@ -542,17 +542,17 @@ pub use crate::commissioning::vocabulary_generated::CommissionPhase;
 pub enum ClosedLoopActivationState {
     /// Write current-loop and outer PID gains.
     WriteGains,
-    /// Write velocity limit and raise PIDOUT_UQ_UD_LIMITS.
+    /// Write velocity limit and raise `PIDOUT_UQ_UD_LIMITS`.
     WriteLimits,
-    /// Verify PHI_E_SELECTION = 3 (ABN encoder from alignment).
+    /// Verify `PHI_E_SELECTION` = 3 (ABN encoder from alignment).
     VerifyPhiE,
     /// Zero position, clear integrators, clear status flags.
     ZeroAndClear,
-    /// Write POSITION_SELECTION, STEP_WIDTH with readback.
+    /// Write `POSITION_SELECTION`, `STEP_WIDTH` with readback.
     WritePositionConfig,
     /// Write biquad filters (best-effort, warn on failure).
     WriteFilters,
-    /// Enter position mode: MODE_RAMP_MODE_MOTION = 0x8000_0003.
+    /// Enter position mode: `MODE_RAMP_MODE_MOTION` = `0x8000_0003`.
     EnterPositionMode,
     /// Poll `PID_VELOCITY_ACTUAL` until it reads quiet for consecutive samples
     /// or the cap expires, with the bridge still disabled.

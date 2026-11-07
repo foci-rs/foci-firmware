@@ -6,7 +6,7 @@ use crate::context::{ShutdownRecovery, TrsyncHost};
 use crate::shutdown::ShutdownReason;
 use crate::state::trsync::{HOMING_STATE, HOMING_TRIGGERED};
 
-/// Register a TrSync (trigger synchronization) object.
+/// Register a `TrSync` (trigger synchronization) object.
 #[klipper_command]
 pub fn config_trsync(ctx: &mut dyn TrsyncLifecycleHost, oid: u8) {
     if ctx.register_trsync(oid).is_err() {
@@ -20,7 +20,7 @@ pub fn config_trsync(ctx: &mut dyn TrsyncLifecycleHost, oid: u8) {
     defmt::info!("config_trsync: oid={}", oid);
 }
 
-/// Arm a TrSync: set report interval and timeout reason, and start reporting.
+/// Arm a `TrSync`: set report interval and timeout reason, and start reporting.
 #[klipper_command]
 pub fn trsync_start(
     ctx: &mut dyn TrsyncLifecycleHost,
@@ -41,7 +41,7 @@ pub fn trsync_start(
     }
 }
 
-/// Set the TrSync expiry deadline; it auto-triggers with `expire_reason` if the clock reaches it first.
+/// Set the `TrSync` expiry deadline; it auto-triggers with `expire_reason` if the clock reaches it first.
 #[klipper_command]
 pub fn trsync_set_timeout(ctx: &mut dyn TrsyncLifecycleHost, oid: u8, clock: u32) {
     if ctx.trsync_set_timeout(oid, clock).is_err() {
@@ -53,7 +53,7 @@ pub fn trsync_set_timeout(ctx: &mut dyn TrsyncLifecycleHost, oid: u8, clock: u32
     }
 }
 
-/// Manually trigger a TrSync (no-op if already triggered), stop its timers, and send a final `trsync_state` with `can_trigger=0`.
+/// Manually trigger a `TrSync` (no-op if already triggered), stop its timers, and send a final `trsync_state` with `can_trigger=0`.
 #[klipper_command]
 pub fn trsync_trigger(ctx: &mut dyn TrsyncLifecycleHost, oid: u8, reason: u8) {
     match ctx.trsync_trigger(oid, reason) {

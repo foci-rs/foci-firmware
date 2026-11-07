@@ -8,7 +8,7 @@ use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 pub mod last_panic_kind {
     /// Rust panic; `line` and `file_hash` locate it.
     pub const RUST_PANIC: u8 = 1;
-    /// CPU HardFault; `pc` locates it.
+    /// CPU `HardFault`; `pc` locates it.
     pub const HARD_FAULT: u8 = 2;
 }
 

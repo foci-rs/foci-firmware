@@ -40,7 +40,7 @@ pub enum StepperEnqueueError {
     MissingMotionScale { channel: u8 },
 }
 
-/// Board hook that keeps TriggerDomain timer state and the P1 mirror in sync.
+/// Board hook that keeps `TriggerDomain` timer state and the P1 mirror in sync.
 pub trait StepperTimerStateBoard {
     fn set_timer_active(
         &mut self,

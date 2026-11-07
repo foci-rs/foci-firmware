@@ -31,7 +31,7 @@ pub enum SetCurrentError {
 /// - `tmc` — mutable reference to the TMC4671 SPI driver.
 /// - `run_ma` — target RMS current in milliamps.
 /// - `current_scale_ma_per_lsb` — board-specific milliamps-per-LSB scaling
-///   factor (e.g. `1.155` for OpenFFBoard v1.2.x).
+///   factor (e.g. `1.155` for `OpenFFBoard` v1.2.x).
 ///
 /// # Errors
 ///
@@ -93,7 +93,7 @@ where
     Ok(())
 }
 
-/// Apply a new operational PIDOUT_UQ_UD_LIMITS value.
+/// Apply a new operational `PIDOUT_UQ_UD_LIMITS` value.
 ///
 /// Adjusts the q/d voltage-output clamp only; current limits are unchanged.
 ///

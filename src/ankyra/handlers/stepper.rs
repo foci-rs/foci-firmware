@@ -230,7 +230,7 @@ fn stepper_position(ctx: &mut dyn StateAccess, oid: u8) -> i32 {
     state.position.load(core::sync::atomic::Ordering::Relaxed)
 }
 
-/// Link a stepper to a TrSync so it stops when the TrSync triggers.
+/// Link a stepper to a `TrSync` so it stops when the `TrSync` triggers.
 #[klipper_command]
 pub fn stepper_stop_on_trigger(ctx: &mut dyn StepperStopOnTrigger, oid: u8, trsync_oid: u8) {
     let stepper_idx = match ctx.state().steppers_by_oid.get(&oid).copied() {
