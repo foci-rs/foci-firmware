@@ -570,7 +570,7 @@ pub(crate) async fn step_encoder_check<B: CommissioningBackend>(
                     crate::selftest::SelftestStage::EncoderDirection,
                     crate::selftest::SelftestStageValue {
                         status: 0,
-                        value: if reversed { 1 } else { 0 },
+                        value: u32::from(reversed),
                     },
                 );
             }

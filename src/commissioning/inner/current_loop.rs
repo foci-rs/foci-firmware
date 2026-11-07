@@ -4490,13 +4490,9 @@ mod tests {
             },
             encoder_delta_counts: 0,
             cross_axis_peak_permille: Permille::ZERO,
-            status_flags: if status
-                == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_STATUS_FLAGS
-            {
-                1
-            } else {
-                0
-            },
+            status_flags: u32::from(
+                status == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_STATUS_FLAGS,
+            ),
             settled_sample_count: 0,
             settled_samples: [CurrentValidationSettledSampleEvidence::EMPTY;
                 SETTLED_FLUX_AVERAGE_SAMPLES],

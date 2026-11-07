@@ -123,7 +123,7 @@ pub(crate) async fn step_coil_check<B: CommissioningBackend>(
                     } else {
                         DIAG_COIL_CHECK_B_SAMPLE
                     },
-                    status: if sample_failed { 1 } else { 0 },
+                    status: u8::from(sample_failed),
                     value0: obs.expected as u16 as u32,
                     value1: obs.other as u16 as u32,
                     value2: raw,
