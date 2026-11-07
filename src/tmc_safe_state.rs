@@ -32,12 +32,12 @@ const SAFE_STATE_STEP_COUNT: u8 = 16;
 
 impl SafeStateRestoreStep {
     /// True before any step has run.
-    pub(crate) const fn is_start(&self) -> bool {
+    pub(crate) const fn is_start(self) -> bool {
         self.index == 0
     }
 
     /// Diagnostic report accumulated so far; final once `advance` has returned `false`.
-    pub(crate) const fn report(&self) -> SafeStateRestoreReport {
+    pub(crate) const fn report(self) -> SafeStateRestoreReport {
         self.report
     }
 
