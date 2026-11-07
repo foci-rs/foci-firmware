@@ -4,7 +4,7 @@ use crate::commissioning::encoder_domain::EncoderDomain;
 use crate::tmc::{CurrentStepAxis, TmcRequest, TmcRequestKind};
 use crate::tmc_register_values::{MOTION_POSITION_ADVANCED_PI, MOTION_TORQUE_ADVANCED_PI};
 
-use super::helpers::{RunnerFailure, checked_delay_ms, diagnostic_ready};
+use super::helpers::{RunnerFailure, checked_delay_ms, diagnostic_ready, reborrow_liveness_check};
 use super::helpers::{clear_current_step_integrators, split_signed_halves};
 use super::{
     CURRENT_STEP_STATUS_HOST_LIVENESS, CURRENT_STEP_STATUS_NOT_READY, CURRENT_STEP_STATUS_SPI,
@@ -52,20 +52,6 @@ fn axis_value(axis: CurrentStepAxis, torque: i16, flux: i16) -> i16 {
     match axis {
         CurrentStepAxis::Torque => torque,
         CurrentStepAxis::Flux => flux,
-    }
-}
-
-// `Option::as_deref_mut()` reborrowed inline at each `checked_delay_ms` call
-// site, across intervening `.await`s in the same async fn, hits a rustc
-// borrow-checker limitation with `&mut dyn Trait` reborrows spanning
-// suspension points (verified with a minimal repro outside this crate). An
-// explicit, non-generic reborrow function sidesteps it.
-fn reborrow_liveness_check<'a>(
-    check: &'a mut Option<&mut dyn FnMut() -> bool>,
-) -> Option<&'a mut dyn FnMut() -> bool> {
-    match check {
-        Some(f) => Some(&mut **f),
-        None => None,
     }
 }
 

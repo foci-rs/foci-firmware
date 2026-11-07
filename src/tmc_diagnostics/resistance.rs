@@ -13,7 +13,7 @@ use crate::resistance_identification::{
 };
 use crate::tmc::{TmcRequest, TmcRequestKind};
 
-use super::helpers::checked_delay_ms;
+use super::helpers::{checked_delay_ms, reborrow_liveness_check};
 use super::{
     CURRENT_STEP_STATUS_NOT_READY, DiagnosticContext, DiagnosticDelay, DiagnosticOutcome,
     DiagnosticReport, ResistanceAxisReport, ResistanceProfileReport, ResistanceRunReport,
@@ -125,21 +125,6 @@ where
         self.ctx
             .tmc_config
             .bus_voltage_sense(self.ctx.readiness.adc_vm_offset)
-    }
-}
-
-// `Option::as_deref_mut()` reborrowed inline at the `checked_delay_ms` call
-// site, across an intervening `.await` in the same async fn, hits a rustc
-// borrow-checker limitation with `&mut dyn Trait` reborrows spanning
-// suspension points (same class already worked around in
-// `current_step.rs`/`torque_sample.rs`/`voltage_step.rs`). An explicit,
-// non-generic reborrow function sidesteps it.
-fn reborrow_liveness_check<'a>(
-    check: &'a mut Option<&mut dyn FnMut() -> bool>,
-) -> Option<&'a mut dyn FnMut() -> bool> {
-    match check {
-        Some(f) => Some(&mut **f),
-        None => None,
     }
 }
 

@@ -4,6 +4,20 @@ use super::{DiagnosticDelay, DiagnosticReadiness};
 
 pub(crate) const HOST_LIVENESS_POLL_SLICE_MS: u64 = 100;
 
+// `Option::as_deref_mut()` reborrowed inline at each `checked_delay_ms` call
+// site, across intervening `.await`s in the same async fn, hits a rustc
+// borrow-checker limitation with `&mut dyn Trait` reborrows spanning
+// suspension points (verified with a minimal repro outside this crate). An
+// explicit, non-generic reborrow function sidesteps it.
+pub(super) fn reborrow_liveness_check<'a>(
+    check: &'a mut Option<&mut dyn FnMut() -> bool>,
+) -> Option<&'a mut dyn FnMut() -> bool> {
+    match check {
+        Some(f) => Some(&mut **f),
+        None => None,
+    }
+}
+
 /// Whether an active diagnostic may run: the motor is enabled and calibrated, and neither homing
 /// nor stepping is active.
 pub(super) fn diagnostic_ready(

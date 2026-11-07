@@ -4,7 +4,7 @@ use crate::commissioning::encoder_domain::EncoderDomain;
 use crate::tmc::{TmcRequest, TmcRequestKind};
 use crate::tmc_register_values::{MOTION_POSITION_ADVANCED_PI, MOTION_STOPPED, MOTION_UQ_UD_EXT};
 
-use super::helpers::{RunnerFailure, checked_delay_ms, diagnostic_ready};
+use super::helpers::{RunnerFailure, checked_delay_ms, diagnostic_ready, reborrow_liveness_check};
 use super::helpers::{pack_voltage_ext, split_signed_halves};
 use super::{
     CURRENT_STEP_STATUS_HOST_LIVENESS, CURRENT_STEP_STATUS_NOT_READY, CURRENT_STEP_STATUS_SPI,
@@ -16,20 +16,6 @@ const CURRENT_STEP_SETTLE_MS: u64 = 20;
 
 fn handled_voltage_step(report: super::VoltageStepReport) -> DiagnosticOutcome {
     DiagnosticOutcome::Handled(DiagnosticReport::VoltageStep(report))
-}
-
-// `Option::as_deref_mut()` reborrowed inline at each `checked_delay_ms` call
-// site, across intervening `.await`s in the same async fn, hits a rustc
-// borrow-checker limitation with `&mut dyn Trait` reborrows spanning
-// suspension points (verified with a minimal repro outside this crate). An
-// explicit, non-generic reborrow function sidesteps it.
-fn reborrow_liveness_check<'a>(
-    check: &'a mut Option<&mut dyn FnMut() -> bool>,
-) -> Option<&'a mut dyn FnMut() -> bool> {
-    match check {
-        Some(f) => Some(&mut **f),
-        None => None,
-    }
 }
 
 /// Everything the voltage-step work block needs besides the bus and the report.
