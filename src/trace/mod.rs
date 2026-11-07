@@ -4,6 +4,7 @@ pub mod commissioning;
 pub mod control_state;
 pub mod events;
 pub mod sampling;
+pub(crate) mod vocabulary_generated;
 
 pub mod pressure;
 

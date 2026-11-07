@@ -64,20 +64,8 @@ pub enum FaultClass {
 }
 
 /// Operation code carried by `foci_diagnostic`.
-pub mod operation {
-    /// `queue_step`.
-    pub const QUEUE_STEP: u8 = 1;
-    /// `set_next_step_dir`.
-    pub const SET_NEXT_STEP_DIR: u8 = 2;
-    /// Reserved (`reset_step_clock`); never reassign.
-    pub const RESET_STEP_CLOCK: u8 = 3;
-    /// `tmc_control`.
-    pub const TMC_CONTROL: u8 = 4;
-    /// Reserved (`stepper_stop`); never reassign.
-    pub const STEPPER_STOP: u8 = 5;
-    /// Stepper OID/channel lookup before a motion command.
-    pub const STEPPER_LOOKUP: u8 = 6;
-}
+#[path = "diagnostic_operation_generated.rs"]
+pub mod operation;
 
 /// Bounded stepper runtime event reason carried by `foci_stepper_event`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
@@ -610,9 +598,7 @@ mod tests {
     fn operation_codes_are_stable() {
         assert_eq!(operation::QUEUE_STEP, 1);
         assert_eq!(operation::SET_NEXT_STEP_DIR, 2);
-        assert_eq!(operation::RESET_STEP_CLOCK, 3);
         assert_eq!(operation::TMC_CONTROL, 4);
-        assert_eq!(operation::STEPPER_STOP, 5);
         assert_eq!(operation::STEPPER_LOOKUP, 6);
     }
 

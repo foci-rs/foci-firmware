@@ -2,61 +2,7 @@
 
 use crate::commissioning::types::EngineKind;
 
-/// Informational USB trace event severity level.
-pub const EVENT_LEVEL_INFO: u8 = 1;
-/// Warning USB trace event severity level.
-pub const EVENT_LEVEL_WARN: u8 = 2;
-/// Error USB trace event severity level.
-pub const EVENT_LEVEL_ERROR: u8 = 3;
-
-/// USB trace subsystem ID for TMC control events.
-pub const SUBSYSTEM_TMC_CONTROL: u8 = 1;
-/// USB trace subsystem ID for step timer events.
-pub const SUBSYSTEM_STEP_TIMER: u8 = 2;
-/// USB trace subsystem ID for USB trace transport events.
-pub const SUBSYSTEM_USB_TRACE: u8 = 3;
-/// Reserved USB trace subsystem ID for Klipper protocol events. Nothing emits
-/// under it yet; never reassign.
-pub const SUBSYSTEM_KLIPPER: u8 = 4;
-/// Reserved USB trace subsystem ID for homing and endstop events. Nothing
-/// emits under it yet; never reassign.
-pub const SUBSYSTEM_HOMING_ENDSTOP: u8 = 5;
-/// USB trace subsystem ID for safety shutdown events.
-pub const SUBSYSTEM_SAFETY_SHUTDOWN: u8 = 6;
-/// USB trace subsystem ID for commissioning, calibration, selftest, and tune
-/// events.
-pub const SUBSYSTEM_COMMISSIONING: u8 = 7;
-
-/// One-shot event reporting trace SPI sample duration.
-pub const EVENT_SPI_SAMPLE_DURATION: u16 = 11;
-
-/// One-shot event marking an accel/cruise/decel phase-class transition,
-/// detected in the step-queue ISR from the loaded segment's `add` sign.
-pub const EVENT_PHASE_BOUNDARY: u16 = 12;
-
-/// Engine lifecycle start event.
-pub const EVENT_COMMISSION_ENGINE_START: u16 = 100;
-/// Phase lifecycle start event.
-pub const EVENT_COMMISSION_PHASE_START: u16 = 101;
-/// Phase lifecycle end event.
-pub const EVENT_COMMISSION_PHASE_END: u16 = 102;
-/// Engine lifecycle terminal event.
-pub const EVENT_COMMISSION_ENGINE_TERMINAL: u16 = 103;
-
-// Commissioning event IDs 110 through 164 and 200 are retired: no producer remains. Never
-// reassign them; historical captures still carry them.
-
-/// USB trace event severity level.
-#[repr(u8)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub enum TraceEventLevel {
-    /// Informational lifecycle or summary event.
-    Info = 1,
-    /// Warning event that does not necessarily terminate the engine.
-    Warn = 2,
-    /// Error or terminal-failure event.
-    Error = 3,
-}
+pub use super::vocabulary_generated::*;
 
 /// Transport-neutral commissioning trace event emitted by shared engine code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
@@ -151,8 +97,6 @@ mod tests {
         assert_eq!(SUBSYSTEM_TMC_CONTROL, 1);
         assert_eq!(SUBSYSTEM_STEP_TIMER, 2);
         assert_eq!(SUBSYSTEM_USB_TRACE, 3);
-        assert_eq!(SUBSYSTEM_KLIPPER, 4);
-        assert_eq!(SUBSYSTEM_HOMING_ENDSTOP, 5);
         assert_eq!(SUBSYSTEM_SAFETY_SHUTDOWN, 6);
         assert_eq!(SUBSYSTEM_COMMISSIONING, 7);
         assert_eq!(EVENT_SPI_SAMPLE_DURATION, 11);

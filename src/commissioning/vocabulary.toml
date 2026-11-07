@@ -25,9 +25,23 @@
 # the snake_case ident, phrase overrides the operator failure phrase, hard_fault marks codes the
 # host treats as hard faults. tools/vocabulary_baseline.json must change with any new code or
 # retirement.
+# [[level]], [[subsystem]], [[event]] and [[operation]] are the USB trace severity levels, trace
+# subsystem ids, trace event ids and foci_diagnostic operation codes. Their names are derived from
+# ident (PascalCase words): the Rust constant is the upper snake case with a group prefix
+# (EVENT_LEVEL_, SUBSYSTEM_, EVENT_, none for operations) and the foci-trace name is the lower snake
+# case. Entries are in strictly ascending code order and every code ever assigned stays here.
+# retired = true means the firmware no longer has a constant and never sends the code; the host still
+# names retired subsystems. Levels have no retired flag. An event names its subsystem. Zero is the
+# host's miss value for level, subsystem and operation, and the event_ranges are retired commissioning
+# event ids with no recorded names; none of them may be reused. tools/vocabulary_baseline.json must
+# change with any new code or retirement.
 [reserved]
 phase = [0]
 error = [0, 41]
+level = [0]
+subsystem = [0]
+operation = [0]
+event_ranges = [[110, 164], [200, 200]]
 
 [[phase]]
 ident = "AdcCalibrate"
@@ -1002,3 +1016,138 @@ reason = "discovery current guard saw an actionable TMC status"
 retired = true
 phrase = "the TMC4671 status word reported a PWM rail, circular limit or ADC clip while discovery was running; the motor was disabled and needs re-enabling before a retry"
 hard_fault = true
+
+[[level]]
+ident = "Info"
+wire_code = 1
+doc = "Informational lifecycle or summary event."
+
+[[level]]
+ident = "Warn"
+wire_code = 2
+doc = "Warning event that does not necessarily terminate the engine."
+
+[[level]]
+ident = "Error"
+wire_code = 3
+doc = "Error or terminal-failure event."
+
+[[subsystem]]
+ident = "TmcControl"
+wire_code = 1
+doc = "USB trace subsystem ID for TMC control events."
+retired = false
+
+[[subsystem]]
+ident = "StepTimer"
+wire_code = 2
+doc = "USB trace subsystem ID for step timer events."
+retired = false
+
+[[subsystem]]
+ident = "UsbTrace"
+wire_code = 3
+doc = "USB trace subsystem ID for USB trace transport events."
+retired = false
+
+[[subsystem]]
+ident = "Klipper"
+wire_code = 4
+doc = "Reserved USB trace subsystem ID for Klipper protocol events. Nothing emits under it yet; never reassign."
+retired = true
+
+[[subsystem]]
+ident = "HomingEndstop"
+wire_code = 5
+doc = "Reserved USB trace subsystem ID for homing and endstop events. Nothing emits under it yet; never reassign."
+retired = true
+
+[[subsystem]]
+ident = "SafetyShutdown"
+wire_code = 6
+doc = "USB trace subsystem ID for safety shutdown events."
+retired = false
+
+[[subsystem]]
+ident = "Commissioning"
+wire_code = 7
+doc = "USB trace subsystem ID for commissioning, calibration, selftest, and tune events."
+retired = false
+
+[[event]]
+ident = "SpiSampleDuration"
+wire_code = 11
+subsystem = "TmcControl"
+doc = "One-shot event reporting trace SPI sample duration."
+retired = false
+
+[[event]]
+ident = "PhaseBoundary"
+wire_code = 12
+subsystem = "StepTimer"
+doc = "One-shot event marking an accel/cruise/decel phase-class transition, detected in the step-queue ISR from the loaded segment's `add` sign."
+retired = false
+
+[[event]]
+ident = "CommissionEngineStart"
+wire_code = 100
+subsystem = "Commissioning"
+doc = "Engine lifecycle start event."
+retired = false
+
+[[event]]
+ident = "CommissionPhaseStart"
+wire_code = 101
+subsystem = "Commissioning"
+doc = "Phase lifecycle start event."
+retired = false
+
+[[event]]
+ident = "CommissionPhaseEnd"
+wire_code = 102
+subsystem = "Commissioning"
+doc = "Phase lifecycle end event."
+retired = false
+
+[[event]]
+ident = "CommissionEngineTerminal"
+wire_code = 103
+subsystem = "Commissioning"
+doc = "Engine lifecycle terminal event."
+retired = false
+
+[[operation]]
+ident = "QueueStep"
+wire_code = 1
+doc = "`queue_step`."
+retired = false
+
+[[operation]]
+ident = "SetNextStepDir"
+wire_code = 2
+doc = "`set_next_step_dir`."
+retired = false
+
+[[operation]]
+ident = "ResetStepClock"
+wire_code = 3
+doc = "Reserved (`reset_step_clock`); never reassign."
+retired = true
+
+[[operation]]
+ident = "TmcControl"
+wire_code = 4
+doc = "`tmc_control`."
+retired = false
+
+[[operation]]
+ident = "StepperStop"
+wire_code = 5
+doc = "Reserved (`stepper_stop`); never reassign."
+retired = true
+
+[[operation]]
+ident = "StepperLookup"
+wire_code = 6
+doc = "Stepper OID/channel lookup before a motion command."
+retired = false
