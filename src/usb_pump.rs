@@ -302,12 +302,12 @@ mod loop_tests {
         async fn yield_now(&mut self) {
             let mut polled = false;
             core::future::poll_fn(|_cx| {
-                if !polled {
+                if polled {
+                    core::task::Poll::Ready(())
+                } else {
                     polled = true;
                     self.yield_was_pending.set(true);
                     core::task::Poll::Pending
-                } else {
-                    core::task::Poll::Ready(())
                 }
             })
             .await;

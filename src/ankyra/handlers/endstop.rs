@@ -92,10 +92,10 @@ pub fn endstop_home(
 pub fn endstop_query_state(ctx: &mut dyn EndstopConfigHost, oid: u8) {
     match ctx.endstop_query(oid) {
         Ok((homing, next_clock, pin_id)) => {
-            let pin_state = if pin_id != 0xFF {
-                ctx.read_pin(pin_id)
-            } else {
+            let pin_state = if pin_id == 0xFF {
                 false
+            } else {
+                ctx.read_pin(pin_id)
             };
             ::ankyra::klipper_reply!(
                 crate::ankyra::replies::EndstopState,

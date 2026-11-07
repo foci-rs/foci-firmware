@@ -162,15 +162,7 @@ pub(crate) async fn step_coil_check<B: CommissioningBackend>(
                     deadline_us: deadline,
                 };
 
-                if !is_coil_b {
-                    if matches!(sequence, InnerSequence::Selftest) {
-                        selftest_results.set(
-                            crate::selftest::SelftestStage::CoilA,
-                            crate::selftest::SelftestStageValue::coil_current(obs.expected),
-                        );
-                    }
-                    *coil_a_obs = Some(obs);
-                } else {
+                if is_coil_b {
                     if matches!(sequence, InnerSequence::Selftest) {
                         selftest_results.set(
                             crate::selftest::SelftestStage::CoilB,
@@ -186,6 +178,14 @@ pub(crate) async fn step_coil_check<B: CommissioningBackend>(
                         coil_b: obs,
                     };
                     return StepResult::PhaseChanged(CommissionPhase::PhaseWiringCheck);
+                } else {
+                    if matches!(sequence, InnerSequence::Selftest) {
+                        selftest_results.set(
+                            crate::selftest::SelftestStage::CoilA,
+                            crate::selftest::SelftestStageValue::coil_current(obs.expected),
+                        );
+                    }
+                    *coil_a_obs = Some(obs);
                 }
                 StepResult::At(deadline)
             }

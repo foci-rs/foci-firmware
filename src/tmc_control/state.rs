@@ -1129,9 +1129,7 @@ impl TmcControlRuntime {
             } else {
                 0
             };
-            let offset = if !offset_allowed {
-                0i16
-            } else {
+            let offset = if offset_allowed {
                 let forward = refs.stepper.direction.load(Relaxed);
                 crate::tmc::compute_planner_accel_torque_offset_split(
                     self.planner_velocity_scale
@@ -1146,11 +1144,13 @@ impl TmcControlRuntime {
                     },
                     torque_limit,
                 )
-            };
-            let mut flags = if !offset_allowed {
-                0
             } else {
+                0i16
+            };
+            let mut flags = if offset_allowed {
                 crate::trace::stream::ACCEL_FF_FLAG_ENABLED
+            } else {
+                0
             };
             if offset != 0 {
                 flags |= crate::trace::stream::ACCEL_FF_FLAG_NONZERO;
@@ -1161,10 +1161,10 @@ impl TmcControlRuntime {
             }
             let trace = self.trace_state_mut();
             trace.cached_accel_torque_offset = i32::from(offset);
-            trace.cached_accel_gain_permille = if !offset_allowed {
-                0
-            } else {
+            trace.cached_accel_gain_permille = if offset_allowed {
                 selected_gain_permille
+            } else {
+                0
             };
             trace.cached_accel_flags = flags;
             let offset_reg = u32::from(offset as u16) << 16;

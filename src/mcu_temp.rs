@@ -31,13 +31,13 @@ pub fn temperature_to_adc_fraction(
     temp_c: f32,
 ) -> f32 {
     let inv_t = 1.0 / (temp_c - KELVIN_TO_CELSIUS);
-    let ln_r = if coeffs.c3 != 0.0 {
+    let ln_r = if coeffs.c3 == 0.0 {
+        (inv_t - coeffs.c1) / coeffs.c2
+    } else {
         let y = (coeffs.c1 - inv_t) / (2.0 * coeffs.c3);
         let c2_term = coeffs.c2 / (3.0 * coeffs.c3);
         let x = libm::sqrtf(c2_term * c2_term * c2_term + y * y);
         libm::cbrtf(x - y) - libm::cbrtf(x + y)
-    } else {
-        (inv_t - coeffs.c1) / coeffs.c2
     };
     let r = libm::expf(ln_r);
     r / (pullup_ohms + r)

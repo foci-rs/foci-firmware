@@ -534,10 +534,10 @@ fn run(
         if host.process_rx() {
             host.retransmit(&mut backend.dev, &mut rng, drop_p, true);
         }
-        if !host.sent.is_empty() {
-            host.idle_ticks += 1;
-        } else {
+        if host.sent.is_empty() {
             host.idle_ticks = 0;
+        } else {
+            host.idle_ticks += 1;
         }
         if host.idle_ticks > 20 {
             host.retransmit(&mut backend.dev, &mut rng, drop_p, false);
