@@ -179,7 +179,7 @@ pub fn shutdown_quiesce<B: TriggerQuiesceBoard + ?Sized>(
         board.stop_physical_stepper(state, idx, StepperEventReason::TmcDisableSignal);
         board.set_timer_active(state, idx, false);
     }
-    for stepper in state.stepper_stop.iter_mut() {
+    for stepper in &mut state.stepper_stop {
         stepper.need_reset = true;
         stepper.blocked_by_trigger = false;
         stepper.blocked_by_trsync = None;
@@ -196,10 +196,8 @@ pub fn shutdown_quiesce<B: TriggerQuiesceBoard + ?Sized>(
         trsync.cancel_timers();
         trsync.clear_pending_report();
     }
-    for signal in state.stop_signals.iter_mut() {
-        *signal = None;
-    }
-    for endstop in state.endstops.iter_mut() {
+    state.stop_signals.fill(None);
+    for endstop in &mut state.endstops {
         endstop.reset();
     }
 }
@@ -208,22 +206,20 @@ pub fn shutdown_quiesce<B: TriggerQuiesceBoard + ?Sized>(
 pub fn reset_all<B: TrsyncBoard + ?Sized>(state: &mut TriggerDomainState, board: &mut B) {
     state.scheduler.clear();
     board.disarm_trigger_timer(state);
-    for ts in state.trsync.iter_mut() {
+    for ts in &mut state.trsync {
         ts.reset();
     }
-    for es in state.endstops.iter_mut() {
+    for es in &mut state.endstops {
         es.reset();
     }
-    for sig in state.stop_signals.iter_mut() {
-        *sig = None;
-    }
+    state.stop_signals.fill(None);
     state.trsync_by_oid.clear();
     state.endstop_by_oid.clear();
     for &idx in board.physical_steppers() {
         board.stop_physical_stepper(state, idx, StepperEventReason::TmcDisableSignal);
         board.set_timer_active(state, idx, false);
     }
-    for ss in state.stepper_stop.iter_mut() {
+    for ss in &mut state.stepper_stop {
         *ss = foci_klipper::trigger::StepperStopRuntime::new();
     }
 }
@@ -278,7 +274,7 @@ pub fn dispatch_trigger<B: TriggerDispatchBoard + ?Sized>(
     let result = state.trsync[idx].trigger(trsync_oid, reason, clock);
     if matches!(result, TriggerResult::First { .. }) {
         let mut stopped_indices: heapless::Vec<usize, STOP_SIGNAL_CAPACITY> = heapless::Vec::new();
-        for slot in state.stop_signals.iter_mut() {
+        for slot in &mut state.stop_signals {
             if let Some(signal) = slot
                 && signal.trsync_oid == trsync_oid
             {
@@ -476,7 +472,7 @@ pub fn link_stepper_stop<B: TrsyncBoard + ?Sized>(
             return Err(TrsyncPolicyError::DuplicateStopSignal);
         }
     }
-    for slot in state.stop_signals.iter_mut() {
+    for slot in &mut state.stop_signals {
         if slot.is_none() {
             *slot = Some(StopSignal {
                 trsync_oid,
@@ -505,7 +501,7 @@ fn endstop_idx(state: &TriggerDomainState, oid: u8) -> Result<usize, TrsyncPolic
 }
 
 fn clear_stop_signals_for_oid(state: &mut TriggerDomainState, oid: u8) {
-    for slot in state.stop_signals.iter_mut() {
+    for slot in &mut state.stop_signals {
         if let Some(signal) = slot
             && signal.trsync_oid == oid
         {
@@ -515,7 +511,7 @@ fn clear_stop_signals_for_oid(state: &mut TriggerDomainState, oid: u8) {
 }
 
 fn unblock_steppers_for_oid(state: &mut TriggerDomainState, oid: u8) {
-    for stepper in state.stepper_stop.iter_mut() {
+    for stepper in &mut state.stepper_stop {
         if stepper.blocked_by_trsync == Some(oid) {
             stepper.blocked_by_trigger = false;
             stepper.blocked_by_trsync = None;

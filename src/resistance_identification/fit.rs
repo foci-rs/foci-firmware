@@ -67,7 +67,7 @@ pub fn fit_resistance_axis(
 
     let mut residual_sq = 0i64;
     let mut selected_abs_y = 0i64;
-    for point in points.iter() {
+    for point in points {
         if point.current_delta_count.unsigned_abs()
             < u32::from(profile.linear_current_threshold_count)
         {

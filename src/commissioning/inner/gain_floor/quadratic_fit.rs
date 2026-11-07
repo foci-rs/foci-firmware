@@ -309,7 +309,7 @@ mod tests {
     #[test]
     fn valid_curvature_still_fits_across_a_position_register_wrap() {
         let mut samples = synthetic_samples(0.002, 40, 30);
-        for (_, pos) in samples.iter_mut() {
+        for (_, pos) in &mut samples {
             *pos = pos.wrapping_add(40_000);
         }
         let accel = fit_accel_raw(&samples, 1).expect("valid fit unaffected by a large offset");

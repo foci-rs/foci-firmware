@@ -209,7 +209,7 @@ async fn read_mechanical_encoder_position_counts_stable<B: CommissioningBackend>
     let mut last_samples = [0u32; ENCODER_READ_SAMPLES];
     for _ in 0..ENCODER_READ_ATTEMPTS {
         let mut samples = [0u32; ENCODER_READ_SAMPLES];
-        for sample in samples.iter_mut() {
+        for sample in &mut samples {
             *sample = backend
                 .read_register(ABN_DECODER_COUNT)
                 .await

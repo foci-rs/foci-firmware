@@ -226,7 +226,7 @@ mod tests {
 
             assert!(!backend.enable_pin, "enable pin must be lowered");
             let mut writes: heapless::Vec<(u8, u32), 16> = heapless::Vec::new();
-            for op in backend.spi_log.iter() {
+            for op in &backend.spi_log {
                 if let SpiOp::Write(addr, val) = op {
                     writes.push((*addr, *val)).ok();
                 }
@@ -275,7 +275,7 @@ mod tests {
             restore_safe_state_via_backend(&mut backend).await;
 
             let mut attempted: heapless::Vec<u8, 16> = heapless::Vec::new();
-            for op in backend.spi_log.iter() {
+            for op in &backend.spi_log {
                 if let SpiOp::Write(addr, _) = op {
                     attempted.push(*addr).ok();
                 }
