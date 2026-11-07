@@ -129,12 +129,11 @@ pub async fn bootstrap_tmc_safety<B: CommissionRegisterIo>(
         .map_err(|_| TmcSafetyBootstrapFailure {
             stage: TmcSafetyBootstrapStage::StatusMaskWrite,
         })?;
-    let flags =
-        retry_plain_read(backend, STATUS_FLAGS)
-            .await
-            .map_err(|_| TmcSafetyBootstrapFailure {
-                stage: TmcSafetyBootstrapStage::StatusFlagsRead,
-            })?;
+    let flags = retry_plain_read(backend, STATUS_FLAGS)
+        .await
+        .map_err(|()| TmcSafetyBootstrapFailure {
+            stage: TmcSafetyBootstrapStage::StatusFlagsRead,
+        })?;
     if flags & status_mask != 0 {
         defmt::error!(
             "TMC4671 channel {} safety bootstrap: retained critical fault, STATUS_FLAGS={:#010x}",
@@ -147,7 +146,7 @@ pub async fn bootstrap_tmc_safety<B: CommissionRegisterIo>(
     }
     retry_plain_write(backend, STATUS_FLAGS, 0)
         .await
-        .map_err(|_| TmcSafetyBootstrapFailure {
+        .map_err(|()| TmcSafetyBootstrapFailure {
             stage: TmcSafetyBootstrapStage::StatusFlagsClear,
         })
 }

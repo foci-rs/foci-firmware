@@ -158,10 +158,10 @@ where
                     .map_err(|_| RunnerFailure::Other)?;
                 clear_current_step_integrators(tmc)
                     .await
-                    .map_err(|_| RunnerFailure::Other)?;
+                    .map_err(|()| RunnerFailure::Other)?;
                 crate::tmc_control::interlock::clear_status_flags(tmc, tmc_state)
                     .await
-                    .map_err(|_| RunnerFailure::Other)?;
+                    .map_err(|()| RunnerFailure::Other)?;
                 tmc.write_register(MODE_RAMP_MODE_MOTION, MOTION_TORQUE_ADVANCED_PI)
                     .await
                     .map_err(|_| RunnerFailure::Other)?;
@@ -172,7 +172,7 @@ where
                     CURRENT_STEP_SETTLE_MS,
                 )
                 .await
-                .map_err(|_| RunnerFailure::HostLiveness)?;
+                .map_err(|()| RunnerFailure::HostLiveness)?;
 
                 encoder_before = tmc
                     .read_register(ABN_DECODER_COUNT)
@@ -201,7 +201,7 @@ where
                     u64::from(sample_delay_ms),
                 )
                 .await
-                .map_err(|_| RunnerFailure::HostLiveness)?;
+                .map_err(|()| RunnerFailure::HostLiveness)?;
 
                 pidin_target_torque =
                     tmc.read_sub_register(INTERIM_PIDIN_TARGET_TORQUE)
@@ -315,7 +315,7 @@ where
                     CURRENT_STEP_SETTLE_MS,
                 )
                 .await
-                .map_err(|_| RunnerFailure::HostLiveness)?;
+                .map_err(|()| RunnerFailure::HostLiveness)?;
 
                 encoder_after = tmc
                     .read_register(ABN_DECODER_COUNT)
@@ -526,7 +526,7 @@ where
                     .map_err(|_| RunnerFailure::Other)?;
                 crate::tmc_control::interlock::clear_status_flags(tmc, tmc_state)
                     .await
-                    .map_err(|_| RunnerFailure::Other)?;
+                    .map_err(|()| RunnerFailure::Other)?;
 
                 report.encoder_before = tmc
                     .read_register(ABN_DECODER_COUNT)
@@ -558,7 +558,7 @@ where
                     u64::from(sample_delay_ms),
                 )
                 .await
-                .map_err(|_| RunnerFailure::HostLiveness)?;
+                .map_err(|()| RunnerFailure::HostLiveness)?;
 
                 report.pidin_target_torque =
                     tmc.read_sub_register(INTERIM_PIDIN_TARGET_TORQUE)
@@ -672,7 +672,7 @@ where
                     CURRENT_STEP_SETTLE_MS,
                 )
                 .await
-                .map_err(|_| RunnerFailure::HostLiveness)?;
+                .map_err(|()| RunnerFailure::HostLiveness)?;
 
                 report.encoder_after = tmc
                     .read_register(ABN_DECODER_COUNT)

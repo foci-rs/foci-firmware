@@ -421,28 +421,28 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
                     0,
                 )
                 .await
-                .map_err(|_| CommissionError::Spi)?;
+                .map_err(|()| CommissionError::Spi)?;
                 crate::commissioning::helpers::write_sub_register_checked(
                     backend,
                     PID_ERROR_PID_FLUX_ERROR_SUM,
                     0,
                 )
                 .await
-                .map_err(|_| CommissionError::Spi)?;
+                .map_err(|()| CommissionError::Spi)?;
                 crate::commissioning::helpers::write_sub_register_checked(
                     backend,
                     PID_ERROR_PID_VELOCITY_ERROR_SUM,
                     0,
                 )
                 .await
-                .map_err(|_| CommissionError::Spi)?;
+                .map_err(|()| CommissionError::Spi)?;
                 crate::commissioning::helpers::write_sub_register_checked(
                     backend,
                     PID_ERROR_PID_POSITION_ERROR_SUM,
                     0,
                 )
                 .await
-                .map_err(|_| CommissionError::Spi)?;
+                .map_err(|()| CommissionError::Spi)?;
                 crate::tmc_control::interlock::clear_status_flags_via_backend(backend).await
             };
             if let Err(error) = integrators_ok.await {

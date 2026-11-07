@@ -251,14 +251,14 @@ where
         0,
     )
     .await
-    .map_err(|_| CommissionError::Spi)?;
+    .map_err(|()| CommissionError::Spi)?;
     crate::commissioning::helpers::write_sub_register_checked(
         backend,
         PID_ERROR_PID_FLUX_ERROR_SUM,
         0,
     )
     .await
-    .map_err(|_| CommissionError::Spi)?;
+    .map_err(|()| CommissionError::Spi)?;
 
     backend
         .write_register(MODE_RAMP_MODE_MOTION, MOTION_TORQUE_ADVANCED_PI)

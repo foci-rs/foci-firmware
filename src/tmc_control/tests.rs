@@ -3845,7 +3845,7 @@ fn a_shutdown_safe_state_mid_commission_disarms_then_restores_safe_state() {
                 "{scenario}: an engine in flight has not yet produced a terminal restore"
             );
 
-            let _ = crate::tmc_control::lifecycle::apply_shutdown_safe_state(
+            let () = crate::tmc_control::lifecycle::apply_shutdown_safe_state(
                 &mut runtime,
                 &mut backend,
                 tmc,

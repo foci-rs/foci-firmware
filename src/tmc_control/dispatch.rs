@@ -57,13 +57,13 @@ where
         TmcRequestKind::SetEncoderDir { invert } => {
             apply_set_encoder_dir(tmc, tmc_state, *invert)
                 .await
-                .map_err(|_| RegisterRequestError::Other)?;
+                .map_err(|()| RegisterRequestError::Other)?;
             Ok(SharedTmcDispatch::Handled)
         }
         TmcRequestKind::SetVoltageLimit { voltage_limit } => {
             apply_set_voltage_limit(tmc, tmc_state, *voltage_limit)
                 .await
-                .map_err(|_| RegisterRequestError::Other)?;
+                .map_err(|()| RegisterRequestError::Other)?;
             Ok(SharedTmcDispatch::Handled)
         }
         TmcRequestKind::SetVelocityFilter { filter_hz } => {
@@ -75,7 +75,7 @@ where
                 pwm_maxcnt,
             )
             .await
-            .map_err(|_| RegisterRequestError::Other)?;
+            .map_err(|()| RegisterRequestError::Other)?;
             Ok(SharedTmcDispatch::Handled)
         }
         TmcRequestKind::SetTorqueFilter { filter_hz } => {
@@ -87,7 +87,7 @@ where
                 pwm_maxcnt,
             )
             .await
-            .map_err(|_| RegisterRequestError::Other)?;
+            .map_err(|()| RegisterRequestError::Other)?;
             Ok(SharedTmcDispatch::Handled)
         }
         TmcRequestKind::SetPositionFilter { filter_hz } => {
@@ -99,7 +99,7 @@ where
                 pwm_maxcnt,
             )
             .await
-            .map_err(|_| RegisterRequestError::Other)?;
+            .map_err(|()| RegisterRequestError::Other)?;
             Ok(SharedTmcDispatch::Handled)
         }
         TmcRequestKind::SetFluxFilter { filter_hz } => {
@@ -111,7 +111,7 @@ where
                 pwm_maxcnt,
             )
             .await
-            .map_err(|_| RegisterRequestError::Other)?;
+            .map_err(|()| RegisterRequestError::Other)?;
             Ok(SharedTmcDispatch::Handled)
         }
         _ => Ok(SharedTmcDispatch::Unhandled),

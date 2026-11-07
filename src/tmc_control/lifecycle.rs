@@ -1169,7 +1169,7 @@ mod tests {
             tmc.homing_clamp_active.store(true, Relaxed);
             tmc.stall_latched.store(true, Relaxed);
 
-            let _ = apply_shutdown_safe_state(&mut runtime, &mut backend, tmc, stepper).await;
+            let () = apply_shutdown_safe_state(&mut runtime, &mut backend, tmc, stepper).await;
 
             assert!(!runtime.stall_detector_armed_for_test());
             assert!(!tmc.homing_clamp_active.load(Relaxed));

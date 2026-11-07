@@ -124,7 +124,7 @@ where
 
                 crate::tmc_control::interlock::clear_status_flags(tmc, tmc_state)
                     .await
-                    .map_err(|_| RunnerFailure::Other)?;
+                    .map_err(|()| RunnerFailure::Other)?;
                 tmc.write_register(UQ_UD_EXT, pack_voltage_ext(uq_ext, ud_ext))
                     .await
                     .map_err(|_| RunnerFailure::Other)?;
@@ -138,7 +138,7 @@ where
                     u64::from(sample_delay_ms),
                 )
                 .await
-                .map_err(|_| RunnerFailure::HostLiveness)?;
+                .map_err(|()| RunnerFailure::HostLiveness)?;
 
                 report.encoder_sample = tmc
                     .read_register(ABN_DECODER_COUNT)
@@ -246,7 +246,7 @@ where
                     CURRENT_STEP_SETTLE_MS,
                 )
                 .await
-                .map_err(|_| RunnerFailure::HostLiveness)?;
+                .map_err(|()| RunnerFailure::HostLiveness)?;
 
                 report.encoder_after = tmc
                     .read_register(ABN_DECODER_COUNT)

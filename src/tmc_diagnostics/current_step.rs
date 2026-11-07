@@ -233,7 +233,7 @@ where
                     .map_err(|_| RunnerFailure::Other)?;
                 clear_current_step_integrators(tmc)
                     .await
-                    .map_err(|_| RunnerFailure::Other)?;
+                    .map_err(|()| RunnerFailure::Other)?;
                 tmc.write_register(MODE_RAMP_MODE_MOTION, MOTION_TORQUE_ADVANCED_PI)
                     .await
                     .map_err(|_| RunnerFailure::Other)?;
@@ -244,7 +244,7 @@ where
                     CURRENT_STEP_SETTLE_MS,
                 )
                 .await
-                .map_err(|_| RunnerFailure::HostLiveness)?;
+                .map_err(|()| RunnerFailure::HostLiveness)?;
 
                 encoder_before = tmc
                     .read_register(ABN_DECODER_COUNT)
@@ -275,7 +275,7 @@ where
                     u64::from(duration_ms),
                 )
                 .await
-                .map_err(|_| RunnerFailure::HostLiveness)?;
+                .map_err(|()| RunnerFailure::HostLiveness)?;
 
                 let actual = tmc
                     .read_register(PID_TORQUE_FLUX_ACTUAL)
@@ -318,7 +318,7 @@ where
                     CURRENT_STEP_SETTLE_MS,
                 )
                 .await
-                .map_err(|_| RunnerFailure::HostLiveness)?;
+                .map_err(|()| RunnerFailure::HostLiveness)?;
 
                 encoder_after = tmc
                     .read_register(ABN_DECODER_COUNT)

@@ -1083,7 +1083,7 @@ impl TmcControlRuntime {
                 let _ = tmc_spi
                     .write_register(foci_tmc4671::registers::PID_VELOCITY_OFFSET, desired)
                     .await
-                    .inspect(|_| self.applied_velocity_offset = Some(desired));
+                    .inspect(|()| self.applied_velocity_offset = Some(desired));
             }
             let trace = self.trace_state_mut();
             trace.cached_velocity_offset = offset;
@@ -1172,7 +1172,7 @@ impl TmcControlRuntime {
                 let _ = tmc_spi
                     .write_register(foci_tmc4671::registers::PID_TORQUE_FLUX_OFFSET, offset_reg)
                     .await
-                    .inspect(|_| self.applied_torque_flux_offset = Some(offset_reg));
+                    .inspect(|()| self.applied_torque_flux_offset = Some(offset_reg));
             }
         } else if self.torque_flux_offset_was_active {
             tmc_spi
