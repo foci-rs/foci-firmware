@@ -109,8 +109,7 @@ where
 
     fn encoder_counts_per_rev(&self) -> u32 {
         crate::state::tmc::tmc_channel(self.ctx.runtime.channel())
-            .map(|state| state.encoder_ppr.load(Relaxed).saturating_mul(4))
-            .unwrap_or(0)
+            .map_or(0, |state| state.encoder_ppr.load(Relaxed).saturating_mul(4))
     }
 
     fn feedback_config(&self) -> crate::config::FeedbackConfig {
@@ -162,14 +161,13 @@ pub(super) fn profile_report(oid: u8, profile: &ResistanceProfile) -> Resistance
 fn axis_report(oid: u8, axis: &ResistanceAxisResult) -> ResistanceAxisReport {
     let (signed_count_slope_milli, signed_asymmetry_permille, drift_permille) = axis
         .signed_anchor
-        .map(|anchor| {
+        .map_or((0, Permille::ZERO, Permille::ZERO), |anchor| {
             (
                 anchor.signed_count_slope_milli,
                 anchor.asymmetry_permille,
                 anchor.drift_permille,
             )
-        })
-        .unwrap_or((0, Permille::ZERO, Permille::ZERO));
+        });
 
     ResistanceAxisReport {
         oid,

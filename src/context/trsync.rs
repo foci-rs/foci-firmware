@@ -189,8 +189,7 @@ pub fn shutdown_quiesce<B: TriggerQuiesceBoard + ?Sized>(
             .trsync_by_oid
             .iter()
             .find(|&(_, &idx)| idx == trsync_idx)
-            .map(|(&oid, _)| oid)
-            .unwrap_or(0);
+            .map_or(0, |(&oid, _)| oid);
         let trsync = &mut state.trsync[trsync_idx];
         trsync.trigger(oid, 0, 0);
         trsync.cancel_timers();

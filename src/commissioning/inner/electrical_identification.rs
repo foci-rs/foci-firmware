@@ -261,10 +261,9 @@ fn phase_delay_from_evidence(
     data: &ElectricalIdentificationData,
 ) -> Result<PhaseDelayEstimate, PhaseDelayRejection> {
     let inductance = data.inductance.ok_or(PhaseDelayRejection::NoSamples)?;
-    let r_count_milli = data
-        .resistance_result
-        .map(|result| result.selected_r_count_slope_milli.max(0) as u32)
-        .unwrap_or(0);
+    let r_count_milli = data.resistance_result.map_or(0, |result| {
+        result.selected_r_count_slope_milli.max(0) as u32
+    });
     estimate_phase_delay(&PhaseDelayInput {
         id_mean_milli_count: inductance.frame.id_mean_milli_count,
         iq_mean_milli_count: inductance.frame.iq_mean_milli_count,

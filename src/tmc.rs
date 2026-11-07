@@ -473,13 +473,11 @@ pub fn set_auto_calibrate_on_enable_allowed(channel: u8, enable: bool) -> bool {
 
 /// Return whether raw enable auto-calibration is currently allowed.
 pub fn auto_calibrate_on_enable_allowed(channel: u8) -> bool {
-    crate::state::tmc::tmc_channel(channel)
-        .map(|state| {
-            state
-                .auto_calibrate_on_enable_allowed
-                .load(Ordering::Relaxed)
-        })
-        .unwrap_or(false)
+    crate::state::tmc::tmc_channel(channel).is_some_and(|state| {
+        state
+            .auto_calibrate_on_enable_allowed
+            .load(Ordering::Relaxed)
+    })
 }
 
 /// Signed command-velocity reference for trace diagnostics, in `PID_VELOCITY_OFFSET` sign
