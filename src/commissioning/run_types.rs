@@ -52,311 +52,7 @@ impl CommissionProfile {
     }
 }
 
-/// Error variants for commissioning phase failures.
-///
-/// Each variant maps to a unique non-zero `status_code()` sent in the
-/// `foci_commission_phase` Klipper message. Codes are stable and never renumbered.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub enum CommissionError {
-    /// Motor was already enabled when commissioning was requested. Code 1.
-    MotorEnabled,
-    /// No current was detected in the motor windings during the coil check. Code 2.
-    NoCurrent,
-    /// SPI communication with the TMC4671 failed. Code 3.
-    Spi,
-    /// ADC calibration produced offsets outside the expected range. Code 4.
-    AdcFault,
-    /// Coil connectivity check failed (open circuit or short). Code 5.
-    CoilFault,
-    /// Phase wiring check: current appeared on the wrong ADC channel. Code 6.
-    PhaseFault,
-    /// Encoder was not detected or direction could not be determined. Code 7.
-    EncoderFault,
-    /// Electrical identification (R, L) failed to converge. Code 8.
-    ElectricalIdentificationFailed,
-    /// Current-loop step-response validation failed after retry. Code 9.
-    CurrentValidationFailed,
-    /// Reserved for historical decoding: the retired mechanical-identification
-    /// phase's failure code. No live phase raises this. Code 10.
-    MechanicalIdFailed,
-    /// Velocity-loop step-response validation failed after retry. Code 11.
-    VelocityValidationFailed,
-    /// `PositionTune`'s two-bound sweep could not accept a position P. Code 12.
-    PositionTuneFailed,
-    /// Encoder alignment was not confirmed before outer commissioning. Code 13.
-    EncoderNotAligned,
-    /// Hardware shutdown was requested (M112 / e-stop) while commissioning. Code 14.
-    Shutdown,
-    /// A commissioning run was already in progress. Code 15.
-    AlreadyRunning,
-    /// The commissioning command queue was full. Code 16.
-    QueueFull,
-    /// Outer safety envelope violated (velocity/position/torque limit exceeded). Code 17.
-    /// Always a safety fault: motor must be hard-disabled.
-    SafetyEnvelopeViolation,
-    /// Sentinel register mismatch at arm time — chip silently lost the
-    /// state established at commission. Channel must be re-commissioned
-    /// before any further arm attempt. Code 18.
-    ChipResetDetected,
-    /// A fault was latched or the STATUS pin was asserted at an interlock
-    /// check, so a `STATUS_FLAGS` clear or an enable-pin assertion was
-    /// refused. Code 77.
-    FaultInterlock,
-    /// Shared multi-point resistance identification failed a quality gate or
-    /// backend transaction during electrical identification before the
-    /// firmware could classify the specific resistance cause. Code 19.
-    ResistanceIdFailed,
-    /// Resistance identification could not run because ADC calibration was not ready. Code 20.
-    ResistanceAdcNotReady,
-    /// Resistance identification could not run because the motor was not armed. Code 21.
-    ResistanceNotArmed,
-    /// Resistance identification found an unexpected power-stage setup. Code 22.
-    ResistanceWrongPowerStage,
-    /// Resistance identification did not find enough linear-region points. Code 23.
-    ResistanceInsufficientLinearPoints,
-    /// Resistance identification rejected thermal drift across the signed anchor. Code 24.
-    ResistanceThermalDrift,
-    /// Resistance identification found mismatched electrical-axis slopes. Code 25.
-    ResistanceElectricalAxisMismatch,
-    /// Resistance identification rejected a high linear-fit residual. Code 26.
-    ResistanceHighResidual,
-    /// Resistance identification ran with an unsupported motor type. Code 27.
-    ResistanceInvalidMotorType,
-    /// Resistance identification exceeded the profile current limit. Code 28.
-    ResistancePeakCurrentExceeded,
-    /// Resistance identification received an unsupported profile. Code 29.
-    ResistanceUnsupportedProfile,
-    /// Resistance identification received an out-of-bounds profile parameter. Code 30.
-    ResistanceParameterOutOfBounds,
-    /// Resistance identification could not find a safe measurement envelope. Code 31.
-    ResistanceMeasurementEnvelopeUnsupported,
-    /// Inductance identification did not reach the commanded open-loop velocity. Code 32.
-    InductanceVelocityTimeout,
-    /// Inductance identification rejected the AC capture quality gates. Code 33.
-    InductanceCaptureRejected,
-    /// Inductance identification saw encoder motion during the AC capture. Code 34.
-    InductanceEncoderMotion,
-    /// Inductance identification did not complete the required phi window. Code 35.
-    InductanceCaptureWindow,
-    /// Inductance identification measured an out-of-range field frequency. Code 36.
-    InductanceFrequencyOutOfRange,
-    /// Inductance identification did not measure enough quadrature signal. Code 37.
-    InductanceLowQuadratureSignal,
-    /// Inductance identification was missing resistance evidence. Code 38.
-    InductanceMissingResistanceEvidence,
-    /// Inductance identification could not compute a valid reactance. Code 39.
-    InductanceReactanceInvalid,
-    /// Inductance identification could not compute the drift cross-check. Code 40.
-    InductanceDriftInvalid,
-    /// Sustained current-loop hold validation failed. Code 42.
-    CurrentHoldFailed,
-    /// Closed-loop entry stability check saw runaway or drift. Code 43.
-    ClosedLoopActivationUnstable,
-    /// Electrical model assembly had no usable current or inductance samples. Code 44.
-    ElectricalModelNoSamples,
-    /// Electrical model assembly rounded the inductance scale to zero. Code 45.
-    ElectricalModelScaleZero,
-    /// Electrical model assembly rejected theta as too large relative to tau. Code 46.
-    ElectricalThetaTooLarge,
-    /// A commissioning state returned an invalid or unrepresentable deadline. Code 47.
-    InvalidSchedule,
-    /// Resistance acquisition violated its timing envelope. Code 48.
-    ResistanceTimingRejected,
-    /// Resistance acquisition exceeded its phase-local deadline. Code 49.
-    ResistanceDeadlineExceeded,
-    /// Inductance acquisition violated its timing envelope. Code 50.
-    InductanceTimingRejected,
-    /// Electrical-delay acquisition violated its timing envelope. Code 51.
-    DelayTimingRejected,
-    /// Velocity-sweep analysis exceeded its declared cooperative budget. Code 52.
-    AnalysisOverrun,
-    /// A completed velocity rest analysis did not confirm rest. Code 53.
-    VelocityRestNotConfirmed,
-    /// A torque-flux limit was zero or otherwise unrepresentable. Code 54.
-    InvalidCurrentLimit,
-    /// A bounded evidence buffer reached capacity. Code 55.
-    EvidenceBufferFull,
-    /// A rung index addressed a slot beyond the frozen plan's rung count. Code 56.
-    RungIndexOutOfRange,
-    /// A frozen plan input (encoder counts per revolution or current limit) changed
-    /// after the plan was admitted. Code 57.
-    PlanContractChanged,
-    /// Rung-origin recovery could not be planned. Code 58.
-    RecoveryPlanFailed,
-    /// An encoder domain could not be constructed, or an encoder sample was
-    /// rejected by it. Code 59.
-    EncoderDomainInvalid,
-    /// Retained capture state was absent where an invariant requires it. Code 60.
-    MissingCaptureState,
-    /// A breakaway search grid was structurally invalid. Code 61.
-    SearchGridInvalid,
-    /// A directional target rate could not be represented. Code 62.
-    TargetRateInvalid,
-    /// Two consecutive encoder samples reported the same timestamp, so the
-    /// interval between them was zero and no rate is derivable. Code 63.
-    ZeroElapsedSample,
-    /// A campaign plan, ladder, envelope, or sub-plan could not be constructed
-    /// before motion. Code 64.
-    CampaignPlanInvalid,
-    /// Integral authority could not be bound from an accepted confirmation. Code 65.
-    IntegralAuthorityDenied,
-    /// A periodic sampling grid was configured with a zero period. Code 67.
-    SchedulePeriodZero,
-    /// A grid deadline was advanced before its previous deadline was due, so
-    /// the elapsed-time subtraction had no defined result. Code 68.
-    ScheduleEarlyInvocation,
-    /// Advancing a grid deadline overflowed. Code 69.
-    ScheduleDeadlineOverflow,
-    /// A safety primitive was opened while one was already open. Code 70.
-    PrimitiveAlreadyOpen,
-    /// Origin recovery found the axis away from the offset it recorded before
-    /// the stroke. Code 72.
-    RecoveryOriginMismatch,
-    /// The outer safety check found the active primitive's start timestamp
-    /// ahead of the current time. Code 71.
-    PrimitiveStartInFuture,
-    /// Discovery finished without a selected in-band ladder, so a path
-    /// requiring a nominated band had nothing to act on. Code 66.
-    DiscoveryBandNotSelected,
-    /// Resistance identification's fitted or signed-anchor slope was zero or
-    /// negative -- a physically impossible reading indicating reversed
-    /// current polarity or a sign error, not a data-quality gate failure.
-    /// Code 73.
-    ResistanceNonPositiveSlope,
-    /// Operator-requested cancel reached GPIO-first safe-state gracefully;
-    /// the MCU stays running and `commission_in_flight` is cleared. Code 74.
-    Cancelled,
-    /// The most recent safe-state restore pass had one or more write
-    /// failures; `arm_motor_electrical` refuses to arm until a subsequent
-    /// restore pass completes with zero failures. Code 75.
-    SafeStateIncomplete,
-    /// Inductance excitation exceeded the diagnostic-current envelope. Code 76.
-    InductanceCurrentEnvelope,
-    /// The host-liveness lease expired during an active diagnostic runner's
-    /// checked delay -- not a genuine backend I/O failure. Code 78.
-    HostLivenessExpired,
-    /// A PID gain derived during commissioning encoded a negative Q8.8/Q4.12
-    /// value. Code 79.
-    PidGainInvalid,
-    /// A stored or computed closed interval had an inverted or otherwise
-    /// invalid bound pair. Code 80.
-    MalformedInterval,
-    /// A derived rate table had no configured entry for the requested rung,
-    /// direction, or acquisition kind. Code 81.
-    MissingRateTableEntry,
-    /// A direction, gain, or interval was inconsistent across an integral
-    /// rung's four observations. Code 82.
-    MismatchedObservation,
-    /// A narrowing conversion on an elapsed-time delta during recovery
-    /// capture could not be represented. Code 83.
-    ElapsedTimeConversionInvalid,
-    /// The outer velocity envelope's effective ceiling was configured as
-    /// zero. Code 84.
-    VelocityEnvelopeCeilingZero,
-    /// The velocity envelope derived from the commissioning amplitude
-    /// exceeded the outer safety envelope's effective ceiling -- a planning
-    /// fault, not a runtime trip. Code 85.
-    VelocityEnvelopeExceedsCeiling,
-    /// A realized encoder-read gap exceeded a 32-bit microsecond count. Code 86.
-    SafetyTimingGapInvalid,
-    /// The accumulated net displacement over one zero-target settle-capture
-    /// window exceeded what an `i32` can represent. Code 87.
-    NetDisplacementOverflow,
-    /// A capture's sample-slot selection saw time move backwards or violated poll ordering. Code 88.
-    TimingNonMonotonic,
-    /// A capture's checked deadline, interval, or derived-angle arithmetic overflowed. Code 89.
-    TimingArithmeticOverflow,
-    /// A capture's sample-start lateness exceeded one quarter of its requested period. Code 90.
-    TimingExcessiveLateness,
-    /// A capture's sample service took longer than one requested period. Code 91.
-    TimingServiceOverrun,
-    /// A capture missed more sample slots than its method permits. Code 92.
-    TimingMissedSamples,
-    /// A capture's observation gap skipped too many consecutive sample slots. Code 93.
-    TimingConsecutiveMisses,
-    /// A capture's time attributed to SPI exceeded its poll wall time. Code 94.
-    TimingSpiWallExceedsPoll,
-    /// A capture's telemetry counter or duration saturated its storage type. Code 95.
-    TimingTelemetryOverflow,
-    /// A capture timestamp offset could not be represented by its container. Code 96.
-    TimingTimestampRange,
-    /// A capture's two parallel evidence buffers diverged in length. Code 97.
-    CaptureBufferDesync,
-    /// A velocity-observation confidence estimate could not be computed.
-    /// Code 98.
-    VelocityConfidenceEstimationFailed,
-    /// A velocity-observation settled-rate calculation could not be
-    /// computed. Code 99.
-    VelocityRateCalculationFailed,
-    /// A velocity-observation narrowing numeric conversion could not be
-    /// represented. Code 100.
-    VelocityConversionInvalid,
-    /// A velocity-observation equivalent-disturbance calculation could not
-    /// be computed. Code 101.
-    VelocityDisturbanceCalculationFailed,
-    /// A velocity-observation's post-fit block geometry (shift count,
-    /// suffix-length divisibility, or block count) was invalid. Code 102.
-    VelocityBlockGeometryInvalid,
-    /// A velocity-observation's settled-rate confidence interval was
-    /// unrepresentable or inverted. Code 103.
-    VelocityIntervalInvalid,
-    /// A velocity-observation's lag-one family evaluation could not be
-    /// computed. Code 104.
-    VelocityLagOneEvaluationFailed,
-    /// A stationarity or scored-rest-confirmation poll returned an internal
-    /// error. Code 105.
-    VelocityAnalysisPollFailed,
-    /// A stationarity or rest-structural poll returned a result variant the
-    /// caller does not handle in its current context. Code 106.
-    VelocityUnexpectedPollVariant,
-    /// A velocity or breakaway observation showed motion in the wrong
-    /// direction. Code 107.
-    VelocityWrongDirection,
-    /// A velocity or breakaway observation's controller-domain evidence was
-    /// invalid. Code 108.
-    VelocityInvalidEvidence,
-    /// A breakaway-to-integral plan could not be constructed. Code 109.
-    VelocityIntegralPlanInvalid,
-    /// The gain-floor `accel_per_count` quadratic fit failed its sample-count,
-    /// excitation, residual, or step-consistency gates. Code 110.
-    GainFloorInsufficientLinearPoints,
-    /// The gain-floor fit produced an implausible `accel_raw` sign or step ordering. Code 111.
-    GainFloorNonPositiveSlope,
-    /// Reserved; never produced. Code 112.
-    GainFloorCurrentFitRejected,
-    /// A per-slot sample deadline was missed during the gain-floor capture
-    /// (immediate trip, not deferred to end-of-capture). Code 113.
-    GainFloorInsufficientCoverage,
-    /// Actual current exceeded the containment ceiling during the gain-floor torque step. Code 114.
-    GainFloorPeakCurrentExceeded,
-    /// Displacement exceeded the motion abort bound during the gain-floor torque step. Code 115.
-    GainFloorMotionEnvelopeExceeded,
-    /// Computed `velocity_p_raw` rounds to `PidPGain::ZERO` or exceeds
-    /// `PidPGain::MAX`. Code 116.
-    GainFloorVelocityGainUnrepresentable,
-    /// Computed `position_p_raw` rounds to `PidPGain::ZERO` or exceeds
-    /// `PidPGain::MAX`. Code 117.
-    GainFloorPositionGainUnrepresentable,
-    /// A gain-floor torque step overshot its target beyond the allowed ringing. Code 118.
-    GainFloorStepOvershoot,
-    /// Coil-check excitation exceeded the diagnostic-current envelope. Code 119.
-    CoilCurrentEnvelope,
-    /// The current-validation step cannot fit under the voltage rail ceiling at
-    /// the configured run current with the profile's current-loop bandwidth.
-    /// Code 120.
-    CurrentValidationEnvelopeUnreachable,
-    /// The synthesized current-loop gain for the profile's bandwidth exceeds
-    /// what the TMC4671 PI registers can represent. Code 121.
-    CurrentGainUnrepresentable,
-    /// Resistance identification read a bus voltage outside 18 to 60 V. Code 122.
-    ResistanceBusVoltageOutOfRange,
-    /// Additive discovery's velocity-loop output reached the hard current limit before any
-    /// rung was in band. Code 123.
-    DiscoveryHardClip,
-    /// The TMC status word carried an actionable bit when additive discovery read the current
-    /// guard. Code 124.
-    DiscoveryCurrentGuardStatus,
-}
+pub use crate::commissioning::vocabulary_generated::CommissionError;
 
 impl From<crate::commissioning::capture_timing::TimingReject> for CommissionError {
     fn from(reject: crate::commissioning::capture_timing::TimingReject) -> Self {
@@ -371,137 +67,6 @@ impl From<crate::commissioning::capture_timing::TimingReject> for CommissionErro
             TimingReject::SpiWallExceedsPoll => Self::TimingSpiWallExceedsPoll,
             TimingReject::TelemetryOverflow => Self::TimingTelemetryOverflow,
             TimingReject::TimestampRange => Self::TimingTimestampRange,
-        }
-    }
-}
-
-impl CommissionError {
-    /// Non-zero status code for the Klipper protocol message; stable across versions.
-    pub fn status_code(self) -> u8 {
-        match self {
-            Self::MotorEnabled => 1,
-            Self::NoCurrent => 2,
-            Self::Spi => 3,
-            Self::AdcFault => 4,
-            Self::CoilFault => 5,
-            Self::PhaseFault => 6,
-            Self::EncoderFault => 7,
-            Self::ElectricalIdentificationFailed => 8,
-            Self::CurrentValidationFailed => 9,
-            Self::MechanicalIdFailed => 10,
-            Self::VelocityValidationFailed => 11,
-            Self::PositionTuneFailed => 12,
-            Self::EncoderNotAligned => 13,
-            Self::Shutdown => 14,
-            Self::AlreadyRunning => 15,
-            Self::QueueFull => 16,
-            Self::SafetyEnvelopeViolation => 17,
-            Self::ChipResetDetected => 18,
-            Self::ResistanceIdFailed => 19,
-            Self::ResistanceAdcNotReady => 20,
-            Self::ResistanceNotArmed => 21,
-            Self::ResistanceWrongPowerStage => 22,
-            Self::ResistanceInsufficientLinearPoints => 23,
-            Self::ResistanceThermalDrift => 24,
-            Self::ResistanceElectricalAxisMismatch => 25,
-            Self::ResistanceHighResidual => 26,
-            Self::ResistanceInvalidMotorType => 27,
-            Self::ResistancePeakCurrentExceeded => 28,
-            Self::ResistanceUnsupportedProfile => 29,
-            Self::ResistanceParameterOutOfBounds => 30,
-            Self::ResistanceMeasurementEnvelopeUnsupported => 31,
-            Self::InductanceVelocityTimeout => 32,
-            Self::InductanceCaptureRejected => 33,
-            Self::InductanceEncoderMotion => 34,
-            Self::InductanceCaptureWindow => 35,
-            Self::InductanceFrequencyOutOfRange => 36,
-            Self::InductanceLowQuadratureSignal => 37,
-            Self::InductanceMissingResistanceEvidence => 38,
-            Self::InductanceReactanceInvalid => 39,
-            Self::InductanceDriftInvalid => 40,
-            Self::CurrentHoldFailed => 42,
-            Self::ClosedLoopActivationUnstable => 43,
-            Self::ElectricalModelNoSamples => 44,
-            Self::ElectricalModelScaleZero => 45,
-            Self::ElectricalThetaTooLarge => 46,
-            Self::InvalidSchedule => 47,
-            Self::ResistanceTimingRejected => 48,
-            Self::ResistanceDeadlineExceeded => 49,
-            Self::InductanceTimingRejected => 50,
-            Self::DelayTimingRejected => 51,
-            Self::AnalysisOverrun => 52,
-            Self::VelocityRestNotConfirmed => 53,
-            Self::InvalidCurrentLimit => 54,
-            Self::EvidenceBufferFull => 55,
-            Self::RungIndexOutOfRange => 56,
-            Self::PlanContractChanged => 57,
-            Self::RecoveryPlanFailed => 58,
-            Self::EncoderDomainInvalid => 59,
-            Self::MissingCaptureState => 60,
-            Self::SearchGridInvalid => 61,
-            Self::TargetRateInvalid => 62,
-            Self::ZeroElapsedSample => 63,
-            Self::CampaignPlanInvalid => 64,
-            Self::IntegralAuthorityDenied => 65,
-            Self::DiscoveryBandNotSelected => 66,
-            Self::SchedulePeriodZero => 67,
-            Self::ScheduleEarlyInvocation => 68,
-            Self::ScheduleDeadlineOverflow => 69,
-            Self::PrimitiveAlreadyOpen => 70,
-            Self::PrimitiveStartInFuture => 71,
-            Self::RecoveryOriginMismatch => 72,
-            Self::ResistanceNonPositiveSlope => 73,
-            Self::Cancelled => 74,
-            Self::SafeStateIncomplete => 75,
-            Self::InductanceCurrentEnvelope => 76,
-            Self::FaultInterlock => 77,
-            Self::HostLivenessExpired => 78,
-            Self::PidGainInvalid => 79,
-            Self::MalformedInterval => 80,
-            Self::MissingRateTableEntry => 81,
-            Self::MismatchedObservation => 82,
-            Self::ElapsedTimeConversionInvalid => 83,
-            Self::VelocityEnvelopeCeilingZero => 84,
-            Self::VelocityEnvelopeExceedsCeiling => 85,
-            Self::SafetyTimingGapInvalid => 86,
-            Self::NetDisplacementOverflow => 87,
-            Self::TimingNonMonotonic => 88,
-            Self::TimingArithmeticOverflow => 89,
-            Self::TimingExcessiveLateness => 90,
-            Self::TimingServiceOverrun => 91,
-            Self::TimingMissedSamples => 92,
-            Self::TimingConsecutiveMisses => 93,
-            Self::TimingSpiWallExceedsPoll => 94,
-            Self::TimingTelemetryOverflow => 95,
-            Self::TimingTimestampRange => 96,
-            Self::CaptureBufferDesync => 97,
-            Self::VelocityConfidenceEstimationFailed => 98,
-            Self::VelocityRateCalculationFailed => 99,
-            Self::VelocityConversionInvalid => 100,
-            Self::VelocityDisturbanceCalculationFailed => 101,
-            Self::VelocityBlockGeometryInvalid => 102,
-            Self::VelocityIntervalInvalid => 103,
-            Self::VelocityLagOneEvaluationFailed => 104,
-            Self::VelocityAnalysisPollFailed => 105,
-            Self::VelocityUnexpectedPollVariant => 106,
-            Self::VelocityWrongDirection => 107,
-            Self::VelocityInvalidEvidence => 108,
-            Self::VelocityIntegralPlanInvalid => 109,
-            Self::GainFloorInsufficientLinearPoints => 110,
-            Self::GainFloorNonPositiveSlope => 111,
-            Self::GainFloorCurrentFitRejected => 112,
-            Self::GainFloorInsufficientCoverage => 113,
-            Self::GainFloorPeakCurrentExceeded => 114,
-            Self::GainFloorMotionEnvelopeExceeded => 115,
-            Self::GainFloorVelocityGainUnrepresentable => 116,
-            Self::GainFloorPositionGainUnrepresentable => 117,
-            Self::GainFloorStepOvershoot => 118,
-            Self::CoilCurrentEnvelope => 119,
-            Self::CurrentValidationEnvelopeUnreachable => 120,
-            Self::CurrentGainUnrepresentable => 121,
-            Self::ResistanceBusVoltageOutOfRange => 122,
-            Self::DiscoveryHardClip => 123,
-            Self::DiscoveryCurrentGuardStatus => 124,
         }
     }
 }
@@ -648,167 +213,107 @@ mod tests {
     }
 
     #[test]
-    fn commission_error_status_codes_unique() {
-        let errors = [
-            CommissionError::MotorEnabled,
-            CommissionError::NoCurrent,
-            CommissionError::Spi,
-            CommissionError::AdcFault,
-            CommissionError::CoilFault,
-            CommissionError::PhaseFault,
-            CommissionError::EncoderFault,
-            CommissionError::ElectricalIdentificationFailed,
-            CommissionError::CurrentValidationFailed,
-            CommissionError::MechanicalIdFailed,
-            CommissionError::VelocityValidationFailed,
-            CommissionError::PositionTuneFailed,
-            CommissionError::EncoderNotAligned,
-            CommissionError::Shutdown,
-            CommissionError::AlreadyRunning,
-            CommissionError::QueueFull,
-            CommissionError::SafetyEnvelopeViolation,
-            CommissionError::ChipResetDetected,
-            CommissionError::ResistanceIdFailed,
-            CommissionError::ResistanceAdcNotReady,
-            CommissionError::ResistanceNotArmed,
-            CommissionError::ResistanceWrongPowerStage,
-            CommissionError::ResistanceInsufficientLinearPoints,
-            CommissionError::ResistanceThermalDrift,
-            CommissionError::ResistanceElectricalAxisMismatch,
-            CommissionError::ResistanceHighResidual,
-            CommissionError::ResistanceInvalidMotorType,
-            CommissionError::ResistancePeakCurrentExceeded,
-            CommissionError::ResistanceUnsupportedProfile,
-            CommissionError::ResistanceParameterOutOfBounds,
-            CommissionError::ResistanceMeasurementEnvelopeUnsupported,
-            CommissionError::InductanceVelocityTimeout,
-            CommissionError::InductanceCaptureRejected,
-            CommissionError::InductanceEncoderMotion,
-            CommissionError::InductanceCaptureWindow,
-            CommissionError::InductanceFrequencyOutOfRange,
-            CommissionError::InductanceLowQuadratureSignal,
-            CommissionError::InductanceMissingResistanceEvidence,
-            CommissionError::InductanceReactanceInvalid,
-            CommissionError::InductanceDriftInvalid,
-            CommissionError::CurrentHoldFailed,
-            CommissionError::ClosedLoopActivationUnstable,
-            CommissionError::ElectricalModelNoSamples,
-            CommissionError::ElectricalModelScaleZero,
-            CommissionError::ElectricalThetaTooLarge,
-            CommissionError::InvalidSchedule,
-            CommissionError::ResistanceTimingRejected,
-            CommissionError::ResistanceDeadlineExceeded,
-            CommissionError::InductanceTimingRejected,
-            CommissionError::DelayTimingRejected,
-            CommissionError::AnalysisOverrun,
-            CommissionError::VelocityRestNotConfirmed,
-            CommissionError::InvalidCurrentLimit,
-            CommissionError::EvidenceBufferFull,
-            CommissionError::RungIndexOutOfRange,
-            CommissionError::PlanContractChanged,
-            CommissionError::RecoveryPlanFailed,
-            CommissionError::EncoderDomainInvalid,
-            CommissionError::MissingCaptureState,
-            CommissionError::SearchGridInvalid,
-            CommissionError::TargetRateInvalid,
-            CommissionError::ZeroElapsedSample,
-            CommissionError::CampaignPlanInvalid,
-            CommissionError::IntegralAuthorityDenied,
-            CommissionError::DiscoveryBandNotSelected,
-            CommissionError::SchedulePeriodZero,
-            CommissionError::ScheduleEarlyInvocation,
-            CommissionError::ScheduleDeadlineOverflow,
-            CommissionError::PrimitiveAlreadyOpen,
-            CommissionError::PrimitiveStartInFuture,
-            CommissionError::RecoveryOriginMismatch,
-            CommissionError::Cancelled,
-            CommissionError::SafeStateIncomplete,
-            CommissionError::InductanceCurrentEnvelope,
-            CommissionError::FaultInterlock,
-            CommissionError::HostLivenessExpired,
-            CommissionError::NetDisplacementOverflow,
-            CommissionError::GainFloorInsufficientLinearPoints,
-            CommissionError::GainFloorNonPositiveSlope,
-            CommissionError::GainFloorCurrentFitRejected,
-            CommissionError::GainFloorInsufficientCoverage,
-            CommissionError::GainFloorPeakCurrentExceeded,
-            CommissionError::GainFloorMotionEnvelopeExceeded,
-            CommissionError::GainFloorVelocityGainUnrepresentable,
-            CommissionError::GainFloorPositionGainUnrepresentable,
-            CommissionError::GainFloorStepOvershoot,
-            CommissionError::CoilCurrentEnvelope,
-            CommissionError::CurrentValidationEnvelopeUnreachable,
-            CommissionError::CurrentGainUnrepresentable,
-            CommissionError::ResistanceBusVoltageOutOfRange,
-            CommissionError::DiscoveryHardClip,
-            CommissionError::DiscoveryCurrentGuardStatus,
+    fn live_error_status_codes_match_the_frozen_wire_contract() {
+        let frozen: &[(&str, u8)] = &[
+            ("MotorEnabled", 1),
+            ("NoCurrent", 2),
+            ("Spi", 3),
+            ("AdcFault", 4),
+            ("CoilFault", 5),
+            ("PhaseFault", 6),
+            ("EncoderFault", 7),
+            ("CurrentValidationFailed", 9),
+            ("Shutdown", 14),
+            ("AlreadyRunning", 15),
+            ("QueueFull", 16),
+            ("ChipResetDetected", 18),
+            ("ResistanceIdFailed", 19),
+            ("ResistanceAdcNotReady", 20),
+            ("ResistanceNotArmed", 21),
+            ("ResistanceWrongPowerStage", 22),
+            ("ResistanceInsufficientLinearPoints", 23),
+            ("ResistanceThermalDrift", 24),
+            ("ResistanceElectricalAxisMismatch", 25),
+            ("ResistanceHighResidual", 26),
+            ("ResistanceInvalidMotorType", 27),
+            ("ResistancePeakCurrentExceeded", 28),
+            ("ResistanceUnsupportedProfile", 29),
+            ("ResistanceParameterOutOfBounds", 30),
+            ("ResistanceMeasurementEnvelopeUnsupported", 31),
+            ("InductanceVelocityTimeout", 32),
+            ("InductanceCaptureRejected", 33),
+            ("InductanceEncoderMotion", 34),
+            ("InductanceCaptureWindow", 35),
+            ("InductanceFrequencyOutOfRange", 36),
+            ("InductanceLowQuadratureSignal", 37),
+            ("InductanceMissingResistanceEvidence", 38),
+            ("InductanceReactanceInvalid", 39),
+            ("InductanceDriftInvalid", 40),
+            ("CurrentHoldFailed", 42),
+            ("ClosedLoopActivationUnstable", 43),
+            ("ElectricalModelNoSamples", 44),
+            ("ElectricalModelScaleZero", 45),
+            ("ElectricalThetaTooLarge", 46),
+            ("InvalidSchedule", 47),
+            ("ResistanceTimingRejected", 48),
+            ("ResistanceDeadlineExceeded", 49),
+            ("InvalidCurrentLimit", 54),
+            ("SchedulePeriodZero", 67),
+            ("ScheduleEarlyInvocation", 68),
+            ("ScheduleDeadlineOverflow", 69),
+            ("ResistanceNonPositiveSlope", 73),
+            ("Cancelled", 74),
+            ("SafeStateIncomplete", 75),
+            ("InductanceCurrentEnvelope", 76),
+            ("FaultInterlock", 77),
+            ("HostLivenessExpired", 78),
+            ("ElapsedTimeConversionInvalid", 83),
+            ("TimingNonMonotonic", 88),
+            ("TimingArithmeticOverflow", 89),
+            ("TimingExcessiveLateness", 90),
+            ("TimingServiceOverrun", 91),
+            ("TimingMissedSamples", 92),
+            ("TimingConsecutiveMisses", 93),
+            ("TimingSpiWallExceedsPoll", 94),
+            ("TimingTelemetryOverflow", 95),
+            ("TimingTimestampRange", 96),
+            ("GainFloorInsufficientLinearPoints", 110),
+            ("GainFloorNonPositiveSlope", 111),
+            ("GainFloorInsufficientCoverage", 113),
+            ("GainFloorPeakCurrentExceeded", 114),
+            ("GainFloorMotionEnvelopeExceeded", 115),
+            ("GainFloorVelocityGainUnrepresentable", 116),
+            ("GainFloorPositionGainUnrepresentable", 117),
+            ("GainFloorStepOvershoot", 118),
+            ("CoilCurrentEnvelope", 119),
+            ("CurrentValidationEnvelopeUnreachable", 120),
+            ("CurrentGainUnrepresentable", 121),
+            ("ResistanceBusVoltageOutOfRange", 122),
         ];
+        assert_eq!(CommissionError::ALL_LIVE.len(), frozen.len());
+        for (&(error, code), &(name, frozen_code)) in CommissionError::ALL_LIVE.iter().zip(frozen) {
+            assert_eq!(std::format!("{error:?}"), name);
+            assert_eq!(code, frozen_code, "{name} differs from the frozen code");
+            assert_eq!(
+                error.status_code(),
+                frozen_code,
+                "{name} maps to a different code"
+            );
+        }
+    }
+
+    #[test]
+    fn live_error_status_codes_are_unique_and_non_zero() {
         let mut seen = [false; 256];
-        for e in errors {
-            let code = e.status_code() as usize;
-            assert_ne!(code, 0, "{e:?} must not use code 0 (reserved for success)");
-            assert!(!seen[code], "duplicate status_code {code} for {e:?}");
+        for &(error, _) in CommissionError::ALL_LIVE {
+            let code = usize::from(error.status_code());
+            assert_ne!(
+                code, 0,
+                "{error:?} must not use code 0 (reserved for success)"
+            );
+            assert!(!seen[code], "duplicate status_code {code} for {error:?}");
             seen[code] = true;
         }
-        assert_eq!(CommissionError::CurrentHoldFailed.status_code(), 42);
-        assert_eq!(
-            CommissionError::ClosedLoopActivationUnstable.status_code(),
-            43
-        );
-        assert_eq!(CommissionError::ElectricalModelNoSamples.status_code(), 44);
-        assert_eq!(CommissionError::ElectricalModelScaleZero.status_code(), 45);
-        assert_eq!(CommissionError::ElectricalThetaTooLarge.status_code(), 46);
-        assert_eq!(CommissionError::InvalidSchedule.status_code(), 47);
-        assert_eq!(CommissionError::ResistanceTimingRejected.status_code(), 48);
-        assert_eq!(
-            CommissionError::ResistanceDeadlineExceeded.status_code(),
-            49
-        );
-        assert_eq!(CommissionError::InductanceTimingRejected.status_code(), 50);
-        assert_eq!(CommissionError::DelayTimingRejected.status_code(), 51);
-        assert_eq!(CommissionError::AnalysisOverrun.status_code(), 52);
-        assert_eq!(CommissionError::VelocityRestNotConfirmed.status_code(), 53);
-        assert_eq!(CommissionError::InvalidCurrentLimit.status_code(), 54);
-        assert_eq!(CommissionError::EvidenceBufferFull.status_code(), 55);
-        assert_eq!(CommissionError::RungIndexOutOfRange.status_code(), 56);
-        assert_eq!(CommissionError::PlanContractChanged.status_code(), 57);
-        assert_eq!(CommissionError::RecoveryPlanFailed.status_code(), 58);
-        assert_eq!(CommissionError::EncoderDomainInvalid.status_code(), 59);
-        assert_eq!(CommissionError::MissingCaptureState.status_code(), 60);
-        assert_eq!(CommissionError::SearchGridInvalid.status_code(), 61);
-        assert_eq!(CommissionError::TargetRateInvalid.status_code(), 62);
-        assert_eq!(CommissionError::ZeroElapsedSample.status_code(), 63);
-        assert_eq!(CommissionError::CampaignPlanInvalid.status_code(), 64);
-        assert_eq!(CommissionError::IntegralAuthorityDenied.status_code(), 65);
-        assert_eq!(CommissionError::DiscoveryBandNotSelected.status_code(), 66);
-        assert_eq!(CommissionError::SchedulePeriodZero.status_code(), 67);
-        assert_eq!(CommissionError::ScheduleEarlyInvocation.status_code(), 68);
-        assert_eq!(CommissionError::ScheduleDeadlineOverflow.status_code(), 69);
-        assert_eq!(CommissionError::PrimitiveAlreadyOpen.status_code(), 70);
-        assert_eq!(CommissionError::PrimitiveStartInFuture.status_code(), 71);
-        assert_eq!(CommissionError::RecoveryOriginMismatch.status_code(), 72);
-        assert_eq!(CommissionError::HostLivenessExpired.status_code(), 78);
-        assert_eq!(CommissionError::NetDisplacementOverflow.status_code(), 87);
-    }
-
-    #[test]
-    fn commission_chip_reset_detected_has_status_code_18() {
-        assert_eq!(CommissionError::ChipResetDetected.status_code(), 18);
-    }
-
-    #[test]
-    fn commission_cancelled_has_status_code_74() {
-        assert_eq!(CommissionError::Cancelled.status_code(), 74);
-    }
-
-    #[test]
-    fn commission_safe_state_incomplete_has_status_code_75() {
-        assert_eq!(CommissionError::SafeStateIncomplete.status_code(), 75);
-    }
-
-    #[test]
-    fn commission_fault_interlock_has_status_code_77() {
-        assert_eq!(CommissionError::FaultInterlock.status_code(), 77);
     }
 
     #[test]
@@ -819,61 +324,6 @@ mod tests {
         assert_eq!(
             CommissionStatus::Failed(CommissionError::ChipResetDetected).to_u8(),
             18
-        );
-    }
-
-    #[test]
-    fn gain_floor_error_codes_are_contiguous_from_110() {
-        assert_eq!(
-            CommissionError::GainFloorInsufficientLinearPoints.status_code(),
-            110
-        );
-        assert_eq!(
-            CommissionError::GainFloorNonPositiveSlope.status_code(),
-            111
-        );
-        assert_eq!(
-            CommissionError::GainFloorCurrentFitRejected.status_code(),
-            112
-        );
-        assert_eq!(
-            CommissionError::GainFloorInsufficientCoverage.status_code(),
-            113
-        );
-        assert_eq!(
-            CommissionError::GainFloorPeakCurrentExceeded.status_code(),
-            114
-        );
-        assert_eq!(
-            CommissionError::GainFloorMotionEnvelopeExceeded.status_code(),
-            115
-        );
-        assert_eq!(
-            CommissionError::GainFloorVelocityGainUnrepresentable.status_code(),
-            116
-        );
-        assert_eq!(
-            CommissionError::GainFloorPositionGainUnrepresentable.status_code(),
-            117
-        );
-        assert_eq!(CommissionError::GainFloorStepOvershoot.status_code(), 118);
-        assert_eq!(CommissionError::CoilCurrentEnvelope.status_code(), 119);
-        assert_eq!(
-            CommissionError::CurrentValidationEnvelopeUnreachable.status_code(),
-            120
-        );
-        assert_eq!(
-            CommissionError::CurrentGainUnrepresentable.status_code(),
-            121
-        );
-        assert_eq!(
-            CommissionError::ResistanceBusVoltageOutOfRange.status_code(),
-            122
-        );
-        assert_eq!(CommissionError::DiscoveryHardClip.status_code(), 123);
-        assert_eq!(
-            CommissionError::DiscoveryCurrentGuardStatus.status_code(),
-            124
         );
     }
 

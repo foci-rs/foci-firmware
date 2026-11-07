@@ -79,3 +79,411 @@ impl CommissionPhase {
         ("GainFloorMeasurement", 11),
     ];
 }
+
+/// Error variants for commissioning phase failures.
+///
+/// Each live variant maps to a unique non-zero `status_code()` sent in the
+/// `foci_commission_phase` Klipper message. Codes are stable and never renumbered or reused;
+/// retired codes stay in the manifest and the host tables but have no variant here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
+pub enum CommissionError {
+    /// Motor was already enabled when commissioning was requested.
+    /// Code 1.
+    MotorEnabled,
+    /// No current was detected in the motor windings during the coil check.
+    /// Code 2.
+    NoCurrent,
+    /// SPI communication with the TMC4671 failed.
+    /// Code 3.
+    Spi,
+    /// ADC calibration produced offsets outside the expected range.
+    /// Code 4.
+    AdcFault,
+    /// Coil connectivity check failed (open circuit or short).
+    /// Code 5.
+    CoilFault,
+    /// Phase wiring check: current appeared on the wrong ADC channel.
+    /// Code 6.
+    PhaseFault,
+    /// Encoder was not detected or direction could not be determined.
+    /// Code 7.
+    EncoderFault,
+    /// Current-loop step-response validation failed after retry.
+    /// Code 9.
+    CurrentValidationFailed,
+    /// Hardware shutdown was requested (M112 / e-stop) while commissioning.
+    /// Code 14.
+    Shutdown,
+    /// A commissioning run was already in progress.
+    /// Code 15.
+    AlreadyRunning,
+    /// The commissioning command queue was full.
+    /// Code 16.
+    QueueFull,
+    /// Sentinel register mismatch at arm time — chip silently lost the state established at
+    /// commission. Channel must be re-commissioned before any further arm attempt.
+    /// Code 18.
+    ChipResetDetected,
+    /// Shared multi-point resistance identification failed a quality gate or backend transaction
+    /// during electrical identification before the firmware could classify the specific
+    /// resistance cause.
+    /// Code 19.
+    ResistanceIdFailed,
+    /// Resistance identification could not run because ADC calibration was not ready.
+    /// Code 20.
+    ResistanceAdcNotReady,
+    /// Resistance identification could not run because the motor was not armed.
+    /// Code 21.
+    ResistanceNotArmed,
+    /// Resistance identification found an unexpected power-stage setup.
+    /// Code 22.
+    ResistanceWrongPowerStage,
+    /// Resistance identification did not find enough linear-region points.
+    /// Code 23.
+    ResistanceInsufficientLinearPoints,
+    /// Resistance identification rejected thermal drift across the signed anchor.
+    /// Code 24.
+    ResistanceThermalDrift,
+    /// Resistance identification found mismatched electrical-axis slopes.
+    /// Code 25.
+    ResistanceElectricalAxisMismatch,
+    /// Resistance identification rejected a high linear-fit residual.
+    /// Code 26.
+    ResistanceHighResidual,
+    /// Resistance identification ran with an unsupported motor type.
+    /// Code 27.
+    ResistanceInvalidMotorType,
+    /// Resistance identification exceeded the profile current limit.
+    /// Code 28.
+    ResistancePeakCurrentExceeded,
+    /// Resistance identification received an unsupported profile.
+    /// Code 29.
+    ResistanceUnsupportedProfile,
+    /// Resistance identification received an out-of-bounds profile parameter.
+    /// Code 30.
+    ResistanceParameterOutOfBounds,
+    /// Resistance identification could not find a safe measurement envelope.
+    /// Code 31.
+    ResistanceMeasurementEnvelopeUnsupported,
+    /// Inductance identification did not reach the commanded open-loop velocity.
+    /// Code 32.
+    InductanceVelocityTimeout,
+    /// Inductance identification rejected the AC capture quality gates.
+    /// Code 33.
+    InductanceCaptureRejected,
+    /// Inductance identification saw encoder motion during the AC capture.
+    /// Code 34.
+    InductanceEncoderMotion,
+    /// Inductance identification did not complete the required phi window.
+    /// Code 35.
+    InductanceCaptureWindow,
+    /// Inductance identification measured an out-of-range field frequency.
+    /// Code 36.
+    InductanceFrequencyOutOfRange,
+    /// Inductance identification did not measure enough quadrature signal.
+    /// Code 37.
+    InductanceLowQuadratureSignal,
+    /// Inductance identification was missing resistance evidence.
+    /// Code 38.
+    InductanceMissingResistanceEvidence,
+    /// Inductance identification could not compute a valid reactance.
+    /// Code 39.
+    InductanceReactanceInvalid,
+    /// Inductance identification could not compute the drift cross-check.
+    /// Code 40.
+    InductanceDriftInvalid,
+    /// Sustained current-loop hold validation failed.
+    /// Code 42.
+    CurrentHoldFailed,
+    /// Closed-loop entry stability check saw runaway or drift.
+    /// Code 43.
+    ClosedLoopActivationUnstable,
+    /// Electrical model assembly had no usable current or inductance samples.
+    /// Code 44.
+    ElectricalModelNoSamples,
+    /// Electrical model assembly rounded the inductance scale to zero.
+    /// Code 45.
+    ElectricalModelScaleZero,
+    /// Electrical model assembly rejected theta as too large relative to tau.
+    /// Code 46.
+    ElectricalThetaTooLarge,
+    /// A commissioning state returned an invalid or unrepresentable deadline.
+    /// Code 47.
+    InvalidSchedule,
+    /// Resistance acquisition violated its timing envelope.
+    /// Code 48.
+    ResistanceTimingRejected,
+    /// Resistance acquisition exceeded its phase-local deadline.
+    /// Code 49.
+    ResistanceDeadlineExceeded,
+    /// A torque-flux limit was zero or otherwise unrepresentable.
+    /// Code 54.
+    InvalidCurrentLimit,
+    /// A periodic sampling grid was configured with a zero period.
+    /// Code 67.
+    SchedulePeriodZero,
+    /// A grid deadline was advanced before its previous deadline was due, so the elapsed-time
+    /// subtraction had no defined result.
+    /// Code 68.
+    ScheduleEarlyInvocation,
+    /// Advancing a grid deadline overflowed.
+    /// Code 69.
+    ScheduleDeadlineOverflow,
+    /// Resistance identification's fitted or signed-anchor slope was zero or negative -- a
+    /// physically impossible reading indicating reversed current polarity or a sign error, not a
+    /// data-quality gate failure.
+    /// Code 73.
+    ResistanceNonPositiveSlope,
+    /// Operator-requested cancel reached GPIO-first safe-state gracefully; the MCU stays running
+    /// and `commission_in_flight` is cleared.
+    /// Code 74.
+    Cancelled,
+    /// The most recent safe-state restore pass had one or more write failures;
+    /// `arm_motor_electrical` refuses to arm until a subsequent restore pass completes with zero
+    /// failures.
+    /// Code 75.
+    SafeStateIncomplete,
+    /// Inductance excitation exceeded the diagnostic-current envelope.
+    /// Code 76.
+    InductanceCurrentEnvelope,
+    /// A fault was latched or the STATUS pin was asserted at an interlock check, so a
+    /// `STATUS_FLAGS` clear or an enable-pin assertion was refused.
+    /// Code 77.
+    FaultInterlock,
+    /// The host-liveness lease expired during an active diagnostic runner's checked delay -- not
+    /// a genuine backend I/O failure.
+    /// Code 78.
+    HostLivenessExpired,
+    /// A narrowing conversion on an elapsed-time delta during recovery capture could not be
+    /// represented.
+    /// Code 83.
+    ElapsedTimeConversionInvalid,
+    /// A capture's sample-slot selection saw time move backwards or violated poll ordering.
+    /// Code 88.
+    TimingNonMonotonic,
+    /// A capture's checked deadline, interval, or derived-angle arithmetic overflowed.
+    /// Code 89.
+    TimingArithmeticOverflow,
+    /// A capture's sample-start lateness exceeded one quarter of its requested period.
+    /// Code 90.
+    TimingExcessiveLateness,
+    /// A capture's sample service took longer than one requested period.
+    /// Code 91.
+    TimingServiceOverrun,
+    /// A capture missed more sample slots than its method permits.
+    /// Code 92.
+    TimingMissedSamples,
+    /// A capture's observation gap skipped too many consecutive sample slots.
+    /// Code 93.
+    TimingConsecutiveMisses,
+    /// A capture's time attributed to SPI exceeded its poll wall time.
+    /// Code 94.
+    TimingSpiWallExceedsPoll,
+    /// A capture's telemetry counter or duration saturated its storage type.
+    /// Code 95.
+    TimingTelemetryOverflow,
+    /// A capture timestamp offset could not be represented by its container.
+    /// Code 96.
+    TimingTimestampRange,
+    /// The gain-floor `accel_per_count` quadratic fit failed its sample-count, excitation,
+    /// residual, or step-consistency gates.
+    /// Code 110.
+    GainFloorInsufficientLinearPoints,
+    /// The gain-floor fit produced an implausible `accel_raw` sign or step ordering.
+    /// Code 111.
+    GainFloorNonPositiveSlope,
+    /// A per-slot sample deadline was missed during the gain-floor capture (immediate trip, not
+    /// deferred to end-of-capture).
+    /// Code 113.
+    GainFloorInsufficientCoverage,
+    /// Actual current exceeded the containment ceiling during the gain-floor torque step.
+    /// Code 114.
+    GainFloorPeakCurrentExceeded,
+    /// Displacement exceeded the motion abort bound during the gain-floor torque step.
+    /// Code 115.
+    GainFloorMotionEnvelopeExceeded,
+    /// Computed `velocity_p_raw` rounds to `PidPGain::ZERO` or exceeds `PidPGain::MAX`.
+    /// Code 116.
+    GainFloorVelocityGainUnrepresentable,
+    /// Computed `position_p_raw` rounds to `PidPGain::ZERO` or exceeds `PidPGain::MAX`.
+    /// Code 117.
+    GainFloorPositionGainUnrepresentable,
+    /// A gain-floor torque step overshot its target beyond the allowed ringing.
+    /// Code 118.
+    GainFloorStepOvershoot,
+    /// Coil-check excitation exceeded the diagnostic-current envelope.
+    /// Code 119.
+    CoilCurrentEnvelope,
+    /// The current-validation step cannot fit under the voltage rail ceiling at the configured
+    /// run current with the profile's current-loop bandwidth.
+    /// Code 120.
+    CurrentValidationEnvelopeUnreachable,
+    /// The synthesized current-loop gain for the profile's bandwidth exceeds what the TMC4671 PI
+    /// registers can represent.
+    /// Code 121.
+    CurrentGainUnrepresentable,
+    /// Resistance identification read a bus voltage outside 18 to 60 V.
+    /// Code 122.
+    ResistanceBusVoltageOutOfRange,
+}
+
+impl CommissionError {
+    /// Non-zero status code for the Klipper protocol message; stable across versions.
+    pub fn status_code(self) -> u8 {
+        match self {
+            Self::MotorEnabled => 1,
+            Self::NoCurrent => 2,
+            Self::Spi => 3,
+            Self::AdcFault => 4,
+            Self::CoilFault => 5,
+            Self::PhaseFault => 6,
+            Self::EncoderFault => 7,
+            Self::CurrentValidationFailed => 9,
+            Self::Shutdown => 14,
+            Self::AlreadyRunning => 15,
+            Self::QueueFull => 16,
+            Self::ChipResetDetected => 18,
+            Self::ResistanceIdFailed => 19,
+            Self::ResistanceAdcNotReady => 20,
+            Self::ResistanceNotArmed => 21,
+            Self::ResistanceWrongPowerStage => 22,
+            Self::ResistanceInsufficientLinearPoints => 23,
+            Self::ResistanceThermalDrift => 24,
+            Self::ResistanceElectricalAxisMismatch => 25,
+            Self::ResistanceHighResidual => 26,
+            Self::ResistanceInvalidMotorType => 27,
+            Self::ResistancePeakCurrentExceeded => 28,
+            Self::ResistanceUnsupportedProfile => 29,
+            Self::ResistanceParameterOutOfBounds => 30,
+            Self::ResistanceMeasurementEnvelopeUnsupported => 31,
+            Self::InductanceVelocityTimeout => 32,
+            Self::InductanceCaptureRejected => 33,
+            Self::InductanceEncoderMotion => 34,
+            Self::InductanceCaptureWindow => 35,
+            Self::InductanceFrequencyOutOfRange => 36,
+            Self::InductanceLowQuadratureSignal => 37,
+            Self::InductanceMissingResistanceEvidence => 38,
+            Self::InductanceReactanceInvalid => 39,
+            Self::InductanceDriftInvalid => 40,
+            Self::CurrentHoldFailed => 42,
+            Self::ClosedLoopActivationUnstable => 43,
+            Self::ElectricalModelNoSamples => 44,
+            Self::ElectricalModelScaleZero => 45,
+            Self::ElectricalThetaTooLarge => 46,
+            Self::InvalidSchedule => 47,
+            Self::ResistanceTimingRejected => 48,
+            Self::ResistanceDeadlineExceeded => 49,
+            Self::InvalidCurrentLimit => 54,
+            Self::SchedulePeriodZero => 67,
+            Self::ScheduleEarlyInvocation => 68,
+            Self::ScheduleDeadlineOverflow => 69,
+            Self::ResistanceNonPositiveSlope => 73,
+            Self::Cancelled => 74,
+            Self::SafeStateIncomplete => 75,
+            Self::InductanceCurrentEnvelope => 76,
+            Self::FaultInterlock => 77,
+            Self::HostLivenessExpired => 78,
+            Self::ElapsedTimeConversionInvalid => 83,
+            Self::TimingNonMonotonic => 88,
+            Self::TimingArithmeticOverflow => 89,
+            Self::TimingExcessiveLateness => 90,
+            Self::TimingServiceOverrun => 91,
+            Self::TimingMissedSamples => 92,
+            Self::TimingConsecutiveMisses => 93,
+            Self::TimingSpiWallExceedsPoll => 94,
+            Self::TimingTelemetryOverflow => 95,
+            Self::TimingTimestampRange => 96,
+            Self::GainFloorInsufficientLinearPoints => 110,
+            Self::GainFloorNonPositiveSlope => 111,
+            Self::GainFloorInsufficientCoverage => 113,
+            Self::GainFloorPeakCurrentExceeded => 114,
+            Self::GainFloorMotionEnvelopeExceeded => 115,
+            Self::GainFloorVelocityGainUnrepresentable => 116,
+            Self::GainFloorPositionGainUnrepresentable => 117,
+            Self::GainFloorStepOvershoot => 118,
+            Self::CoilCurrentEnvelope => 119,
+            Self::CurrentValidationEnvelopeUnreachable => 120,
+            Self::CurrentGainUnrepresentable => 121,
+            Self::ResistanceBusVoltageOutOfRange => 122,
+        }
+    }
+
+    /// Every live variant with its code, for tests.
+    #[cfg(test)]
+    pub(crate) const ALL_LIVE: &'static [(Self, u8)] = &[
+        (Self::MotorEnabled, 1),
+        (Self::NoCurrent, 2),
+        (Self::Spi, 3),
+        (Self::AdcFault, 4),
+        (Self::CoilFault, 5),
+        (Self::PhaseFault, 6),
+        (Self::EncoderFault, 7),
+        (Self::CurrentValidationFailed, 9),
+        (Self::Shutdown, 14),
+        (Self::AlreadyRunning, 15),
+        (Self::QueueFull, 16),
+        (Self::ChipResetDetected, 18),
+        (Self::ResistanceIdFailed, 19),
+        (Self::ResistanceAdcNotReady, 20),
+        (Self::ResistanceNotArmed, 21),
+        (Self::ResistanceWrongPowerStage, 22),
+        (Self::ResistanceInsufficientLinearPoints, 23),
+        (Self::ResistanceThermalDrift, 24),
+        (Self::ResistanceElectricalAxisMismatch, 25),
+        (Self::ResistanceHighResidual, 26),
+        (Self::ResistanceInvalidMotorType, 27),
+        (Self::ResistancePeakCurrentExceeded, 28),
+        (Self::ResistanceUnsupportedProfile, 29),
+        (Self::ResistanceParameterOutOfBounds, 30),
+        (Self::ResistanceMeasurementEnvelopeUnsupported, 31),
+        (Self::InductanceVelocityTimeout, 32),
+        (Self::InductanceCaptureRejected, 33),
+        (Self::InductanceEncoderMotion, 34),
+        (Self::InductanceCaptureWindow, 35),
+        (Self::InductanceFrequencyOutOfRange, 36),
+        (Self::InductanceLowQuadratureSignal, 37),
+        (Self::InductanceMissingResistanceEvidence, 38),
+        (Self::InductanceReactanceInvalid, 39),
+        (Self::InductanceDriftInvalid, 40),
+        (Self::CurrentHoldFailed, 42),
+        (Self::ClosedLoopActivationUnstable, 43),
+        (Self::ElectricalModelNoSamples, 44),
+        (Self::ElectricalModelScaleZero, 45),
+        (Self::ElectricalThetaTooLarge, 46),
+        (Self::InvalidSchedule, 47),
+        (Self::ResistanceTimingRejected, 48),
+        (Self::ResistanceDeadlineExceeded, 49),
+        (Self::InvalidCurrentLimit, 54),
+        (Self::SchedulePeriodZero, 67),
+        (Self::ScheduleEarlyInvocation, 68),
+        (Self::ScheduleDeadlineOverflow, 69),
+        (Self::ResistanceNonPositiveSlope, 73),
+        (Self::Cancelled, 74),
+        (Self::SafeStateIncomplete, 75),
+        (Self::InductanceCurrentEnvelope, 76),
+        (Self::FaultInterlock, 77),
+        (Self::HostLivenessExpired, 78),
+        (Self::ElapsedTimeConversionInvalid, 83),
+        (Self::TimingNonMonotonic, 88),
+        (Self::TimingArithmeticOverflow, 89),
+        (Self::TimingExcessiveLateness, 90),
+        (Self::TimingServiceOverrun, 91),
+        (Self::TimingMissedSamples, 92),
+        (Self::TimingConsecutiveMisses, 93),
+        (Self::TimingSpiWallExceedsPoll, 94),
+        (Self::TimingTelemetryOverflow, 95),
+        (Self::TimingTimestampRange, 96),
+        (Self::GainFloorInsufficientLinearPoints, 110),
+        (Self::GainFloorNonPositiveSlope, 111),
+        (Self::GainFloorInsufficientCoverage, 113),
+        (Self::GainFloorPeakCurrentExceeded, 114),
+        (Self::GainFloorMotionEnvelopeExceeded, 115),
+        (Self::GainFloorVelocityGainUnrepresentable, 116),
+        (Self::GainFloorPositionGainUnrepresentable, 117),
+        (Self::GainFloorStepOvershoot, 118),
+        (Self::CoilCurrentEnvelope, 119),
+        (Self::CurrentValidationEnvelopeUnreachable, 120),
+        (Self::CurrentGainUnrepresentable, 121),
+        (Self::ResistanceBusVoltageOutOfRange, 122),
+    ];
+}
