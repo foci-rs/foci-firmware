@@ -74,7 +74,7 @@ pub fn emit_diagnostic_report<S: DiagnosticReplySink>(
         DiagnosticReport::CurrentStep { reply, report } => match reply {
             CurrentStepReply::Vector => sink.foci_current_vector_step_result(report_seq, report),
             CurrentStepReply::Scalar(axis) => {
-                sink.foci_current_step_result(report_seq, axis, report)
+                sink.foci_current_step_result(report_seq, axis, report);
             }
         },
         DiagnosticReport::CurrentTorqueSample(report) => {

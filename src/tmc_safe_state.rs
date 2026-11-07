@@ -57,7 +57,7 @@ impl SafeStateRestoreStep {
                     MOTION_STOPPED,
                     &mut self.report,
                 )
-                .await
+                .await;
             }
             1 => safe_state_write(backend, PID_TORQUE_FLUX_TARGET, 0, &mut self.report).await,
             2 => safe_state_write(backend, PID_TORQUE_FLUX_OFFSET, 0, &mut self.report).await,

@@ -114,7 +114,7 @@ mod tests {
                         buf.copy_from_slice(&value.to_be_bytes());
                     }
                     embedded_hal_async::spi::Operation::Write(buf) => {
-                        self.writes.push(buf.to_vec())
+                        self.writes.push(buf.to_vec());
                     }
                     embedded_hal_async::spi::Operation::Transfer(read, write) => {
                         read.copy_from_slice(write);

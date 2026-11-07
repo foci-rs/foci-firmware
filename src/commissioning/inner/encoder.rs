@@ -938,7 +938,7 @@ mod tests {
                     assert_eq!(
                         deadline,
                         ENCODER_ALIGNMENT_SETTLE_US + ENCODER_DIRECTION_STEP_US
-                    )
+                    );
                 }
                 other => panic!("expected settle to schedule the sweep, got {other:?}"),
             }

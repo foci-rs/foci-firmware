@@ -1547,7 +1547,11 @@ mod tests {
                     );
                 }
                 reply @ ReplyPayload::Selftest { .. } => {
-                    assert_selftest_failure(reply, 5, CommissionError::AlreadyRunning.status_code())
+                    assert_selftest_failure(
+                        reply,
+                        5,
+                        CommissionError::AlreadyRunning.status_code(),
+                    );
                 }
                 _ => panic!("unexpected reply"),
             }

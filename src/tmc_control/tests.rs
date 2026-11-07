@@ -4823,10 +4823,12 @@ fn pending_limit_arriving_during_the_release_write_waits_for_the_next_tick() {
         let mut rig = held_rig(1_000);
         let tmc_state = rig.tmc_state;
         rig.tmc_state.accel_feedforward.store(false, Relaxed);
-        let race = RuntimeMockSpi::default()
-            .race_pending_config_on_write(PID_TORQUE_FLUX_LIMITS.addr(), move || {
-                tmc_state.store_pending_run_limit(current_limit(300))
-            });
+        let race = RuntimeMockSpi::default().race_pending_config_on_write(
+            PID_TORQUE_FLUX_LIMITS.addr(),
+            move || {
+                tmc_state.store_pending_run_limit(current_limit(300));
+            },
+        );
 
         rig.tick_on(race, false, false).await.unwrap();
 

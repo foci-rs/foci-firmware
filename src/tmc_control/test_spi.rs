@@ -341,7 +341,7 @@ impl SpiDevice<u8> for MockRawSpi {
                     {
                         return Err(MockRawSpiError);
                     }
-                    self.writes.push(buf.to_vec())
+                    self.writes.push(buf.to_vec());
                 }
                 Operation::Transfer(read, write) => {
                     read.copy_from_slice(write);
