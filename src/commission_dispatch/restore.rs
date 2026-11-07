@@ -44,7 +44,10 @@ impl CalibrateGainsRestoreStep {
         tmc_state: &TmcChannelState,
     ) -> Option<Result<(), GainsRestoreErrorKind>> {
         use core::sync::atomic::Ordering::Relaxed;
-        use foci_tmc4671::registers::*;
+        use foci_tmc4671::registers::{
+            PID_FLUX_P_FLUX_I, PID_POSITION_P_POSITION_I, PID_TORQUE_FLUX_LIMITS,
+            PID_TORQUE_P_TORQUE_I, PID_VELOCITY_LIMIT, PID_VELOCITY_P_VELOCITY_I,
+        };
 
         match self {
             Self::VerifyPiRepresentation { stored, step } => {

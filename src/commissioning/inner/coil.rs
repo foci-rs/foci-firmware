@@ -26,7 +26,9 @@ pub(crate) async fn step_coil_check<B: CommissioningBackend>(
     diagnostics: &mut CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        ADC_IWY_IUX, MODE_RAMP_MODE_MOTION, PHI_E_EXT, PHI_E_SELECTION, UQ_UD_EXT,
+    };
 
     let (state, coil_a_obs) = match phase {
         InnerPhase::CoilCheck { state, coil_a } => (state, coil_a),

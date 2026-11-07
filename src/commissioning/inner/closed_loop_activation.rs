@@ -69,7 +69,11 @@ fn gain_registers(
 async fn verify_closed_loop_armed_state<B: CommissioningBackend>(
     backend: &mut B,
 ) -> Result<(), ()> {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        ABN_DECODER_PPR, ADC_I_SELECT, MODE_RAMP_MODE_MOTION, MOTOR_TYPE_N_POLE_PAIRS,
+        PHI_E_SELECTION, PID_TORQUE_FLUX_LIMITS, PIDOUT_UQ_UD_LIMITS, POSITION_SELECTION,
+        PWM_SV_CHOP, STEP_WIDTH, VELOCITY_SELECTION,
+    };
 
     let physical_step_width = match backend.configured_physical_step_width() {
         Some(value) if value != 0 => value,
@@ -246,7 +250,15 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     diagnostics: &mut crate::selftest::CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        CONFIG_BIQUAD_F_ENABLE, CONFIG_BIQUAD_T_ENABLE, CONFIG_BIQUAD_V_ENABLE,
+        CONFIG_BIQUAD_X_ENABLE, MODE_RAMP_MODE_MOTION, PHI_E_SELECTION,
+        PID_ERROR_PID_FLUX_ERROR_SUM, PID_ERROR_PID_POSITION_ERROR_SUM,
+        PID_ERROR_PID_TORQUE_ERROR_SUM, PID_ERROR_PID_VELOCITY_ERROR_SUM, PID_FLUX_P_FLUX_I,
+        PID_POSITION_ACTUAL, PID_POSITION_P_POSITION_I, PID_TORQUE_FLUX_ACTUAL,
+        PID_TORQUE_P_TORQUE_I, PID_VELOCITY_ACTUAL, PID_VELOCITY_LIMIT, PID_VELOCITY_P_VELOCITY_I,
+        PIDOUT_UQ_UD_LIMITS, POSITION_SELECTION, STATUS_FLAGS, STEP_WIDTH, VELOCITY_SELECTION,
+    };
 
     let (
         cle_state,

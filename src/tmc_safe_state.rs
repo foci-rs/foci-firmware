@@ -44,7 +44,12 @@ impl SafeStateRestoreStep {
     /// Performs the next backend register operation; `true` while steps remain. On `false` the
     /// report has been recorded via `backend.record_safe_state_report`.
     pub(crate) async fn advance<B: CommissioningBackend>(&mut self, backend: &mut B) -> bool {
-        use foci_tmc4671::registers::*;
+        use foci_tmc4671::registers::{
+            MODE_RAMP_MODE_MOTION, PHI_E_SELECTION, PID_ERROR_PID_FLUX_ERROR_SUM,
+            PID_ERROR_PID_POSITION_ERROR_SUM, PID_ERROR_PID_TORQUE_ERROR_SUM,
+            PID_ERROR_PID_VELOCITY_ERROR_SUM, PID_TORQUE_FLUX_OFFSET, PID_TORQUE_FLUX_TARGET,
+            PID_VELOCITY_OFFSET, PIDOUT_UQ_UD_LIMITS, PWM_SV_CHOP, UQ_UD_EXT,
+        };
 
         if self.index == 0 {
             backend.set_enable_pin(false);

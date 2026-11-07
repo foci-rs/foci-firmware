@@ -16,7 +16,10 @@ pub(crate) async fn clear_pid_error_sums<B>(tmc: &mut Tmc4671Spi<B>) -> Result<(
 where
     B: SpiDevice<u8>,
 {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        PID_ERROR_PID_FLUX_ERROR_SUM, PID_ERROR_PID_POSITION_ERROR_SUM,
+        PID_ERROR_PID_TORQUE_ERROR_SUM, PID_ERROR_PID_VELOCITY_ERROR_SUM,
+    };
 
     tmc.write_sub_register(PID_ERROR_PID_TORQUE_ERROR_SUM, 0)
         .await
@@ -50,7 +53,7 @@ pub(crate) async fn settle_hold_and_clear_pid_errors<B>(
 where
     B: SpiDevice<u8>,
 {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{PID_POSITION_ACTUAL, PID_POSITION_TARGET};
 
     let physical_step_width = tmc_state.physical_step_width().ok_or(())?;
     let target = tmc

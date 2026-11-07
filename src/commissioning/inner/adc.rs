@@ -91,7 +91,12 @@ pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
     selftest_results: &mut crate::selftest::SelftestResults,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        ADC_I_SELECT, ADC_I0_SCALE_OFFSET, ADC_I1_SCALE_OFFSET, ADC_IWY_IUX, DSADC_MDEC_B_MDEC_A,
+        MODE_RAMP_MODE_MOTION, MOTOR_TYPE_N_POLE_PAIRS, PID_TORQUE_FLUX_ACTUAL,
+        PID_TORQUE_FLUX_TARGET, PIDOUT_UQ_UD_LIMITS, PWM_BBM_H_BBM_L, PWM_MAXCNT, PWM_POLARITIES,
+        PWM_SV_CHOP, UQ_UD_EXT,
+    };
 
     let cal_state = match phase {
         InnerPhase::AdcCalibrate(cal_state) => cal_state,

@@ -223,7 +223,11 @@ where
             let mut adc_vm_raw = 0u16;
 
             let result: Result<(), RunnerFailure> = async {
-                use foci_tmc4671::registers::*;
+                use foci_tmc4671::registers::{
+                    ABN_DECODER_COUNT, ABN_DECODER_PPR, ADC_AGPI_A_RAW_ADC_VM_RAW,
+                    INTERIM_FOC_IQ_ID, INTERIM_FOC_UQ_UD_LIMITED, MODE_RAMP_MODE_MOTION,
+                    PID_TORQUE_FLUX_ACTUAL, PID_TORQUE_FLUX_TARGET, PIDOUT_UQ_UD_LIMITS,
+                };
 
                 tmc.write_register(PID_TORQUE_FLUX_TARGET, 0)
                     .await

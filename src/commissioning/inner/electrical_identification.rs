@@ -505,7 +505,12 @@ fn inductance_restore_write(
         RetainedUqUdExt, TorqueErrorClear, TorqueErrorSelect, VelocityErrorClear,
         VelocityErrorSelect,
     };
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        MODE_RAMP_MODE_MOTION, OPENLOOP_VELOCITY_TARGET, PHI_E_SELECTION,
+        PID_ERROR_PID_FLUX_ERROR_SUM, PID_ERROR_PID_POSITION_ERROR_SUM,
+        PID_ERROR_PID_TORQUE_ERROR_SUM, PID_ERROR_PID_VELOCITY_ERROR_SUM, PID_TORQUE_FLUX_OFFSET,
+        PID_TORQUE_FLUX_TARGET, PID_VELOCITY_OFFSET, PIDOUT_UQ_UD_LIMITS, PWM_SV_CHOP, UQ_UD_EXT,
+    };
 
     match operation {
         RetainedUqUdExt => (UQ_UD_EXT, 0, Some(RetainedOpenloopVelocity)),
@@ -1325,7 +1330,11 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     diagnostics: &mut crate::selftest::CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        ABN_DECODER_COUNT, MODE_RAMP_MODE_MOTION, OPENLOOP_ACCELERATION, OPENLOOP_MODE,
+        OPENLOOP_PHI, OPENLOOP_VELOCITY_ACTUAL, OPENLOOP_VELOCITY_TARGET, PHI_E_SELECTION,
+        PIDOUT_UQ_UD_LIMITS, PWM_SV_CHOP, STATUS_FLAGS, UQ_UD_EXT,
+    };
 
     let (electrical_identification_state, data) = match phase {
         InnerPhase::ElectricalIdentification { state, data } => (state, data),

@@ -46,7 +46,7 @@ where
     B: SpiDevice<u8>,
 {
     use core::sync::atomic::Ordering::Relaxed;
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS;
 
     let limit = current_limit_from_run_ma(run_ma, current_scale_ma_per_lsb).map_err(|error| {
         defmt::error!(
@@ -110,7 +110,7 @@ where
     B: SpiDevice<u8>,
 {
     use core::sync::atomic::Ordering::Relaxed;
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::PIDOUT_UQ_UD_LIMITS;
 
     if !(crate::state::tmc::MIN_OPERATIONAL_PIDOUT_UQ_UD_LIMIT
         ..=crate::state::tmc::MAX_OPERATIONAL_PIDOUT_UQ_UD_LIMIT)
@@ -144,7 +144,7 @@ pub async fn write_motion_scale<B>(
 where
     B: SpiDevice<u8>,
 {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{ABN_DECODER_PPR, STEP_WIDTH};
 
     if tmc
         .write_register(ABN_DECODER_PPR, scale.encoder_counts_per_rev())
@@ -186,7 +186,7 @@ pub(crate) async fn apply_set_encoder_dir<B>(
 where
     B: SpiDevice<u8>,
 {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{ABN_DECODER_MODE, AbnDecoderMode};
 
     let mode = AbnDecoderMode::new().with_abn_direction(invert).into_bits();
     if tmc.write_register(ABN_DECODER_MODE, mode).await.is_err() {

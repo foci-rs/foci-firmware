@@ -31,7 +31,14 @@ struct BiquadFilterSubRegs {
 }
 
 fn biquad_filter_regs(target: BiquadFilterTarget) -> BiquadFilterSubRegs {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        CONFIG_BIQUAD_F_A_1, CONFIG_BIQUAD_F_A_2, CONFIG_BIQUAD_F_B_0, CONFIG_BIQUAD_F_B_1,
+        CONFIG_BIQUAD_F_B_2, CONFIG_BIQUAD_F_ENABLE, CONFIG_BIQUAD_T_A_1, CONFIG_BIQUAD_T_A_2,
+        CONFIG_BIQUAD_T_B_0, CONFIG_BIQUAD_T_B_1, CONFIG_BIQUAD_T_B_2, CONFIG_BIQUAD_T_ENABLE,
+        CONFIG_BIQUAD_V_A_1, CONFIG_BIQUAD_V_A_2, CONFIG_BIQUAD_V_B_0, CONFIG_BIQUAD_V_B_1,
+        CONFIG_BIQUAD_V_B_2, CONFIG_BIQUAD_V_ENABLE, CONFIG_BIQUAD_X_A_1, CONFIG_BIQUAD_X_A_2,
+        CONFIG_BIQUAD_X_B_0, CONFIG_BIQUAD_X_B_1, CONFIG_BIQUAD_X_B_2, CONFIG_BIQUAD_X_ENABLE,
+    };
 
     match target {
         BiquadFilterTarget::Velocity => BiquadFilterSubRegs {

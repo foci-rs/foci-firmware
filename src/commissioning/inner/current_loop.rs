@@ -1219,7 +1219,10 @@ async fn restore_current_validation_safe_state<B: CommissioningBackend>(
     backend: &mut B,
     gains: CurrentGains,
 ) -> Result<(), ()> {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        MODE_RAMP_MODE_MOTION, PID_FLUX_P_FLUX_I, PID_TORQUE_FLUX_TARGET, PID_TORQUE_P_TORQUE_I,
+        PIDOUT_UQ_UD_LIMITS, UQ_UD_EXT,
+    };
 
     let mut failed = false;
     if backend
@@ -1421,7 +1424,10 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     adc_cal: &Option<crate::commissioning::types::AdcCalResult>,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        MODE_RAMP_MODE_MOTION, PHI_E_SELECTION, PID_FLUX_P_FLUX_I, PID_TORQUE_FLUX_LIMITS,
+        PID_TORQUE_FLUX_TARGET, PID_TORQUE_P_TORQUE_I, PIDOUT_UQ_UD_LIMITS, PWM_SV_CHOP,
+    };
 
     let (validate_state, data) = match phase {
         InnerPhase::CurrentValidate { state, data } => (state, data),

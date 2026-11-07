@@ -242,7 +242,11 @@ pub(crate) async fn start_encoder_current_drive<B: CommissioningBackend>(
     phi_e: u32,
     attempt: u8,
 ) -> Result<(), CommissionError> {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        MODE_RAMP_MODE_MOTION, PHI_E_EXT, PHI_E_SELECTION, PID_FLUX_P_FLUX_I,
+        PID_TORQUE_FLUX_LIMITS, PID_TORQUE_FLUX_TARGET, PID_TORQUE_P_TORQUE_I, PIDOUT_UQ_UD_LIMITS,
+        PidTorqueFluxTarget, UQ_UD_EXT,
+    };
 
     let current_limit = u32::from(backend.current_limit());
     if current_limit == 0 {
@@ -312,7 +316,7 @@ pub(crate) async fn start_encoder_current_drive<B: CommissioningBackend>(
 pub(crate) async fn stop_encoder_current_drive<B: CommissioningBackend>(
     backend: &mut B,
 ) -> Result<(), CommissionError> {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{MODE_RAMP_MODE_MOTION, PID_TORQUE_FLUX_TARGET, UQ_UD_EXT};
 
     backend.set_enable_pin(false);
 
@@ -335,7 +339,7 @@ pub(crate) async fn step_encoder_check<B: CommissioningBackend>(
     diagnostics: &mut CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::PHI_E_EXT;
 
     let state = match phase {
         InnerPhase::EncoderCheck { state } => state,
@@ -594,7 +598,9 @@ pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
     diagnostics: &mut CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        ABN_DECODER_COUNT, ABN_DECODER_PHI_E_PHI_M_OFFSET, MODE_RAMP_MODE_MOTION, PHI_E_SELECTION,
+    };
 
     let state = match phase {
         InnerPhase::EncoderAlign { state } => state,

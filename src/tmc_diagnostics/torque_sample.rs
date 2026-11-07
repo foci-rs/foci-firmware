@@ -148,7 +148,17 @@ where
             let mut status_flags = 0u32;
 
             let result: Result<(), RunnerFailure> = async {
-                use foci_tmc4671::registers::*;
+                use foci_tmc4671::registers::{
+                    ABN_DECODER_COUNT, ABN_DECODER_PPR, ADC_AGPI_A_RAW_ADC_VM_RAW,
+                    INTERIM_FF_TORQUE, INTERIM_FF_VELOCITY, INTERIM_FOC_IQ_ID, INTERIM_FOC_UQ_UD,
+                    INTERIM_FOC_UQ_UD_LIMITED, INTERIM_PID_TORQUE_TARGET_TORQUE_ACTUAL,
+                    INTERIM_PIDIN_TARGET_FLUX, INTERIM_PIDIN_TARGET_TORQUE,
+                    INTERIM_PIDOUT_TARGET_FLUX, INTERIM_PIDOUT_TARGET_TORQUE,
+                    MODE_RAMP_MODE_MOTION, PID_ERROR_PID_FLUX_ERROR, PID_ERROR_PID_FLUX_ERROR_SUM,
+                    PID_ERROR_PID_TORQUE_ERROR, PID_ERROR_PID_TORQUE_ERROR_SUM,
+                    PID_TORQUE_FLUX_ACTUAL, PID_TORQUE_FLUX_TARGET, PIDOUT_UQ_UD_LIMITS,
+                    STATUS_FLAGS,
+                };
 
                 tmc.write_register(PID_TORQUE_FLUX_TARGET, 0)
                     .await
@@ -519,7 +529,17 @@ where
             );
 
             let result: Result<(), RunnerFailure> = async {
-                use foci_tmc4671::registers::*;
+                use foci_tmc4671::registers::{
+                    ABN_DECODER_COUNT, ABN_DECODER_PPR, ADC_AGPI_A_RAW_ADC_VM_RAW,
+                    INTERIM_FF_TORQUE, INTERIM_FF_VELOCITY, INTERIM_FOC_IQ_ID, INTERIM_FOC_UQ_UD,
+                    INTERIM_FOC_UQ_UD_LIMITED, INTERIM_PID_TORQUE_TARGET_TORQUE_ACTUAL,
+                    INTERIM_PIDIN_TARGET_FLUX, INTERIM_PIDIN_TARGET_TORQUE,
+                    INTERIM_PIDOUT_TARGET_FLUX, INTERIM_PIDOUT_TARGET_TORQUE,
+                    PID_ERROR_PID_FLUX_ERROR, PID_ERROR_PID_FLUX_ERROR_SUM,
+                    PID_ERROR_PID_TORQUE_ERROR, PID_ERROR_PID_TORQUE_ERROR_SUM,
+                    PID_TORQUE_FLUX_ACTUAL, PID_TORQUE_FLUX_LIMITS, PID_TORQUE_FLUX_OFFSET,
+                    PIDOUT_UQ_UD_LIMITS, STATUS_FLAGS,
+                };
 
                 tmc.write_register(PIDOUT_UQ_UD_LIMITS, u32::from(voltage_limit))
                     .await

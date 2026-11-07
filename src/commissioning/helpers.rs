@@ -53,7 +53,10 @@ pub(crate) async fn write_biquad_velocity_checked<B: CommissioningBackend>(
     cutoff_hz: u16,
     pwm_maxcnt: u16,
 ) -> Result<(), ()> {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        CONFIG_BIQUAD_V_A_1, CONFIG_BIQUAD_V_A_2, CONFIG_BIQUAD_V_B_0, CONFIG_BIQUAD_V_B_1,
+        CONFIG_BIQUAD_V_B_2, CONFIG_BIQUAD_V_ENABLE,
+    };
     if let Some(coeffs) = crate::biquad::butterworth_lowpass(
         cutoff_hz,
         pwm_maxcnt,
@@ -83,7 +86,10 @@ pub(crate) async fn write_biquad_position_checked<B: CommissioningBackend>(
     cutoff_hz: u16,
     pwm_maxcnt: u16,
 ) -> Result<(), ()> {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        CONFIG_BIQUAD_X_A_1, CONFIG_BIQUAD_X_A_2, CONFIG_BIQUAD_X_B_0, CONFIG_BIQUAD_X_B_1,
+        CONFIG_BIQUAD_X_B_2, CONFIG_BIQUAD_X_ENABLE,
+    };
     if let Some(coeffs) = crate::biquad::butterworth_lowpass(
         cutoff_hz,
         pwm_maxcnt,
@@ -113,7 +119,10 @@ pub(crate) async fn write_biquad_flux_checked<B: CommissioningBackend>(
     cutoff_hz: u16,
     pwm_maxcnt: u16,
 ) -> Result<(), ()> {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        CONFIG_BIQUAD_F_A_1, CONFIG_BIQUAD_F_A_2, CONFIG_BIQUAD_F_B_0, CONFIG_BIQUAD_F_B_1,
+        CONFIG_BIQUAD_F_B_2, CONFIG_BIQUAD_F_ENABLE,
+    };
     if let Some(coeffs) = crate::biquad::butterworth_lowpass(
         cutoff_hz,
         pwm_maxcnt,
@@ -143,7 +152,10 @@ pub(crate) async fn write_biquad_torque_checked<B: CommissioningBackend>(
     cutoff_hz: u16,
     pwm_maxcnt: u16,
 ) -> Result<(), ()> {
-    use foci_tmc4671::registers::*;
+    use foci_tmc4671::registers::{
+        CONFIG_BIQUAD_T_A_1, CONFIG_BIQUAD_T_A_2, CONFIG_BIQUAD_T_B_0, CONFIG_BIQUAD_T_B_1,
+        CONFIG_BIQUAD_T_B_2, CONFIG_BIQUAD_T_ENABLE,
+    };
     if let Some(coeffs) = crate::biquad::butterworth_lowpass(
         cutoff_hz,
         pwm_maxcnt,

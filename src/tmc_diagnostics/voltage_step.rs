@@ -103,7 +103,13 @@ where
             let mut report = empty_voltage_step_report(oid, 0, uq_ext, ud_ext, sample_delay_ms);
 
             let result: Result<(), RunnerFailure> = async {
-                use foci_tmc4671::registers::*;
+                use foci_tmc4671::registers::{
+                    ABN_DECODER_COUNT, ABN_DECODER_PHI_E_PHI_M, ABN_DECODER_PPR,
+                    ADC_AGPI_A_RAW_ADC_VM_RAW, INTERIM_FOC_IQ_ID, INTERIM_FOC_UQ_UD_LIMITED,
+                    INTERIM_FOC_UWY_UUX, INTERIM_PWM_WY_UX, MODE_RAMP_MODE_MOTION,
+                    PID_TORQUE_FLUX_ACTUAL, PWM_BBM_H_BBM_L, PWM_MAXCNT, PWM_SV_CHOP, STATUS_FLAGS,
+                    UQ_UD_EXT,
+                };
 
                 report.encoder_before = tmc
                     .read_register(ABN_DECODER_COUNT)
