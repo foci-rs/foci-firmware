@@ -372,6 +372,70 @@ async fn adc_calibrate_finalize<B: CommissioningBackend>(
     StepResult::At(deadline)
 }
 
+async fn adc_calibrate_residual_settle<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::{
+        ADC_I0_SCALE_OFFSET, ADC_I1_SCALE_OFFSET, PWM_BBM_H_BBM_L, PWM_SV_CHOP,
+    };
+
+    let InnerPhase::AdcCalibrate(cal_state) = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let AdcCalState::ResidualSettle {
+        stage,
+        offset_i0,
+        offset_i1,
+        chop0,
+        deadline_us,
+    } = cal_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let now_us = backend.elapsed_us();
+    if now_us < *deadline_us {
+        return StepResult::At(*deadline_us);
+    }
+    let pwm_sv_chop = match backend.read_register(PWM_SV_CHOP).await {
+        Ok(value) if value == residual_stage_chop_value(*stage) => value as u8,
+        _ => return super::fail_inner(phase, CommissionError::Spi),
+    };
+    let pwm_bbm = match backend.read_register(PWM_BBM_H_BBM_L).await {
+        Ok(value) => value,
+        Err(_) => return super::fail_inner(phase, CommissionError::Spi),
+    };
+    let adc_i0_scale_offset = match backend.read_register(ADC_I0_SCALE_OFFSET).await {
+        Ok(value) => value,
+        Err(_) => return super::fail_inner(phase, CommissionError::Spi),
+    };
+    let adc_i1_scale_offset = match backend.read_register(ADC_I1_SCALE_OFFSET).await {
+        Ok(value) => value,
+        Err(_) => return super::fail_inner(phase, CommissionError::Spi),
+    };
+    let next_sample_us = match now_us.checked_add(ADC_CALIBRATION_SAMPLE_PERIOD_US) {
+        Some(deadline) => deadline,
+        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    };
+    *cal_state = AdcCalState::ResidualSample {
+        stage: *stage,
+        offset_i0: *offset_i0,
+        offset_i1: *offset_i1,
+        adc_i0_scale_offset,
+        adc_i1_scale_offset,
+        pwm_sv_chop,
+        pwm_bbm,
+        adc_iux_sum: 0,
+        adc_iwy_sum: 0,
+        pid_flux_sum: 0,
+        pid_torque_sum: 0,
+        count: 0,
+        chop0: *chop0,
+        next_sample_us,
+    };
+    StepResult::At(next_sample_us)
+}
+
 pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -379,10 +443,7 @@ pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
     selftest_results: &mut crate::selftest::SelftestResults,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::{
-        ADC_I0_SCALE_OFFSET, ADC_I1_SCALE_OFFSET, ADC_IWY_IUX, PID_TORQUE_FLUX_ACTUAL,
-        PWM_BBM_H_BBM_L, PWM_SV_CHOP,
-    };
+    use foci_tmc4671::registers::{ADC_IWY_IUX, PID_TORQUE_FLUX_ACTUAL, PWM_SV_CHOP};
 
     let cal_state = match phase {
         InnerPhase::AdcCalibrate(cal_state) => cal_state,
@@ -400,55 +461,7 @@ pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
             adc_calibrate_finalize(phase, sequence, selftest_results, backend).await
         }
 
-        AdcCalState::ResidualSettle {
-            stage,
-            offset_i0,
-            offset_i1,
-            chop0,
-            deadline_us,
-        } => {
-            let now_us = backend.elapsed_us();
-            if now_us < *deadline_us {
-                return StepResult::At(*deadline_us);
-            }
-            let pwm_sv_chop = match backend.read_register(PWM_SV_CHOP).await {
-                Ok(value) if value == residual_stage_chop_value(*stage) => value as u8,
-                _ => return super::fail_inner(phase, CommissionError::Spi),
-            };
-            let pwm_bbm = match backend.read_register(PWM_BBM_H_BBM_L).await {
-                Ok(value) => value,
-                Err(_) => return super::fail_inner(phase, CommissionError::Spi),
-            };
-            let adc_i0_scale_offset = match backend.read_register(ADC_I0_SCALE_OFFSET).await {
-                Ok(value) => value,
-                Err(_) => return super::fail_inner(phase, CommissionError::Spi),
-            };
-            let adc_i1_scale_offset = match backend.read_register(ADC_I1_SCALE_OFFSET).await {
-                Ok(value) => value,
-                Err(_) => return super::fail_inner(phase, CommissionError::Spi),
-            };
-            let next_sample_us = match now_us.checked_add(ADC_CALIBRATION_SAMPLE_PERIOD_US) {
-                Some(deadline) => deadline,
-                None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
-            };
-            *cal_state = AdcCalState::ResidualSample {
-                stage: *stage,
-                offset_i0: *offset_i0,
-                offset_i1: *offset_i1,
-                adc_i0_scale_offset,
-                adc_i1_scale_offset,
-                pwm_sv_chop,
-                pwm_bbm,
-                adc_iux_sum: 0,
-                adc_iwy_sum: 0,
-                pid_flux_sum: 0,
-                pid_torque_sum: 0,
-                count: 0,
-                chop0: *chop0,
-                next_sample_us,
-            };
-            StepResult::At(next_sample_us)
-        }
+        AdcCalState::ResidualSettle { .. } => adc_calibrate_residual_settle(phase, backend).await,
 
         AdcCalState::ResidualSample {
             stage,
