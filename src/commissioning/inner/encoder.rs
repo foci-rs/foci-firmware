@@ -907,6 +907,79 @@ async fn encoder_align_commit<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn encoder_align_stop_drive<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    sequence: InnerSequence,
+    adc_cal: &mut Option<AdcCalResult>,
+    calibrate_entry_gains: Option<CalibrateEntryGains>,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::EncoderAlign { state } = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let EncoderAlignState::StopDrive {
+        old_count,
+        electrical_residual_counts,
+        stability_counts,
+        movement_counts,
+        min_movement_counts,
+        counts_per_electrical_rev,
+    } = state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    if let Err(error) = stop_encoder_current_drive(backend).await {
+        return super::fail_inner(phase, error);
+    }
+
+    if let Some(result) = adc_cal.as_mut() {
+        result.encoder_count = old_count.raw_counts();
+        result.encoder_alignment_electrical_residual_counts = *electrical_residual_counts;
+        result.encoder_alignment_stability_counts = *stability_counts;
+        result.encoder_alignment_movement_counts = *movement_counts;
+        result.encoder_alignment_min_movement_counts = *min_movement_counts;
+        result.encoder_alignment_counts_per_electrical_rev = *counts_per_electrical_rev;
+    }
+
+    match sequence {
+        InnerSequence::Calibrate => {
+            let Some(gains) = calibrate_entry_gains else {
+                return super::fail_inner(phase, CommissionError::CurrentValidationFailed);
+            };
+            let Some(outer) = gains.outer else {
+                return super::fail_inner(phase, CommissionError::CurrentValidationFailed);
+            };
+            *phase = InnerPhase::ClosedLoopActivation {
+                state: ClosedLoopActivationState::WriteGains,
+                flux_p: gains.inner.flux_p,
+                flux_i: gains.inner.flux_i,
+                torque_p: gains.inner.torque_p,
+                torque_i: gains.inner.torque_i,
+                velocity_p: outer.velocity_p,
+                velocity_i: outer.velocity_i,
+                position_p: outer.position_p,
+                position_i: outer.position_i,
+                velocity_limit: gains.velocity_limit,
+                velocity_filter_hz: gains.velocity_filter_hz,
+                torque_filter_hz: gains.torque_filter_hz,
+                position_filter_hz: gains.position_filter_hz,
+                flux_filter_hz: gains.flux_filter_hz,
+                inner_result: None,
+                attempt: 0,
+            };
+            StepResult::PhaseChanged(CommissionPhase::ClosedLoopActivation)
+        }
+        InnerSequence::Selftest | InnerSequence::Commission => {
+            let voltage = u32::from(backend.excitation_voltage());
+            *phase = InnerPhase::ElectricalIdentification {
+                state: ElectricalIdentificationState::ResistanceStart,
+                data: ElectricalIdentificationData::new(voltage, backend.current_limit()),
+            };
+            StepResult::PhaseChanged(CommissionPhase::ElectricalIdentification)
+        }
+    }
+}
+
 pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -936,64 +1009,8 @@ pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
 
         EncoderAlignState::Commit { .. } => encoder_align_commit(phase, backend).await,
 
-        EncoderAlignState::StopDrive {
-            old_count,
-            electrical_residual_counts,
-            stability_counts,
-            movement_counts,
-            min_movement_counts,
-            counts_per_electrical_rev,
-        } => {
-            if let Err(error) = stop_encoder_current_drive(backend).await {
-                return super::fail_inner(phase, error);
-            }
-
-            if let Some(result) = adc_cal.as_mut() {
-                result.encoder_count = old_count.raw_counts();
-                result.encoder_alignment_electrical_residual_counts = *electrical_residual_counts;
-                result.encoder_alignment_stability_counts = *stability_counts;
-                result.encoder_alignment_movement_counts = *movement_counts;
-                result.encoder_alignment_min_movement_counts = *min_movement_counts;
-                result.encoder_alignment_counts_per_electrical_rev = *counts_per_electrical_rev;
-            }
-
-            match sequence {
-                InnerSequence::Calibrate => {
-                    let Some(gains) = calibrate_entry_gains else {
-                        return super::fail_inner(phase, CommissionError::CurrentValidationFailed);
-                    };
-                    let Some(outer) = gains.outer else {
-                        return super::fail_inner(phase, CommissionError::CurrentValidationFailed);
-                    };
-                    *phase = InnerPhase::ClosedLoopActivation {
-                        state: ClosedLoopActivationState::WriteGains,
-                        flux_p: gains.inner.flux_p,
-                        flux_i: gains.inner.flux_i,
-                        torque_p: gains.inner.torque_p,
-                        torque_i: gains.inner.torque_i,
-                        velocity_p: outer.velocity_p,
-                        velocity_i: outer.velocity_i,
-                        position_p: outer.position_p,
-                        position_i: outer.position_i,
-                        velocity_limit: gains.velocity_limit,
-                        velocity_filter_hz: gains.velocity_filter_hz,
-                        torque_filter_hz: gains.torque_filter_hz,
-                        position_filter_hz: gains.position_filter_hz,
-                        flux_filter_hz: gains.flux_filter_hz,
-                        inner_result: None,
-                        attempt: 0,
-                    };
-                    StepResult::PhaseChanged(CommissionPhase::ClosedLoopActivation)
-                }
-                InnerSequence::Selftest | InnerSequence::Commission => {
-                    let voltage = u32::from(backend.excitation_voltage());
-                    *phase = InnerPhase::ElectricalIdentification {
-                        state: ElectricalIdentificationState::ResistanceStart,
-                        data: ElectricalIdentificationData::new(voltage, backend.current_limit()),
-                    };
-                    StepResult::PhaseChanged(CommissionPhase::ElectricalIdentification)
-                }
-            }
+        EncoderAlignState::StopDrive { .. } => {
+            encoder_align_stop_drive(phase, sequence, adc_cal, calibrate_entry_gains, backend).await
         }
     }
 }
