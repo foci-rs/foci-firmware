@@ -769,6 +769,73 @@ async fn closed_loop_stability_check1<B: CommissioningBackend>(
     StepResult::At(next_deadline_us)
 }
 
+/// The two position readings and their distance, taken at the end of the entry stability check.
+#[derive(Clone, Copy)]
+struct StabilityReading {
+    position_1: i32,
+    position_2: i32,
+    drift: u32,
+}
+
+/// Finish a stability check that passed: hand the calibrated result back for the Calibrate
+/// sequence, or record the entry metrics and start the sustained hold for Commission.
+fn closed_loop_stability_pass(
+    phase: &mut InnerPhase,
+    sequence: InnerSequence,
+    adc_cal: &mut Option<AdcCalResult>,
+    reading: StabilityReading,
+) -> StepResult {
+    let InnerPhase::ClosedLoopActivation {
+        state: cle_state,
+        inner_result,
+        ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let StabilityReading {
+        position_1,
+        position_2: pos2,
+        drift,
+    } = reading;
+    defmt::info!("closed-loop position mode active (engine)");
+
+    match sequence {
+        InnerSequence::Calibrate => {
+            let adc_result = adc_cal.clone().unwrap_or(AdcCalResult {
+                adc_i0: 0,
+                adc_i1: 0,
+                encoder_count: 0,
+                encoder_alignment_electrical_residual_counts: 0,
+                encoder_alignment_stability_counts: 0,
+                encoder_alignment_movement_counts: 0,
+                encoder_alignment_min_movement_counts: 0,
+                encoder_alignment_counts_per_electrical_rev: 0,
+                adc_residual_chop0: AdcResidualEvidence::EMPTY,
+                adc_residual_chop7: AdcResidualEvidence::EMPTY,
+            });
+            StepResult::CalibrateDone(adc_result)
+        }
+        InnerSequence::Commission => {
+            if let Some(inner) = inner_result.as_mut() {
+                copy_closed_loop_activation_metrics(
+                    inner,
+                    CLOSED_LOOP_ACTIVATION_STATUS_PASS,
+                    position_1,
+                    pos2,
+                    drift,
+                    false,
+                );
+            }
+            *cle_state = ClosedLoopActivationState::SustainedHoldStart;
+            StepResult::ReadyNow
+        }
+        InnerSequence::Selftest => {
+            unreachable!("Selftest never reaches ClosedLoopActivation")
+        }
+    }
+}
+
 async fn closed_loop_stability_check2<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -958,42 +1025,12 @@ async fn closed_loop_stability_check2<B: CommissioningBackend>(
         return super::fail_inner(phase, CommissionError::ClosedLoopActivationUnstable);
     }
 
-    defmt::info!("closed-loop position mode active (engine)");
-
-    match sequence {
-        InnerSequence::Calibrate => {
-            let adc_result = adc_cal.clone().unwrap_or(AdcCalResult {
-                adc_i0: 0,
-                adc_i1: 0,
-                encoder_count: 0,
-                encoder_alignment_electrical_residual_counts: 0,
-                encoder_alignment_stability_counts: 0,
-                encoder_alignment_movement_counts: 0,
-                encoder_alignment_min_movement_counts: 0,
-                encoder_alignment_counts_per_electrical_rev: 0,
-                adc_residual_chop0: AdcResidualEvidence::EMPTY,
-                adc_residual_chop7: AdcResidualEvidence::EMPTY,
-            });
-            StepResult::CalibrateDone(adc_result)
-        }
-        InnerSequence::Commission => {
-            if let Some(inner) = inner_result.as_mut() {
-                copy_closed_loop_activation_metrics(
-                    inner,
-                    CLOSED_LOOP_ACTIVATION_STATUS_PASS,
-                    *position_1,
-                    pos2,
-                    drift,
-                    false,
-                );
-            }
-            *cle_state = ClosedLoopActivationState::SustainedHoldStart;
-            StepResult::ReadyNow
-        }
-        InnerSequence::Selftest => {
-            unreachable!("Selftest never reaches ClosedLoopActivation")
-        }
-    }
+    let reading = StabilityReading {
+        position_1: *position_1,
+        position_2: pos2,
+        drift,
+    };
+    closed_loop_stability_pass(phase, sequence, adc_cal, reading)
 }
 
 pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
