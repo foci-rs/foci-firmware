@@ -555,3 +555,26 @@ fn a_calibrate_hands_every_entry_gain_and_filter_to_closed_loop_activation_unswa
         assert!(inner_result.is_none());
     });
 }
+
+#[test]
+fn the_second_stability_sample_waits_for_its_deadline_without_register_io() {
+    pollster::block_on(async {
+        let _guard = SHARED_STATE_MUTEX.lock().await;
+        let mut backend = fixture(40, 40);
+        backend.elapsed_us_value = 99;
+        let mut phase = InnerPhase::EncoderAlign {
+            state: EncoderAlignState::StabilityCheck2 {
+                count_before: encoder_count(0),
+                count1: encoder_count(40),
+                deadline_us: 100,
+                min_movement: 4,
+            },
+        };
+
+        let early = poll_once(&mut phase, InnerSequence::Commission, None, &mut backend).await;
+
+        assert_eq!(early, "At(100)");
+        assert_eq!(support::phase_label(&phase), "EncoderAlign/StabilityCheck2");
+        assert!(backend.spi_log.is_empty());
+    });
+}

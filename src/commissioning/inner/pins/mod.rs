@@ -36,4 +36,5 @@ macro_rules! traced_poll {
 
 mod encoder_align;
 mod encoder_check;
+mod inductance_sample;
 mod support;

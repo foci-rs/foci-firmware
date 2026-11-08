@@ -1,0 +1,400 @@
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(200) | ElectricalIdentification/InductanceSample
+  n=1 acc=13107 prev_us=0 prev_phi=13107 next=200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(400) | ElectricalIdentification/InductanceSample
+  n=2 acc=26214 prev_us=200 prev_phi=26214 next=400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(600) | ElectricalIdentification/InductanceSample
+  n=3 acc=39321 prev_us=400 prev_phi=39321 next=600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(800) | ElectricalIdentification/InductanceSample
+  n=4 acc=52428 prev_us=600 prev_phi=52428 next=800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(1000) | ElectricalIdentification/InductanceSample
+  n=5 acc=65536 prev_us=800 prev_phi=0 next=1000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(1200) | ElectricalIdentification/InductanceSample
+  n=6 acc=78643 prev_us=1000 prev_phi=13107 next=1200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(1400) | ElectricalIdentification/InductanceSample
+  n=7 acc=91750 prev_us=1200 prev_phi=26214 next=1400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(1600) | ElectricalIdentification/InductanceSample
+  n=8 acc=104857 prev_us=1400 prev_phi=39321 next=1600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(1800) | ElectricalIdentification/InductanceSample
+  n=9 acc=117964 prev_us=1600 prev_phi=52428 next=1800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(2000) | ElectricalIdentification/InductanceSample
+  n=10 acc=131072 prev_us=1800 prev_phi=0 next=2000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(2200) | ElectricalIdentification/InductanceSample
+  n=11 acc=144179 prev_us=2000 prev_phi=13107 next=2200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(2400) | ElectricalIdentification/InductanceSample
+  n=12 acc=157286 prev_us=2200 prev_phi=26214 next=2400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(2600) | ElectricalIdentification/InductanceSample
+  n=13 acc=170393 prev_us=2400 prev_phi=39321 next=2600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(2800) | ElectricalIdentification/InductanceSample
+  n=14 acc=183500 prev_us=2600 prev_phi=52428 next=2800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(3000) | ElectricalIdentification/InductanceSample
+  n=15 acc=196608 prev_us=2800 prev_phi=0 next=3000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(3200) | ElectricalIdentification/InductanceSample
+  n=16 acc=209715 prev_us=3000 prev_phi=13107 next=3200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(3400) | ElectricalIdentification/InductanceSample
+  n=17 acc=222822 prev_us=3200 prev_phi=26214 next=3400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(3600) | ElectricalIdentification/InductanceSample
+  n=18 acc=235929 prev_us=3400 prev_phi=39321 next=3600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(3800) | ElectricalIdentification/InductanceSample
+  n=19 acc=249036 prev_us=3600 prev_phi=52428 next=3800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(4000) | ElectricalIdentification/InductanceSample
+  n=20 acc=262144 prev_us=3800 prev_phi=0 next=4000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(4200) | ElectricalIdentification/InductanceSample
+  n=21 acc=275251 prev_us=4000 prev_phi=13107 next=4200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(4400) | ElectricalIdentification/InductanceSample
+  n=22 acc=288358 prev_us=4200 prev_phi=26214 next=4400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(4600) | ElectricalIdentification/InductanceSample
+  n=23 acc=301465 prev_us=4400 prev_phi=39321 next=4600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(4800) | ElectricalIdentification/InductanceSample
+  n=24 acc=314572 prev_us=4600 prev_phi=52428 next=4800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(5000) | ElectricalIdentification/InductanceSample
+  n=25 acc=327680 prev_us=4800 prev_phi=0 next=5000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(5200) | ElectricalIdentification/InductanceSample
+  n=26 acc=340787 prev_us=5000 prev_phi=13107 next=5200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(5400) | ElectricalIdentification/InductanceSample
+  n=27 acc=353894 prev_us=5200 prev_phi=26214 next=5400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(5600) | ElectricalIdentification/InductanceSample
+  n=28 acc=367001 prev_us=5400 prev_phi=39321 next=5600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(5800) | ElectricalIdentification/InductanceSample
+  n=29 acc=380108 prev_us=5600 prev_phi=52428 next=5800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(6000) | ElectricalIdentification/InductanceSample
+  n=30 acc=393216 prev_us=5800 prev_phi=0 next=6000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(6200) | ElectricalIdentification/InductanceSample
+  n=31 acc=406323 prev_us=6000 prev_phi=13107 next=6200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(6400) | ElectricalIdentification/InductanceSample
+  n=32 acc=419430 prev_us=6200 prev_phi=26214 next=6400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(6600) | ElectricalIdentification/InductanceSample
+  n=33 acc=432537 prev_us=6400 prev_phi=39321 next=6600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(6800) | ElectricalIdentification/InductanceSample
+  n=34 acc=445644 prev_us=6600 prev_phi=52428 next=6800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(7000) | ElectricalIdentification/InductanceSample
+  n=35 acc=458752 prev_us=6800 prev_phi=0 next=7000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(7200) | ElectricalIdentification/InductanceSample
+  n=36 acc=471859 prev_us=7000 prev_phi=13107 next=7200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(7400) | ElectricalIdentification/InductanceSample
+  n=37 acc=484966 prev_us=7200 prev_phi=26214 next=7400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(7600) | ElectricalIdentification/InductanceSample
+  n=38 acc=498073 prev_us=7400 prev_phi=39321 next=7600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(7800) | ElectricalIdentification/InductanceSample
+  n=39 acc=511180 prev_us=7600 prev_phi=52428 next=7800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8000) | ElectricalIdentification/InductanceSample
+  n=40 acc=524288 prev_us=7800 prev_phi=0 next=8000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8200) | ElectricalIdentification/InductanceSample
+  n=41 acc=537395 prev_us=8000 prev_phi=13107 next=8200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8400) | ElectricalIdentification/InductanceSample
+  n=42 acc=550502 prev_us=8200 prev_phi=26214 next=8400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8600) | ElectricalIdentification/InductanceSample
+  n=43 acc=563609 prev_us=8400 prev_phi=39321 next=8600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8800) | ElectricalIdentification/InductanceSample
+  n=44 acc=576716 prev_us=8600 prev_phi=52428 next=8800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(9000) | ElectricalIdentification/InductanceSample
+  n=45 acc=589824 prev_us=8800 prev_phi=0 next=9000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(9200) | ElectricalIdentification/InductanceSample
+  n=46 acc=602931 prev_us=9000 prev_phi=13107 next=9200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(9400) | ElectricalIdentification/InductanceSample
+  n=47 acc=616038 prev_us=9200 prev_phi=26214 next=9400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(9600) | ElectricalIdentification/InductanceSample
+  n=48 acc=629145 prev_us=9400 prev_phi=39321 next=9600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(9800) | ElectricalIdentification/InductanceSample
+  n=49 acc=642252 prev_us=9600 prev_phi=52428 next=9800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(10000) | ElectricalIdentification/InductanceSample
+  n=50 acc=655360 prev_us=9800 prev_phi=0 next=10000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(10200) | ElectricalIdentification/InductanceSample
+  n=51 acc=668467 prev_us=10000 prev_phi=13107 next=10200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(10400) | ElectricalIdentification/InductanceSample
+  n=52 acc=681574 prev_us=10200 prev_phi=26214 next=10400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(10600) | ElectricalIdentification/InductanceSample
+  n=53 acc=694681 prev_us=10400 prev_phi=39321 next=10600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(10800) | ElectricalIdentification/InductanceSample
+  n=54 acc=707788 prev_us=10600 prev_phi=52428 next=10800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(11000) | ElectricalIdentification/InductanceSample
+  n=55 acc=720896 prev_us=10800 prev_phi=0 next=11000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(11200) | ElectricalIdentification/InductanceSample
+  n=56 acc=734003 prev_us=11000 prev_phi=13107 next=11200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(11400) | ElectricalIdentification/InductanceSample
+  n=57 acc=747110 prev_us=11200 prev_phi=26214 next=11400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(11600) | ElectricalIdentification/InductanceSample
+  n=58 acc=760217 prev_us=11400 prev_phi=39321 next=11600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(11800) | ElectricalIdentification/InductanceSample
+  n=59 acc=773324 prev_us=11600 prev_phi=52428 next=11800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(12000) | ElectricalIdentification/InductanceSample
+  n=60 acc=786432 prev_us=11800 prev_phi=0 next=12000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(12200) | ElectricalIdentification/InductanceSample
+  n=61 acc=799539 prev_us=12000 prev_phi=13107 next=12200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(12400) | ElectricalIdentification/InductanceSample
+  n=62 acc=812646 prev_us=12200 prev_phi=26214 next=12400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(12600) | ElectricalIdentification/InductanceSample
+  n=63 acc=825753 prev_us=12400 prev_phi=39321 next=12600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(12800) | ElectricalIdentification/InductanceSample
+  n=64 acc=838860 prev_us=12600 prev_phi=52428 next=12800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(13000) | ElectricalIdentification/InductanceSample
+  n=65 acc=851968 prev_us=12800 prev_phi=0 next=13000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(13200) | ElectricalIdentification/InductanceSample
+  n=66 acc=865075 prev_us=13000 prev_phi=13107 next=13200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(13400) | ElectricalIdentification/InductanceSample
+  n=67 acc=878182 prev_us=13200 prev_phi=26214 next=13400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(13600) | ElectricalIdentification/InductanceSample
+  n=68 acc=891289 prev_us=13400 prev_phi=39321 next=13600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(13800) | ElectricalIdentification/InductanceSample
+  n=69 acc=904396 prev_us=13600 prev_phi=52428 next=13800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(14000) | ElectricalIdentification/InductanceSample
+  n=70 acc=917504 prev_us=13800 prev_phi=0 next=14000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(14200) | ElectricalIdentification/InductanceSample
+  n=71 acc=930611 prev_us=14000 prev_phi=13107 next=14200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(14400) | ElectricalIdentification/InductanceSample
+  n=72 acc=943718 prev_us=14200 prev_phi=26214 next=14400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(14600) | ElectricalIdentification/InductanceSample
+  n=73 acc=956825 prev_us=14400 prev_phi=39321 next=14600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(14800) | ElectricalIdentification/InductanceSample
+  n=74 acc=969932 prev_us=14600 prev_phi=52428 next=14800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(15000) | ElectricalIdentification/InductanceSample
+  n=75 acc=983040 prev_us=14800 prev_phi=0 next=15000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(15200) | ElectricalIdentification/InductanceSample
+  n=76 acc=996147 prev_us=15000 prev_phi=13107 next=15200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(15400) | ElectricalIdentification/InductanceSample
+  n=77 acc=1009254 prev_us=15200 prev_phi=26214 next=15400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(15600) | ElectricalIdentification/InductanceSample
+  n=78 acc=1022361 prev_us=15400 prev_phi=39321 next=15600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(15800) | ElectricalIdentification/InductanceSample
+  n=79 acc=1035468 prev_us=15600 prev_phi=52428 next=15800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(16000) | ElectricalIdentification/InductanceSample
+  n=80 acc=1048576 prev_us=15800 prev_phi=0 next=16000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(16200) | ElectricalIdentification/InductanceSample
+  n=81 acc=1061683 prev_us=16000 prev_phi=13107 next=16200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(16400) | ElectricalIdentification/InductanceSample
+  n=82 acc=1074790 prev_us=16200 prev_phi=26214 next=16400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(16600) | ElectricalIdentification/InductanceSample
+  n=83 acc=1087897 prev_us=16400 prev_phi=39321 next=16600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(16800) | ElectricalIdentification/InductanceSample
+  n=84 acc=1101004 prev_us=16600 prev_phi=52428 next=16800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(17000) | ElectricalIdentification/InductanceSample
+  n=85 acc=1114112 prev_us=16800 prev_phi=0 next=17000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(17200) | ElectricalIdentification/InductanceSample
+  n=86 acc=1127219 prev_us=17000 prev_phi=13107 next=17200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(17400) | ElectricalIdentification/InductanceSample
+  n=87 acc=1140326 prev_us=17200 prev_phi=26214 next=17400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(17600) | ElectricalIdentification/InductanceSample
+  n=88 acc=1153433 prev_us=17400 prev_phi=39321 next=17600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(17800) | ElectricalIdentification/InductanceSample
+  n=89 acc=1166540 prev_us=17600 prev_phi=52428 next=17800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(18000) | ElectricalIdentification/InductanceSample
+  n=90 acc=1179648 prev_us=17800 prev_phi=0 next=18000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(18200) | ElectricalIdentification/InductanceSample
+  n=91 acc=1192755 prev_us=18000 prev_phi=13107 next=18200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(18400) | ElectricalIdentification/InductanceSample
+  n=92 acc=1205862 prev_us=18200 prev_phi=26214 next=18400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(18600) | ElectricalIdentification/InductanceSample
+  n=93 acc=1218969 prev_us=18400 prev_phi=39321 next=18600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(18800) | ElectricalIdentification/InductanceSample
+  n=94 acc=1232076 prev_us=18600 prev_phi=52428 next=18800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(19000) | ElectricalIdentification/InductanceSample
+  n=95 acc=1245184 prev_us=18800 prev_phi=0 next=19000
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(19200) | ElectricalIdentification/InductanceSample
+  n=96 acc=1258291 prev_us=19000 prev_phi=13107 next=19200
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(19400) | ElectricalIdentification/InductanceSample
+  n=97 acc=1271398 prev_us=19200 prev_phi=26214 next=19400
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(19600) | ElectricalIdentification/InductanceSample
+  n=98 acc=1284505 prev_us=19400 prev_phi=39321 next=19600
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(19800) | ElectricalIdentification/InductanceSample
+  n=99 acc=1297612 prev_us=19600 prev_phi=52428 next=19800
+selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadStatus
+  n=100 acc=1310720 prev_us=19600 prev_phi=52428 next=20000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(200) | ElectricalIdentification/InductanceSample
+  n=1 acc=13107 prev_us=0 prev_phi=13107 next=200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(400) | ElectricalIdentification/InductanceSample
+  n=2 acc=26214 prev_us=200 prev_phi=26214 next=400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(600) | ElectricalIdentification/InductanceSample
+  n=3 acc=39321 prev_us=400 prev_phi=39321 next=600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(800) | ElectricalIdentification/InductanceSample
+  n=4 acc=52428 prev_us=600 prev_phi=52428 next=800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(1000) | ElectricalIdentification/InductanceSample
+  n=5 acc=65536 prev_us=800 prev_phi=0 next=1000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(1200) | ElectricalIdentification/InductanceSample
+  n=6 acc=78643 prev_us=1000 prev_phi=13107 next=1200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(1400) | ElectricalIdentification/InductanceSample
+  n=7 acc=91750 prev_us=1200 prev_phi=26214 next=1400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(1600) | ElectricalIdentification/InductanceSample
+  n=8 acc=104857 prev_us=1400 prev_phi=39321 next=1600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(1800) | ElectricalIdentification/InductanceSample
+  n=9 acc=117964 prev_us=1600 prev_phi=52428 next=1800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(2000) | ElectricalIdentification/InductanceSample
+  n=10 acc=131072 prev_us=1800 prev_phi=0 next=2000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(2200) | ElectricalIdentification/InductanceSample
+  n=11 acc=144179 prev_us=2000 prev_phi=13107 next=2200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(2400) | ElectricalIdentification/InductanceSample
+  n=12 acc=157286 prev_us=2200 prev_phi=26214 next=2400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(2600) | ElectricalIdentification/InductanceSample
+  n=13 acc=170393 prev_us=2400 prev_phi=39321 next=2600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(2800) | ElectricalIdentification/InductanceSample
+  n=14 acc=183500 prev_us=2600 prev_phi=52428 next=2800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(3000) | ElectricalIdentification/InductanceSample
+  n=15 acc=196608 prev_us=2800 prev_phi=0 next=3000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(3200) | ElectricalIdentification/InductanceSample
+  n=16 acc=209715 prev_us=3000 prev_phi=13107 next=3200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(3400) | ElectricalIdentification/InductanceSample
+  n=17 acc=222822 prev_us=3200 prev_phi=26214 next=3400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(3600) | ElectricalIdentification/InductanceSample
+  n=18 acc=235929 prev_us=3400 prev_phi=39321 next=3600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(3800) | ElectricalIdentification/InductanceSample
+  n=19 acc=249036 prev_us=3600 prev_phi=52428 next=3800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(4000) | ElectricalIdentification/InductanceSample
+  n=20 acc=262144 prev_us=3800 prev_phi=0 next=4000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(4200) | ElectricalIdentification/InductanceSample
+  n=21 acc=275251 prev_us=4000 prev_phi=13107 next=4200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(4400) | ElectricalIdentification/InductanceSample
+  n=22 acc=288358 prev_us=4200 prev_phi=26214 next=4400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(4600) | ElectricalIdentification/InductanceSample
+  n=23 acc=301465 prev_us=4400 prev_phi=39321 next=4600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(4800) | ElectricalIdentification/InductanceSample
+  n=24 acc=314572 prev_us=4600 prev_phi=52428 next=4800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(5000) | ElectricalIdentification/InductanceSample
+  n=25 acc=327680 prev_us=4800 prev_phi=0 next=5000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(5200) | ElectricalIdentification/InductanceSample
+  n=26 acc=340787 prev_us=5000 prev_phi=13107 next=5200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(5400) | ElectricalIdentification/InductanceSample
+  n=27 acc=353894 prev_us=5200 prev_phi=26214 next=5400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(5600) | ElectricalIdentification/InductanceSample
+  n=28 acc=367001 prev_us=5400 prev_phi=39321 next=5600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(5800) | ElectricalIdentification/InductanceSample
+  n=29 acc=380108 prev_us=5600 prev_phi=52428 next=5800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(6000) | ElectricalIdentification/InductanceSample
+  n=30 acc=393216 prev_us=5800 prev_phi=0 next=6000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(6200) | ElectricalIdentification/InductanceSample
+  n=31 acc=406323 prev_us=6000 prev_phi=13107 next=6200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(6400) | ElectricalIdentification/InductanceSample
+  n=32 acc=419430 prev_us=6200 prev_phi=26214 next=6400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(6600) | ElectricalIdentification/InductanceSample
+  n=33 acc=432537 prev_us=6400 prev_phi=39321 next=6600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(6800) | ElectricalIdentification/InductanceSample
+  n=34 acc=445644 prev_us=6600 prev_phi=52428 next=6800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(7000) | ElectricalIdentification/InductanceSample
+  n=35 acc=458752 prev_us=6800 prev_phi=0 next=7000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(7200) | ElectricalIdentification/InductanceSample
+  n=36 acc=471859 prev_us=7000 prev_phi=13107 next=7200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(7400) | ElectricalIdentification/InductanceSample
+  n=37 acc=484966 prev_us=7200 prev_phi=26214 next=7400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(7600) | ElectricalIdentification/InductanceSample
+  n=38 acc=498073 prev_us=7400 prev_phi=39321 next=7600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(7800) | ElectricalIdentification/InductanceSample
+  n=39 acc=511180 prev_us=7600 prev_phi=52428 next=7800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8000) | ElectricalIdentification/InductanceSample
+  n=40 acc=524288 prev_us=7800 prev_phi=0 next=8000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8200) | ElectricalIdentification/InductanceSample
+  n=41 acc=537395 prev_us=8000 prev_phi=13107 next=8200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8400) | ElectricalIdentification/InductanceSample
+  n=42 acc=550502 prev_us=8200 prev_phi=26214 next=8400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8600) | ElectricalIdentification/InductanceSample
+  n=43 acc=563609 prev_us=8400 prev_phi=39321 next=8600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8800) | ElectricalIdentification/InductanceSample
+  n=44 acc=576716 prev_us=8600 prev_phi=52428 next=8800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(9000) | ElectricalIdentification/InductanceSample
+  n=45 acc=589824 prev_us=8800 prev_phi=0 next=9000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(9200) | ElectricalIdentification/InductanceSample
+  n=46 acc=602931 prev_us=9000 prev_phi=13107 next=9200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(9400) | ElectricalIdentification/InductanceSample
+  n=47 acc=616038 prev_us=9200 prev_phi=26214 next=9400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(9600) | ElectricalIdentification/InductanceSample
+  n=48 acc=629145 prev_us=9400 prev_phi=39321 next=9600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(9800) | ElectricalIdentification/InductanceSample
+  n=49 acc=642252 prev_us=9600 prev_phi=52428 next=9800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(10000) | ElectricalIdentification/InductanceSample
+  n=50 acc=655360 prev_us=9800 prev_phi=0 next=10000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(10200) | ElectricalIdentification/InductanceSample
+  n=51 acc=668467 prev_us=10000 prev_phi=13107 next=10200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(10400) | ElectricalIdentification/InductanceSample
+  n=52 acc=681574 prev_us=10200 prev_phi=26214 next=10400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(10600) | ElectricalIdentification/InductanceSample
+  n=53 acc=694681 prev_us=10400 prev_phi=39321 next=10600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(10800) | ElectricalIdentification/InductanceSample
+  n=54 acc=707788 prev_us=10600 prev_phi=52428 next=10800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(11000) | ElectricalIdentification/InductanceSample
+  n=55 acc=720896 prev_us=10800 prev_phi=0 next=11000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(11200) | ElectricalIdentification/InductanceSample
+  n=56 acc=734003 prev_us=11000 prev_phi=13107 next=11200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(11400) | ElectricalIdentification/InductanceSample
+  n=57 acc=747110 prev_us=11200 prev_phi=26214 next=11400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(11600) | ElectricalIdentification/InductanceSample
+  n=58 acc=760217 prev_us=11400 prev_phi=39321 next=11600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(11800) | ElectricalIdentification/InductanceSample
+  n=59 acc=773324 prev_us=11600 prev_phi=52428 next=11800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(12000) | ElectricalIdentification/InductanceSample
+  n=60 acc=786432 prev_us=11800 prev_phi=0 next=12000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(12200) | ElectricalIdentification/InductanceSample
+  n=61 acc=799539 prev_us=12000 prev_phi=13107 next=12200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(12400) | ElectricalIdentification/InductanceSample
+  n=62 acc=812646 prev_us=12200 prev_phi=26214 next=12400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(12600) | ElectricalIdentification/InductanceSample
+  n=63 acc=825753 prev_us=12400 prev_phi=39321 next=12600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(12800) | ElectricalIdentification/InductanceSample
+  n=64 acc=838860 prev_us=12600 prev_phi=52428 next=12800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(13000) | ElectricalIdentification/InductanceSample
+  n=65 acc=851968 prev_us=12800 prev_phi=0 next=13000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(13200) | ElectricalIdentification/InductanceSample
+  n=66 acc=865075 prev_us=13000 prev_phi=13107 next=13200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(13400) | ElectricalIdentification/InductanceSample
+  n=67 acc=878182 prev_us=13200 prev_phi=26214 next=13400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(13600) | ElectricalIdentification/InductanceSample
+  n=68 acc=891289 prev_us=13400 prev_phi=39321 next=13600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(13800) | ElectricalIdentification/InductanceSample
+  n=69 acc=904396 prev_us=13600 prev_phi=52428 next=13800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(14000) | ElectricalIdentification/InductanceSample
+  n=70 acc=917504 prev_us=13800 prev_phi=0 next=14000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(14200) | ElectricalIdentification/InductanceSample
+  n=71 acc=930611 prev_us=14000 prev_phi=13107 next=14200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(14400) | ElectricalIdentification/InductanceSample
+  n=72 acc=943718 prev_us=14200 prev_phi=26214 next=14400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(14600) | ElectricalIdentification/InductanceSample
+  n=73 acc=956825 prev_us=14400 prev_phi=39321 next=14600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(14800) | ElectricalIdentification/InductanceSample
+  n=74 acc=969932 prev_us=14600 prev_phi=52428 next=14800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(15000) | ElectricalIdentification/InductanceSample
+  n=75 acc=983040 prev_us=14800 prev_phi=0 next=15000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(15200) | ElectricalIdentification/InductanceSample
+  n=76 acc=996147 prev_us=15000 prev_phi=13107 next=15200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(15400) | ElectricalIdentification/InductanceSample
+  n=77 acc=1009254 prev_us=15200 prev_phi=26214 next=15400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(15600) | ElectricalIdentification/InductanceSample
+  n=78 acc=1022361 prev_us=15400 prev_phi=39321 next=15600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(15800) | ElectricalIdentification/InductanceSample
+  n=79 acc=1035468 prev_us=15600 prev_phi=52428 next=15800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(16000) | ElectricalIdentification/InductanceSample
+  n=80 acc=1048576 prev_us=15800 prev_phi=0 next=16000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(16200) | ElectricalIdentification/InductanceSample
+  n=81 acc=1061683 prev_us=16000 prev_phi=13107 next=16200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(16400) | ElectricalIdentification/InductanceSample
+  n=82 acc=1074790 prev_us=16200 prev_phi=26214 next=16400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(16600) | ElectricalIdentification/InductanceSample
+  n=83 acc=1087897 prev_us=16400 prev_phi=39321 next=16600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(16800) | ElectricalIdentification/InductanceSample
+  n=84 acc=1101004 prev_us=16600 prev_phi=52428 next=16800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(17000) | ElectricalIdentification/InductanceSample
+  n=85 acc=1114112 prev_us=16800 prev_phi=0 next=17000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(17200) | ElectricalIdentification/InductanceSample
+  n=86 acc=1127219 prev_us=17000 prev_phi=13107 next=17200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(17400) | ElectricalIdentification/InductanceSample
+  n=87 acc=1140326 prev_us=17200 prev_phi=26214 next=17400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(17600) | ElectricalIdentification/InductanceSample
+  n=88 acc=1153433 prev_us=17400 prev_phi=39321 next=17600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(17800) | ElectricalIdentification/InductanceSample
+  n=89 acc=1166540 prev_us=17600 prev_phi=52428 next=17800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(18000) | ElectricalIdentification/InductanceSample
+  n=90 acc=1179648 prev_us=17800 prev_phi=0 next=18000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(18200) | ElectricalIdentification/InductanceSample
+  n=91 acc=1192755 prev_us=18000 prev_phi=13107 next=18200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(18400) | ElectricalIdentification/InductanceSample
+  n=92 acc=1205862 prev_us=18200 prev_phi=26214 next=18400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(18600) | ElectricalIdentification/InductanceSample
+  n=93 acc=1218969 prev_us=18400 prev_phi=39321 next=18600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(18800) | ElectricalIdentification/InductanceSample
+  n=94 acc=1232076 prev_us=18600 prev_phi=52428 next=18800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(19000) | ElectricalIdentification/InductanceSample
+  n=95 acc=1245184 prev_us=18800 prev_phi=0 next=19000
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(19200) | ElectricalIdentification/InductanceSample
+  n=96 acc=1258291 prev_us=19000 prev_phi=13107 next=19200
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(19400) | ElectricalIdentification/InductanceSample
+  n=97 acc=1271398 prev_us=19200 prev_phi=26214 next=19400
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(19600) | ElectricalIdentification/InductanceSample
+  n=98 acc=1284505 prev_us=19400 prev_phi=39321 next=19600
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(19800) | ElectricalIdentification/InductanceSample
+  n=99 acc=1297612 prev_us=19600 prev_phi=52428 next=19800
+commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadStatus
+  n=100 acc=1310720 prev_us=19600 prev_phi=52428 next=20000
