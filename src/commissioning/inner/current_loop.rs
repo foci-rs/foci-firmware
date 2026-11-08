@@ -1637,6 +1637,39 @@ async fn current_validate_axis_step_setup<B: CommissioningBackend>(
     StepResult::At(deadline)
 }
 
+fn current_validate_axis_sample_delay<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::CurrentValidate {
+        state: validate_state,
+        ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let CurrentValidateState::AxisSampleDelay {
+        axis,
+        sample_index,
+        sample_delay_ms,
+        direction,
+        deadline_us,
+    } = validate_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    if backend.elapsed_us() < *deadline_us {
+        return StepResult::At(*deadline_us);
+    }
+    *validate_state = CurrentValidateState::AxisSampleRead {
+        axis: *axis,
+        sample_index: *sample_index,
+        sample_delay_ms: *sample_delay_ms,
+        direction: *direction,
+    };
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     _buf: &mut TransientBuffer,
@@ -1659,23 +1692,8 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
             current_validate_axis_step_setup(phase, backend).await
         }
 
-        CurrentValidateState::AxisSampleDelay {
-            axis,
-            sample_index,
-            sample_delay_ms,
-            direction,
-            deadline_us,
-        } => {
-            if backend.elapsed_us() < *deadline_us {
-                return StepResult::At(*deadline_us);
-            }
-            *validate_state = CurrentValidateState::AxisSampleRead {
-                axis: *axis,
-                sample_index: *sample_index,
-                sample_delay_ms: *sample_delay_ms,
-                direction: *direction,
-            };
-            StepResult::ReadyNow
+        CurrentValidateState::AxisSampleDelay { .. } => {
+            current_validate_axis_sample_delay(phase, backend)
         }
 
         CurrentValidateState::AxisSampleRead {
