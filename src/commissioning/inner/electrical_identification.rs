@@ -2049,6 +2049,78 @@ fn electrical_id_evaluate<B: CommissioningBackend>(
     }
 }
 
+async fn electrical_id_restore<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    diagnostics: &mut crate::selftest::CommissionDiagnostics,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::InductanceRestore {
+        operation,
+        primary_error,
+        evidence,
+        timing,
+        timing_accepted,
+    } = electrical_identification_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let (register, value, next) = inductance_restore_write(*operation);
+    if backend
+        .write_register_verified(register, value)
+        .await
+        .is_err()
+    {
+        *primary_error = Some(CommissionError::Spi);
+        *timing_accepted = false;
+    }
+    if let Some(next) = next {
+        *operation = next;
+        return StepResult::ReadyNow;
+    }
+    data.inductance_timing = *timing;
+    if *timing_accepted {
+        set_timing_state(
+            data,
+            COMMISSION_TIMING_METHOD_INDUCTANCE,
+            crate::commissioning::types::COMMISSION_TIMING_ACCEPTED,
+        );
+    }
+    if let Some(error) = *primary_error {
+        defmt::warn!(
+            "Inductance identification failed: primary_error={} timing_accepted={}",
+            error,
+            *timing_accepted
+        );
+        return fail_electrical_id(phase, diagnostics, error);
+    }
+    let Some(evidence) = *evidence else {
+        defmt::warn!(
+            "Inductance identification rejected: no evidence assembled, timing_accepted={}",
+            *timing_accepted
+        );
+        data.inductance_timing = *timing;
+        return fail_electrical_id(
+            phase,
+            diagnostics,
+            CommissionError::InductanceCaptureRejected,
+        );
+    };
+    data.inductance = Some(evidence);
+    let Some(deadline_us) = backend.elapsed_us().checked_add(ELECTRICAL_COOLDOWN_US) else {
+        return fail_electrical_id(phase, diagnostics, CommissionError::InvalidSchedule);
+    };
+    *electrical_identification_state =
+        ElectricalIdentificationState::InductanceDisable { deadline_us };
+    StepResult::At(deadline_us)
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -2155,61 +2227,8 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
             electrical_id_evaluate(phase, diagnostics, backend)
         }
 
-        ElectricalIdentificationState::InductanceRestore {
-            operation,
-            primary_error,
-            evidence,
-            timing,
-            timing_accepted,
-        } => {
-            let (register, value, next) = inductance_restore_write(*operation);
-            if backend
-                .write_register_verified(register, value)
-                .await
-                .is_err()
-            {
-                *primary_error = Some(CommissionError::Spi);
-                *timing_accepted = false;
-            }
-            if let Some(next) = next {
-                *operation = next;
-                return StepResult::ReadyNow;
-            }
-            data.inductance_timing = *timing;
-            if *timing_accepted {
-                set_timing_state(
-                    data,
-                    COMMISSION_TIMING_METHOD_INDUCTANCE,
-                    crate::commissioning::types::COMMISSION_TIMING_ACCEPTED,
-                );
-            }
-            if let Some(error) = *primary_error {
-                defmt::warn!(
-                    "Inductance identification failed: primary_error={} timing_accepted={}",
-                    error,
-                    *timing_accepted
-                );
-                return fail_electrical_id(phase, diagnostics, error);
-            }
-            let Some(evidence) = *evidence else {
-                defmt::warn!(
-                    "Inductance identification rejected: no evidence assembled, timing_accepted={}",
-                    *timing_accepted
-                );
-                data.inductance_timing = *timing;
-                return fail_electrical_id(
-                    phase,
-                    diagnostics,
-                    CommissionError::InductanceCaptureRejected,
-                );
-            };
-            data.inductance = Some(evidence);
-            let Some(deadline_us) = backend.elapsed_us().checked_add(ELECTRICAL_COOLDOWN_US) else {
-                return fail_electrical_id(phase, diagnostics, CommissionError::InvalidSchedule);
-            };
-            *electrical_identification_state =
-                ElectricalIdentificationState::InductanceDisable { deadline_us };
-            StepResult::At(deadline_us)
+        ElectricalIdentificationState::InductanceRestore { .. } => {
+            electrical_id_restore(phase, diagnostics, backend).await
         }
 
         ElectricalIdentificationState::InductanceDisable { deadline_us } => {
