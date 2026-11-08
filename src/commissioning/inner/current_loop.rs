@@ -1750,6 +1750,54 @@ async fn current_validate_axis_sample_read<B: CommissioningBackend>(
     StepResult::At(deadline_us)
 }
 
+fn current_validate_axis_sample_settle<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::CurrentValidate {
+        state: validate_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let CurrentValidateState::AxisSampleSettle {
+        axis,
+        sample_index,
+        sample_delay_ms,
+        direction,
+        directional,
+        deadline_us,
+    } = validate_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let axis = *axis;
+    let sample_index = *sample_index;
+    let sample_delay_ms = *sample_delay_ms;
+    let direction = *direction;
+    let directional = *directional;
+    if backend.elapsed_us() < *deadline_us {
+        return StepResult::At(*deadline_us);
+    }
+
+    if let Err(err) = advance_after_directional_sample(
+        data,
+        validate_state,
+        DirectionalSampleStep {
+            axis,
+            sample_index,
+            sample_delay_ms,
+            direction,
+        },
+        directional,
+        backend.feedback_config(),
+    ) {
+        return super::fail_inner(phase, err);
+    }
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     _buf: &mut TransientBuffer,
@@ -1778,38 +1826,8 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
             current_validate_axis_sample_read(phase, backend).await
         }
 
-        CurrentValidateState::AxisSampleSettle {
-            axis,
-            sample_index,
-            sample_delay_ms,
-            direction,
-            directional,
-            deadline_us,
-        } => {
-            let axis = *axis;
-            let sample_index = *sample_index;
-            let sample_delay_ms = *sample_delay_ms;
-            let direction = *direction;
-            let directional = *directional;
-            if backend.elapsed_us() < *deadline_us {
-                return StepResult::At(*deadline_us);
-            }
-
-            if let Err(err) = advance_after_directional_sample(
-                data,
-                validate_state,
-                DirectionalSampleStep {
-                    axis,
-                    sample_index,
-                    sample_delay_ms,
-                    direction,
-                },
-                directional,
-                backend.feedback_config(),
-            ) {
-                return super::fail_inner(phase, err);
-            }
-            StepResult::ReadyNow
+        CurrentValidateState::AxisSampleSettle { .. } => {
+            current_validate_axis_sample_settle(phase, backend)
         }
 
         CurrentValidateState::AxisClassify { axis } => {
