@@ -80,6 +80,14 @@ pub struct MockBackend {
     pub capture_register_reads: usize,
     /// Fails the capture-register read whose 1-based count equals this value.
     pub fail_capture_read_at: Option<usize>,
+    /// Raw register operations issued so far: every read and write the mock performs, retries included.
+    pub raw_op_count: usize,
+    /// Fails the raw register operation whose 1-based count is `n`: only that operation when the flag is
+    /// `false` (a retrying caller absorbs it), or it and every later one when `true` (retries exhaust).
+    pub fail_raw_op: Option<(usize, bool)>,
+    /// Calls to backend methods that read live state or have an effect outside the register log, each with
+    /// `spi_log.len()` at the call, in call order. Pure configuration getters are not recorded.
+    pub call_log: core::cell::RefCell<std::vec::Vec<(usize, &'static str)>>,
     pub velocity_controller_output_selects: usize,
     pub pid_velocity_error_sum_clears: usize,
     pub pid_velocity_actual_reads: usize,
@@ -177,6 +185,20 @@ impl MockBackend {
 }
 
 impl MockBackend {
+    /// Count one raw register operation and report whether `fail_raw_op` fails it.
+    fn raw_op_fails(&mut self) -> bool {
+        self.raw_op_count += 1;
+        match self.fail_raw_op {
+            Some((n, permanent)) => self.raw_op_count == n || (permanent && self.raw_op_count >= n),
+            None => false,
+        }
+    }
+
+    /// Record a call to a live-state or side-effect backend method.
+    fn log_call(&self, name: &'static str) {
+        self.call_log.borrow_mut().push((self.spi_log.len(), name));
+    }
+
     /// Construct a `MockBackend` with sensible defaults for unit tests.
     pub fn new() -> Self {
         Self {
@@ -189,6 +211,9 @@ impl MockBackend {
             register_pair_reads: 0,
             capture_register_reads: 0,
             fail_capture_read_at: None,
+            raw_op_count: 0,
+            fail_raw_op: None,
+            call_log: core::cell::RefCell::new(std::vec::Vec::new()),
             velocity_controller_output_selects: 0,
             pid_velocity_error_sum_clears: 0,
             pid_velocity_actual_reads: 0,
@@ -363,6 +388,9 @@ impl CommissionRegisterIo for MockBackend {
             .saturating_add(self.spi_elapsed_step_us);
         self.addressed_reads.push((self.spi_log.len(), addr));
         self.spi_log.push(SpiOp::Read);
+        if self.raw_op_fails() {
+            return Err(MockSpiError);
+        }
         if let Some((failure_addr, remaining)) = self.fail_reads_remaining.as_mut()
             && *failure_addr == addr
             && *remaining > 0
@@ -550,6 +578,9 @@ impl CommissionRegisterIo for MockBackend {
             .filter(|operation| matches!(operation, SpiOp::Write(logged, _) if *logged == addr))
             .count();
         self.spi_log.push(SpiOp::Write(addr, val));
+        if self.raw_op_fails() {
+            return Err(MockSpiError);
+        }
         if self.fail_on_write_occurrence == Some((addr, address_occurrence)) {
             return Err(MockSpiError);
         }
@@ -619,6 +650,7 @@ impl CommissionRegisterIo for MockBackend {
 
 impl CommissionMotorControl for MockBackend {
     fn store_motor_sentinel(&self, value: u32) {
+        self.log_call("store_motor_sentinel");
         self.last_motor_sentinel_stored.set(Some(value));
     }
 
@@ -628,6 +660,7 @@ impl CommissionMotorControl for MockBackend {
     }
 
     fn interlock_tripped(&self) -> bool {
+        self.log_call("interlock_tripped");
         self.tmc_state.config_apply_pending.fetch_or(
             self.pending_config_set_at_interlock_check,
             core::sync::atomic::Ordering::Relaxed,
@@ -644,6 +677,7 @@ impl CommissionMotorControl for MockBackend {
         report: crate::tmc_safe_state::SafeStateRestoreReport,
         timestamp_ms: u32,
     ) {
+        self.log_call("record_safe_state_report");
         self.safe_state_incomplete = true;
         self.safe_state_last_pass_failed = report.failed_writes > 0;
         self.safe_state_pass_count = self.safe_state_pass_count.saturating_add(1);
@@ -674,13 +708,18 @@ impl CommissionPendingConfig for MockBackend {
 
 impl CommissionEncoderRead for MockBackend {
     async fn read_mechanical_encoder_position_counts(&mut self) -> u32 {
+        self.log_call("read_mechanical_encoder_position_counts");
         self.mechanical_encoder_position_counts_value
     }
 
     async fn try_read_mechanical_encoder_position_counts(&mut self) -> Result<u32, Self::Error> {
+        self.log_call("try_read_mechanical_encoder_position_counts");
         let addr = foci_tmc4671::registers::ABN_DECODER_COUNT.addr();
         self.addressed_reads.push((self.spi_log.len(), addr));
         self.spi_log.push(SpiOp::Read);
+        if self.raw_op_fails() {
+            return Err(MockSpiError);
+        }
         if self.fail_on_read == Some(addr) {
             return Err(MockSpiError);
         }
@@ -690,6 +729,7 @@ impl CommissionEncoderRead for MockBackend {
 
 impl CommissionTiming for MockBackend {
     fn elapsed_us(&self) -> u64 {
+        self.log_call("elapsed_us");
         let position = self.elapsed_us_pos.get();
         if position < self.elapsed_us_sequence.len() {
             self.elapsed_us_pos.set(position + 1);
@@ -699,10 +739,12 @@ impl CommissionTiming for MockBackend {
     }
 
     fn is_shutdown_requested(&self) -> bool {
+        self.log_call("is_shutdown_requested");
         self.shutdown_requested
     }
 
     async fn delay_us(&mut self, us: u32) {
+        self.log_call("delay_us");
         self.delay_us_log.push(us).ok();
         if self.advance_elapsed_on_delay {
             self.elapsed_us_value = self.elapsed_us_value.saturating_add(u64::from(us));
@@ -736,6 +778,7 @@ impl CommissionBoardConfig for MockBackend {
     }
 
     fn adc_vm_offset(&self) -> Option<crate::state::tmc::AdcVmOffsetSnapshot> {
+        self.log_call("adc_vm_offset");
         self.adc_vm_offset_value
     }
 
@@ -760,6 +803,7 @@ impl CommissionBoardConfig for MockBackend {
     }
 
     fn motor_pole_pairs(&self) -> u16 {
+        self.log_call("motor_pole_pairs");
         foci_tmc4671::registers::MotorTypeNPolePairs::from(
             self.last_motor_sentinel_stored.get().unwrap_or(0),
         )
@@ -767,6 +811,7 @@ impl CommissionBoardConfig for MockBackend {
     }
 
     fn adc_offsets_ready(&self) -> bool {
+        self.log_call("adc_offsets_ready");
         self.adc_offsets_ready_value
     }
 
@@ -789,6 +834,7 @@ impl CommissionBoardConfig for MockBackend {
 
 impl CommissionTrace for MockBackend {
     fn record_commission_trace_event(&mut self, event: crate::trace::events::CommissionTraceEvent) {
+        self.log_call("record_commission_trace_event");
         self.trace_emission_order.push(event.event_id).ok();
         self.trace_events.push(event).ok();
     }
