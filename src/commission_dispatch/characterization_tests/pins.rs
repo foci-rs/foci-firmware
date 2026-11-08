@@ -549,8 +549,8 @@ async fn a_cancelled_selftest_restore_reports_cancelled_in_a_selftest_reply() {
 /// every engine kind, including selftest and commission. That is how it behaves today.
 #[fixture_test]
 async fn a_cancelled_inner_failed_restore_replies_with_a_calibrate_result_for_every_engine() {
-    let cancelled = crate::commissioning::run_types::CommissionError::Cancelled;
     type EngineFactory = fn() -> CommissioningEngine;
+    let cancelled = crate::commissioning::run_types::CommissionError::Cancelled;
     let engines: [(&str, EngineFactory); 3] = [
         ("calibrate", calibrate_engine),
         ("selftest", selftest_engine),

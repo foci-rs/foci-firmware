@@ -16,6 +16,7 @@ pub(crate) fn fit_accel_raw(
     samples: &[(u32, i32)],
     commanded_sign: i8,
 ) -> Result<i64, GainFloorFitError> {
+    const ACCEL_RAW_Q32_SHIFT: f64 = 4_294_967_296.0;
     if samples.len() < MIN_SAMPLES {
         return Err(GainFloorFitError::TooFewSamples);
     }
@@ -62,7 +63,6 @@ pub(crate) fn fit_accel_raw(
         return Err(GainFloorFitError::WrongSign);
     }
 
-    const ACCEL_RAW_Q32_SHIFT: f64 = 4_294_967_296.0;
     let accel_raw_q32 = accel_raw_f64 * ACCEL_RAW_Q32_SHIFT;
     if !accel_raw_q32.is_finite() || accel_raw_q32.abs() >= i64::MAX as f64 {
         return Err(GainFloorFitError::HighResidual);

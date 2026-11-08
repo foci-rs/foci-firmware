@@ -417,9 +417,9 @@ fn a_poll_outside_the_current_validate_phase_does_nothing() {
 #[test]
 fn the_wait_states_return_their_deadline_without_register_io_until_it_passes() {
     pollster::block_on(async {
-        let _guard = SHARED_STATE_MUTEX.lock().await;
         use crate::commissioning::inner::current_loop::CurrentValidationAxis::Flux;
         use crate::commissioning::transient_buffer::CaptureDirection::Forward;
+        let _guard = SHARED_STATE_MUTEX.lock().await;
         for (state, label) in [
             (
                 CurrentValidateState::SafeState { deadline_us: 500 },
@@ -581,9 +581,9 @@ fn axes_and_state(phase: &InnerPhase) -> std::string::String {
 #[test]
 fn a_passing_torque_axis_records_acceptance_and_a_schedule_overflow_fails_the_restore_wait() {
     pollster::block_on(async {
-        let _guard = SHARED_STATE_MUTEX.lock().await;
         use crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS as PASS_STATUS;
         use crate::commissioning::inner::current_loop::CurrentValidationAxis::Torque;
+        let _guard = SHARED_STATE_MUTEX.lock().await;
         let samples = [(PASS_STATUS, 0), (PASS_STATUS, 1), (PASS_STATUS, 2)];
 
         let mut backend = fixture();
@@ -606,9 +606,9 @@ fn a_passing_torque_axis_records_acceptance_and_a_schedule_overflow_fails_the_re
 #[test]
 fn a_failing_torque_axis_is_classified_with_its_own_samples() {
     pollster::block_on(async {
-        let _guard = SHARED_STATE_MUTEX.lock().await;
         use crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_WRONG_SIGN;
         use crate::commissioning::inner::current_loop::CurrentValidationAxis::Torque;
+        let _guard = SHARED_STATE_MUTEX.lock().await;
         let mut backend = fixture();
 
         let (result, phase) = classify(
@@ -631,12 +631,12 @@ fn a_failing_torque_axis_is_classified_with_its_own_samples() {
 #[test]
 fn a_response_failure_retries_with_scaled_gains_only_while_the_envelope_and_gains_allow_it() {
     pollster::block_on(async {
-        let _guard = SHARED_STATE_MUTEX.lock().await;
         use crate::commissioning::analysis::{
             CURRENT_AXIS_VALIDATION_HIGH_RESPONSE as HIGH,
             CURRENT_AXIS_VALIDATION_LOW_RESPONSE as LOW,
         };
         use crate::commissioning::inner::current_loop::CurrentValidationAxis::Flux;
+        let _guard = SHARED_STATE_MUTEX.lock().await;
         let limit = crate::commission_dispatch::test_support::current_limit;
 
         for (label, status, current_limit, flux_p, expected) in [

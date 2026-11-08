@@ -420,7 +420,9 @@ mod tests {
 
     #[fixture_test]
     async fn apply_stored_filters_via_backend_skips_velocity_above_motion_ceiling() {
+        use crate::commission_dispatch::test_support::SpiOp;
         use core::sync::atomic::Ordering;
+        use foci_tmc4671::registers::CONFIG_BIQUAD_V_ENABLE;
         tmc_state()
             .velocity_filter_hz
             .store(Some(2000), Ordering::Relaxed);
@@ -437,8 +439,6 @@ mod tests {
             .await
             .expect("filter writes should succeed even when one filter is skipped");
 
-        use crate::commission_dispatch::test_support::SpiOp;
-        use foci_tmc4671::registers::CONFIG_BIQUAD_V_ENABLE;
         let has_velocity_enable_one = backend.spi_log.iter().any(
             |op| matches!(op, SpiOp::Write(addr, 1) if *addr == CONFIG_BIQUAD_V_ENABLE.data.addr()),
         );
@@ -455,7 +455,9 @@ mod tests {
 
     #[fixture_test]
     async fn apply_stored_filters_via_backend_writes_enabled_filters() {
+        use crate::commission_dispatch::test_support::SpiOp;
         use core::sync::atomic::Ordering;
+        use foci_tmc4671::registers::*;
         tmc_state()
             .velocity_filter_hz
             .store(Some(100), Ordering::Relaxed);
@@ -472,8 +474,6 @@ mod tests {
             .await
             .expect("filter writes should succeed");
 
-        use crate::commission_dispatch::test_support::SpiOp;
-        use foci_tmc4671::registers::*;
         let writes: std::vec::Vec<(u8, u32)> = backend
             .spi_log
             .iter()
@@ -522,6 +522,10 @@ mod tests {
         pollster::block_on(async {
             use crate::commission_dispatch::test_support::{MockBackend, SpiOp};
             use foci_tmc4671::registers::CONFIG_BIQUAD_V_ENABLE;
+            use foci_tmc4671::registers::{
+                CONFIG_BIQUAD_V_A_1, CONFIG_BIQUAD_V_A_2, CONFIG_BIQUAD_V_B_0, CONFIG_BIQUAD_V_B_1,
+                CONFIG_BIQUAD_V_B_2,
+            };
 
             let mut backend = MockBackend::new();
             apply_backend_filter_cutoffs(
@@ -560,10 +564,6 @@ mod tests {
                 cutoff_ceiling_hz(BiquadFilterTarget::Velocity),
             )
             .expect("100 Hz is a valid test cutoff");
-            use foci_tmc4671::registers::{
-                CONFIG_BIQUAD_V_A_1, CONFIG_BIQUAD_V_A_2, CONFIG_BIQUAD_V_B_0, CONFIG_BIQUAD_V_B_1,
-                CONFIG_BIQUAD_V_B_2,
-            };
             assert!(has_sub_write(CONFIG_BIQUAD_V_A_1, coeffs.a_1 as u32));
             assert!(has_sub_write(CONFIG_BIQUAD_V_A_2, coeffs.a_2 as u32));
             assert!(has_sub_write(CONFIG_BIQUAD_V_B_0, coeffs.b_0 as u32));

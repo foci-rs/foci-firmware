@@ -433,15 +433,15 @@ where
     B: embedded_hal_async::spi::SpiDevice<u8>,
     D: DiagnosticDelay,
 {
+    use foci_tmc4671::registers::{
+        ABN_DECODER_COUNT, ABN_DECODER_PPR, PID_TORQUE_FLUX_ACTUAL, PID_TORQUE_FLUX_LIMITS,
+        PID_TORQUE_FLUX_OFFSET, PIDOUT_UQ_UD_LIMITS,
+    };
     let PositionOffsetSetup {
         tmc_state,
         lowered_limit,
         ..
     } = setup;
-    use foci_tmc4671::registers::{
-        ABN_DECODER_COUNT, ABN_DECODER_PPR, PID_TORQUE_FLUX_ACTUAL, PID_TORQUE_FLUX_LIMITS,
-        PID_TORQUE_FLUX_OFFSET, PIDOUT_UQ_UD_LIMITS,
-    };
 
     tmc.write_register(PIDOUT_UQ_UD_LIMITS, u32::from(report.voltage_limit))
         .await
@@ -496,13 +496,13 @@ where
     B: embedded_hal_async::spi::SpiDevice<u8>,
     D: DiagnosticDelay,
 {
+    use foci_tmc4671::registers::{
+        ABN_DECODER_COUNT, PID_TORQUE_FLUX_ACTUAL, PID_TORQUE_FLUX_OFFSET,
+    };
     let PositionOffsetRelease {
         encoder_domain,
         saved_offset,
     } = release;
-    use foci_tmc4671::registers::{
-        ABN_DECODER_COUNT, PID_TORQUE_FLUX_ACTUAL, PID_TORQUE_FLUX_OFFSET,
-    };
 
     tmc.write_register(PID_TORQUE_FLUX_OFFSET, saved_offset)
         .await

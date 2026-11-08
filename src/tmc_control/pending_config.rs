@@ -285,6 +285,7 @@ mod tests {
         use core::sync::atomic::Ordering::Relaxed;
 
         pollster::block_on(async {
+            use foci_tmc4671::registers::PIDOUT_UQ_UD_LIMITS;
             tmc_state().velocity_filter_hz.store(Some(100), Relaxed);
             tmc_state().torque_filter_hz.store(Some(0), Relaxed);
             tmc_state().position_filter_hz.store(Some(0), Relaxed);
@@ -311,7 +312,6 @@ mod tests {
             .expect("apply should succeed");
 
             let raw_spi = tmc.into_inner();
-            use foci_tmc4671::registers::PIDOUT_UQ_UD_LIMITS;
             let has_voltage_limit_write = raw_spi
                 .writes
                 .iter()

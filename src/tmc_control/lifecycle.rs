@@ -182,6 +182,10 @@ impl ClosedLoopHoldSettleStep {
                 }
             }
             Self::WritePositionActual { actual } => {
+                use foci_tmc4671::registers::{
+                    PID_ERROR_PID_FLUX_ERROR_SUM, PID_ERROR_PID_POSITION_ERROR_SUM,
+                    PID_ERROR_PID_TORQUE_ERROR_SUM, PID_ERROR_PID_VELOCITY_ERROR_SUM, Register,
+                };
                 let actual = *actual;
                 if backend
                     .write_register(foci_tmc4671::registers::PID_POSITION_ACTUAL, actual)
@@ -190,10 +194,6 @@ impl ClosedLoopHoldSettleStep {
                 {
                     return Some(Err(CommissionError::Spi));
                 }
-                use foci_tmc4671::registers::{
-                    PID_ERROR_PID_FLUX_ERROR_SUM, PID_ERROR_PID_POSITION_ERROR_SUM,
-                    PID_ERROR_PID_TORQUE_ERROR_SUM, PID_ERROR_PID_VELOCITY_ERROR_SUM, Register,
-                };
                 let mut ops = [(Register::new(0), 0u32); 8];
                 for (i, sub) in [
                     PID_ERROR_PID_TORQUE_ERROR_SUM,
@@ -1159,11 +1159,11 @@ mod tests {
     #[test]
     fn apply_shutdown_safe_state_clears_homing_runtime() {
         pollster::block_on(async {
+            use core::sync::atomic::Ordering::Relaxed;
             let mut backend = MockBackend::new();
             let mut runtime = crate::tmc_control::TmcControlRuntime::new_for_channel(0);
             let tmc = crate::state::tmc::tmc_channel0();
             let stepper = crate::state::stepper::stepper_channel0();
-            use core::sync::atomic::Ordering::Relaxed;
             runtime.arm_stall_detector_for_test(100, 50, 2);
             tmc.homing_clamp_active.store(true, Relaxed);
             tmc.stall_latched.store(true, Relaxed);

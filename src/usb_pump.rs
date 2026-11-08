@@ -421,7 +421,6 @@ mod loop_tests {
 
     #[test]
     fn empty_rx_quantum_is_not_counted() {
-        let c = UsbPumpCounters::new();
         struct EmptyOnce {
             polled: bool,
         }
@@ -451,6 +450,7 @@ mod loop_tests {
             fn on_wake(&mut self) {}
             fn on_drain_complete(&mut self) {}
         }
+        let c = UsbPumpCounters::new();
         block_on(run_once(&mut EmptyOnce { polled: false }, &c));
         assert_eq!(c.snapshot().activation_count, 0);
     }

@@ -2080,8 +2080,8 @@ mod tests {
     #[test]
     fn active_alignment_spi_failures_stop_drive() {
         pollster::block_on(async {
-            let _guard = SHARED_STATE_MUTEX.lock().await;
             use foci_tmc4671::registers::{ABN_DECODER_COUNT, PHI_E_SELECTION};
+            let _guard = SHARED_STATE_MUTEX.lock().await;
 
             for case in 0..3 {
                 let mut phase = if case == 0 {

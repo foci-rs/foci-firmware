@@ -3643,13 +3643,12 @@ fn cancelled_mid_restore_reports_cancelled_status_not_shutdown() {
 #[test]
 fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled() {
     pollster::block_on(async {
+        use crate::commissioning::backend::CommissionMotorControl;
         let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX
             .lock()
             .await;
         crate::state::tmc::reset_all_tmc_channels();
         crate::state::stepper::reset_all_stepper_channels();
-
-        use crate::commissioning::backend::CommissionMotorControl;
 
         let tmc = crate::state::tmc::tmc_channel0();
         let stepper = crate::state::stepper::stepper_channel0();

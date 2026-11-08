@@ -464,8 +464,8 @@ fn residual_sample(
 #[test]
 fn the_residual_states_return_their_deadline_without_register_io_until_it_passes() {
     pollster::block_on(async {
-        let _guard = SHARED_STATE_MUTEX.lock().await;
         use crate::commissioning::inner::AdcResidualStage::ChopOff;
+        let _guard = SHARED_STATE_MUTEX.lock().await;
         for (phase, label) in [
             (residual_settle(ChopOff), "AdcCalibrate/ResidualSettle"),
             (
@@ -493,8 +493,8 @@ fn the_residual_states_return_their_deadline_without_register_io_until_it_passes
 #[test]
 fn a_sample_grid_that_cannot_advance_fails_with_the_schedule_error_in_both_sample_loops() {
     pollster::block_on(async {
-        let _guard = SHARED_STATE_MUTEX.lock().await;
         use crate::commissioning::inner::AdcResidualStage::ChopOff;
+        let _guard = SHARED_STATE_MUTEX.lock().await;
         for phase in [sample(0, 0, 0), residual_sample(ChopOff, 0, 0)] {
             let mut phase = phase;
             let mut backend = fixture(SAMPLE_RAW);
@@ -514,8 +514,8 @@ fn a_sample_grid_that_cannot_advance_fails_with_the_schedule_error_in_both_sampl
 #[test]
 fn a_schedule_that_overflows_after_a_good_residual_settle_read_or_the_chop_restore_fails() {
     pollster::block_on(async {
-        let _guard = SHARED_STATE_MUTEX.lock().await;
         use crate::commissioning::inner::AdcResidualStage::ChopOff;
+        let _guard = SHARED_STATE_MUTEX.lock().await;
 
         let mut backend = fixture(SAMPLE_RAW);
         let _ = backend
