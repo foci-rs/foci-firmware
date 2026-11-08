@@ -233,6 +233,60 @@ fn adc_calibrate_settle<B: CommissioningBackend>(
     StepResult::At(next_sample_us)
 }
 
+async fn adc_calibrate_sample<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::ADC_IWY_IUX;
+
+    let InnerPhase::AdcCalibrate(cal_state) = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let AdcCalState::Sample {
+        sum_i0,
+        sum_i1,
+        count,
+        next_sample_us,
+    } = cal_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let now_us = backend.elapsed_us();
+    if now_us < *next_sample_us {
+        return StepResult::At(*next_sample_us);
+    }
+    match backend.read_register(ADC_IWY_IUX).await {
+        Ok(raw) => {
+            let i_ux = i32::from((raw & 0xFFFF) as i16);
+            let i_wy = i32::from(((raw >> 16) & 0xFFFF) as i16);
+            *sum_i0 += i_ux;
+            *sum_i1 += i_wy;
+            *count += 1;
+        }
+        Err(_) => {
+            return super::fail_inner(phase, CommissionError::Spi);
+        }
+    }
+    if *count >= ADC_CALIBRATION_SAMPLES {
+        *cal_state = AdcCalState::Finalize {
+            sum_i0: *sum_i0,
+            sum_i1: *sum_i1,
+        };
+        StepResult::ReadyNow
+    } else {
+        let next_deadline = match crate::commissioning::schedule::next_grid_deadline(
+            *next_sample_us,
+            ADC_CALIBRATION_SAMPLE_PERIOD_US,
+            now_us,
+        ) {
+            Ok(deadline) => deadline,
+            Err(error) => return super::fail_inner(phase, error),
+        };
+        *next_sample_us = next_deadline;
+        StepResult::At(next_deadline)
+    }
+}
+
 pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -255,47 +309,7 @@ pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
 
         AdcCalState::Settle { .. } => adc_calibrate_settle(phase, backend),
 
-        AdcCalState::Sample {
-            sum_i0,
-            sum_i1,
-            count,
-            next_sample_us,
-        } => {
-            let now_us = backend.elapsed_us();
-            if now_us < *next_sample_us {
-                return StepResult::At(*next_sample_us);
-            }
-            match backend.read_register(ADC_IWY_IUX).await {
-                Ok(raw) => {
-                    let i_ux = i32::from((raw & 0xFFFF) as i16);
-                    let i_wy = i32::from(((raw >> 16) & 0xFFFF) as i16);
-                    *sum_i0 += i_ux;
-                    *sum_i1 += i_wy;
-                    *count += 1;
-                }
-                Err(_) => {
-                    return super::fail_inner(phase, CommissionError::Spi);
-                }
-            }
-            if *count >= ADC_CALIBRATION_SAMPLES {
-                *cal_state = AdcCalState::Finalize {
-                    sum_i0: *sum_i0,
-                    sum_i1: *sum_i1,
-                };
-                StepResult::ReadyNow
-            } else {
-                let next_deadline = match crate::commissioning::schedule::next_grid_deadline(
-                    *next_sample_us,
-                    ADC_CALIBRATION_SAMPLE_PERIOD_US,
-                    now_us,
-                ) {
-                    Ok(deadline) => deadline,
-                    Err(error) => return super::fail_inner(phase, error),
-                };
-                *next_sample_us = next_deadline;
-                StepResult::At(next_deadline)
-            }
-        }
+        AdcCalState::Sample { .. } => adc_calibrate_sample(phase, backend).await,
 
         AdcCalState::Finalize { sum_i0, sum_i1 } => {
             let n = i32::from(ADC_CALIBRATION_SAMPLES);
