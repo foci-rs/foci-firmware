@@ -1524,17 +1524,14 @@ async fn electrical_id_wait_velocity<B: CommissioningBackend>(
     else {
         unreachable!("matched by the dispatcher");
     };
-    let velocity = match backend.read_register(OPENLOOP_VELOCITY_ACTUAL).await {
-        Ok(velocity) => velocity,
-        Err(_) => {
-            return begin_inductance_restore(
-                electrical_identification_state,
-                backend,
-                Some(CommissionError::Spi),
-                None,
-                None,
-            );
-        }
+    let Ok(velocity) = backend.read_register(OPENLOOP_VELOCITY_ACTUAL).await else {
+        return begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            Some(CommissionError::Spi),
+            None,
+            None,
+        );
     };
     if velocity != INDUCTANCE_OPENLOOP_VELOCITY_TARGET_RPM {
         let now_us = backend.elapsed_us();
@@ -1574,17 +1571,14 @@ async fn electrical_id_read_encoder_start<B: CommissioningBackend>(
     else {
         unreachable!("matched by the dispatcher");
     };
-    let encoder_start = match backend.read_register(ABN_DECODER_COUNT).await {
-        Ok(count) => count,
-        Err(_) => {
-            return begin_inductance_restore(
-                electrical_identification_state,
-                backend,
-                Some(CommissionError::Spi),
-                None,
-                None,
-            );
-        }
+    let Ok(encoder_start) = backend.read_register(ABN_DECODER_COUNT).await else {
+        return begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            Some(CommissionError::Spi),
+            None,
+            None,
+        );
     };
     *electrical_identification_state =
         ElectricalIdentificationState::InductanceApplyDrive { encoder_start };
@@ -1692,17 +1686,14 @@ async fn electrical_id_read_pre_status<B: CommissioningBackend>(
     else {
         unreachable!("matched by the dispatcher");
     };
-    let status_flags_or = match backend.read_register(STATUS_FLAGS).await {
-        Ok(status) => status,
-        Err(_) => {
-            return begin_inductance_restore(
-                electrical_identification_state,
-                backend,
-                Some(CommissionError::Spi),
-                None,
-                None,
-            );
-        }
+    let Ok(status_flags_or) = backend.read_register(STATUS_FLAGS).await else {
+        return begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            Some(CommissionError::Spi),
+            None,
+            None,
+        );
     };
     let entry_mask = crate::commissioning::analysis::current_loop_entry_actionable_status_mask(
         backend.feedback_config(),
@@ -1881,17 +1872,14 @@ async fn electrical_id_read_status<B: CommissioningBackend>(
     let mut next_capture = *capture;
     let completed_elapsed_us = *completed_elapsed_us;
     let timing = *timing;
-    let status = match backend.read_register(STATUS_FLAGS).await {
-        Ok(status) => status,
-        Err(_) => {
-            return begin_inductance_restore(
-                electrical_identification_state,
-                backend,
-                Some(CommissionError::Spi),
-                None,
-                Some(timing),
-            );
-        }
+    let Ok(status) = backend.read_register(STATUS_FLAGS).await else {
+        return begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            Some(CommissionError::Spi),
+            None,
+            Some(timing),
+        );
     };
     next_capture.status_flags_or |= status;
     let entry_mask = crate::commissioning::analysis::current_loop_entry_actionable_status_mask(
@@ -1951,17 +1939,14 @@ async fn electrical_id_read_encoder<B: CommissioningBackend>(
     let capture = *capture;
     let completed_elapsed_us = *completed_elapsed_us;
     let timing = *timing;
-    let encoder_after = match backend.read_register(ABN_DECODER_COUNT).await {
-        Ok(count) => count,
-        Err(_) => {
-            return begin_inductance_restore(
-                electrical_identification_state,
-                backend,
-                Some(CommissionError::Spi),
-                None,
-                Some(timing),
-            );
-        }
+    let Ok(encoder_after) = backend.read_register(ABN_DECODER_COUNT).await else {
+        return begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            Some(CommissionError::Spi),
+            None,
+            Some(timing),
+        );
     };
     *electrical_identification_state = ElectricalIdentificationState::InductanceEvaluate {
         capture,
@@ -2271,9 +2256,12 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     diagnostics: &mut crate::selftest::CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    let electrical_identification_state = match phase {
-        InnerPhase::ElectricalIdentification { state, .. } => state,
-        _ => return StepResult::ReadyNow,
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        ..
+    } = phase
+    else {
+        return StepResult::ReadyNow;
     };
 
     match electrical_identification_state {
@@ -4115,7 +4103,7 @@ pub(in crate::commissioning::inner) mod tests {
             }
         }
 
-        let rejection = match finish_inductance_evidence(InductanceCaptureFinish {
+        let Err(rejection) = finish_inductance_evidence(InductanceCaptureFinish {
             data: &representative_data(),
             encoder_domain: EncoderDomain::new(4000).unwrap(),
             encoder_start: 10,
@@ -4128,9 +4116,8 @@ pub(in crate::commissioning::inner) mod tests {
             first_half,
             second_half,
             saliency_accumulator: saliency,
-        }) {
-            Ok(_) => panic!("encoder motion must reject the inductance capture"),
-            Err(rejection) => rejection,
+        }) else {
+            panic!("encoder motion must reject the inductance capture")
         };
 
         assert_eq!(rejection, InductanceReject::EncoderMotion);

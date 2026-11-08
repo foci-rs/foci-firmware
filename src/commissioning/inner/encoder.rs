@@ -350,12 +350,11 @@ async fn encoder_check_setup<B: CommissioningBackend>(
         return super::fail_inner(phase, error);
     }
 
-    let deadline = match backend
+    let Some(deadline) = backend
         .elapsed_us()
         .checked_add(ENCODER_ALIGNMENT_SETTLE_US)
-    {
-        Some(deadline) => deadline,
-        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    else {
+        return super::fail_inner(phase, CommissionError::InvalidSchedule);
     };
     *state = EncoderCheckState::Settle {
         deadline_us: deadline,
@@ -395,9 +394,8 @@ async fn encoder_check_settle<B: CommissioningBackend>(
     };
 
     let att = *attempt;
-    let sweep_deadline = match backend.elapsed_us().checked_add(ENCODER_DIRECTION_STEP_US) {
-        Some(deadline) => deadline,
-        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    let Some(sweep_deadline) = backend.elapsed_us().checked_add(ENCODER_DIRECTION_STEP_US) else {
+        return super::fail_inner(phase, CommissionError::InvalidSchedule);
     };
     *state = EncoderCheckState::Sweep {
         step: 0,
@@ -493,13 +491,11 @@ async fn encoder_check_finalize<B: CommissioningBackend>(
         return super::fail_inner(phase, error);
     }
 
-    let domain = match EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()) {
-        Ok(domain) => domain,
-        Err(_) => return super::fail_inner(phase, CommissionError::EncoderFault),
+    let Ok(domain) = EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev())
+    else {
+        return super::fail_inner(phase, CommissionError::EncoderFault);
     };
-    let delta = if let Ok(delta) = domain.delta(*count_start, count_end) {
-        delta
-    } else {
+    let Ok(delta) = domain.delta(*count_start, count_end) else {
         push_encoder_direction_result(diagnostics, *count_start, count_end, 0, true);
         return super::fail_inner(phase, CommissionError::EncoderFault);
     };
@@ -563,14 +559,11 @@ async fn encoder_check_finalize<B: CommissioningBackend>(
             if let Err(error) = start_encoder_current_drive(backend, 0, next_attempt).await {
                 return super::fail_inner(phase, error);
             }
-            let deadline = match backend
+            let Some(deadline) = backend
                 .elapsed_us()
                 .checked_add(ENCODER_ALIGNMENT_SETTLE_US)
-            {
-                Some(deadline) => deadline,
-                None => {
-                    return super::fail_inner(phase, CommissionError::InvalidSchedule);
-                }
+            else {
+                return super::fail_inner(phase, CommissionError::InvalidSchedule);
             };
             *state = EncoderCheckState::Settle {
                 deadline_us: deadline,
@@ -621,9 +614,8 @@ pub(crate) async fn step_encoder_check<B: CommissioningBackend>(
     diagnostics: &mut CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    let state = match phase {
-        InnerPhase::EncoderCheck { state } => state,
-        _ => return StepResult::ReadyNow,
+    let InnerPhase::EncoderCheck { state } = phase else {
+        return StepResult::ReadyNow;
     };
 
     match state {
@@ -679,12 +671,11 @@ async fn encoder_align_setup<B: CommissioningBackend>(
 
     let min_movement =
         encoder_alignment_min_movement(backend.mechanical_encoder_quadrature_counts_per_rev());
-    let deadline = match backend
+    let Some(deadline) = backend
         .elapsed_us()
         .checked_add(ENCODER_ALIGNMENT_SETTLE_US)
-    {
-        Some(deadline) => deadline,
-        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    else {
+        return super::fail_inner(phase, CommissionError::InvalidSchedule);
     };
     *state = EncoderAlignState::Settle {
         count_before: *count_before,
@@ -747,12 +738,11 @@ async fn encoder_align_stability1<B: CommissioningBackend>(
             return super::fail_inner(phase, error);
         }
     };
-    let deadline = match backend
+    let Some(deadline) = backend
         .elapsed_us()
         .checked_add(ENCODER_ALIGNMENT_STABILITY_US)
-    {
-        Some(deadline) => deadline,
-        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    else {
+        return super::fail_inner(phase, CommissionError::InvalidSchedule);
     };
     *state = EncoderAlignState::StabilityCheck2 {
         count_before: *count_before,
@@ -798,11 +788,8 @@ async fn encoder_align_stability2<B: CommissioningBackend>(
         }
     };
 
-    let domain = if let Ok(domain) =
-        EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev())
-    {
-        domain
-    } else {
+    let Ok(domain) = EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev())
+    else {
         let _ = stop_encoder_current_drive(backend).await;
         return super::fail_inner(phase, CommissionError::EncoderFault);
     };
@@ -989,9 +976,8 @@ pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
     diagnostics: &mut CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    let state = match phase {
-        InnerPhase::EncoderAlign { state } => state,
-        _ => return StepResult::ReadyNow,
+    let InnerPhase::EncoderAlign { state } = phase else {
+        return StepResult::ReadyNow;
     };
 
     match state {
