@@ -1,0 +1,18 @@
+calibrate | EncoderAlign/Setup | EN0 W63=00000000 W64=00000000 W24=00000000 W54=010001a0 W56=010001a0 W5e=00000990 W5d=000007d0 W52=00000001 W1c=00000000 W64=000003e8 W63=80000001 EN1 R52 R63 EN1 c:elapsed_us | At(500000) | EncoderAlign/Settle
+calibrate | EncoderAlign/Settle | c:elapsed_us | ReadyNow | EncoderAlign/StabilityCheck1
+calibrate | EncoderAlign/StabilityCheck1 | R27 R27 R27 c:elapsed_us | At(510000) | EncoderAlign/StabilityCheck2
+calibrate | EncoderAlign/StabilityCheck2 | c:elapsed_us R27 R27 R27 | ReadyNow | EncoderAlign/Commit
+calibrate | EncoderAlign/Commit | W27=00000000 W29=00000000 W52=00000003 R52 | ReadyNow | EncoderAlign/StopDrive
+calibrate | EncoderAlign/StopDrive | EN0 W64=00000000 W24=00000000 W63=00000000 | PhaseChanged(ClosedLoopActivation) | ClosedLoopActivation/WriteGains
+selftest | EncoderAlign/Setup | EN0 W63=00000000 W64=00000000 W24=00000000 W54=010001a0 W56=010001a0 W5e=00000990 W5d=000007d0 W52=00000001 W1c=00000000 W64=000003e8 W63=80000001 EN1 R52 R63 EN1 c:elapsed_us | At(500000) | EncoderAlign/Settle
+selftest | EncoderAlign/Settle | c:elapsed_us | ReadyNow | EncoderAlign/StabilityCheck1
+selftest | EncoderAlign/StabilityCheck1 | R27 R27 R27 c:elapsed_us | At(510000) | EncoderAlign/StabilityCheck2
+selftest | EncoderAlign/StabilityCheck2 | c:elapsed_us R27 R27 R27 | ReadyNow | EncoderAlign/Commit
+selftest | EncoderAlign/Commit | W27=00000000 W29=00000000 W52=00000003 R52 | ReadyNow | EncoderAlign/StopDrive
+selftest | EncoderAlign/StopDrive | EN0 W64=00000000 W24=00000000 W63=00000000 | PhaseChanged(ElectricalIdentification) | ElectricalIdentification/ResistanceStart
+commission | EncoderAlign/Setup | EN0 W63=00000000 W64=00000000 W24=00000000 W54=010001a0 W56=010001a0 W5e=00000990 W5d=000007d0 W52=00000001 W1c=00000000 W64=000003e8 W63=80000001 EN1 R52 R63 EN1 c:elapsed_us | At(500000) | EncoderAlign/Settle
+commission | EncoderAlign/Settle | c:elapsed_us | ReadyNow | EncoderAlign/StabilityCheck1
+commission | EncoderAlign/StabilityCheck1 | R27 R27 R27 c:elapsed_us | At(510000) | EncoderAlign/StabilityCheck2
+commission | EncoderAlign/StabilityCheck2 | c:elapsed_us R27 R27 R27 | ReadyNow | EncoderAlign/Commit
+commission | EncoderAlign/Commit | W27=00000000 W29=00000000 W52=00000003 R52 | ReadyNow | EncoderAlign/StopDrive
+commission | EncoderAlign/StopDrive | EN0 W64=00000000 W24=00000000 W63=00000000 | PhaseChanged(ElectricalIdentification) | ElectricalIdentification/ResistanceStart
