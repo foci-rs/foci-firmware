@@ -1322,15 +1322,14 @@ impl TmcControlRuntime {
             defmt::error!("homing: no motion scale published, refusing clamp");
             return HomingMaintenanceResult::FailClosed;
         };
-        let limit = match crate::tmc_control::current_limit::current_limit_from_run_ma(
+        let limit = if let Ok(limit) = crate::tmc_control::current_limit::current_limit_from_run_ma(
             homing_ma,
             config.current_scale_ma_per_lsb,
         ) {
-            Ok(limit) => limit,
-            Err(_) => {
-                defmt::error!("homing: invalid homing current {} mA", homing_ma);
-                return HomingMaintenanceResult::FailClosed;
-            }
+            limit
+        } else {
+            defmt::error!("homing: invalid homing current {} mA", homing_ma);
+            return HomingMaintenanceResult::FailClosed;
         };
         if limit.raw() >= refs.tmc.load_current_limit(Relaxed).raw() {
             defmt::error!(

@@ -297,14 +297,13 @@ impl ChannelDriver {
                 }
             }
             BootstrapStep::AdcVmOffset => {
-                match crate::adc_vm::capture_adc_vm_offset(backend.tmc_spi()).await {
-                    Ok(capture) => {
-                        tmc_state.store_adc_vm_offset(capture.offset_raw, capture.sample_count);
-                    }
-                    Err(()) => defmt::warn!(
+                if let Ok(capture) = crate::adc_vm::capture_adc_vm_offset(backend.tmc_spi()).await {
+                    tmc_state.store_adc_vm_offset(capture.offset_raw, capture.sample_count);
+                } else {
+                    defmt::warn!(
                         "TMC4671 channel {} ADC_VM offset capture failed; host connect will reject VM decode",
                         self.channel()
-                    ),
+                    );
                 }
                 BootstrapStep::SafetyBootstrap
             }
@@ -455,19 +454,18 @@ impl ChannelDriver {
         Spi: SpiDevice<u8>,
         SharedCommissioningBackend<'b, Spi, Pin, Hooks>: CommissioningBackend,
     {
-        let flags = match backend
+        let flags = if let Ok(flags) = backend
             .tmc_spi()
             .read_register(foci_tmc4671::registers::STATUS_FLAGS)
             .await
         {
-            Ok(flags) => flags,
-            Err(_) => {
-                defmt::error!(
-                    "TMC4671 channel {} STATUS audit read failed",
-                    self.channel()
-                );
-                return UnitOutcome::Audit(AuditResult::ReadFailed);
-            }
+            flags
+        } else {
+            defmt::error!(
+                "TMC4671 channel {} STATUS audit read failed",
+                self.channel()
+            );
+            return UnitOutcome::Audit(AuditResult::ReadFailed);
         };
         let result = if flags & ctx.status_mask != 0 {
             if ctx.status_pin_asserted {

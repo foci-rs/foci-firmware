@@ -116,14 +116,14 @@ where
     P: TmcChannelPolicy,
 {
     let channel = req.channel;
-    let tmc_state = match tmc_channel(channel).filter(|_| env.policy.accepts_channel(channel)) {
-        Some(state) => state,
-        None => {
+    let tmc_state =
+        if let Some(state) = tmc_channel(channel).filter(|_| env.policy.accepts_channel(channel)) {
+            state
+        } else {
             defmt::error!("Invalid TMC channel {}", channel);
             report_invalid_channel(env.sender, channel);
             return Err(RegisterRequestError::Other);
-        }
-    };
+        };
 
     let kind = req.kind;
     match apply_shared_tmc_request(
@@ -193,27 +193,25 @@ where
                 env.delay.delay_ms(1).await;
 
                 let reg = foci_tmc4671::registers::Register::new(addr);
-                let value = match tmc.read_register_blocking(reg) {
-                    Ok(v) => v,
-                    Err(_) => {
-                        defmt::error!("TMC4671 SPI read failed: addr={:#04x}", addr);
-                        0
-                    }
+                let value = if let Ok(v) = tmc.read_register_blocking(reg) {
+                    v
+                } else {
+                    defmt::error!("TMC4671 SPI read failed: addr={:#04x}", addr);
+                    0
                 };
                 send_dump_value(env.sender, oid, addr, value);
             }
             for &(synthetic_addr, sub_reg) in crate::dump::DUMP_SUB_REGISTERS {
                 env.delay.delay_ms(1).await;
 
-                let value = match tmc.read_sub_register_blocking(sub_reg) {
-                    Ok(v) => v,
-                    Err(_) => {
-                        defmt::error!(
-                            "TMC4671 sub-register read failed: addr={:#04x}",
-                            synthetic_addr
-                        );
-                        0
-                    }
+                let value = if let Ok(v) = tmc.read_sub_register_blocking(sub_reg) {
+                    v
+                } else {
+                    defmt::error!(
+                        "TMC4671 sub-register read failed: addr={:#04x}",
+                        synthetic_addr
+                    );
+                    0
                 };
                 send_dump_value(env.sender, oid, synthetic_addr, value);
             }
