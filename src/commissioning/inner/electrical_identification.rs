@@ -1341,6 +1341,51 @@ fn fail_electrical_id(
     super::fail_inner(phase, error)
 }
 
+fn electrical_id_resistance_start<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    diagnostics: &mut crate::selftest::CommissionDiagnostics,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::ResistanceStart = electrical_identification_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    data.encoder_domain =
+        match EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()) {
+            Ok(domain) => Some(domain),
+            Err(EncoderMathError::InvalidCountsPerRev) => {
+                return fail_electrical_id(phase, diagnostics, CommissionError::EncoderFault);
+            }
+            Err(EncoderMathError::AmbiguousHalfTurn) => unreachable!(),
+        };
+    let config = backend.tmc_config();
+    let profile = config.resistance_profile(config.resistance_scale_metadata_validated);
+    let runner = match crate::resistance_identification::ResistanceRunner::new(
+        crate::resistance_identification::ResistanceRunMode::CommissioningManagedEnable,
+        profile,
+        backend.elapsed_us(),
+    ) {
+        Ok(runner) => runner,
+        Err(error) => {
+            defmt::warn!("resistance id failed: {}", error);
+            return fail_electrical_id(phase, diagnostics, CommissionError::from(error));
+        }
+    };
+    set_timing_state(
+        data,
+        COMMISSION_TIMING_METHOD_RESISTANCE,
+        crate::commissioning::types::COMMISSION_TIMING_REJECTED,
+    );
+    *electrical_identification_state = ElectricalIdentificationState::ResistanceIdentify { runner };
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -1361,39 +1406,7 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
 
     match electrical_identification_state {
         ElectricalIdentificationState::ResistanceStart => {
-            data.encoder_domain =
-                match EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()) {
-                    Ok(domain) => Some(domain),
-                    Err(EncoderMathError::InvalidCountsPerRev) => {
-                        return fail_electrical_id(
-                            phase,
-                            diagnostics,
-                            CommissionError::EncoderFault,
-                        );
-                    }
-                    Err(EncoderMathError::AmbiguousHalfTurn) => unreachable!(),
-                };
-            let config = backend.tmc_config();
-            let profile = config.resistance_profile(config.resistance_scale_metadata_validated);
-            let runner = match crate::resistance_identification::ResistanceRunner::new(
-                crate::resistance_identification::ResistanceRunMode::CommissioningManagedEnable,
-                profile,
-                backend.elapsed_us(),
-            ) {
-                Ok(runner) => runner,
-                Err(error) => {
-                    defmt::warn!("resistance id failed: {}", error);
-                    return fail_electrical_id(phase, diagnostics, CommissionError::from(error));
-                }
-            };
-            set_timing_state(
-                data,
-                COMMISSION_TIMING_METHOD_RESISTANCE,
-                crate::commissioning::types::COMMISSION_TIMING_REJECTED,
-            );
-            *electrical_identification_state =
-                ElectricalIdentificationState::ResistanceIdentify { runner };
-            StepResult::ReadyNow
+            electrical_id_resistance_start(phase, diagnostics, backend)
         }
 
         ElectricalIdentificationState::ResistanceIdentify { runner } => {
