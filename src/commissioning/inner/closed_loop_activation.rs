@@ -371,6 +371,43 @@ async fn closed_loop_write_limits<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn closed_loop_verify_phi_e<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::PHI_E_SELECTION;
+
+    let InnerPhase::ClosedLoopActivation {
+        state: cle_state, ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ClosedLoopActivationState::VerifyPhiE = cle_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    if backend
+        .write_register(PHI_E_SELECTION, CLOSED_LOOP_PHI_E_SELECTION)
+        .await
+        .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+    match backend.read_register(PHI_E_SELECTION).await {
+        Ok(CLOSED_LOOP_PHI_E_SELECTION) => {}
+        Ok(val) => {
+            defmt::error!("closed-loop: PHI_E_SELECTION={}, expected 3", val);
+            return super::fail_inner(phase, CommissionError::Spi);
+        }
+        Err(_) => {
+            return super::fail_inner(phase, CommissionError::Spi);
+        }
+    }
+
+    *cle_state = ClosedLoopActivationState::ZeroAndClear;
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -380,11 +417,10 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
 ) -> StepResult {
     use foci_tmc4671::registers::{
         CONFIG_BIQUAD_F_ENABLE, CONFIG_BIQUAD_T_ENABLE, CONFIG_BIQUAD_V_ENABLE,
-        CONFIG_BIQUAD_X_ENABLE, MODE_RAMP_MODE_MOTION, PHI_E_SELECTION,
-        PID_ERROR_PID_FLUX_ERROR_SUM, PID_ERROR_PID_POSITION_ERROR_SUM,
-        PID_ERROR_PID_TORQUE_ERROR_SUM, PID_ERROR_PID_VELOCITY_ERROR_SUM, PID_POSITION_ACTUAL,
-        PID_TORQUE_FLUX_ACTUAL, PID_VELOCITY_ACTUAL, POSITION_SELECTION, STATUS_FLAGS, STEP_WIDTH,
-        VELOCITY_SELECTION,
+        CONFIG_BIQUAD_X_ENABLE, MODE_RAMP_MODE_MOTION, PID_ERROR_PID_FLUX_ERROR_SUM,
+        PID_ERROR_PID_POSITION_ERROR_SUM, PID_ERROR_PID_TORQUE_ERROR_SUM,
+        PID_ERROR_PID_VELOCITY_ERROR_SUM, PID_POSITION_ACTUAL, PID_TORQUE_FLUX_ACTUAL,
+        PID_VELOCITY_ACTUAL, POSITION_SELECTION, STATUS_FLAGS, STEP_WIDTH, VELOCITY_SELECTION,
     };
 
     let (
@@ -437,28 +473,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
 
         ClosedLoopActivationState::WriteLimits => closed_loop_write_limits(phase, backend).await,
 
-        ClosedLoopActivationState::VerifyPhiE => {
-            if backend
-                .write_register(PHI_E_SELECTION, CLOSED_LOOP_PHI_E_SELECTION)
-                .await
-                .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-            match backend.read_register(PHI_E_SELECTION).await {
-                Ok(CLOSED_LOOP_PHI_E_SELECTION) => {}
-                Ok(val) => {
-                    defmt::error!("closed-loop: PHI_E_SELECTION={}, expected 3", val);
-                    return super::fail_inner(phase, CommissionError::Spi);
-                }
-                Err(_) => {
-                    return super::fail_inner(phase, CommissionError::Spi);
-                }
-            }
-
-            *cle_state = ClosedLoopActivationState::ZeroAndClear;
-            StepResult::ReadyNow
-        }
+        ClosedLoopActivationState::VerifyPhiE => closed_loop_verify_phi_e(phase, backend).await,
 
         ClosedLoopActivationState::ZeroAndClear => {
             if backend
