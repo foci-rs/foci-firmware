@@ -10,9 +10,7 @@ use crate::state::trsync::{ENDSTOP_PIN_IDS, GPIO_MAX_PIN_VALUE};
 /// Virtual pins (>= `GPIO_MAX_PIN_VALUE`) skip GPIO setup and may map to a TMC stall channel.
 #[klipper_command]
 pub fn config_endstop(ctx: &mut dyn EndstopConfigHost, oid: u8, pin: u8, pull_up: u8) {
-    let idx = if let Ok(idx) = ctx.register_endstop(oid) {
-        idx
-    } else {
+    let Ok(idx) = ctx.register_endstop(oid) else {
         defmt::error!("config_endstop: oid={}", oid);
         if ctx.enter_shutdown() {
             let clock = ctx.now();

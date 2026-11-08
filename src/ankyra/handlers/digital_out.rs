@@ -31,9 +31,7 @@ pub fn config_digital_out(
         return;
     }
 
-    let channel = if let Some(channel) = ctx.enable_pin_channel(pin) {
-        channel
-    } else {
+    let Some(channel) = ctx.enable_pin_channel(pin) else {
         defmt::error!("config_digital_out: unknown ENA pin {}", pin);
         if ctx.enter_shutdown() {
             let clock = ctx.now();

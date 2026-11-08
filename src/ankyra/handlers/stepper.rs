@@ -20,9 +20,7 @@ pub fn config_stepper(
     _invert_step: u8,
     _step_pulse_ticks: u32,
 ) {
-    let step_channel = if let Some(channel) = ctx.step_pin_channel(step_pin) {
-        channel
-    } else {
+    let Some(step_channel) = ctx.step_pin_channel(step_pin) else {
         defmt::error!("config_stepper: unknown STEP pin {}", step_pin);
         if ctx.enter_shutdown() {
             let clock = ctx.now();
@@ -30,9 +28,7 @@ pub fn config_stepper(
         }
         return;
     };
-    let dir_channel = if let Some(channel) = ctx.dir_pin_channel(dir_pin) {
-        channel
-    } else {
+    let Some(dir_channel) = ctx.dir_pin_channel(dir_pin) else {
         defmt::error!("config_stepper: unknown DIR pin {}", dir_pin);
         if ctx.enter_shutdown() {
             let clock = ctx.now();
@@ -210,15 +206,11 @@ pub fn stepper_get_commanded_position(ctx: &mut dyn StateAccess, oid: u8) {
 }
 
 fn stepper_position(ctx: &mut dyn StateAccess, oid: u8) -> i32 {
-    let channel = if let Some(channel) = ctx.state().stepper_channel(oid) {
-        channel
-    } else {
+    let Some(channel) = ctx.state().stepper_channel(oid) else {
         defmt::error!("stepper_get_position: unknown stepper oid={}", oid);
         return 0;
     };
-    let state = if let Some(state) = stepper_channel(channel) {
-        state
-    } else {
+    let Some(state) = stepper_channel(channel) else {
         defmt::error!("stepper_get_position: invalid channel={}", channel);
         return 0;
     };
@@ -228,9 +220,7 @@ fn stepper_position(ctx: &mut dyn StateAccess, oid: u8) -> i32 {
 /// Link a stepper to a `TrSync` so it stops when the `TrSync` triggers.
 #[klipper_command]
 pub fn stepper_stop_on_trigger(ctx: &mut dyn StepperStopOnTrigger, oid: u8, trsync_oid: u8) {
-    let stepper_idx = if let Some(idx) = ctx.state().steppers_by_oid.get(&oid).copied() {
-        idx
-    } else {
+    let Some(stepper_idx) = ctx.state().steppers_by_oid.get(&oid).copied() else {
         defmt::error!("stepper_stop_on_trigger: unknown stepper oid={}", oid);
         if ctx.enter_shutdown() {
             let clock = ctx.now();

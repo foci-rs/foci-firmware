@@ -266,9 +266,8 @@ pub fn dispatch_trigger<B: TriggerDispatchBoard + ?Sized>(
     reason: u8,
     clock: u32,
 ) -> TriggerResult {
-    let idx = match state.trsync_by_oid.get(&trsync_oid) {
-        Some(&idx) => idx,
-        None => return TriggerResult::UnknownOid,
+    let Some(&idx) = state.trsync_by_oid.get(&trsync_oid) else {
+        return TriggerResult::UnknownOid;
     };
     let result = state.trsync[idx].trigger(trsync_oid, reason, clock);
     if matches!(result, TriggerResult::First { .. }) {
