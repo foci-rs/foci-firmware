@@ -84,6 +84,128 @@ fn residual_evidence(
     }
 }
 
+async fn adc_calibrate_setup<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::{
+        ADC_I_SELECT, ADC_I0_SCALE_OFFSET, ADC_I1_SCALE_OFFSET, DSADC_MDEC_B_MDEC_A,
+        MODE_RAMP_MODE_MOTION, MOTOR_TYPE_N_POLE_PAIRS, PID_TORQUE_FLUX_TARGET,
+        PIDOUT_UQ_UD_LIMITS, PWM_BBM_H_BBM_L, PWM_MAXCNT, PWM_POLARITIES, PWM_SV_CHOP, UQ_UD_EXT,
+    };
+
+    let InnerPhase::AdcCalibrate(cal_state) = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let AdcCalState::Setup = cal_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    backend.set_enable_pin(false);
+    if backend
+        .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
+        .await
+        .is_err()
+        || backend
+            .write_register(PIDOUT_UQ_UD_LIMITS, 1024)
+            .await
+            .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    match backend.read_register(PIDOUT_UQ_UD_LIMITS).await {
+        Ok(1024) => {}
+        _ => return super::fail_inner(phase, CommissionError::Spi),
+    }
+
+    if backend
+        .write_register_verified(PID_TORQUE_FLUX_TARGET, 0)
+        .await
+        .is_err()
+        || backend.write_register_verified(UQ_UD_EXT, 0).await.is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    if backend
+        .write_register_verified(PWM_POLARITIES, 0)
+        .await
+        .is_err()
+        || backend
+            .write_register_verified(PWM_MAXCNT, u32::from(backend.pwm_maxcnt()))
+            .await
+            .is_err()
+        || backend
+            .write_register_verified(PWM_BBM_H_BBM_L, backend.bbm_register())
+            .await
+            .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+    if backend
+        .write_register(PWM_SV_CHOP, PWM_CHOP_OFF)
+        .await
+        .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    if backend
+        .read_register_verified(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
+        .await
+        .is_err()
+        || backend
+            .read_register_verified(PWM_SV_CHOP, PWM_CHOP_OFF)
+            .await
+            .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    if backend
+        .write_register_verified(DSADC_MDEC_B_MDEC_A, backend.dsadc_mdec_register())
+        .await
+        .is_err()
+        || backend
+            .write_register_verified(ADC_I_SELECT, backend.tmc_config().adc_i_select)
+            .await
+            .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    if backend
+        .write_register_verified(MOTOR_TYPE_N_POLE_PAIRS, STEPPER_MOTOR_TYPE_N_POLE_PAIRS)
+        .await
+        .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+    backend.store_motor_sentinel(STEPPER_MOTOR_TYPE_N_POLE_PAIRS);
+
+    if backend
+        .write_register_verified(ADC_I0_SCALE_OFFSET, adc_i0_scale_offset(0))
+        .await
+        .is_err()
+        || backend
+            .write_register_verified(ADC_I1_SCALE_OFFSET, adc_i1_scale_offset(0))
+            .await
+            .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+    backend.set_enable_pin(true);
+
+    let deadline = match backend.elapsed_us().checked_add(ADC_CALIBRATION_SETTLE_US) {
+        Some(deadline) => deadline,
+        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    };
+    *cal_state = AdcCalState::Settle {
+        deadline_us: deadline,
+    };
+    StepResult::At(deadline)
+}
+
 pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -92,10 +214,8 @@ pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
     backend: &mut B,
 ) -> StepResult {
     use foci_tmc4671::registers::{
-        ADC_I_SELECT, ADC_I0_SCALE_OFFSET, ADC_I1_SCALE_OFFSET, ADC_IWY_IUX, DSADC_MDEC_B_MDEC_A,
-        MODE_RAMP_MODE_MOTION, MOTOR_TYPE_N_POLE_PAIRS, PID_TORQUE_FLUX_ACTUAL,
-        PID_TORQUE_FLUX_TARGET, PIDOUT_UQ_UD_LIMITS, PWM_BBM_H_BBM_L, PWM_MAXCNT, PWM_POLARITIES,
-        PWM_SV_CHOP, UQ_UD_EXT,
+        ADC_I0_SCALE_OFFSET, ADC_I1_SCALE_OFFSET, ADC_IWY_IUX, MODE_RAMP_MODE_MOTION,
+        PID_TORQUE_FLUX_ACTUAL, PID_TORQUE_FLUX_TARGET, PWM_BBM_H_BBM_L, PWM_SV_CHOP, UQ_UD_EXT,
     };
 
     let cal_state = match phase {
@@ -104,112 +224,7 @@ pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
     };
 
     match cal_state {
-        AdcCalState::Setup => {
-            backend.set_enable_pin(false);
-            if backend
-                .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
-                .await
-                .is_err()
-                || backend
-                    .write_register(PIDOUT_UQ_UD_LIMITS, 1024)
-                    .await
-                    .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            match backend.read_register(PIDOUT_UQ_UD_LIMITS).await {
-                Ok(1024) => {}
-                _ => return super::fail_inner(phase, CommissionError::Spi),
-            }
-
-            if backend
-                .write_register_verified(PID_TORQUE_FLUX_TARGET, 0)
-                .await
-                .is_err()
-                || backend.write_register_verified(UQ_UD_EXT, 0).await.is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            if backend
-                .write_register_verified(PWM_POLARITIES, 0)
-                .await
-                .is_err()
-                || backend
-                    .write_register_verified(PWM_MAXCNT, u32::from(backend.pwm_maxcnt()))
-                    .await
-                    .is_err()
-                || backend
-                    .write_register_verified(PWM_BBM_H_BBM_L, backend.bbm_register())
-                    .await
-                    .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-            if backend
-                .write_register(PWM_SV_CHOP, PWM_CHOP_OFF)
-                .await
-                .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            if backend
-                .read_register_verified(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
-                .await
-                .is_err()
-                || backend
-                    .read_register_verified(PWM_SV_CHOP, PWM_CHOP_OFF)
-                    .await
-                    .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            if backend
-                .write_register_verified(DSADC_MDEC_B_MDEC_A, backend.dsadc_mdec_register())
-                .await
-                .is_err()
-                || backend
-                    .write_register_verified(ADC_I_SELECT, backend.tmc_config().adc_i_select)
-                    .await
-                    .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            if backend
-                .write_register_verified(MOTOR_TYPE_N_POLE_PAIRS, STEPPER_MOTOR_TYPE_N_POLE_PAIRS)
-                .await
-                .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-            backend.store_motor_sentinel(STEPPER_MOTOR_TYPE_N_POLE_PAIRS);
-
-            if backend
-                .write_register_verified(ADC_I0_SCALE_OFFSET, adc_i0_scale_offset(0))
-                .await
-                .is_err()
-                || backend
-                    .write_register_verified(ADC_I1_SCALE_OFFSET, adc_i1_scale_offset(0))
-                    .await
-                    .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-            backend.set_enable_pin(true);
-
-            let deadline = match backend.elapsed_us().checked_add(ADC_CALIBRATION_SETTLE_US) {
-                Some(deadline) => deadline,
-                None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
-            };
-            *cal_state = AdcCalState::Settle {
-                deadline_us: deadline,
-            };
-            StepResult::At(deadline)
-        }
+        AdcCalState::Setup => adc_calibrate_setup(phase, backend).await,
 
         AdcCalState::Settle { deadline_us } => {
             let now_us = backend.elapsed_us();
