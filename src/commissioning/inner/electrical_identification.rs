@@ -1408,6 +1408,110 @@ fn electrical_id_inductance_setup(
     StepResult::ReadyNow
 }
 
+async fn electrical_id_inductance_setup_operation<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::{
+        MODE_RAMP_MODE_MOTION, OPENLOOP_ACCELERATION, OPENLOOP_MODE, OPENLOOP_VELOCITY_TARGET,
+        PHI_E_SELECTION, PIDOUT_UQ_UD_LIMITS, PWM_SV_CHOP, UQ_UD_EXT,
+    };
+
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::InductanceSetupOperation { operation } =
+        electrical_identification_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let pidout_limit = data.voltage.min(INDUCTANCE_AC_UD_EXT as u32);
+    let result: Result<(), CommissionError> = match *operation {
+        0 => backend
+            .write_register(PIDOUT_UQ_UD_LIMITS, pidout_limit)
+            .await
+            .map_err(|_| CommissionError::Spi),
+        1 => backend
+            .write_register(UQ_UD_EXT, 0)
+            .await
+            .map_err(|_| CommissionError::Spi),
+        2 => backend
+            .write_register(OPENLOOP_VELOCITY_TARGET, 0)
+            .await
+            .map_err(|_| CommissionError::Spi),
+        3 => backend
+            .write_register(OPENLOOP_MODE, 0)
+            .await
+            .map_err(|_| CommissionError::Spi),
+        4 => backend
+            .write_register(OPENLOOP_ACCELERATION, INDUCTANCE_OPENLOOP_ACCELERATION)
+            .await
+            .map_err(|_| CommissionError::Spi),
+        5 => backend
+            .write_register(
+                OPENLOOP_VELOCITY_TARGET,
+                INDUCTANCE_OPENLOOP_VELOCITY_TARGET_RPM,
+            )
+            .await
+            .map_err(|_| CommissionError::Spi),
+        6 => backend
+            .write_register(PHI_E_SELECTION, PHI_E_SELECTION_OPENLOOP)
+            .await
+            .map_err(|_| CommissionError::Spi),
+        7 => backend
+            .write_register(MODE_RAMP_MODE_MOTION, MOTION_UQ_UD_EXT)
+            .await
+            .map_err(|_| CommissionError::Spi),
+        8 => backend
+            .write_register_verified(PWM_SV_CHOP, PWM_CHOP_CENTERED_FOC)
+            .await
+            .map_err(|_| CommissionError::Spi),
+        _ => crate::tmc_control::interlock::clear_status_flags_via_backend(backend).await,
+    };
+    if let Err(error) = result {
+        return begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            Some(error),
+            None,
+            None,
+        );
+    }
+    if *operation < 9 {
+        *operation += 1;
+        return StepResult::ReadyNow;
+    }
+    let Some(deadline_us) = backend
+        .elapsed_us()
+        .checked_add(INDUCTANCE_OPENLOOP_RAMP_TIMEOUT_US)
+    else {
+        return begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            Some(CommissionError::InvalidSchedule),
+            None,
+            None,
+        );
+    };
+    if backend.interlock_tripped() {
+        return begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            Some(CommissionError::FaultInterlock),
+            None,
+            None,
+        );
+    }
+    backend.set_enable_pin(true);
+    *electrical_identification_state =
+        ElectricalIdentificationState::InductanceWaitVelocity { deadline_us };
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -1416,9 +1520,7 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     backend: &mut B,
 ) -> StepResult {
     use foci_tmc4671::registers::{
-        ABN_DECODER_COUNT, MODE_RAMP_MODE_MOTION, OPENLOOP_ACCELERATION, OPENLOOP_MODE,
-        OPENLOOP_PHI, OPENLOOP_VELOCITY_ACTUAL, OPENLOOP_VELOCITY_TARGET, PHI_E_SELECTION,
-        PIDOUT_UQ_UD_LIMITS, PWM_SV_CHOP, STATUS_FLAGS, UQ_UD_EXT,
+        ABN_DECODER_COUNT, OPENLOOP_PHI, OPENLOOP_VELOCITY_ACTUAL, STATUS_FLAGS, UQ_UD_EXT,
     };
 
     let (electrical_identification_state, data) = match phase {
@@ -1476,88 +1578,8 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
             electrical_id_inductance_setup(phase, diagnostics)
         }
 
-        ElectricalIdentificationState::InductanceSetupOperation { operation } => {
-            let pidout_limit = data.voltage.min(INDUCTANCE_AC_UD_EXT as u32);
-            let result: Result<(), CommissionError> = match *operation {
-                0 => backend
-                    .write_register(PIDOUT_UQ_UD_LIMITS, pidout_limit)
-                    .await
-                    .map_err(|_| CommissionError::Spi),
-                1 => backend
-                    .write_register(UQ_UD_EXT, 0)
-                    .await
-                    .map_err(|_| CommissionError::Spi),
-                2 => backend
-                    .write_register(OPENLOOP_VELOCITY_TARGET, 0)
-                    .await
-                    .map_err(|_| CommissionError::Spi),
-                3 => backend
-                    .write_register(OPENLOOP_MODE, 0)
-                    .await
-                    .map_err(|_| CommissionError::Spi),
-                4 => backend
-                    .write_register(OPENLOOP_ACCELERATION, INDUCTANCE_OPENLOOP_ACCELERATION)
-                    .await
-                    .map_err(|_| CommissionError::Spi),
-                5 => backend
-                    .write_register(
-                        OPENLOOP_VELOCITY_TARGET,
-                        INDUCTANCE_OPENLOOP_VELOCITY_TARGET_RPM,
-                    )
-                    .await
-                    .map_err(|_| CommissionError::Spi),
-                6 => backend
-                    .write_register(PHI_E_SELECTION, PHI_E_SELECTION_OPENLOOP)
-                    .await
-                    .map_err(|_| CommissionError::Spi),
-                7 => backend
-                    .write_register(MODE_RAMP_MODE_MOTION, MOTION_UQ_UD_EXT)
-                    .await
-                    .map_err(|_| CommissionError::Spi),
-                8 => backend
-                    .write_register_verified(PWM_SV_CHOP, PWM_CHOP_CENTERED_FOC)
-                    .await
-                    .map_err(|_| CommissionError::Spi),
-                _ => crate::tmc_control::interlock::clear_status_flags_via_backend(backend).await,
-            };
-            if let Err(error) = result {
-                return begin_inductance_restore(
-                    electrical_identification_state,
-                    backend,
-                    Some(error),
-                    None,
-                    None,
-                );
-            }
-            if *operation < 9 {
-                *operation += 1;
-                return StepResult::ReadyNow;
-            }
-            let Some(deadline_us) = backend
-                .elapsed_us()
-                .checked_add(INDUCTANCE_OPENLOOP_RAMP_TIMEOUT_US)
-            else {
-                return begin_inductance_restore(
-                    electrical_identification_state,
-                    backend,
-                    Some(CommissionError::InvalidSchedule),
-                    None,
-                    None,
-                );
-            };
-            if backend.interlock_tripped() {
-                return begin_inductance_restore(
-                    electrical_identification_state,
-                    backend,
-                    Some(CommissionError::FaultInterlock),
-                    None,
-                    None,
-                );
-            }
-            backend.set_enable_pin(true);
-            *electrical_identification_state =
-                ElectricalIdentificationState::InductanceWaitVelocity { deadline_us };
-            StepResult::ReadyNow
+        ElectricalIdentificationState::InductanceSetupOperation { .. } => {
+            electrical_id_inductance_setup_operation(phase, backend).await
         }
 
         ElectricalIdentificationState::InductanceWaitVelocity { deadline_us } => {

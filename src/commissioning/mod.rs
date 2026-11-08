@@ -661,8 +661,8 @@ mod tests {
         assert!(engine_step <= 4_400);
         assert_eq!(step_inner, 4_352);
         assert!(step_inner <= 4_352);
-        assert_eq!(electrical_id, 640);
-        assert!(electrical_id <= 640);
+        assert_eq!(electrical_id, 624);
+        assert!(electrical_id <= 624);
         assert!(electrical_id <= 720);
         assert_eq!(scheduled_step, 4_480);
         assert!(scheduled_step <= 4_480);
