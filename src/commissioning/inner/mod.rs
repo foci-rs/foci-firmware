@@ -486,6 +486,9 @@ async fn step_inner_dispatch<B: CommissioningBackend>(
 }
 
 #[cfg(test)]
+mod pins;
+
+#[cfg(test)]
 mod tests {
     use super::{AdcCalState, InnerPhase};
     use crate::commissioning::run_types::{CommissionError, CommissionPhase};

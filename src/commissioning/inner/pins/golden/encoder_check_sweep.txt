@@ -1,0 +1,280 @@
+selftest once op   1 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op   2 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op   3 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op   4 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op   5 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op   6 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op   7 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op   8 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op   9 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op  10 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op  11 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op  12 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op  13 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op  14 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op  15 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  16 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  17 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  18 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  19 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  20 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  21 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  22 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  23 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  24 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  25 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  26 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  27 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  28 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  29 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  30 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  31 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  32 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  33 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  34 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  35 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  36 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  37 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  38 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  39 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  40 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  41 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  42 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  43 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  44 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  45 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  46 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  47 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  48 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  49 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  50 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  51 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  52 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  53 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  54 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  55 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  56 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  57 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  58 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  59 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  60 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  61 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  62 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  63 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  64 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=Some((0, 40)) dir=Some((0, 0))
+selftest once op  65 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op  66 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op  67 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op  68 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op  69 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest once op  70 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op   1 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op   2 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op   3 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op   4 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op   5 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op   6 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op   7 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op   8 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op   9 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  10 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  11 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  12 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  13 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  14 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  15 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  16 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  17 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  18 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  19 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  20 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  21 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  22 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  23 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  24 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  25 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  26 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  27 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  28 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  29 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  30 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  31 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  32 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  33 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  34 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  35 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  36 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  37 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  38 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  39 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  40 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  41 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  42 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  43 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  44 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  45 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  46 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  47 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  48 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  49 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  50 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  51 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  52 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  53 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  54 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  55 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  56 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  57 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  58 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  59 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  60 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  61 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  62 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  63 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  64 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  65 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  66 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  67 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  68 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  69 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+selftest from op  70 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op   1 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op   2 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op   3 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op   4 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op   5 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op   6 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op   7 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op   8 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op   9 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op  10 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op  11 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op  12 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op  13 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op  14 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op  15 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  16 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  17 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  18 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  19 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  20 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  21 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  22 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  23 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  24 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  25 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  26 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  27 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  28 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  29 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  30 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  31 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  32 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  33 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  34 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  35 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  36 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  37 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  38 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  39 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  40 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  41 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  42 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  43 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  44 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  45 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  46 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  47 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  48 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  49 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  50 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  51 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  52 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  53 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  54 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  55 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  56 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  57 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  58 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  59 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  60 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  61 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  62 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  63 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  64 | PhaseChanged(EncoderAlign) EncoderAlign/Setup enc=None dir=None
+commission once op  65 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op  66 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op  67 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op  68 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op  69 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission once op  70 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op   1 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op   2 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op   3 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op   4 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op   5 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op   6 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op   7 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op   8 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op   9 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  10 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  11 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  12 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  13 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  14 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  15 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  16 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  17 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  18 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  19 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  20 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  21 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  22 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  23 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  24 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  25 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  26 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  27 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  28 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  29 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  30 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  31 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  32 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  33 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  34 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  35 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  36 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  37 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  38 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  39 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  40 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  41 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  42 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  43 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  44 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  45 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  46 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  47 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  48 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  49 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  50 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  51 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  52 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  53 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  54 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  55 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  56 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  57 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  58 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  59 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  60 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  61 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  62 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  63 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  64 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  65 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  66 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  67 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  68 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  69 | InnerFailed(Spi) Failed/Spi enc=None dir=None
+commission from op  70 | InnerFailed(Spi) Failed/Spi enc=None dir=None
