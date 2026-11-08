@@ -1670,6 +1670,86 @@ fn current_validate_axis_sample_delay<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn current_validate_axis_sample_read<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET;
+
+    let InnerPhase::CurrentValidate {
+        state: validate_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let CurrentValidateState::AxisSampleRead {
+        axis,
+        sample_index,
+        sample_delay_ms,
+        direction,
+    } = validate_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let axis = *axis;
+    let sample_index = *sample_index;
+    let sample_delay_ms = *sample_delay_ms;
+    let dir = *direction;
+
+    let step_amplitude = validation_step_amplitude(data, axis);
+    let target = match dir {
+        CaptureDirection::Forward => step_amplitude as i16,
+        CaptureDirection::Reverse => -(step_amplitude as i16),
+    };
+    let directional = match read_axis_directional_evidence_for_gate(
+        backend,
+        axis,
+        target,
+        sample_delay_ms,
+        data.sample_encoder_start,
+        data.pidout_limit,
+        data.encoder_domain
+            .expect("encoder domain validated in setup"),
+    )
+    .await
+    {
+        Ok(sample) => sample,
+        Err(error) => {
+            return match stop_after_current_sample_error(backend, validate_state, data, error).await
+            {
+                Ok(deadline_us) => StepResult::At(deadline_us),
+                Err(error) => super::fail_inner(phase, error),
+            };
+        }
+    };
+
+    if backend
+        .write_register(PID_TORQUE_FLUX_TARGET, 0)
+        .await
+        .is_err()
+        || crate::commissioning::helpers::clear_current_integrators(backend)
+            .await
+            .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    let deadline_us = match settle_after_directional_sample(
+        validate_state,
+        backend.elapsed_us(),
+        axis,
+        sample_index,
+        sample_delay_ms,
+        dir,
+        directional,
+    ) {
+        Ok(deadline_us) => deadline_us,
+        Err(error) => return super::fail_inner(phase, error),
+    };
+    StepResult::At(deadline_us)
+}
+
 pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     _buf: &mut TransientBuffer,
@@ -1678,8 +1758,6 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     adc_cal: Option<&crate::commissioning::types::AdcCalResult>,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET;
-
     let (validate_state, data) = match phase {
         InnerPhase::CurrentValidate { state, data } => (state, data),
         _ => return StepResult::ReadyNow,
@@ -1696,74 +1774,8 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
             current_validate_axis_sample_delay(phase, backend)
         }
 
-        CurrentValidateState::AxisSampleRead {
-            axis,
-            sample_index,
-            sample_delay_ms,
-            direction,
-        } => {
-            let axis = *axis;
-            let sample_index = *sample_index;
-            let sample_delay_ms = *sample_delay_ms;
-            let dir = *direction;
-
-            let step_amplitude = validation_step_amplitude(data, axis);
-            let target = match dir {
-                CaptureDirection::Forward => step_amplitude as i16,
-                CaptureDirection::Reverse => -(step_amplitude as i16),
-            };
-            let directional = match read_axis_directional_evidence_for_gate(
-                backend,
-                axis,
-                target,
-                sample_delay_ms,
-                data.sample_encoder_start,
-                data.pidout_limit,
-                data.encoder_domain
-                    .expect("encoder domain validated in setup"),
-            )
-            .await
-            {
-                Ok(sample) => sample,
-                Err(error) => {
-                    return match stop_after_current_sample_error(
-                        backend,
-                        validate_state,
-                        data,
-                        error,
-                    )
-                    .await
-                    {
-                        Ok(deadline_us) => StepResult::At(deadline_us),
-                        Err(error) => super::fail_inner(phase, error),
-                    };
-                }
-            };
-
-            if backend
-                .write_register(PID_TORQUE_FLUX_TARGET, 0)
-                .await
-                .is_err()
-                || crate::commissioning::helpers::clear_current_integrators(backend)
-                    .await
-                    .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            let deadline_us = match settle_after_directional_sample(
-                validate_state,
-                backend.elapsed_us(),
-                axis,
-                sample_index,
-                sample_delay_ms,
-                dir,
-                directional,
-            ) {
-                Ok(deadline_us) => deadline_us,
-                Err(error) => return super::fail_inner(phase, error),
-            };
-            StepResult::At(deadline_us)
+        CurrentValidateState::AxisSampleRead { .. } => {
+            current_validate_axis_sample_read(phase, backend).await
         }
 
         CurrentValidateState::AxisSampleSettle {
