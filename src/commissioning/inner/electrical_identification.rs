@@ -1933,6 +1933,51 @@ async fn electrical_id_read_status<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn electrical_id_read_encoder<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::ABN_DECODER_COUNT;
+
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::InductanceReadEncoder {
+        capture,
+        completed_elapsed_us,
+        timing,
+    } = electrical_identification_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let capture = *capture;
+    let completed_elapsed_us = *completed_elapsed_us;
+    let timing = *timing;
+    let encoder_after = match backend.read_register(ABN_DECODER_COUNT).await {
+        Ok(count) => count,
+        Err(_) => {
+            return begin_inductance_restore(
+                electrical_identification_state,
+                backend,
+                Some(CommissionError::Spi),
+                None,
+                Some(timing),
+            );
+        }
+    };
+    *electrical_identification_state = ElectricalIdentificationState::InductanceEvaluate {
+        capture,
+        encoder_after,
+        completed_elapsed_us,
+        timing,
+    };
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -1940,8 +1985,6 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     diagnostics: &mut crate::selftest::CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::ABN_DECODER_COUNT;
-
     let (electrical_identification_state, data) = match phase {
         InnerPhase::ElectricalIdentification { state, data } => (state, data),
         _ => return StepResult::ReadyNow,
@@ -2033,33 +2076,8 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
             electrical_id_read_status(phase, diagnostics, backend).await
         }
 
-        ElectricalIdentificationState::InductanceReadEncoder {
-            capture,
-            completed_elapsed_us,
-            timing,
-        } => {
-            let capture = *capture;
-            let completed_elapsed_us = *completed_elapsed_us;
-            let timing = *timing;
-            let encoder_after = match backend.read_register(ABN_DECODER_COUNT).await {
-                Ok(count) => count,
-                Err(_) => {
-                    return begin_inductance_restore(
-                        electrical_identification_state,
-                        backend,
-                        Some(CommissionError::Spi),
-                        None,
-                        Some(timing),
-                    );
-                }
-            };
-            *electrical_identification_state = ElectricalIdentificationState::InductanceEvaluate {
-                capture,
-                encoder_after,
-                completed_elapsed_us,
-                timing,
-            };
-            StepResult::ReadyNow
+        ElectricalIdentificationState::InductanceReadEncoder { .. } => {
+            electrical_id_read_encoder(phase, backend).await
         }
 
         ElectricalIdentificationState::InductanceEvaluate {
