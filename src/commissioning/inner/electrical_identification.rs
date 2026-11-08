@@ -1512,6 +1512,57 @@ async fn electrical_id_inductance_setup_operation<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn electrical_id_wait_velocity<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::OPENLOOP_VELOCITY_ACTUAL;
+
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::InductanceWaitVelocity { deadline_us } =
+        electrical_identification_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let velocity = match backend.read_register(OPENLOOP_VELOCITY_ACTUAL).await {
+        Ok(velocity) => velocity,
+        Err(_) => {
+            return begin_inductance_restore(
+                electrical_identification_state,
+                backend,
+                Some(CommissionError::Spi),
+                None,
+                None,
+            );
+        }
+    };
+    if velocity != INDUCTANCE_OPENLOOP_VELOCITY_TARGET_RPM {
+        let now_us = backend.elapsed_us();
+        if now_us < *deadline_us {
+            return StepResult::At(
+                now_us
+                    .saturating_add(INDUCTANCE_OPENLOOP_RAMP_POLL_US)
+                    .min(*deadline_us),
+            );
+        }
+        return begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            Some(CommissionError::InductanceVelocityTimeout),
+            None,
+            None,
+        );
+    }
+    *electrical_identification_state = ElectricalIdentificationState::InductanceReadEncoderStart;
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -1519,9 +1570,7 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     diagnostics: &mut crate::selftest::CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::{
-        ABN_DECODER_COUNT, OPENLOOP_PHI, OPENLOOP_VELOCITY_ACTUAL, STATUS_FLAGS, UQ_UD_EXT,
-    };
+    use foci_tmc4671::registers::{ABN_DECODER_COUNT, OPENLOOP_PHI, STATUS_FLAGS, UQ_UD_EXT};
 
     let (electrical_identification_state, data) = match phase {
         InnerPhase::ElectricalIdentification { state, data } => (state, data),
@@ -1582,39 +1631,8 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
             electrical_id_inductance_setup_operation(phase, backend).await
         }
 
-        ElectricalIdentificationState::InductanceWaitVelocity { deadline_us } => {
-            let velocity = match backend.read_register(OPENLOOP_VELOCITY_ACTUAL).await {
-                Ok(velocity) => velocity,
-                Err(_) => {
-                    return begin_inductance_restore(
-                        electrical_identification_state,
-                        backend,
-                        Some(CommissionError::Spi),
-                        None,
-                        None,
-                    );
-                }
-            };
-            if velocity != INDUCTANCE_OPENLOOP_VELOCITY_TARGET_RPM {
-                let now_us = backend.elapsed_us();
-                if now_us < *deadline_us {
-                    return StepResult::At(
-                        now_us
-                            .saturating_add(INDUCTANCE_OPENLOOP_RAMP_POLL_US)
-                            .min(*deadline_us),
-                    );
-                }
-                return begin_inductance_restore(
-                    electrical_identification_state,
-                    backend,
-                    Some(CommissionError::InductanceVelocityTimeout),
-                    None,
-                    None,
-                );
-            }
-            *electrical_identification_state =
-                ElectricalIdentificationState::InductanceReadEncoderStart;
-            StepResult::ReadyNow
+        ElectricalIdentificationState::InductanceWaitVelocity { .. } => {
+            electrical_id_wait_velocity(phase, backend).await
         }
 
         ElectricalIdentificationState::InductanceReadEncoderStart => {
