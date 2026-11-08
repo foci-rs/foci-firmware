@@ -1563,6 +1563,40 @@ async fn electrical_id_wait_velocity<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn electrical_id_read_encoder_start<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::ABN_DECODER_COUNT;
+
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::InductanceReadEncoderStart = electrical_identification_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let encoder_start = match backend.read_register(ABN_DECODER_COUNT).await {
+        Ok(count) => count,
+        Err(_) => {
+            return begin_inductance_restore(
+                electrical_identification_state,
+                backend,
+                Some(CommissionError::Spi),
+                None,
+                None,
+            );
+        }
+    };
+    *electrical_identification_state =
+        ElectricalIdentificationState::InductanceApplyDrive { encoder_start };
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -1636,21 +1670,7 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
         }
 
         ElectricalIdentificationState::InductanceReadEncoderStart => {
-            let encoder_start = match backend.read_register(ABN_DECODER_COUNT).await {
-                Ok(count) => count,
-                Err(_) => {
-                    return begin_inductance_restore(
-                        electrical_identification_state,
-                        backend,
-                        Some(CommissionError::Spi),
-                        None,
-                        None,
-                    );
-                }
-            };
-            *electrical_identification_state =
-                ElectricalIdentificationState::InductanceApplyDrive { encoder_start };
-            StepResult::ReadyNow
+            electrical_id_read_encoder_start(phase, backend).await
         }
 
         ElectricalIdentificationState::InductanceApplyDrive { encoder_start } => {
