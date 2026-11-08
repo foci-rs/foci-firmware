@@ -30,7 +30,7 @@ const LIMIT_WRITE_EXEMPTIONS: &[(&str, &str, &str)] = &[
     ),
     (
         "commissioning/inner/current_loop.rs",
-        "step_current_validate",
+        "current_validate_write_gains",
         "commissioning: runs only after the exclusive-activity release, engagement blocked",
     ),
     (

@@ -1416,6 +1416,86 @@ pub(crate) fn step_current_tune<B: CommissioningBackend>(
     StepResult::PhaseChanged(CommissionPhase::CurrentValidate)
 }
 
+async fn current_validate_write_gains<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::{
+        PHI_E_SELECTION, PID_FLUX_P_FLUX_I, PID_TORQUE_FLUX_LIMITS, PID_TORQUE_P_TORQUE_I,
+        PIDOUT_UQ_UD_LIMITS, PWM_SV_CHOP,
+    };
+
+    let InnerPhase::CurrentValidate {
+        state: validate_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let CurrentValidateState::WriteGains = validate_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    let flux_reg = PidGainPair::new(data.gains.flux_p, data.gains.flux_i).register_value();
+    let torque_reg = PidGainPair::new(data.gains.torque_p, data.gains.torque_i).register_value();
+
+    if backend
+        .write_register(PID_FLUX_P_FLUX_I, flux_reg)
+        .await
+        .is_err()
+        || backend
+            .write_register(PID_TORQUE_P_TORQUE_I, torque_reg)
+            .await
+            .is_err()
+        || backend
+            .write_register(
+                PID_TORQUE_FLUX_LIMITS,
+                backend.current_limit().register_value(),
+            )
+            .await
+            .is_err()
+        || backend
+            .write_register(PIDOUT_UQ_UD_LIMITS, data.pidout_limit)
+            .await
+            .is_err()
+        || backend
+            .write_register(PWM_SV_CHOP, PWM_CHOP_CENTERED_FOC)
+            .await
+            .is_err()
+        || backend
+            .write_register(PHI_E_SELECTION, CURRENT_VALIDATE_PHI_E_SELECTION)
+            .await
+            .is_err()
+        || crate::commissioning::helpers::clear_current_integrators(backend)
+            .await
+            .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+    data.encoder_domain =
+        match EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()) {
+            Ok(domain) => Some(domain),
+            Err(EncoderMathError::InvalidCountsPerRev) => {
+                return super::fail_inner(phase, CommissionError::EncoderFault);
+            }
+            Err(EncoderMathError::AmbiguousHalfTurn) => unreachable!(),
+        };
+
+    data.pending_positive_sample = None;
+    data.current_settled_validation_count = 0;
+    data.current_settled_validation = [CurrentValidationSettledSampleEvidence::EMPTY;
+        crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES];
+    data.current_flux_validation_count = 0;
+    data.current_flux_validation = [CurrentValidationAxisEvidence::EMPTY;
+        crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+    data.current_torque_validation_count = 0;
+    data.current_torque_validation = [CurrentValidationAxisEvidence::EMPTY;
+        crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
+    data.current_loop_evidence.current_validation_axes = 0;
+
+    *validate_state = first_axis_step(CurrentValidationAxis::Flux);
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     _buf: &mut TransientBuffer,
@@ -1424,10 +1504,7 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     adc_cal: Option<&crate::commissioning::types::AdcCalResult>,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::{
-        MODE_RAMP_MODE_MOTION, PHI_E_SELECTION, PID_FLUX_P_FLUX_I, PID_TORQUE_FLUX_LIMITS,
-        PID_TORQUE_FLUX_TARGET, PID_TORQUE_P_TORQUE_I, PIDOUT_UQ_UD_LIMITS, PWM_SV_CHOP,
-    };
+    use foci_tmc4671::registers::{MODE_RAMP_MODE_MOTION, PID_TORQUE_FLUX_TARGET};
 
     let (validate_state, data) = match phase {
         InnerPhase::CurrentValidate { state, data } => (state, data),
@@ -1435,68 +1512,7 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     };
 
     match validate_state {
-        CurrentValidateState::WriteGains => {
-            let flux_reg = PidGainPair::new(data.gains.flux_p, data.gains.flux_i).register_value();
-            let torque_reg =
-                PidGainPair::new(data.gains.torque_p, data.gains.torque_i).register_value();
-
-            if backend
-                .write_register(PID_FLUX_P_FLUX_I, flux_reg)
-                .await
-                .is_err()
-                || backend
-                    .write_register(PID_TORQUE_P_TORQUE_I, torque_reg)
-                    .await
-                    .is_err()
-                || backend
-                    .write_register(
-                        PID_TORQUE_FLUX_LIMITS,
-                        backend.current_limit().register_value(),
-                    )
-                    .await
-                    .is_err()
-                || backend
-                    .write_register(PIDOUT_UQ_UD_LIMITS, data.pidout_limit)
-                    .await
-                    .is_err()
-                || backend
-                    .write_register(PWM_SV_CHOP, PWM_CHOP_CENTERED_FOC)
-                    .await
-                    .is_err()
-                || backend
-                    .write_register(PHI_E_SELECTION, CURRENT_VALIDATE_PHI_E_SELECTION)
-                    .await
-                    .is_err()
-                || crate::commissioning::helpers::clear_current_integrators(backend)
-                    .await
-                    .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-            data.encoder_domain =
-                match EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()) {
-                    Ok(domain) => Some(domain),
-                    Err(EncoderMathError::InvalidCountsPerRev) => {
-                        return super::fail_inner(phase, CommissionError::EncoderFault);
-                    }
-                    Err(EncoderMathError::AmbiguousHalfTurn) => unreachable!(),
-                };
-
-            data.pending_positive_sample = None;
-            data.current_settled_validation_count = 0;
-            data.current_settled_validation = [CurrentValidationSettledSampleEvidence::EMPTY;
-                crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES];
-            data.current_flux_validation_count = 0;
-            data.current_flux_validation = [CurrentValidationAxisEvidence::EMPTY;
-                crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-            data.current_torque_validation_count = 0;
-            data.current_torque_validation = [CurrentValidationAxisEvidence::EMPTY;
-                crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
-            data.current_loop_evidence.current_validation_axes = 0;
-
-            *validate_state = first_axis_step(CurrentValidationAxis::Flux);
-            StepResult::ReadyNow
-        }
+        CurrentValidateState::WriteGains => current_validate_write_gains(phase, backend).await,
 
         CurrentValidateState::AxisStepSetup {
             axis,
