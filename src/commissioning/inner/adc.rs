@@ -206,6 +206,33 @@ async fn adc_calibrate_setup<B: CommissioningBackend>(
     StepResult::At(deadline)
 }
 
+fn adc_calibrate_settle<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::AdcCalibrate(cal_state) = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let AdcCalState::Settle { deadline_us } = cal_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    let now_us = backend.elapsed_us();
+    if now_us < *deadline_us {
+        return StepResult::At(*deadline_us);
+    }
+    let next_sample_us = match now_us.checked_add(ADC_CALIBRATION_SAMPLE_PERIOD_US) {
+        Some(deadline) => deadline,
+        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    };
+    *cal_state = AdcCalState::Sample {
+        sum_i0: 0,
+        sum_i1: 0,
+        count: 0,
+        next_sample_us,
+    };
+    StepResult::At(next_sample_us)
+}
+
 pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -226,23 +253,7 @@ pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
     match cal_state {
         AdcCalState::Setup => adc_calibrate_setup(phase, backend).await,
 
-        AdcCalState::Settle { deadline_us } => {
-            let now_us = backend.elapsed_us();
-            if now_us < *deadline_us {
-                return StepResult::At(*deadline_us);
-            }
-            let next_sample_us = match now_us.checked_add(ADC_CALIBRATION_SAMPLE_PERIOD_US) {
-                Some(deadline) => deadline,
-                None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
-            };
-            *cal_state = AdcCalState::Sample {
-                sum_i0: 0,
-                sum_i1: 0,
-                count: 0,
-                next_sample_us,
-            };
-            StepResult::At(next_sample_us)
-        }
+        AdcCalState::Settle { .. } => adc_calibrate_settle(phase, backend),
 
         AdcCalState::Sample {
             sum_i0,
