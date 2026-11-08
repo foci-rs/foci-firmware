@@ -764,6 +764,96 @@ async fn encoder_align_stability1<B: CommissioningBackend>(
     StepResult::At(deadline)
 }
 
+async fn encoder_align_stability2<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    diagnostics: &mut CommissionDiagnostics,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::EncoderAlign { state } = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let EncoderAlignState::StabilityCheck2 {
+        count_before,
+        count1,
+        deadline_us,
+        min_movement,
+    } = state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    if backend.elapsed_us() < *deadline_us {
+        return StepResult::At(*deadline_us);
+    }
+
+    let count2 = match read_mechanical_encoder_position_counts_stable(
+        backend,
+        Some(diagnostics),
+        CommissionPhase::EncoderAlign,
+    )
+    .await
+    {
+        Ok(value) => value,
+        Err(error) => {
+            let _ = stop_encoder_current_drive(backend).await;
+            return super::fail_inner(phase, error);
+        }
+    };
+
+    let domain = match EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()) {
+        Ok(domain) => domain,
+        Err(_) => {
+            let _ = stop_encoder_current_drive(backend).await;
+            return super::fail_inner(phase, CommissionError::EncoderFault);
+        }
+    };
+    let movement1 = domain.delta(*count_before, *count1);
+    let movement2 = domain.delta(*count_before, count2);
+    let stability = domain.delta(*count1, count2);
+    let (movement1, movement2, stability) = match (movement1, movement2, stability) {
+        (Ok(movement1), Ok(movement2), Ok(stability)) => (
+            movement1.absolute_counts(),
+            movement2.absolute_counts(),
+            stability.absolute_counts(),
+        ),
+        _ => {
+            let _ = stop_encoder_current_drive(backend).await;
+            return super::fail_inner(phase, CommissionError::EncoderFault);
+        }
+    };
+    let movement = movement1.max(movement2);
+    let stable = stability <= ENCODER_ALIGNMENT_STABILITY_COUNTS;
+    if movement < *min_movement || !stable {
+        push_encoder_align_result(diagnostics, movement, *min_movement, stability, true);
+        defmt::warn!(
+            "encoder-align FAIL: count_before={} count1={} count2={} \
+                 movement={} min={} stable={}",
+            count_before.raw_counts(),
+            count1.raw_counts(),
+            count2.raw_counts(),
+            movement,
+            *min_movement,
+            stable
+        );
+        let _ = stop_encoder_current_drive(backend).await;
+        return super::fail_inner(phase, CommissionError::EncoderFault);
+    }
+
+    let counts_per_elec =
+        counts_per_electrical_rev(backend.mechanical_encoder_quadrature_counts_per_rev());
+    *state = EncoderAlignState::Commit {
+        old_count: *count1,
+        electrical_residual_counts: folded_electrical_residual_counts(
+            count1.raw_counts(),
+            counts_per_elec,
+        ),
+        stability_counts: saturating_u16(stability),
+        movement_counts: saturating_u16(movement),
+        min_movement_counts: saturating_u16(*min_movement),
+        counts_per_electrical_rev: counts_per_elec,
+    };
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -791,84 +881,8 @@ pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
             encoder_align_stability1(phase, diagnostics, backend).await
         }
 
-        EncoderAlignState::StabilityCheck2 {
-            count_before,
-            count1,
-            deadline_us,
-            min_movement,
-        } => {
-            if backend.elapsed_us() < *deadline_us {
-                return StepResult::At(*deadline_us);
-            }
-
-            let count2 = match read_mechanical_encoder_position_counts_stable(
-                backend,
-                Some(diagnostics),
-                CommissionPhase::EncoderAlign,
-            )
-            .await
-            {
-                Ok(value) => value,
-                Err(error) => {
-                    let _ = stop_encoder_current_drive(backend).await;
-                    return super::fail_inner(phase, error);
-                }
-            };
-
-            let domain =
-                match EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()) {
-                    Ok(domain) => domain,
-                    Err(_) => {
-                        let _ = stop_encoder_current_drive(backend).await;
-                        return super::fail_inner(phase, CommissionError::EncoderFault);
-                    }
-                };
-            let movement1 = domain.delta(*count_before, *count1);
-            let movement2 = domain.delta(*count_before, count2);
-            let stability = domain.delta(*count1, count2);
-            let (movement1, movement2, stability) = match (movement1, movement2, stability) {
-                (Ok(movement1), Ok(movement2), Ok(stability)) => (
-                    movement1.absolute_counts(),
-                    movement2.absolute_counts(),
-                    stability.absolute_counts(),
-                ),
-                _ => {
-                    let _ = stop_encoder_current_drive(backend).await;
-                    return super::fail_inner(phase, CommissionError::EncoderFault);
-                }
-            };
-            let movement = movement1.max(movement2);
-            let stable = stability <= ENCODER_ALIGNMENT_STABILITY_COUNTS;
-            if movement < *min_movement || !stable {
-                push_encoder_align_result(diagnostics, movement, *min_movement, stability, true);
-                defmt::warn!(
-                    "encoder-align FAIL: count_before={} count1={} count2={} \
-                     movement={} min={} stable={}",
-                    count_before.raw_counts(),
-                    count1.raw_counts(),
-                    count2.raw_counts(),
-                    movement,
-                    *min_movement,
-                    stable
-                );
-                let _ = stop_encoder_current_drive(backend).await;
-                return super::fail_inner(phase, CommissionError::EncoderFault);
-            }
-
-            let counts_per_elec =
-                counts_per_electrical_rev(backend.mechanical_encoder_quadrature_counts_per_rev());
-            *state = EncoderAlignState::Commit {
-                old_count: *count1,
-                electrical_residual_counts: folded_electrical_residual_counts(
-                    count1.raw_counts(),
-                    counts_per_elec,
-                ),
-                stability_counts: saturating_u16(stability),
-                movement_counts: saturating_u16(movement),
-                min_movement_counts: saturating_u16(*min_movement),
-                counts_per_electrical_rev: counts_per_elec,
-            };
-            StepResult::ReadyNow
+        EncoderAlignState::StabilityCheck2 { .. } => {
+            encoder_align_stability2(phase, diagnostics, backend).await
         }
 
         EncoderAlignState::Commit {
