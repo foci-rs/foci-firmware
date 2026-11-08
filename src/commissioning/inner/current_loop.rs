@@ -1963,6 +1963,197 @@ fn current_validate_safe_state<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+fn current_validate_finalize(
+    phase: &mut InnerPhase,
+    sequence: InnerSequence,
+    adc_cal: Option<&crate::commissioning::types::AdcCalResult>,
+) -> StepResult {
+    let InnerPhase::CurrentValidate {
+        state: validate_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let CurrentValidateState::Finalize = validate_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    let resistance = data.resistance_result;
+    let axis0 = resistance.axis0;
+    let axis1 = resistance.axis1;
+    let alignment = adc_cal;
+    let result = InnerResult {
+        status: data.final_status,
+        r_count_milli: data.model.r_count_milli,
+        l_count_micro: data.model.l_count_micro,
+        flux_p: data.gains.flux_p.raw(),
+        flux_i: data.gains.flux_i.raw(),
+        torque_p: data.gains.torque_p.raw(),
+        torque_i: data.gains.torque_i.raw(),
+        candidate_gains_source: data.current_loop_evidence.candidate_gains_source,
+        candidate_axis_split_source: data.current_loop_evidence.candidate_axis_split_source,
+        candidate_gains_tier: data.current_loop_evidence.candidate_gains_tier,
+        candidate_measured_axis_split_permille: data
+            .current_loop_evidence
+            .candidate_measured_axis_split_permille,
+        candidate_applied_axis_split_permille: data
+            .current_loop_evidence
+            .candidate_applied_axis_split_permille,
+        candidate_axis_split_clamped: data.current_loop_evidence.candidate_axis_split_clamped,
+        candidate_flux_p: data.candidate_gains.flux_p.raw(),
+        candidate_flux_i: data.candidate_gains.flux_i.raw(),
+        candidate_torque_p: data.candidate_gains.torque_p.raw(),
+        candidate_torque_i: data.candidate_gains.torque_i.raw(),
+        candidate_attempt: data.candidate_attempt,
+        lambda_us: data.gains.lambda_us,
+        theta_e_us: data.model.theta_e_us,
+        theta_source: data.model.theta_source,
+        bandwidth_hz: data.gains.effective_bandwidth_hz,
+        inductance: data.inductance,
+        inner_warning_flags: data.inner_warning_flags,
+        timing: data.timing,
+        timing_summary: crate::commissioning::types::pack_commission_timing_summary(data.timing),
+        resistance_selected_count_slope_milli: resistance.selected_r_count_slope_milli,
+        resistance_gain_path_count_slope_milli: data.resistance_gain_path_count_slope_milli,
+        resistance_axis0_count_slope_milli: axis0.r_count_slope_milli,
+        resistance_axis1_count_slope_milli: axis1.r_count_slope_milli,
+        resistance_axis0_intercept_count: axis0.intercept_count,
+        resistance_axis1_intercept_count: axis1.intercept_count,
+        resistance_axis0_rmse_permille: axis0.rmse_permille.raw(),
+        resistance_axis1_rmse_permille: axis1.rmse_permille.raw(),
+        resistance_selected_mask_axis0: axis0.selected_mask,
+        resistance_selected_mask_axis1: axis1.selected_mask,
+        resistance_axis0_signed_count_slope_milli: axis0
+            .signed_anchor
+            .map_or(0, |anchor| anchor.signed_count_slope_milli),
+        resistance_axis1_signed_count_slope_milli: axis1
+            .signed_anchor
+            .map_or(0, |anchor| anchor.signed_count_slope_milli),
+        resistance_axis0_signed_asymmetry_permille: axis0
+            .signed_anchor
+            .map_or(0, |anchor| anchor.asymmetry_permille.raw()),
+        resistance_axis1_signed_asymmetry_permille: axis1
+            .signed_anchor
+            .map_or(0, |anchor| anchor.asymmetry_permille.raw()),
+        resistance_axis0_drift_permille: axis0
+            .signed_anchor
+            .map_or(0, |anchor| anchor.drift_permille.raw()),
+        resistance_axis1_drift_permille: axis1
+            .signed_anchor
+            .map_or(0, |anchor| anchor.drift_permille.raw()),
+        resistance_status_flags_or: resistance.status_flags_or,
+        resistance_warning_flags: resistance.warning_flags.0,
+        resistance_peak_abs_current_count: resistance.current.peak_abs_current_count(),
+        resistance_max_abs_steady_mean_current_count: resistance
+            .current
+            .max_abs_steady_mean_current_count(),
+        resistance_current_ceiling_count: resistance.current.current_ceiling_count(),
+        resistance_power_stage_tripped: resistance.current.power_stage_tripped(),
+        encoder_alignment_count: alignment.map_or(0, |result| result.encoder_count),
+        encoder_alignment_electrical_residual_counts: alignment.map_or(0, |result| {
+            result.encoder_alignment_electrical_residual_counts
+        }),
+        encoder_alignment_stability_counts: alignment
+            .map_or(0, |result| result.encoder_alignment_stability_counts),
+        encoder_alignment_movement_counts: alignment
+            .map_or(0, |result| result.encoder_alignment_movement_counts),
+        encoder_alignment_min_movement_counts: alignment
+            .map_or(0, |result| result.encoder_alignment_min_movement_counts),
+        encoder_alignment_counts_per_electrical_rev: alignment.map_or(0, |result| {
+            result.encoder_alignment_counts_per_electrical_rev
+        }),
+        adc_residual_chop0: alignment.map_or(AdcResidualEvidence::EMPTY, |result| {
+            result.adc_residual_chop0
+        }),
+        adc_residual_chop7: alignment.map_or(AdcResidualEvidence::EMPTY, |result| {
+            result.adc_residual_chop7
+        }),
+        current_gains_source: data.current_loop_evidence.gains_source,
+        axis_split_source: data.current_loop_evidence.axis_split_source,
+        gains_tier: data.current_loop_evidence.gains_tier,
+        measured_axis_split_permille: data.current_loop_evidence.measured_axis_split_permille,
+        applied_axis_split_permille: data.current_loop_evidence.applied_axis_split_permille,
+        axis_split_clamped: data.current_loop_evidence.axis_split_clamped,
+        current_validation_axes: data.current_loop_evidence.current_validation_axes,
+        retry_budget_exhausted: data.current_loop_evidence.retry_budget_exhausted,
+        current_loop_failure_reason: data.current_loop_evidence.failure_reason,
+        closed_loop_activation_status:
+            crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
+        closed_loop_activation_position_1: 0,
+        closed_loop_activation_position_2: 0,
+        closed_loop_activation_drift_count: 0,
+        closed_loop_activation_threshold_count: 0,
+        closed_loop_activation_runaway: 0,
+        current_hold_status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
+        current_hold_warning_flags: 0,
+        current_hold_elapsed_us: 0,
+        current_hold_requested_sample_period_us:
+            crate::commissioning::analysis::HOLD_GATE_SAMPLE_PERIOD_US as u16,
+        current_hold_sample_count: 0,
+        current_hold_position_span_count: 0,
+        current_hold_position_drift_count: 0,
+        current_hold_torque_mean_count: 0,
+        current_hold_torque_rms_count: 0,
+        current_hold_torque_peak_to_peak_count: 0,
+        current_hold_torque_crossing_count: 0,
+        current_hold_flux_mean_count: 0,
+        current_hold_flux_rms_count: 0,
+        current_hold_flux_peak_to_peak_count: 0,
+        current_hold_flux_crossing_count: 0,
+        current_hold_status_flags_or: 0,
+        current_hold_actionable_status_count: 0,
+        current_validation_step_amplitude: data.flux_step_amplitude,
+        current_validation_flux_step_amplitude: data.flux_step_amplitude,
+        current_validation_torque_step_amplitude: data.torque_step_amplitude,
+        current_validation_pidout_limit: data.pidout_limit.min(u32::from(u16::MAX)) as u16,
+        current_validation_current_limited: data.current_limited.min(u32::from(u16::MAX)) as u16,
+        current_validation_voltage_limited: data.voltage_limited.min(u32::from(u16::MAX)) as u16,
+        current_validation_max_p: data.max_p.min(u32::from(u16::MAX)) as u16,
+        current_settled_validation_count: data.current_settled_validation_count,
+        current_settled_validation: data.current_settled_validation,
+        current_flux_validation_count: data.current_flux_validation_count,
+        current_flux_validation: data.current_flux_validation,
+        current_torque_validation_count: data.current_torque_validation_count,
+        current_torque_validation: data.current_torque_validation,
+    };
+
+    match sequence {
+        InnerSequence::Commission => {
+            if matches!(
+                result.status,
+                CommissionStatus::Failed(CommissionError::CurrentValidationFailed)
+            ) {
+                return StepResult::CommissionDone(CommissionResult {
+                    inner: result,
+                    velocity_p: 0,
+                    velocity_i: 0,
+                    position_p: 0,
+                    position_i: 0,
+                    velocity_limit: 0,
+                    velocity_filter_hz: 0,
+                    torque_filter_hz: 0,
+                    position_filter_hz: 0,
+                    flux_filter_hz: 0,
+                });
+            }
+
+            let resistance_current_ceiling_count = result.resistance_current_ceiling_count;
+            let i_targets = gain_floor_torque_step_amplitudes(resistance_current_ceiling_count);
+            *phase = InnerPhase::GainFloorMeasurement {
+                state: super::gain_floor::GainFloorState::Seat,
+                i_targets,
+                resistance_current_ceiling_count,
+                inner_result: Some(result),
+                capture: super::gain_floor::capture::CaptureBuffer::new(),
+            };
+            StepResult::PhaseChanged(CommissionPhase::GainFloorMeasurement)
+        }
+        InnerSequence::Calibrate | InnerSequence::Selftest => {
+            unreachable!("Calibrate/Selftest never reach CurrentValidate")
+        }
+    }
+}
+
 pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     _buf: &mut TransientBuffer,
@@ -1971,8 +2162,8 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     adc_cal: Option<&crate::commissioning::types::AdcCalResult>,
     backend: &mut B,
 ) -> StepResult {
-    let (validate_state, data) = match phase {
-        InnerPhase::CurrentValidate { state, data } => (state, data),
+    let validate_state = match phase {
+        InnerPhase::CurrentValidate { state, .. } => state,
         _ => return StepResult::ReadyNow,
     };
 
@@ -2001,191 +2192,7 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
 
         CurrentValidateState::SafeState { .. } => current_validate_safe_state(phase, backend),
 
-        CurrentValidateState::Finalize => {
-            let resistance = data.resistance_result;
-            let axis0 = resistance.axis0;
-            let axis1 = resistance.axis1;
-            let alignment = adc_cal;
-            let result = InnerResult {
-                status: data.final_status,
-                r_count_milli: data.model.r_count_milli,
-                l_count_micro: data.model.l_count_micro,
-                flux_p: data.gains.flux_p.raw(),
-                flux_i: data.gains.flux_i.raw(),
-                torque_p: data.gains.torque_p.raw(),
-                torque_i: data.gains.torque_i.raw(),
-                candidate_gains_source: data.current_loop_evidence.candidate_gains_source,
-                candidate_axis_split_source: data.current_loop_evidence.candidate_axis_split_source,
-                candidate_gains_tier: data.current_loop_evidence.candidate_gains_tier,
-                candidate_measured_axis_split_permille: data
-                    .current_loop_evidence
-                    .candidate_measured_axis_split_permille,
-                candidate_applied_axis_split_permille: data
-                    .current_loop_evidence
-                    .candidate_applied_axis_split_permille,
-                candidate_axis_split_clamped: data
-                    .current_loop_evidence
-                    .candidate_axis_split_clamped,
-                candidate_flux_p: data.candidate_gains.flux_p.raw(),
-                candidate_flux_i: data.candidate_gains.flux_i.raw(),
-                candidate_torque_p: data.candidate_gains.torque_p.raw(),
-                candidate_torque_i: data.candidate_gains.torque_i.raw(),
-                candidate_attempt: data.candidate_attempt,
-                lambda_us: data.gains.lambda_us,
-                theta_e_us: data.model.theta_e_us,
-                theta_source: data.model.theta_source,
-                bandwidth_hz: data.gains.effective_bandwidth_hz,
-                inductance: data.inductance,
-                inner_warning_flags: data.inner_warning_flags,
-                timing: data.timing,
-                timing_summary: crate::commissioning::types::pack_commission_timing_summary(
-                    data.timing,
-                ),
-                resistance_selected_count_slope_milli: resistance.selected_r_count_slope_milli,
-                resistance_gain_path_count_slope_milli: data.resistance_gain_path_count_slope_milli,
-                resistance_axis0_count_slope_milli: axis0.r_count_slope_milli,
-                resistance_axis1_count_slope_milli: axis1.r_count_slope_milli,
-                resistance_axis0_intercept_count: axis0.intercept_count,
-                resistance_axis1_intercept_count: axis1.intercept_count,
-                resistance_axis0_rmse_permille: axis0.rmse_permille.raw(),
-                resistance_axis1_rmse_permille: axis1.rmse_permille.raw(),
-                resistance_selected_mask_axis0: axis0.selected_mask,
-                resistance_selected_mask_axis1: axis1.selected_mask,
-                resistance_axis0_signed_count_slope_milli: axis0
-                    .signed_anchor
-                    .map_or(0, |anchor| anchor.signed_count_slope_milli),
-                resistance_axis1_signed_count_slope_milli: axis1
-                    .signed_anchor
-                    .map_or(0, |anchor| anchor.signed_count_slope_milli),
-                resistance_axis0_signed_asymmetry_permille: axis0
-                    .signed_anchor
-                    .map_or(0, |anchor| anchor.asymmetry_permille.raw()),
-                resistance_axis1_signed_asymmetry_permille: axis1
-                    .signed_anchor
-                    .map_or(0, |anchor| anchor.asymmetry_permille.raw()),
-                resistance_axis0_drift_permille: axis0
-                    .signed_anchor
-                    .map_or(0, |anchor| anchor.drift_permille.raw()),
-                resistance_axis1_drift_permille: axis1
-                    .signed_anchor
-                    .map_or(0, |anchor| anchor.drift_permille.raw()),
-                resistance_status_flags_or: resistance.status_flags_or,
-                resistance_warning_flags: resistance.warning_flags.0,
-                resistance_peak_abs_current_count: resistance.current.peak_abs_current_count(),
-                resistance_max_abs_steady_mean_current_count: resistance
-                    .current
-                    .max_abs_steady_mean_current_count(),
-                resistance_current_ceiling_count: resistance.current.current_ceiling_count(),
-                resistance_power_stage_tripped: resistance.current.power_stage_tripped(),
-                encoder_alignment_count: alignment.map_or(0, |result| result.encoder_count),
-                encoder_alignment_electrical_residual_counts: alignment.map_or(0, |result| {
-                    result.encoder_alignment_electrical_residual_counts
-                }),
-                encoder_alignment_stability_counts: alignment
-                    .map_or(0, |result| result.encoder_alignment_stability_counts),
-                encoder_alignment_movement_counts: alignment
-                    .map_or(0, |result| result.encoder_alignment_movement_counts),
-                encoder_alignment_min_movement_counts: alignment
-                    .map_or(0, |result| result.encoder_alignment_min_movement_counts),
-                encoder_alignment_counts_per_electrical_rev: alignment.map_or(0, |result| {
-                    result.encoder_alignment_counts_per_electrical_rev
-                }),
-                adc_residual_chop0: alignment.map_or(AdcResidualEvidence::EMPTY, |result| {
-                    result.adc_residual_chop0
-                }),
-                adc_residual_chop7: alignment.map_or(AdcResidualEvidence::EMPTY, |result| {
-                    result.adc_residual_chop7
-                }),
-                current_gains_source: data.current_loop_evidence.gains_source,
-                axis_split_source: data.current_loop_evidence.axis_split_source,
-                gains_tier: data.current_loop_evidence.gains_tier,
-                measured_axis_split_permille: data
-                    .current_loop_evidence
-                    .measured_axis_split_permille,
-                applied_axis_split_permille: data.current_loop_evidence.applied_axis_split_permille,
-                axis_split_clamped: data.current_loop_evidence.axis_split_clamped,
-                current_validation_axes: data.current_loop_evidence.current_validation_axes,
-                retry_budget_exhausted: data.current_loop_evidence.retry_budget_exhausted,
-                current_loop_failure_reason: data.current_loop_evidence.failure_reason,
-                closed_loop_activation_status:
-                    crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
-                closed_loop_activation_position_1: 0,
-                closed_loop_activation_position_2: 0,
-                closed_loop_activation_drift_count: 0,
-                closed_loop_activation_threshold_count: 0,
-                closed_loop_activation_runaway: 0,
-                current_hold_status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
-                current_hold_warning_flags: 0,
-                current_hold_elapsed_us: 0,
-                current_hold_requested_sample_period_us:
-                    crate::commissioning::analysis::HOLD_GATE_SAMPLE_PERIOD_US as u16,
-                current_hold_sample_count: 0,
-                current_hold_position_span_count: 0,
-                current_hold_position_drift_count: 0,
-                current_hold_torque_mean_count: 0,
-                current_hold_torque_rms_count: 0,
-                current_hold_torque_peak_to_peak_count: 0,
-                current_hold_torque_crossing_count: 0,
-                current_hold_flux_mean_count: 0,
-                current_hold_flux_rms_count: 0,
-                current_hold_flux_peak_to_peak_count: 0,
-                current_hold_flux_crossing_count: 0,
-                current_hold_status_flags_or: 0,
-                current_hold_actionable_status_count: 0,
-                current_validation_step_amplitude: data.flux_step_amplitude,
-                current_validation_flux_step_amplitude: data.flux_step_amplitude,
-                current_validation_torque_step_amplitude: data.torque_step_amplitude,
-                current_validation_pidout_limit: data.pidout_limit.min(u32::from(u16::MAX)) as u16,
-                current_validation_current_limited: data.current_limited.min(u32::from(u16::MAX))
-                    as u16,
-                current_validation_voltage_limited: data.voltage_limited.min(u32::from(u16::MAX))
-                    as u16,
-                current_validation_max_p: data.max_p.min(u32::from(u16::MAX)) as u16,
-                current_settled_validation_count: data.current_settled_validation_count,
-                current_settled_validation: data.current_settled_validation,
-                current_flux_validation_count: data.current_flux_validation_count,
-                current_flux_validation: data.current_flux_validation,
-                current_torque_validation_count: data.current_torque_validation_count,
-                current_torque_validation: data.current_torque_validation,
-            };
-
-            match sequence {
-                InnerSequence::Commission => {
-                    if matches!(
-                        result.status,
-                        CommissionStatus::Failed(CommissionError::CurrentValidationFailed)
-                    ) {
-                        return StepResult::CommissionDone(CommissionResult {
-                            inner: result,
-                            velocity_p: 0,
-                            velocity_i: 0,
-                            position_p: 0,
-                            position_i: 0,
-                            velocity_limit: 0,
-                            velocity_filter_hz: 0,
-                            torque_filter_hz: 0,
-                            position_filter_hz: 0,
-                            flux_filter_hz: 0,
-                        });
-                    }
-
-                    let resistance_current_ceiling_count = result.resistance_current_ceiling_count;
-                    let i_targets =
-                        gain_floor_torque_step_amplitudes(resistance_current_ceiling_count);
-                    *phase = InnerPhase::GainFloorMeasurement {
-                        state: super::gain_floor::GainFloorState::Seat,
-                        i_targets,
-                        resistance_current_ceiling_count,
-                        inner_result: Some(result),
-                        capture: super::gain_floor::capture::CaptureBuffer::new(),
-                    };
-                    StepResult::PhaseChanged(CommissionPhase::GainFloorMeasurement)
-                }
-                InnerSequence::Calibrate | InnerSequence::Selftest => {
-                    unreachable!("Calibrate/Selftest never reach CurrentValidate")
-                }
-            }
-        }
+        CurrentValidateState::Finalize => current_validate_finalize(phase, sequence, adc_cal),
     }
 }
 
