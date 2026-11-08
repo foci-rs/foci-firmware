@@ -1798,6 +1798,150 @@ fn current_validate_axis_sample_settle<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn current_validate_axis_classify<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    profile: CommissionProfile,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::CurrentValidate {
+        state: validate_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let CurrentValidateState::AxisClassify { axis } = validate_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    let axis = *axis;
+    let passed = match axis {
+        CurrentValidationAxis::Flux => evidence_axis_passed(
+            CurrentValidationAxis::Flux,
+            &data.current_flux_validation,
+            data.current_flux_validation_count,
+        ),
+        CurrentValidationAxis::Torque => evidence_axis_passed(
+            CurrentValidationAxis::Torque,
+            &data.current_torque_validation,
+            data.current_torque_validation_count,
+        ),
+    };
+
+    if passed {
+        match axis {
+            CurrentValidationAxis::Flux => {
+                data.current_loop_evidence.current_validation_axes |=
+                    crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_FLUX;
+                *validate_state = first_axis_step(CurrentValidationAxis::Torque);
+                return StepResult::ReadyNow;
+            }
+            CurrentValidationAxis::Torque => {
+                data.current_loop_evidence.current_validation_axes |=
+                    crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_TORQUE;
+                data.current_loop_evidence.failure_reason =
+                    crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE;
+                data.final_status = CommissionStatus::Accepted;
+            }
+        }
+    } else {
+        let (samples, count) = match axis {
+            CurrentValidationAxis::Flux => (
+                &data.current_flux_validation,
+                data.current_flux_validation_count,
+            ),
+            CurrentValidationAxis::Torque => (
+                &data.current_torque_validation,
+                data.current_torque_validation_count,
+            ),
+        };
+        let failure_reason = axis_failure_reason_for_samples(axis, samples, count);
+        let retry_decision =
+            axis_retry_decision_for_samples(axis, samples, count, axis_attempt(data, axis));
+        match retry_decision {
+            CurrentAxisRetryDecision::RetryHigherBandwidth
+            | CurrentAxisRetryDecision::RetryLowerBandwidth => {
+                let retry_gains = retry_current_loop_gains(data.gains, retry_decision, profile);
+                match retry_gains {
+                    Ok(gains) => {
+                        data.gains = gains;
+                        let current_limit = u32::from(backend.current_limit());
+                        let validation = validation_pidout_ceiling(
+                            current_limit,
+                            data.model.r_count_milli,
+                            backend.operational_voltage_limit(),
+                        )
+                        .and_then(|pidout_ceiling| {
+                            validation_envelope(current_limit, data.gains, pidout_ceiling)
+                        });
+                        if let Some(validation) = validation {
+                            apply_validation_envelope(data, validation);
+                            let next_attempt = axis_attempt(data, axis).saturating_add(1);
+                            data.candidate_gains = data.gains;
+                            data.candidate_attempt = next_attempt;
+                            data.flux_attempt = data.flux_attempt.max(next_attempt);
+                            data.torque_attempt = data.torque_attempt.max(next_attempt);
+                            *validate_state = CurrentValidateState::WriteGains;
+                            return StepResult::ReadyNow;
+                        }
+                        data.final_status =
+                            CommissionStatus::Failed(CommissionError::CurrentValidationFailed);
+                        data.current_loop_evidence = failed_axis_failure_evidence(
+                            data.current_loop_evidence,
+                            failure_reason,
+                            false,
+                        );
+                        data.gains = disabled_state_safe_current_gains();
+                    }
+                    Err(error) => {
+                        defmt::error!("current gain retry rejected: {}", error);
+                        data.final_status =
+                            CommissionStatus::Failed(CommissionError::CurrentValidationFailed);
+                        data.current_loop_evidence = failed_axis_failure_evidence(
+                            data.current_loop_evidence,
+                            failure_reason,
+                            false,
+                        );
+                        data.gains = disabled_state_safe_current_gains();
+                    }
+                }
+            }
+            CurrentAxisRetryDecision::RetryBudgetExhausted | CurrentAxisRetryDecision::Fail => {
+                let retry_exhausted =
+                    retry_decision == CurrentAxisRetryDecision::RetryBudgetExhausted;
+                let mapped_failure_reason = if retry_exhausted {
+                    crate::commissioning::analysis::CURRENT_LOOP_FAILURE_RETRY_EXHAUSTED
+                } else {
+                    failure_reason
+                };
+                data.final_status =
+                    CommissionStatus::Failed(CommissionError::CurrentValidationFailed);
+                data.current_loop_evidence = failed_axis_failure_evidence(
+                    data.current_loop_evidence,
+                    mapped_failure_reason,
+                    retry_exhausted,
+                );
+                data.gains = disabled_state_safe_current_gains();
+            }
+        }
+    }
+
+    let safe_restore_result = restore_current_validation_safe_state(backend, data.gains).await;
+    if safe_restore_result.is_err()
+        && data.final_status != CommissionStatus::Failed(CommissionError::CurrentValidationFailed)
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    let deadline = match backend.elapsed_us().checked_add(VALIDATION_SETTLE_US) {
+        Some(deadline) => deadline,
+        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    };
+    *validate_state = CurrentValidateState::SafeState {
+        deadline_us: deadline,
+    };
+    StepResult::At(deadline)
+}
+
 pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     _buf: &mut TransientBuffer,
@@ -1830,140 +1974,8 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
             current_validate_axis_sample_settle(phase, backend)
         }
 
-        CurrentValidateState::AxisClassify { axis } => {
-            let axis = *axis;
-            let passed = match axis {
-                CurrentValidationAxis::Flux => evidence_axis_passed(
-                    CurrentValidationAxis::Flux,
-                    &data.current_flux_validation,
-                    data.current_flux_validation_count,
-                ),
-                CurrentValidationAxis::Torque => evidence_axis_passed(
-                    CurrentValidationAxis::Torque,
-                    &data.current_torque_validation,
-                    data.current_torque_validation_count,
-                ),
-            };
-
-            if passed {
-                match axis {
-                    CurrentValidationAxis::Flux => {
-                        data.current_loop_evidence.current_validation_axes |=
-                            crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_FLUX;
-                        *validate_state = first_axis_step(CurrentValidationAxis::Torque);
-                        return StepResult::ReadyNow;
-                    }
-                    CurrentValidationAxis::Torque => {
-                        data.current_loop_evidence.current_validation_axes |=
-                            crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_TORQUE;
-                        data.current_loop_evidence.failure_reason =
-                            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE;
-                        data.final_status = CommissionStatus::Accepted;
-                    }
-                }
-            } else {
-                let (samples, count) = match axis {
-                    CurrentValidationAxis::Flux => (
-                        &data.current_flux_validation,
-                        data.current_flux_validation_count,
-                    ),
-                    CurrentValidationAxis::Torque => (
-                        &data.current_torque_validation,
-                        data.current_torque_validation_count,
-                    ),
-                };
-                let failure_reason = axis_failure_reason_for_samples(axis, samples, count);
-                let retry_decision =
-                    axis_retry_decision_for_samples(axis, samples, count, axis_attempt(data, axis));
-                match retry_decision {
-                    CurrentAxisRetryDecision::RetryHigherBandwidth
-                    | CurrentAxisRetryDecision::RetryLowerBandwidth => {
-                        let retry_gains =
-                            retry_current_loop_gains(data.gains, retry_decision, profile);
-                        match retry_gains {
-                            Ok(gains) => {
-                                data.gains = gains;
-                                let current_limit = u32::from(backend.current_limit());
-                                let validation = validation_pidout_ceiling(
-                                    current_limit,
-                                    data.model.r_count_milli,
-                                    backend.operational_voltage_limit(),
-                                )
-                                .and_then(|pidout_ceiling| {
-                                    validation_envelope(current_limit, data.gains, pidout_ceiling)
-                                });
-                                if let Some(validation) = validation {
-                                    apply_validation_envelope(data, validation);
-                                    let next_attempt = axis_attempt(data, axis).saturating_add(1);
-                                    data.candidate_gains = data.gains;
-                                    data.candidate_attempt = next_attempt;
-                                    data.flux_attempt = data.flux_attempt.max(next_attempt);
-                                    data.torque_attempt = data.torque_attempt.max(next_attempt);
-                                    *validate_state = CurrentValidateState::WriteGains;
-                                    return StepResult::ReadyNow;
-                                }
-                                data.final_status = CommissionStatus::Failed(
-                                    CommissionError::CurrentValidationFailed,
-                                );
-                                data.current_loop_evidence = failed_axis_failure_evidence(
-                                    data.current_loop_evidence,
-                                    failure_reason,
-                                    false,
-                                );
-                                data.gains = disabled_state_safe_current_gains();
-                            }
-                            Err(error) => {
-                                defmt::error!("current gain retry rejected: {}", error);
-                                data.final_status = CommissionStatus::Failed(
-                                    CommissionError::CurrentValidationFailed,
-                                );
-                                data.current_loop_evidence = failed_axis_failure_evidence(
-                                    data.current_loop_evidence,
-                                    failure_reason,
-                                    false,
-                                );
-                                data.gains = disabled_state_safe_current_gains();
-                            }
-                        }
-                    }
-                    CurrentAxisRetryDecision::RetryBudgetExhausted
-                    | CurrentAxisRetryDecision::Fail => {
-                        let retry_exhausted =
-                            retry_decision == CurrentAxisRetryDecision::RetryBudgetExhausted;
-                        let mapped_failure_reason = if retry_exhausted {
-                            crate::commissioning::analysis::CURRENT_LOOP_FAILURE_RETRY_EXHAUSTED
-                        } else {
-                            failure_reason
-                        };
-                        data.final_status =
-                            CommissionStatus::Failed(CommissionError::CurrentValidationFailed);
-                        data.current_loop_evidence = failed_axis_failure_evidence(
-                            data.current_loop_evidence,
-                            mapped_failure_reason,
-                            retry_exhausted,
-                        );
-                        data.gains = disabled_state_safe_current_gains();
-                    }
-                }
-            }
-
-            let safe_restore_result =
-                restore_current_validation_safe_state(backend, data.gains).await;
-            if safe_restore_result.is_err()
-                && data.final_status
-                    != CommissionStatus::Failed(CommissionError::CurrentValidationFailed)
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            let deadline = match backend.elapsed_us().checked_add(VALIDATION_SETTLE_US) {
-                Some(deadline) => deadline,
-                None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
-            };
-            *validate_state = CurrentValidateState::SafeState {
-                deadline_us: deadline,
-            };
-            StepResult::At(deadline)
+        CurrentValidateState::AxisClassify { .. } => {
+            current_validate_axis_classify(phase, profile, backend).await
         }
 
         CurrentValidateState::SafeState { deadline_us } => {
