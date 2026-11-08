@@ -1033,6 +1033,37 @@ async fn closed_loop_stability_check2<B: CommissioningBackend>(
     closed_loop_stability_pass(phase, sequence, adc_cal, reading)
 }
 
+fn closed_loop_sustained_hold_start<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::ClosedLoopActivation {
+        state: cle_state, ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ClosedLoopActivationState::SustainedHoldStart = cle_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    let now = backend.elapsed_us();
+    let Some(deadline_us) = now.checked_add(u64::from(HOLD_GATE_DWELL_US)) else {
+        return super::fail_inner(phase, CommissionError::InvalidSchedule);
+    };
+    *cle_state = ClosedLoopActivationState::SustainedHoldSample {
+        accumulator: HoldGateAccumulator::commissioning(
+            HOLD_GATE_SAMPLE_PERIOD_US as u16,
+            backend.feedback_config(),
+        ),
+        started_us: now,
+        next_sample_us: now,
+        deadline_us,
+        requested_sample_period_us: HOLD_GATE_SAMPLE_PERIOD_US as u16,
+        sample_overrun: false,
+    };
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -1120,22 +1151,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
         }
 
         ClosedLoopActivationState::SustainedHoldStart => {
-            let now = backend.elapsed_us();
-            let Some(deadline_us) = now.checked_add(u64::from(HOLD_GATE_DWELL_US)) else {
-                return super::fail_inner(phase, CommissionError::InvalidSchedule);
-            };
-            *cle_state = ClosedLoopActivationState::SustainedHoldSample {
-                accumulator: HoldGateAccumulator::commissioning(
-                    HOLD_GATE_SAMPLE_PERIOD_US as u16,
-                    backend.feedback_config(),
-                ),
-                started_us: now,
-                next_sample_us: now,
-                deadline_us,
-                requested_sample_period_us: HOLD_GATE_SAMPLE_PERIOD_US as u16,
-                sample_overrun: false,
-            };
-            StepResult::ReadyNow
+            closed_loop_sustained_hold_start(phase, backend)
         }
 
         ClosedLoopActivationState::SustainedHoldSample {
