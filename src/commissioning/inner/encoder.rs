@@ -640,6 +640,61 @@ pub(crate) async fn step_encoder_check<B: CommissioningBackend>(
     }
 }
 
+async fn encoder_align_setup<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::{MODE_RAMP_MODE_MOTION, PHI_E_SELECTION};
+
+    let InnerPhase::EncoderAlign { state } = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let EncoderAlignState::Setup { count_before } = state else {
+        unreachable!("matched by the dispatcher");
+    };
+    if EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()).is_err() {
+        return super::fail_inner(phase, CommissionError::EncoderFault);
+    }
+    if backend.current_limit().raw() == 0 {
+        return super::fail_inner(phase, CommissionError::NoCurrent);
+    }
+
+    if let Err(error) = start_encoder_current_drive(backend, 0, 0).await {
+        return super::fail_inner(phase, error);
+    }
+
+    if backend
+        .read_register_verified(PHI_E_SELECTION, 1)
+        .await
+        .is_err()
+        || backend
+            .read_register_verified(MODE_RAMP_MODE_MOTION, MOTION_TORQUE_ADVANCED_PI)
+            .await
+            .is_err()
+    {
+        let _ = stop_encoder_current_drive(backend).await;
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    backend.set_enable_pin(true);
+
+    let min_movement =
+        encoder_alignment_min_movement(backend.mechanical_encoder_quadrature_counts_per_rev());
+    let deadline = match backend
+        .elapsed_us()
+        .checked_add(ENCODER_ALIGNMENT_SETTLE_US)
+    {
+        Some(deadline) => deadline,
+        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    };
+    *state = EncoderAlignState::Settle {
+        count_before: *count_before,
+        deadline_us: deadline,
+        min_movement,
+    };
+    StepResult::At(deadline)
+}
+
 pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -650,7 +705,7 @@ pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
     backend: &mut B,
 ) -> StepResult {
     use foci_tmc4671::registers::{
-        ABN_DECODER_COUNT, ABN_DECODER_PHI_E_PHI_M_OFFSET, MODE_RAMP_MODE_MOTION, PHI_E_SELECTION,
+        ABN_DECODER_COUNT, ABN_DECODER_PHI_E_PHI_M_OFFSET, PHI_E_SELECTION,
     };
 
     let state = match phase {
@@ -659,50 +714,7 @@ pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
     };
 
     match state {
-        EncoderAlignState::Setup { count_before } => {
-            if EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()).is_err() {
-                return super::fail_inner(phase, CommissionError::EncoderFault);
-            }
-            if backend.current_limit().raw() == 0 {
-                return super::fail_inner(phase, CommissionError::NoCurrent);
-            }
-
-            if let Err(error) = start_encoder_current_drive(backend, 0, 0).await {
-                return super::fail_inner(phase, error);
-            }
-
-            if backend
-                .read_register_verified(PHI_E_SELECTION, 1)
-                .await
-                .is_err()
-                || backend
-                    .read_register_verified(MODE_RAMP_MODE_MOTION, MOTION_TORQUE_ADVANCED_PI)
-                    .await
-                    .is_err()
-            {
-                let _ = stop_encoder_current_drive(backend).await;
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            backend.set_enable_pin(true);
-
-            let min_movement = encoder_alignment_min_movement(
-                backend.mechanical_encoder_quadrature_counts_per_rev(),
-            );
-            let deadline = match backend
-                .elapsed_us()
-                .checked_add(ENCODER_ALIGNMENT_SETTLE_US)
-            {
-                Some(deadline) => deadline,
-                None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
-            };
-            *state = EncoderAlignState::Settle {
-                count_before: *count_before,
-                deadline_us: deadline,
-                min_movement,
-            };
-            StepResult::At(deadline)
-        }
+        EncoderAlignState::Setup { .. } => encoder_align_setup(phase, backend).await,
 
         EncoderAlignState::Settle {
             count_before,
