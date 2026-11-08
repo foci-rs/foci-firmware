@@ -458,6 +458,163 @@ async fn encoder_check_sweep<B: CommissioningBackend>(
     StepResult::At(next_deadline)
 }
 
+async fn encoder_check_finalize<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    sequence: InnerSequence,
+    selftest_results: &mut crate::selftest::SelftestResults,
+    diagnostics: &mut CommissionDiagnostics,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::EncoderCheck { state } = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let EncoderCheckState::Finalize {
+        count_start,
+        attempt,
+    } = state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let count_end = match read_mechanical_encoder_position_counts_stable(
+        backend,
+        Some(diagnostics),
+        CommissionPhase::EncoderCheck,
+    )
+    .await
+    {
+        Ok(value) => value,
+        Err(error) => {
+            let _ = stop_encoder_current_drive(backend).await;
+            return super::fail_inner(phase, error);
+        }
+    };
+
+    if let Err(error) = stop_encoder_current_drive(backend).await {
+        return super::fail_inner(phase, error);
+    }
+
+    let domain = match EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()) {
+        Ok(domain) => domain,
+        Err(_) => return super::fail_inner(phase, CommissionError::EncoderFault),
+    };
+    let delta = match domain.delta(*count_start, count_end) {
+        Ok(delta) => delta,
+        Err(_) => {
+            push_encoder_direction_result(diagnostics, *count_start, count_end, 0, true);
+            return super::fail_inner(phase, CommissionError::EncoderFault);
+        }
+    };
+    defmt::info!(
+        "encoder-dir: start={} end={} delta={}",
+        count_start.raw_counts(),
+        count_end.raw_counts(),
+        delta.signed_counts()
+    );
+    let pole_pairs = backend.motor_pole_pairs();
+    let window = encoder_direction_window(
+        backend.mechanical_encoder_quadrature_counts_per_rev(),
+        pole_pairs,
+    );
+    let above_window =
+        window.is_some_and(|window| delta.signed_counts() > window.max_signed_counts);
+    let accepted = window.is_some_and(|window| window.contains(delta.signed_counts()));
+    if !accepted {
+        push_encoder_direction_result(
+            diagnostics,
+            *count_start,
+            count_end,
+            delta.absolute_counts(),
+            true,
+        );
+        if let Some(window) = window {
+            push_encoder_direction_expected(
+                diagnostics,
+                ENCODER_DIRECTION_TARGET_PHI_E,
+                window.expected_signed_counts,
+                delta.signed_counts(),
+            );
+            push_encoder_direction_bounds(
+                diagnostics,
+                window.min_signed_counts,
+                window.max_signed_counts,
+                pole_pairs,
+            );
+        }
+        defmt::warn!(
+            "encoder-dir FAIL (attempt {}): start={} end={} delta={} pole_pairs={}",
+            attempt,
+            count_start.raw_counts(),
+            count_end.raw_counts(),
+            delta.signed_counts(),
+            pole_pairs
+        );
+
+        if above_window {
+            if matches!(sequence, InnerSequence::Selftest) {
+                selftest_results.set(
+                    crate::selftest::SelftestStage::Encoder,
+                    crate::selftest::SelftestStageValue::fail(0),
+                );
+            }
+            return super::fail_inner(phase, CommissionError::EncoderFault);
+        }
+
+        let next_attempt = *attempt + 1;
+        if next_attempt < ENCODER_DIRECTION_MAX_ATTEMPTS {
+            if let Err(error) = start_encoder_current_drive(backend, 0, next_attempt).await {
+                return super::fail_inner(phase, error);
+            }
+            let deadline = match backend
+                .elapsed_us()
+                .checked_add(ENCODER_ALIGNMENT_SETTLE_US)
+            {
+                Some(deadline) => deadline,
+                None => {
+                    return super::fail_inner(phase, CommissionError::InvalidSchedule);
+                }
+            };
+            *state = EncoderCheckState::Settle {
+                deadline_us: deadline,
+                attempt: next_attempt,
+            };
+            return StepResult::At(deadline);
+        }
+
+        if matches!(sequence, InnerSequence::Selftest) {
+            selftest_results.set(
+                crate::selftest::SelftestStage::Encoder,
+                crate::selftest::SelftestStageValue::fail(0),
+            );
+        }
+        return super::fail_inner(phase, CommissionError::EncoderFault);
+    }
+
+    if matches!(sequence, InnerSequence::Selftest) {
+        selftest_results.set(
+            crate::selftest::SelftestStage::Encoder,
+            crate::selftest::SelftestStageValue {
+                status: 0,
+                value: delta.absolute_counts(),
+            },
+        );
+        let reversed = delta.signed_counts() < 0;
+        selftest_results.set(
+            crate::selftest::SelftestStage::EncoderDirection,
+            crate::selftest::SelftestStageValue {
+                status: 0,
+                value: u32::from(reversed),
+            },
+        );
+    }
+
+    *phase = InnerPhase::EncoderAlign {
+        state: EncoderAlignState::Setup {
+            count_before: count_end,
+        },
+    };
+    StepResult::PhaseChanged(CommissionPhase::EncoderAlign)
+}
+
 pub(crate) async fn step_encoder_check<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -477,150 +634,8 @@ pub(crate) async fn step_encoder_check<B: CommissioningBackend>(
 
         EncoderCheckState::Sweep { .. } => encoder_check_sweep(phase, backend).await,
 
-        EncoderCheckState::Finalize {
-            count_start,
-            attempt,
-        } => {
-            let count_end = match read_mechanical_encoder_position_counts_stable(
-                backend,
-                Some(diagnostics),
-                CommissionPhase::EncoderCheck,
-            )
-            .await
-            {
-                Ok(value) => value,
-                Err(error) => {
-                    let _ = stop_encoder_current_drive(backend).await;
-                    return super::fail_inner(phase, error);
-                }
-            };
-
-            if let Err(error) = stop_encoder_current_drive(backend).await {
-                return super::fail_inner(phase, error);
-            }
-
-            let domain =
-                match EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()) {
-                    Ok(domain) => domain,
-                    Err(_) => return super::fail_inner(phase, CommissionError::EncoderFault),
-                };
-            let delta = match domain.delta(*count_start, count_end) {
-                Ok(delta) => delta,
-                Err(_) => {
-                    push_encoder_direction_result(diagnostics, *count_start, count_end, 0, true);
-                    return super::fail_inner(phase, CommissionError::EncoderFault);
-                }
-            };
-            defmt::info!(
-                "encoder-dir: start={} end={} delta={}",
-                count_start.raw_counts(),
-                count_end.raw_counts(),
-                delta.signed_counts()
-            );
-            let pole_pairs = backend.motor_pole_pairs();
-            let window = encoder_direction_window(
-                backend.mechanical_encoder_quadrature_counts_per_rev(),
-                pole_pairs,
-            );
-            let above_window =
-                window.is_some_and(|window| delta.signed_counts() > window.max_signed_counts);
-            let accepted = window.is_some_and(|window| window.contains(delta.signed_counts()));
-            if !accepted {
-                push_encoder_direction_result(
-                    diagnostics,
-                    *count_start,
-                    count_end,
-                    delta.absolute_counts(),
-                    true,
-                );
-                if let Some(window) = window {
-                    push_encoder_direction_expected(
-                        diagnostics,
-                        ENCODER_DIRECTION_TARGET_PHI_E,
-                        window.expected_signed_counts,
-                        delta.signed_counts(),
-                    );
-                    push_encoder_direction_bounds(
-                        diagnostics,
-                        window.min_signed_counts,
-                        window.max_signed_counts,
-                        pole_pairs,
-                    );
-                }
-                defmt::warn!(
-                    "encoder-dir FAIL (attempt {}): start={} end={} delta={} pole_pairs={}",
-                    attempt,
-                    count_start.raw_counts(),
-                    count_end.raw_counts(),
-                    delta.signed_counts(),
-                    pole_pairs
-                );
-
-                if above_window {
-                    if matches!(sequence, InnerSequence::Selftest) {
-                        selftest_results.set(
-                            crate::selftest::SelftestStage::Encoder,
-                            crate::selftest::SelftestStageValue::fail(0),
-                        );
-                    }
-                    return super::fail_inner(phase, CommissionError::EncoderFault);
-                }
-
-                let next_attempt = *attempt + 1;
-                if next_attempt < ENCODER_DIRECTION_MAX_ATTEMPTS {
-                    if let Err(error) = start_encoder_current_drive(backend, 0, next_attempt).await
-                    {
-                        return super::fail_inner(phase, error);
-                    }
-                    let deadline = match backend
-                        .elapsed_us()
-                        .checked_add(ENCODER_ALIGNMENT_SETTLE_US)
-                    {
-                        Some(deadline) => deadline,
-                        None => {
-                            return super::fail_inner(phase, CommissionError::InvalidSchedule);
-                        }
-                    };
-                    *state = EncoderCheckState::Settle {
-                        deadline_us: deadline,
-                        attempt: next_attempt,
-                    };
-                    return StepResult::At(deadline);
-                }
-
-                if matches!(sequence, InnerSequence::Selftest) {
-                    selftest_results.set(
-                        crate::selftest::SelftestStage::Encoder,
-                        crate::selftest::SelftestStageValue::fail(0),
-                    );
-                }
-                return super::fail_inner(phase, CommissionError::EncoderFault);
-            }
-
-            if matches!(sequence, InnerSequence::Selftest) {
-                selftest_results.set(
-                    crate::selftest::SelftestStage::Encoder,
-                    crate::selftest::SelftestStageValue {
-                        status: 0,
-                        value: delta.absolute_counts(),
-                    },
-                );
-                let reversed = delta.signed_counts() < 0;
-                selftest_results.set(
-                    crate::selftest::SelftestStage::EncoderDirection,
-                    crate::selftest::SelftestStageValue {
-                        status: 0,
-                        value: u32::from(reversed),
-                    },
-                );
-            }
-
-            *phase = InnerPhase::EncoderAlign {
-                state: EncoderAlignState::Setup {
-                    count_before: count_end,
-                },
-            };
-            StepResult::PhaseChanged(CommissionPhase::EncoderAlign)
+        EncoderCheckState::Finalize { .. } => {
+            encoder_check_finalize(phase, sequence, selftest_results, diagnostics, backend).await
         }
     }
 }
