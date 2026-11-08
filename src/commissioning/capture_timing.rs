@@ -260,39 +260,37 @@ impl CaptureTiming {
 
     fn record_skipped_slots(&mut self, missed: u32) {
         self.missed_samples = saturating_add_u16(self.missed_samples, missed, &mut self.overflowed);
-        let missed = match u8::try_from(missed) {
-            Ok(missed) => missed,
-            Err(_) => {
+        let missed = if let Ok(missed) = u8::try_from(missed) {
+            missed
+        } else {
+            self.overflowed = true;
+            u8::MAX
+        };
+        self.consecutive_misses =
+            if let Some(consecutive) = self.consecutive_misses.checked_add(missed) {
+                consecutive
+            } else {
                 self.overflowed = true;
                 u8::MAX
-            }
-        };
-        self.consecutive_misses = match self.consecutive_misses.checked_add(missed) {
-            Some(consecutive) => consecutive,
-            None => {
-                self.overflowed = true;
-                u8::MAX
-            }
-        };
+            };
         self.max_consecutive_misses = self.max_consecutive_misses.max(self.consecutive_misses);
     }
 
     fn record_misses_before_accepted_sample(&mut self, missed: u32) {
         self.missed_samples = saturating_add_u16(self.missed_samples, missed, &mut self.overflowed);
-        let missed = match u8::try_from(missed) {
-            Ok(missed) => missed,
-            Err(_) => {
+        let missed = if let Ok(missed) = u8::try_from(missed) {
+            missed
+        } else {
+            self.overflowed = true;
+            u8::MAX
+        };
+        let consecutive_misses =
+            if let Some(consecutive) = self.consecutive_misses.checked_add(missed) {
+                consecutive
+            } else {
                 self.overflowed = true;
                 u8::MAX
-            }
-        };
-        let consecutive_misses = match self.consecutive_misses.checked_add(missed) {
-            Some(consecutive) => consecutive,
-            None => {
-                self.overflowed = true;
-                u8::MAX
-            }
-        };
+            };
         self.max_consecutive_misses = self.max_consecutive_misses.max(consecutive_misses);
         self.consecutive_misses = 0;
     }
@@ -358,12 +356,11 @@ fn saturating_add_u16(value: u16, add: u32, overflowed: &mut bool) -> u16 {
 }
 
 fn update_max_u32(target: &mut u32, value: u64, overflowed: &mut bool) {
-    let value = match u32::try_from(value) {
-        Ok(value) => value,
-        Err(_) => {
-            *overflowed = true;
-            u32::MAX
-        }
+    let value = if let Ok(value) = u32::try_from(value) {
+        value
+    } else {
+        *overflowed = true;
+        u32::MAX
     };
     *target = (*target).max(value);
 }

@@ -657,15 +657,15 @@ mod tests {
             size_of::<crate::commissioning::transient_buffer::DelayTimestampOffsets>(),
             514
         );
-        assert_eq!(engine_step, 4_336);
-        assert!(engine_step <= 4_336);
-        assert_eq!(step_inner, 4_288);
-        assert!(step_inner <= 4_288);
+        assert_eq!(engine_step, 4_304);
+        assert!(engine_step <= 4_304);
+        assert_eq!(step_inner, 4_256);
+        assert!(step_inner <= 4_256);
         assert_eq!(electrical_id, 656);
         assert!(electrical_id <= 656);
         assert!(electrical_id <= 720);
-        assert_eq!(scheduled_step, 4_416);
-        assert!(scheduled_step <= 4_416);
+        assert_eq!(scheduled_step, 4_384);
+        assert!(scheduled_step <= 4_384);
     }
 
     fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {

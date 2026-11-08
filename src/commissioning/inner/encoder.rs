@@ -497,12 +497,11 @@ async fn encoder_check_finalize<B: CommissioningBackend>(
         Ok(domain) => domain,
         Err(_) => return super::fail_inner(phase, CommissionError::EncoderFault),
     };
-    let delta = match domain.delta(*count_start, count_end) {
-        Ok(delta) => delta,
-        Err(_) => {
-            push_encoder_direction_result(diagnostics, *count_start, count_end, 0, true);
-            return super::fail_inner(phase, CommissionError::EncoderFault);
-        }
+    let delta = if let Ok(delta) = domain.delta(*count_start, count_end) {
+        delta
+    } else {
+        push_encoder_direction_result(diagnostics, *count_start, count_end, 0, true);
+        return super::fail_inner(phase, CommissionError::EncoderFault);
     };
     defmt::info!(
         "encoder-dir: start={} end={} delta={}",
@@ -799,27 +798,28 @@ async fn encoder_align_stability2<B: CommissioningBackend>(
         }
     };
 
-    let domain = match EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()) {
-        Ok(domain) => domain,
-        Err(_) => {
-            let _ = stop_encoder_current_drive(backend).await;
-            return super::fail_inner(phase, CommissionError::EncoderFault);
-        }
+    let domain = if let Ok(domain) =
+        EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev())
+    {
+        domain
+    } else {
+        let _ = stop_encoder_current_drive(backend).await;
+        return super::fail_inner(phase, CommissionError::EncoderFault);
     };
     let movement1 = domain.delta(*count_before, *count1);
     let movement2 = domain.delta(*count_before, count2);
     let stability = domain.delta(*count1, count2);
-    let (movement1, movement2, stability) = match (movement1, movement2, stability) {
-        (Ok(movement1), Ok(movement2), Ok(stability)) => (
-            movement1.absolute_counts(),
-            movement2.absolute_counts(),
-            stability.absolute_counts(),
-        ),
-        _ => {
+    let (movement1, movement2, stability) =
+        if let (Ok(movement1), Ok(movement2), Ok(stability)) = (movement1, movement2, stability) {
+            (
+                movement1.absolute_counts(),
+                movement2.absolute_counts(),
+                stability.absolute_counts(),
+            )
+        } else {
             let _ = stop_encoder_current_drive(backend).await;
             return super::fail_inner(phase, CommissionError::EncoderFault);
-        }
-    };
+        };
     let movement = movement1.max(movement2);
     let stable = stability <= ENCODER_ALIGNMENT_STABILITY_COUNTS;
     if movement < *min_movement || !stable {

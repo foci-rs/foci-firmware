@@ -499,12 +499,12 @@ async fn closed_loop_write_position_config<B: CommissioningBackend>(
     {
         return super::fail_inner(phase, CommissionError::Spi);
     }
-    match backend.read_register(POSITION_SELECTION).await {
-        Ok(CLOSED_LOOP_POSITION_SELECTION) => {}
-        _ => {
-            defmt::error!("closed-loop: POSITION_SELECTION readback mismatch");
-            return super::fail_inner(phase, CommissionError::Spi);
-        }
+    if !matches!(
+        backend.read_register(POSITION_SELECTION).await,
+        Ok(CLOSED_LOOP_POSITION_SELECTION)
+    ) {
+        defmt::error!("closed-loop: POSITION_SELECTION readback mismatch");
+        return super::fail_inner(phase, CommissionError::Spi);
     }
 
     let physical_step_width = match backend.configured_physical_step_width() {
@@ -1167,32 +1167,31 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
                 return StepResult::At(*next_sample_us);
             }
 
-            let pid_torque_flux_actual = match backend.read_register(PID_TORQUE_FLUX_ACTUAL).await {
-                Ok(value) => value,
-                Err(_) => {
+            let pid_torque_flux_actual =
+                if let Ok(value) = backend.read_register(PID_TORQUE_FLUX_ACTUAL).await {
+                    value
+                } else {
                     let _ = backend
                         .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
                         .await;
                     return super::fail_inner(phase, CommissionError::Spi);
-                }
+                };
+            let position_count = if let Ok(value) = backend.read_register(PID_POSITION_ACTUAL).await
+            {
+                value as i32
+            } else {
+                let _ = backend
+                    .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
+                    .await;
+                return super::fail_inner(phase, CommissionError::Spi);
             };
-            let position_count = match backend.read_register(PID_POSITION_ACTUAL).await {
-                Ok(value) => value as i32,
-                Err(_) => {
-                    let _ = backend
-                        .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
-                        .await;
-                    return super::fail_inner(phase, CommissionError::Spi);
-                }
-            };
-            let status_flags = match backend.read_register(STATUS_FLAGS).await {
-                Ok(value) => value,
-                Err(_) => {
-                    let _ = backend
-                        .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
-                        .await;
-                    return super::fail_inner(phase, CommissionError::Spi);
-                }
+            let status_flags = if let Ok(value) = backend.read_register(STATUS_FLAGS).await {
+                value
+            } else {
+                let _ = backend
+                    .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
+                    .await;
+                return super::fail_inner(phase, CommissionError::Spi);
             };
 
             accumulator.push(HoldGateSample {

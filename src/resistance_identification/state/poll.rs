@@ -492,13 +492,13 @@ impl ResistanceRunner {
                     );
                 }
             };
-            self.timing.completed_windows = match self.timing.completed_windows.checked_add(1) {
-                Some(value) => value,
-                None => {
+            self.timing.completed_windows =
+                if let Some(value) = self.timing.completed_windows.checked_add(1) {
+                    value
+                } else {
                     self.timing.overflowed = true;
                     u8::MAX
-                }
-            };
+                };
             self.timing.merge(evidence, false);
             self.state = ResistanceState::ReadEncoderAfter(capture);
             ResistancePoll::ReadyNow

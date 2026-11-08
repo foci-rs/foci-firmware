@@ -60,20 +60,20 @@ impl ResistanceTimingEvidence {
         overflowed: bool,
     ) {
         self.requested_period_us = evidence.requested_period_us;
-        self.valid_samples = match self.valid_samples.checked_add(evidence.valid_samples) {
-            Some(value) => value,
-            None => {
+        self.valid_samples =
+            if let Some(value) = self.valid_samples.checked_add(evidence.valid_samples) {
+                value
+            } else {
                 self.overflowed = true;
                 u16::MAX
-            }
-        };
-        self.missed_samples = match self.missed_samples.checked_add(evidence.missed_samples) {
-            Some(value) => value,
-            None => {
+            };
+        self.missed_samples =
+            if let Some(value) = self.missed_samples.checked_add(evidence.missed_samples) {
+                value
+            } else {
                 self.overflowed = true;
                 u16::MAX
-            }
-        };
+            };
         self.max_consecutive_misses = self
             .max_consecutive_misses
             .max(evidence.max_consecutive_misses);
