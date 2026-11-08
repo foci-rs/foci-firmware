@@ -38,9 +38,8 @@ pub const fn round_positive_ratio(
     }
     let quotient = numerator / denominator;
     let remainder = numerator % denominator;
-    let doubled = match remainder.checked_mul(2) {
-        Some(value) => value,
-        None => return Err(IntegralGainError::Arithmetic),
+    let Some(doubled) = remainder.checked_mul(2) else {
+        return Err(IntegralGainError::Arithmetic);
     };
     match quotient.checked_add((doubled >= denominator) as u128) {
         Some(value) => Ok(value),
@@ -100,9 +99,9 @@ pub const fn integral_tau_us(gain: PidIGain, pwm_hz: u32) -> Option<u64> {
     if gain.raw() == 0 || pwm_hz == 0 {
         return None;
     }
-    let numerator = match ADVANCED_PI_I_Q4_12_NUMERATOR.checked_mul(MICROS_PER_SECOND as u64) {
-        Some(value) => value,
-        None => return None,
+    let Some(numerator) = ADVANCED_PI_I_Q4_12_NUMERATOR.checked_mul(MICROS_PER_SECOND as u64)
+    else {
+        return None;
     };
     let denominator = match (gain.raw() as u64).checked_mul(pwm_hz as u64) {
         Some(value) if value != 0 => value,

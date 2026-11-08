@@ -1369,11 +1369,8 @@ pub(crate) fn step_current_tune<B: CommissioningBackend>(
         backend.operational_voltage_limit(),
     )
     .and_then(|pidout_ceiling| validation_envelope(current_limit, gains, pidout_ceiling));
-    let validation = match validation {
-        Some(validation) => validation,
-        None => {
-            return super::fail_inner(phase, CommissionError::CurrentValidationEnvelopeUnreachable);
-        }
+    let Some(validation) = validation else {
+        return super::fail_inner(phase, CommissionError::CurrentValidationEnvelopeUnreachable);
     };
 
     *phase = InnerPhase::CurrentValidate {
@@ -1619,12 +1616,11 @@ async fn current_validate_axis_step_setup<B: CommissioningBackend>(
         return StepResult::At(deadline_us);
     }
 
-    let deadline = match backend
+    let Some(deadline) = backend
         .elapsed_us()
         .checked_add(u64::from(sample_delay_ms) * 1000)
-    {
-        Some(deadline) => deadline,
-        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    else {
+        return super::fail_inner(phase, CommissionError::InvalidSchedule);
     };
     *validate_state = CurrentValidateState::AxisSampleDelay {
         axis,
@@ -1931,9 +1927,8 @@ async fn current_validate_axis_classify<B: CommissioningBackend>(
         return super::fail_inner(phase, CommissionError::Spi);
     }
 
-    let deadline = match backend.elapsed_us().checked_add(VALIDATION_SETTLE_US) {
-        Some(deadline) => deadline,
-        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    let Some(deadline) = backend.elapsed_us().checked_add(VALIDATION_SETTLE_US) else {
+        return super::fail_inner(phase, CommissionError::InvalidSchedule);
     };
     *validate_state = CurrentValidateState::SafeState {
         deadline_us: deadline,
@@ -2161,9 +2156,12 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     adc_cal: Option<&crate::commissioning::types::AdcCalResult>,
     backend: &mut B,
 ) -> StepResult {
-    let validate_state = match phase {
-        InnerPhase::CurrentValidate { state, .. } => state,
-        _ => return StepResult::ReadyNow,
+    let InnerPhase::CurrentValidate {
+        state: validate_state,
+        ..
+    } = phase
+    else {
+        return StepResult::ReadyNow;
     };
 
     match validate_state {

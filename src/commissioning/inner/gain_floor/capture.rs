@@ -47,9 +47,8 @@ where
             backend.delay_us(wait_us).await;
         }
 
-        let torque_flux_raw = match backend.read_register(PID_TORQUE_FLUX_ACTUAL).await {
-            Ok(v) => v,
-            Err(_) => break Err(CommissionError::GainFloorInsufficientCoverage),
+        let Ok(torque_flux_raw) = backend.read_register(PID_TORQUE_FLUX_ACTUAL).await else {
+            break Err(CommissionError::GainFloorInsufficientCoverage);
         };
         let packed = PidTorqueFluxActual::from(torque_flux_raw);
         let torque_actual = packed.pid_torque_actual();
@@ -66,9 +65,8 @@ where
             break Err(e);
         }
 
-        let position_raw = match backend.read_register(PID_POSITION_ACTUAL).await {
-            Ok(v) => v,
-            Err(_) => break Err(CommissionError::GainFloorInsufficientCoverage),
+        let Ok(position_raw) = backend.read_register(PID_POSITION_ACTUAL).await else {
+            break Err(CommissionError::GainFloorInsufficientCoverage);
         };
 
         let slot_deadline = slot_start + u64::from(SAMPLE_PERIOD_US);

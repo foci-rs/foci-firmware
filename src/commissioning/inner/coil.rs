@@ -30,9 +30,12 @@ pub(crate) async fn step_coil_check<B: CommissioningBackend>(
         ADC_IWY_IUX, MODE_RAMP_MODE_MOTION, PHI_E_EXT, PHI_E_SELECTION, UQ_UD_EXT,
     };
 
-    let (state, coil_a_obs) = match phase {
-        InnerPhase::CoilCheck { state, coil_a } => (state, coil_a),
-        _ => return StepResult::ReadyNow,
+    let InnerPhase::CoilCheck {
+        state,
+        coil_a: coil_a_obs,
+    } = phase
+    else {
+        return StepResult::ReadyNow;
     };
 
     let is_coil_b = matches!(state, CoilCheckState::CoilB(_));
@@ -65,9 +68,8 @@ pub(crate) async fn step_coil_check<B: CommissioningBackend>(
                 }
                 backend.set_enable_pin(true);
 
-                let deadline = match backend.elapsed_us().checked_add(COIL_SETTLE_US) {
-                    Some(deadline) => deadline,
-                    None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+                let Some(deadline) = backend.elapsed_us().checked_add(COIL_SETTLE_US) else {
+                    return super::fail_inner(phase, CommissionError::InvalidSchedule);
                 };
                 *coil_test = CoilTestState::Settle {
                     phase: p,
@@ -89,11 +91,8 @@ pub(crate) async fn step_coil_check<B: CommissioningBackend>(
 
             CoilTestState::Read { phase: coil_phase } => {
                 let p = *coil_phase;
-                let raw = match backend.read_register(ADC_IWY_IUX).await {
-                    Ok(v) => v,
-                    Err(_) => {
-                        return super::fail_inner(phase, CommissionError::Spi);
-                    }
+                let Ok(raw) = backend.read_register(ADC_IWY_IUX).await else {
+                    return super::fail_inner(phase, CommissionError::Spi);
                 };
 
                 let _ = backend
@@ -155,9 +154,8 @@ pub(crate) async fn step_coil_check<B: CommissioningBackend>(
                     return super::fail_inner(phase, error);
                 }
 
-                let deadline = match backend.elapsed_us().checked_add(COIL_COOLDOWN_US) {
-                    Some(deadline) => deadline,
-                    None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+                let Some(deadline) = backend.elapsed_us().checked_add(COIL_COOLDOWN_US) else {
+                    return super::fail_inner(phase, CommissionError::InvalidSchedule);
                 };
                 *coil_test = CoilTestState::Cooldown {
                     phase: p,

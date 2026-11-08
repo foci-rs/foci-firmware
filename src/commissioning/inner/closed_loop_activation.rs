@@ -1167,15 +1167,13 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
                 return StepResult::At(*next_sample_us);
             }
 
-            let pid_torque_flux_actual =
-                if let Ok(value) = backend.read_register(PID_TORQUE_FLUX_ACTUAL).await {
-                    value
-                } else {
-                    let _ = backend
-                        .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
-                        .await;
-                    return super::fail_inner(phase, CommissionError::Spi);
-                };
+            let Ok(pid_torque_flux_actual) = backend.read_register(PID_TORQUE_FLUX_ACTUAL).await
+            else {
+                let _ = backend
+                    .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
+                    .await;
+                return super::fail_inner(phase, CommissionError::Spi);
+            };
             let position_count = if let Ok(value) = backend.read_register(PID_POSITION_ACTUAL).await
             {
                 value as i32
@@ -1185,9 +1183,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
                     .await;
                 return super::fail_inner(phase, CommissionError::Spi);
             };
-            let status_flags = if let Ok(value) = backend.read_register(STATUS_FLAGS).await {
-                value
-            } else {
+            let Ok(status_flags) = backend.read_register(STATUS_FLAGS).await else {
                 let _ = backend
                     .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
                     .await;
