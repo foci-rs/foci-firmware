@@ -427,3 +427,145 @@ fn settle_returns_its_deadline_without_register_io_until_the_deadline_passes() {
         assert!(backend.spi_log.is_empty());
     });
 }
+
+fn residual_settle(stage: crate::commissioning::inner::AdcResidualStage) -> InnerPhase {
+    InnerPhase::AdcCalibrate(AdcCalState::ResidualSettle {
+        stage,
+        offset_i0: 32_100,
+        offset_i1: 32_200,
+        chop0: None,
+        deadline_us: 1_000,
+    })
+}
+
+fn residual_sample(
+    stage: crate::commissioning::inner::AdcResidualStage,
+    count: u16,
+    next_sample_us: u64,
+) -> InnerPhase {
+    InnerPhase::AdcCalibrate(AdcCalState::ResidualSample {
+        stage,
+        offset_i0: 32_100,
+        offset_i1: 32_200,
+        adc_i0_scale_offset: 0,
+        adc_i1_scale_offset: 0,
+        pwm_sv_chop: 0,
+        pwm_bbm: 0,
+        adc_iux_sum: 0,
+        adc_iwy_sum: 0,
+        pid_flux_sum: 0,
+        pid_torque_sum: 0,
+        count,
+        chop0: None,
+        next_sample_us,
+    })
+}
+
+#[test]
+fn the_residual_states_return_their_deadline_without_register_io_until_it_passes() {
+    pollster::block_on(async {
+        let _guard = SHARED_STATE_MUTEX.lock().await;
+        use crate::commissioning::inner::AdcResidualStage::ChopOff;
+        for (phase, label) in [
+            (residual_settle(ChopOff), "AdcCalibrate/ResidualSettle"),
+            (
+                residual_sample(ChopOff, 0, 1_000),
+                "AdcCalibrate/ResidualSample",
+            ),
+        ] {
+            let mut phase = phase;
+            let mut backend = fixture(SAMPLE_RAW);
+            backend.elapsed_us_value = 999;
+            let result = poll_once(
+                &mut phase,
+                InnerSequence::Commission,
+                &mut backend,
+                &mut SelftestResults::default(),
+            )
+            .await;
+            assert_eq!(result, "At(1000)");
+            assert!(backend.spi_log.is_empty());
+            assert_eq!(support::phase_label(&phase), label);
+        }
+    });
+}
+
+#[test]
+fn a_sample_grid_that_cannot_advance_fails_with_the_schedule_error_in_both_sample_loops() {
+    pollster::block_on(async {
+        let _guard = SHARED_STATE_MUTEX.lock().await;
+        use crate::commissioning::inner::AdcResidualStage::ChopOff;
+        for phase in [sample(0, 0, 0), residual_sample(ChopOff, 0, 0)] {
+            let mut phase = phase;
+            let mut backend = fixture(SAMPLE_RAW);
+            backend.elapsed_us_value = u64::MAX;
+            let result = poll_once(
+                &mut phase,
+                InnerSequence::Commission,
+                &mut backend,
+                &mut SelftestResults::default(),
+            )
+            .await;
+            assert_eq!(result, "InnerFailed(ScheduleDeadlineOverflow)");
+        }
+    });
+}
+
+#[test]
+fn a_schedule_that_overflows_after_a_good_residual_settle_read_or_the_chop_restore_fails() {
+    pollster::block_on(async {
+        let _guard = SHARED_STATE_MUTEX.lock().await;
+        use crate::commissioning::inner::AdcResidualStage::ChopOff;
+
+        let mut backend = fixture(SAMPLE_RAW);
+        let _ = backend
+            .registers
+            .insert(foci_tmc4671::registers::PWM_SV_CHOP.addr(), 0);
+        backend.elapsed_us_value = u64::MAX;
+        let mut phase = residual_settle(ChopOff);
+        let settled = poll_once(
+            &mut phase,
+            InnerSequence::Commission,
+            &mut backend,
+            &mut SelftestResults::default(),
+        )
+        .await;
+        assert_eq!(settled, "InnerFailed(InvalidSchedule)");
+
+        let mut backend = fixture(SAMPLE_RAW);
+        backend.elapsed_us_value = u64::MAX;
+        let mut phase = residual_sample(ChopOff, 127, 0);
+        let restored = poll_once(
+            &mut phase,
+            InnerSequence::Commission,
+            &mut backend,
+            &mut SelftestResults::default(),
+        )
+        .await;
+        assert_eq!(restored, "InnerFailed(InvalidSchedule)");
+    });
+}
+
+#[test]
+fn finalize_that_overflows_its_schedule_fails_after_programming_the_offsets() {
+    pollster::block_on(async {
+        let _guard = SHARED_STATE_MUTEX.lock().await;
+        let mut backend = fixture(SAMPLE_RAW);
+        backend.elapsed_us_value = u64::MAX;
+        let mut phase = finalize(32_100 * 128);
+
+        let result = poll_once(
+            &mut phase,
+            InnerSequence::Commission,
+            &mut backend,
+            &mut SelftestResults::default(),
+        )
+        .await;
+
+        assert_eq!(result, "InnerFailed(InvalidSchedule)");
+        assert!(
+            backend.raw_op_count > 0,
+            "the offsets are written before the schedule is read"
+        );
+    });
+}

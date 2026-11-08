@@ -2085,7 +2085,7 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::commissioning::inner) mod tests {
     #[test]
     fn gain_floor_torque_step_amplitudes_are_60_70_and_80_percent_of_the_ceiling() {
         assert_eq!(
@@ -4543,7 +4543,9 @@ mod tests {
         );
     }
 
-    fn axis_validation_evidence(status: u8) -> CurrentValidationAxisEvidence {
+    pub(in crate::commissioning::inner) fn axis_validation_evidence(
+        status: u8,
+    ) -> CurrentValidationAxisEvidence {
         CurrentValidationAxisEvidence {
             status,
             ..CurrentValidationAxisEvidence::EMPTY
@@ -4661,7 +4663,7 @@ mod tests {
         );
     }
 
-    fn current_validate_phase() -> InnerPhase {
+    pub(in crate::commissioning::inner) fn current_validate_phase() -> InnerPhase {
         InnerPhase::CurrentValidate {
             state: CurrentValidateState::WriteGains,
             data: CurrentValidateData {
