@@ -640,6 +640,61 @@ async fn closed_loop_enter_position_mode<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn closed_loop_velocity_settle<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::PID_VELOCITY_ACTUAL;
+
+    let InnerPhase::ClosedLoopActivation {
+        state: cle_state, ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ClosedLoopActivationState::VelocitySettle {
+        next_sample_us,
+        deadline_us,
+        quiet_samples,
+    } = cle_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let now = backend.elapsed_us();
+    if now < *next_sample_us {
+        return StepResult::At(*next_sample_us);
+    }
+
+    let velocity = match backend.read_register(PID_VELOCITY_ACTUAL).await {
+        Ok(value) => value as i32,
+        Err(_) => return super::fail_inner(phase, CommissionError::Spi),
+    };
+    *quiet_samples = if velocity.unsigned_abs() <= CLOSED_LOOP_ACTIVATION_VELOCITY_QUIET_RPM {
+        *quiet_samples + 1
+    } else {
+        0
+    };
+
+    if *quiet_samples >= CLOSED_LOOP_ACTIVATION_VELOCITY_QUIET_SAMPLES {
+        *cle_state = ClosedLoopActivationState::AssertEnable;
+        return StepResult::ReadyNow;
+    }
+    if now >= *deadline_us {
+        defmt::warn!(
+            "closed-loop: velocity meter still reads {} at the settle cap, enabling anyway",
+            velocity
+        );
+        *cle_state = ClosedLoopActivationState::AssertEnable;
+        return StepResult::ReadyNow;
+    }
+
+    let Some(next) = now.checked_add(CLOSED_LOOP_ACTIVATION_VELOCITY_SAMPLE_PERIOD_US) else {
+        return super::fail_inner(phase, CommissionError::InvalidSchedule);
+    };
+    *next_sample_us = next;
+    StepResult::At(next)
+}
+
 pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -648,8 +703,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     backend: &mut B,
 ) -> StepResult {
     use foci_tmc4671::registers::{
-        MODE_RAMP_MODE_MOTION, PID_POSITION_ACTUAL, PID_TORQUE_FLUX_ACTUAL, PID_VELOCITY_ACTUAL,
-        STATUS_FLAGS,
+        MODE_RAMP_MODE_MOTION, PID_POSITION_ACTUAL, PID_TORQUE_FLUX_ACTUAL, STATUS_FLAGS,
     };
 
     let (
@@ -716,46 +770,8 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
             closed_loop_enter_position_mode(phase, backend).await
         }
 
-        ClosedLoopActivationState::VelocitySettle {
-            next_sample_us,
-            deadline_us,
-            quiet_samples,
-        } => {
-            let now = backend.elapsed_us();
-            if now < *next_sample_us {
-                return StepResult::At(*next_sample_us);
-            }
-
-            let velocity = match backend.read_register(PID_VELOCITY_ACTUAL).await {
-                Ok(value) => value as i32,
-                Err(_) => return super::fail_inner(phase, CommissionError::Spi),
-            };
-            *quiet_samples = if velocity.unsigned_abs() <= CLOSED_LOOP_ACTIVATION_VELOCITY_QUIET_RPM
-            {
-                *quiet_samples + 1
-            } else {
-                0
-            };
-
-            if *quiet_samples >= CLOSED_LOOP_ACTIVATION_VELOCITY_QUIET_SAMPLES {
-                *cle_state = ClosedLoopActivationState::AssertEnable;
-                return StepResult::ReadyNow;
-            }
-            if now >= *deadline_us {
-                defmt::warn!(
-                    "closed-loop: velocity meter still reads {} at the settle cap, enabling anyway",
-                    velocity
-                );
-                *cle_state = ClosedLoopActivationState::AssertEnable;
-                return StepResult::ReadyNow;
-            }
-
-            let Some(next) = now.checked_add(CLOSED_LOOP_ACTIVATION_VELOCITY_SAMPLE_PERIOD_US)
-            else {
-                return super::fail_inner(phase, CommissionError::InvalidSchedule);
-            };
-            *next_sample_us = next;
-            StepResult::At(next)
+        ClosedLoopActivationState::VelocitySettle { .. } => {
+            closed_loop_velocity_settle(phase, backend).await
         }
 
         ClosedLoopActivationState::AssertEnable => {
