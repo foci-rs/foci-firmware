@@ -287,6 +287,91 @@ async fn adc_calibrate_sample<B: CommissioningBackend>(
     }
 }
 
+async fn adc_calibrate_finalize<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    sequence: InnerSequence,
+    selftest_results: &mut crate::selftest::SelftestResults,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::{
+        ADC_I0_SCALE_OFFSET, ADC_I1_SCALE_OFFSET, MODE_RAMP_MODE_MOTION, PID_TORQUE_FLUX_TARGET,
+        PWM_SV_CHOP, UQ_UD_EXT,
+    };
+
+    let InnerPhase::AdcCalibrate(cal_state) = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let AdcCalState::Finalize { sum_i0, sum_i1 } = cal_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    let n = i32::from(ADC_CALIBRATION_SAMPLES);
+    let offset_i0 = (*sum_i0 / n) as i16 as u16;
+    let offset_i1 = (*sum_i1 / n) as i16 as u16;
+
+    if !(ADC_OFFSET_MIN..=ADC_OFFSET_MAX).contains(&offset_i0)
+        || !(ADC_OFFSET_MIN..=ADC_OFFSET_MAX).contains(&offset_i1)
+    {
+        if matches!(sequence, InnerSequence::Selftest) {
+            selftest_results.set(
+                crate::selftest::SelftestStage::AdcCalibration,
+                crate::selftest::SelftestStageValue::fail(0),
+            );
+        }
+        return super::fail_inner(phase, CommissionError::AdcFault);
+    }
+
+    if matches!(sequence, InnerSequence::Selftest) {
+        selftest_results.set(
+            crate::selftest::SelftestStage::AdcCalibration,
+            crate::selftest::SelftestStageValue::adc_offsets(offset_i0, offset_i1),
+        );
+    }
+
+    let adc_i0_word = adc_i0_scale_offset(offset_i0);
+    let adc_i1_word = adc_i1_scale_offset(offset_i1);
+    if backend
+        .write_register_verified(ADC_I0_SCALE_OFFSET, adc_i0_word)
+        .await
+        .is_err()
+        || backend
+            .write_register_verified(ADC_I1_SCALE_OFFSET, adc_i1_word)
+            .await
+            .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    if backend
+        .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
+        .await
+        .is_err()
+        || backend
+            .write_register(PID_TORQUE_FLUX_TARGET, 0)
+            .await
+            .is_err()
+        || backend.write_register(UQ_UD_EXT, 0).await.is_err()
+        || backend
+            .write_register_verified(PWM_SV_CHOP, PWM_CHOP_OFF)
+            .await
+            .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    let deadline = match backend.elapsed_us().checked_add(ADC_CALIBRATION_SETTLE_US) {
+        Some(deadline) => deadline,
+        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    };
+    *cal_state = AdcCalState::ResidualSettle {
+        stage: AdcResidualStage::ChopOff,
+        offset_i0,
+        offset_i1,
+        chop0: None,
+        deadline_us: deadline,
+    };
+    StepResult::At(deadline)
+}
+
 pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -295,8 +380,8 @@ pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
     backend: &mut B,
 ) -> StepResult {
     use foci_tmc4671::registers::{
-        ADC_I0_SCALE_OFFSET, ADC_I1_SCALE_OFFSET, ADC_IWY_IUX, MODE_RAMP_MODE_MOTION,
-        PID_TORQUE_FLUX_ACTUAL, PID_TORQUE_FLUX_TARGET, PWM_BBM_H_BBM_L, PWM_SV_CHOP, UQ_UD_EXT,
+        ADC_I0_SCALE_OFFSET, ADC_I1_SCALE_OFFSET, ADC_IWY_IUX, PID_TORQUE_FLUX_ACTUAL,
+        PWM_BBM_H_BBM_L, PWM_SV_CHOP,
     };
 
     let cal_state = match phase {
@@ -311,73 +396,8 @@ pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
 
         AdcCalState::Sample { .. } => adc_calibrate_sample(phase, backend).await,
 
-        AdcCalState::Finalize { sum_i0, sum_i1 } => {
-            let n = i32::from(ADC_CALIBRATION_SAMPLES);
-            let offset_i0 = (*sum_i0 / n) as i16 as u16;
-            let offset_i1 = (*sum_i1 / n) as i16 as u16;
-
-            if !(ADC_OFFSET_MIN..=ADC_OFFSET_MAX).contains(&offset_i0)
-                || !(ADC_OFFSET_MIN..=ADC_OFFSET_MAX).contains(&offset_i1)
-            {
-                if matches!(sequence, InnerSequence::Selftest) {
-                    selftest_results.set(
-                        crate::selftest::SelftestStage::AdcCalibration,
-                        crate::selftest::SelftestStageValue::fail(0),
-                    );
-                }
-                return super::fail_inner(phase, CommissionError::AdcFault);
-            }
-
-            if matches!(sequence, InnerSequence::Selftest) {
-                selftest_results.set(
-                    crate::selftest::SelftestStage::AdcCalibration,
-                    crate::selftest::SelftestStageValue::adc_offsets(offset_i0, offset_i1),
-                );
-            }
-
-            let adc_i0_word = adc_i0_scale_offset(offset_i0);
-            let adc_i1_word = adc_i1_scale_offset(offset_i1);
-            if backend
-                .write_register_verified(ADC_I0_SCALE_OFFSET, adc_i0_word)
-                .await
-                .is_err()
-                || backend
-                    .write_register_verified(ADC_I1_SCALE_OFFSET, adc_i1_word)
-                    .await
-                    .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            if backend
-                .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
-                .await
-                .is_err()
-                || backend
-                    .write_register(PID_TORQUE_FLUX_TARGET, 0)
-                    .await
-                    .is_err()
-                || backend.write_register(UQ_UD_EXT, 0).await.is_err()
-                || backend
-                    .write_register_verified(PWM_SV_CHOP, PWM_CHOP_OFF)
-                    .await
-                    .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            let deadline = match backend.elapsed_us().checked_add(ADC_CALIBRATION_SETTLE_US) {
-                Some(deadline) => deadline,
-                None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
-            };
-            *cal_state = AdcCalState::ResidualSettle {
-                stage: AdcResidualStage::ChopOff,
-                offset_i0,
-                offset_i1,
-                chop0: None,
-                deadline_us: deadline,
-            };
-            StepResult::At(deadline)
+        AdcCalState::Finalize { .. } => {
+            adc_calibrate_finalize(phase, sequence, selftest_results, backend).await
         }
 
         AdcCalState::ResidualSettle {
