@@ -695,6 +695,42 @@ async fn closed_loop_velocity_settle<B: CommissioningBackend>(
     StepResult::At(next)
 }
 
+async fn closed_loop_assert_enable<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::ClosedLoopActivation {
+        state: cle_state, ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ClosedLoopActivationState::AssertEnable = cle_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    match crate::tmc_control::lifecycle::settle_closed_loop_hold_before_enable(backend).await {
+        Ok(()) => {}
+        Err(CommissionError::FaultInterlock) => {
+            return super::fail_inner(phase, CommissionError::FaultInterlock);
+        }
+        Err(_) => return super::fail_inner(phase, CommissionError::Spi),
+    }
+    if backend.interlock_tripped() {
+        return super::fail_inner(phase, CommissionError::FaultInterlock);
+    }
+    backend.set_enable_pin(true);
+
+    let now = backend.elapsed_us();
+    let Some(deadline_us) = now.checked_add(10_000) else {
+        return super::fail_inner(phase, CommissionError::InvalidSchedule);
+    };
+    *cle_state = ClosedLoopActivationState::StabilityCheck1 {
+        position_1: 0,
+        deadline_us,
+    };
+    StepResult::At(deadline_us)
+}
+
 pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -774,31 +810,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
             closed_loop_velocity_settle(phase, backend).await
         }
 
-        ClosedLoopActivationState::AssertEnable => {
-            match crate::tmc_control::lifecycle::settle_closed_loop_hold_before_enable(backend)
-                .await
-            {
-                Ok(()) => {}
-                Err(CommissionError::FaultInterlock) => {
-                    return super::fail_inner(phase, CommissionError::FaultInterlock);
-                }
-                Err(_) => return super::fail_inner(phase, CommissionError::Spi),
-            }
-            if backend.interlock_tripped() {
-                return super::fail_inner(phase, CommissionError::FaultInterlock);
-            }
-            backend.set_enable_pin(true);
-
-            let now = backend.elapsed_us();
-            let Some(deadline_us) = now.checked_add(10_000) else {
-                return super::fail_inner(phase, CommissionError::InvalidSchedule);
-            };
-            *cle_state = ClosedLoopActivationState::StabilityCheck1 {
-                position_1: 0,
-                deadline_us,
-            };
-            StepResult::At(deadline_us)
-        }
+        ClosedLoopActivationState::AssertEnable => closed_loop_assert_enable(phase, backend).await,
 
         ClosedLoopActivationState::StabilityCheck1 {
             position_1: _,
