@@ -2025,7 +2025,7 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::commissioning::inner) mod tests {
     use super::*;
     use crate::commission_dispatch::test_support::{MockBackend, SpiOp, current_limit};
     use crate::commissioning::backend::CommissionBoardConfig;
@@ -2143,7 +2143,7 @@ mod tests {
         }
     }
 
-    fn representative_data() -> ElectricalIdentificationData {
+    pub(in crate::commissioning::inner) fn representative_data() -> ElectricalIdentificationData {
         let mut data = ElectricalIdentificationData::new(
             512,
             crate::commission_dispatch::test_support::current_limit(2816),

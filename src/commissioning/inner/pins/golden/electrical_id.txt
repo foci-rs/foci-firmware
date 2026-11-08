@@ -1,0 +1,398 @@
+accepted/Selftest | ElectricalIdentification/InductanceSetup |  | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Selftest | ElectricalIdentification/InductanceSetupOperation | W5d=00000200 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Selftest | ElectricalIdentification/InductanceSetupOperation | W24=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+accepted/Selftest | ElectricalIdentification/InductanceSetupOperation | W21=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Selftest | ElectricalIdentification/InductanceSetupOperation | W1f=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Selftest | ElectricalIdentification/InductanceSetupOperation | W20=000fffff | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Selftest | ElectricalIdentification/InductanceSetupOperation | W21=000004b0 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Selftest | ElectricalIdentification/InductanceSetupOperation | W52=00000002 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+accepted/Selftest | ElectricalIdentification/InductanceSetupOperation | W63=00000008 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Selftest | ElectricalIdentification/InductanceSetupOperation | W1a=00000007 R1a | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Selftest | ElectricalIdentification/InductanceSetupOperation | c:interlock_tripped W7c=00000000 c:elapsed_us c:interlock_tripped EN1 | ReadyNow | ElectricalIdentification/InductanceWaitVelocity
+accepted/Selftest | ElectricalIdentification/InductanceWaitVelocity | R22 | ReadyNow | ElectricalIdentification/InductanceReadEncoderStart
+accepted/Selftest | ElectricalIdentification/InductanceReadEncoderStart | R27 | ReadyNow | ElectricalIdentification/InductanceApplyDrive
+accepted/Selftest | ElectricalIdentification/InductanceApplyDrive | W24=00000300 c:elapsed_us | At(8500) | ElectricalIdentification/InductanceDriveSettle
+accepted/Selftest | ElectricalIdentification/InductanceDriveSettle | c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadPreStatus
+accepted/Selftest | ElectricalIdentification/InductanceReadPreStatus | R7c | ReadyNow | ElectricalIdentification/InductanceReadStartPhi
+accepted/Selftest | ElectricalIdentification/InductanceReadStartPhi | R23 c:elapsed_us | At(8700) | ElectricalIdentification/InductanceSample
+accepted/Selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8900) | ElectricalIdentification/InductanceSample
+  ... 99 identical-shape polls, last:
+accepted/Selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(28500) | ElectricalIdentification/InductanceSample
+accepted/Selftest | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadStatus
+accepted/Selftest | ElectricalIdentification/InductanceReadStatus | R7c | ReadyNow | ElectricalIdentification/InductanceReadEncoder
+accepted/Selftest | ElectricalIdentification/InductanceReadEncoder | R27 | ReadyNow | ElectricalIdentification/InductanceEvaluate
+accepted/Selftest | ElectricalIdentification/InductanceEvaluate | EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Selftest | ElectricalIdentification/InductanceRestore | W24=00000000 R24 | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 9 identical-shape polls, last:
+accepted/Selftest | ElectricalIdentification/InductanceRestore | W52=00000000 R52 | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Selftest | ElectricalIdentification/InductanceRestore | W1a=00000000 R1a | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Selftest | ElectricalIdentification/InductanceRestore | W67=00000000 R67 | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Selftest | ElectricalIdentification/InductanceRestore | W5d=00000400 R5d | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 2 identical-shape polls, last:
+accepted/Selftest | ElectricalIdentification/InductanceRestore | W6d=00000004 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Selftest | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Selftest | ElectricalIdentification/InductanceRestore | W6d=00000005 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Selftest | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Selftest | ElectricalIdentification/InductanceRestore | W6d=00000006 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Selftest | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Selftest | ElectricalIdentification/InductanceRestore | W6d=00000007 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Selftest | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c c:elapsed_us | At(78500) | ElectricalIdentification/InductanceDisable
+accepted/Selftest | ElectricalIdentification/InductanceDisable | c:elapsed_us | ReadyNow | ElectricalIdentification/Validate
+accepted/Selftest | ElectricalIdentification/Validate | EN0 W63=00000000 R63 W64=00000000 R64 W65=00000000 R65 W24=00000000 R24 W52=00000000 R52 W1a=00000000 R1a W67=00000000 R67 W5d=00000400 R5d W6d=00000004 W6c=00000000 W6d=00000005 W6c=00000000 W6d=00000006 W6c=00000000 W6d=00000007 W6c=00000000 c:elapsed_us c:record_safe_state_report | SelftestDone | ElectricalIdentification/Validate
+end accepted/Selftest: SelftestDone ElectricalIdentification/Validate  selftest[r=Some((0, 1706)) l=Some((0, 1377))] diag [5 36 0 6553800 16777216 0][5 37 0 200 0 0] en=0
+accepted/Commission | ElectricalIdentification/InductanceSetup |  | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Commission | ElectricalIdentification/InductanceSetupOperation | W5d=00000200 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Commission | ElectricalIdentification/InductanceSetupOperation | W24=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+accepted/Commission | ElectricalIdentification/InductanceSetupOperation | W21=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Commission | ElectricalIdentification/InductanceSetupOperation | W1f=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Commission | ElectricalIdentification/InductanceSetupOperation | W20=000fffff | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Commission | ElectricalIdentification/InductanceSetupOperation | W21=000004b0 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Commission | ElectricalIdentification/InductanceSetupOperation | W52=00000002 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+accepted/Commission | ElectricalIdentification/InductanceSetupOperation | W63=00000008 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Commission | ElectricalIdentification/InductanceSetupOperation | W1a=00000007 R1a | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+accepted/Commission | ElectricalIdentification/InductanceSetupOperation | c:interlock_tripped W7c=00000000 c:elapsed_us c:interlock_tripped EN1 | ReadyNow | ElectricalIdentification/InductanceWaitVelocity
+accepted/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 | ReadyNow | ElectricalIdentification/InductanceReadEncoderStart
+accepted/Commission | ElectricalIdentification/InductanceReadEncoderStart | R27 | ReadyNow | ElectricalIdentification/InductanceApplyDrive
+accepted/Commission | ElectricalIdentification/InductanceApplyDrive | W24=00000300 c:elapsed_us | At(8500) | ElectricalIdentification/InductanceDriveSettle
+accepted/Commission | ElectricalIdentification/InductanceDriveSettle | c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadPreStatus
+accepted/Commission | ElectricalIdentification/InductanceReadPreStatus | R7c | ReadyNow | ElectricalIdentification/InductanceReadStartPhi
+accepted/Commission | ElectricalIdentification/InductanceReadStartPhi | R23 c:elapsed_us | At(8700) | ElectricalIdentification/InductanceSample
+accepted/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8900) | ElectricalIdentification/InductanceSample
+  ... 99 identical-shape polls, last:
+accepted/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(28500) | ElectricalIdentification/InductanceSample
+accepted/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadStatus
+accepted/Commission | ElectricalIdentification/InductanceReadStatus | R7c | ReadyNow | ElectricalIdentification/InductanceReadEncoder
+accepted/Commission | ElectricalIdentification/InductanceReadEncoder | R27 | ReadyNow | ElectricalIdentification/InductanceEvaluate
+accepted/Commission | ElectricalIdentification/InductanceEvaluate | EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Commission | ElectricalIdentification/InductanceRestore | W24=00000000 R24 | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 9 identical-shape polls, last:
+accepted/Commission | ElectricalIdentification/InductanceRestore | W52=00000000 R52 | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Commission | ElectricalIdentification/InductanceRestore | W1a=00000000 R1a | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Commission | ElectricalIdentification/InductanceRestore | W67=00000000 R67 | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Commission | ElectricalIdentification/InductanceRestore | W5d=00000400 R5d | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 2 identical-shape polls, last:
+accepted/Commission | ElectricalIdentification/InductanceRestore | W6d=00000004 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Commission | ElectricalIdentification/InductanceRestore | W6d=00000005 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Commission | ElectricalIdentification/InductanceRestore | W6d=00000006 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Commission | ElectricalIdentification/InductanceRestore | W6d=00000007 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+accepted/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c c:elapsed_us | At(78500) | ElectricalIdentification/InductanceDisable
+accepted/Commission | ElectricalIdentification/InductanceDisable | c:elapsed_us | ReadyNow | ElectricalIdentification/Validate
+accepted/Commission | ElectricalIdentification/Validate |  | PhaseChanged(CurrentTune) | CurrentTune/ElectricalModel
+end accepted/Commission: PhaseChanged(CurrentTune) CurrentTune/ElectricalModel evidence(warn 0 status_or 0 freq 1000000 elapsed 20000 enc_delta 2) selftest[r=None l=None] diag [5 36 0 6553800 16777216 0][5 37 0 200 0 0] en=0
+encoder-motion/Commission | ElectricalIdentification/InductanceSetup |  | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+encoder-motion/Commission | ElectricalIdentification/InductanceSetupOperation | W5d=00000200 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+encoder-motion/Commission | ElectricalIdentification/InductanceSetupOperation | W24=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+encoder-motion/Commission | ElectricalIdentification/InductanceSetupOperation | W21=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+encoder-motion/Commission | ElectricalIdentification/InductanceSetupOperation | W1f=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+encoder-motion/Commission | ElectricalIdentification/InductanceSetupOperation | W20=000fffff | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+encoder-motion/Commission | ElectricalIdentification/InductanceSetupOperation | W21=000004b0 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+encoder-motion/Commission | ElectricalIdentification/InductanceSetupOperation | W52=00000002 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+encoder-motion/Commission | ElectricalIdentification/InductanceSetupOperation | W63=00000008 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+encoder-motion/Commission | ElectricalIdentification/InductanceSetupOperation | W1a=00000007 R1a | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+encoder-motion/Commission | ElectricalIdentification/InductanceSetupOperation | c:interlock_tripped W7c=00000000 c:elapsed_us c:interlock_tripped EN1 | ReadyNow | ElectricalIdentification/InductanceWaitVelocity
+encoder-motion/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 | ReadyNow | ElectricalIdentification/InductanceReadEncoderStart
+encoder-motion/Commission | ElectricalIdentification/InductanceReadEncoderStart | R27 | ReadyNow | ElectricalIdentification/InductanceApplyDrive
+encoder-motion/Commission | ElectricalIdentification/InductanceApplyDrive | W24=00000300 c:elapsed_us | At(8500) | ElectricalIdentification/InductanceDriveSettle
+encoder-motion/Commission | ElectricalIdentification/InductanceDriveSettle | c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadPreStatus
+encoder-motion/Commission | ElectricalIdentification/InductanceReadPreStatus | R7c | ReadyNow | ElectricalIdentification/InductanceReadStartPhi
+encoder-motion/Commission | ElectricalIdentification/InductanceReadStartPhi | R23 c:elapsed_us | At(8700) | ElectricalIdentification/InductanceSample
+encoder-motion/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8900) | ElectricalIdentification/InductanceSample
+  ... 99 identical-shape polls, last:
+encoder-motion/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(28500) | ElectricalIdentification/InductanceSample
+encoder-motion/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadStatus
+encoder-motion/Commission | ElectricalIdentification/InductanceReadStatus | R7c | ReadyNow | ElectricalIdentification/InductanceReadEncoder
+encoder-motion/Commission | ElectricalIdentification/InductanceReadEncoder | R27 | ReadyNow | ElectricalIdentification/InductanceEvaluate
+encoder-motion/Commission | ElectricalIdentification/InductanceEvaluate | EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
+encoder-motion/Commission | ElectricalIdentification/InductanceRestore | W24=00000000 R24 | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 9 identical-shape polls, last:
+encoder-motion/Commission | ElectricalIdentification/InductanceRestore | W52=00000000 R52 | ReadyNow | ElectricalIdentification/InductanceRestore
+encoder-motion/Commission | ElectricalIdentification/InductanceRestore | W1a=00000000 R1a | ReadyNow | ElectricalIdentification/InductanceRestore
+encoder-motion/Commission | ElectricalIdentification/InductanceRestore | W67=00000000 R67 | ReadyNow | ElectricalIdentification/InductanceRestore
+encoder-motion/Commission | ElectricalIdentification/InductanceRestore | W5d=00000400 R5d | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 2 identical-shape polls, last:
+encoder-motion/Commission | ElectricalIdentification/InductanceRestore | W6d=00000004 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+encoder-motion/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+encoder-motion/Commission | ElectricalIdentification/InductanceRestore | W6d=00000005 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+encoder-motion/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+encoder-motion/Commission | ElectricalIdentification/InductanceRestore | W6d=00000006 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+encoder-motion/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+encoder-motion/Commission | ElectricalIdentification/InductanceRestore | W6d=00000007 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+encoder-motion/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | InnerFailed(InductanceEncoderMotion) | Failed/InductanceEncoderMotion
+end encoder-motion: InnerFailed(InductanceEncoderMotion) Failed/InductanceEncoderMotion  selftest[r=None l=None] diag [5 36 0 6553800 16777216 0][5 37 0 200 0 0] en=0
+pre-status-rejected/Commission | ElectricalIdentification/InductanceSetup |  | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+pre-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W5d=00000200 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+pre-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W24=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+pre-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W21=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+pre-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W1f=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+pre-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W20=000fffff | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+pre-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W21=000004b0 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+pre-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W52=00000002 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+pre-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W63=00000008 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+pre-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W1a=00000007 R1a | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+pre-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | c:interlock_tripped W7c=00000000 c:elapsed_us c:interlock_tripped EN1 | ReadyNow | ElectricalIdentification/InductanceWaitVelocity
+pre-status-rejected/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 | ReadyNow | ElectricalIdentification/InductanceReadEncoderStart
+pre-status-rejected/Commission | ElectricalIdentification/InductanceReadEncoderStart | R27 | ReadyNow | ElectricalIdentification/InductanceApplyDrive
+pre-status-rejected/Commission | ElectricalIdentification/InductanceApplyDrive | W24=00000300 c:elapsed_us | At(8500) | ElectricalIdentification/InductanceDriveSettle
+pre-status-rejected/Commission | ElectricalIdentification/InductanceDriveSettle | c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadPreStatus
+pre-status-rejected/Commission | ElectricalIdentification/InductanceReadPreStatus | R7c EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
+pre-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W24=00000000 R24 | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 9 identical-shape polls, last:
+pre-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W52=00000000 R52 | ReadyNow | ElectricalIdentification/InductanceRestore
+pre-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W1a=00000000 R1a | ReadyNow | ElectricalIdentification/InductanceRestore
+pre-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W67=00000000 R67 | ReadyNow | ElectricalIdentification/InductanceRestore
+pre-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W5d=00000400 R5d | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 2 identical-shape polls, last:
+pre-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6d=00000004 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+pre-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+pre-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6d=00000005 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+pre-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+pre-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6d=00000006 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+pre-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+pre-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6d=00000007 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+pre-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | InnerFailed(InductanceCaptureRejected) | Failed/InductanceCaptureRejected
+end pre-status-rejected: InnerFailed(InductanceCaptureRejected) Failed/InductanceCaptureRejected  selftest[r=None l=None] diag [5 41 1 4294967295 76030498 0] en=0
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSetup |  | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W5d=00000200 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W24=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W21=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W1f=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W20=000fffff | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W21=000004b0 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W52=00000002 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W63=00000008 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | W1a=00000007 R1a | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSetupOperation | c:interlock_tripped W7c=00000000 c:elapsed_us c:interlock_tripped EN1 | ReadyNow | ElectricalIdentification/InductanceWaitVelocity
+capture-status-rejected/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 | ReadyNow | ElectricalIdentification/InductanceReadEncoderStart
+capture-status-rejected/Commission | ElectricalIdentification/InductanceReadEncoderStart | R27 | ReadyNow | ElectricalIdentification/InductanceApplyDrive
+capture-status-rejected/Commission | ElectricalIdentification/InductanceApplyDrive | W24=00000300 c:elapsed_us | At(8500) | ElectricalIdentification/InductanceDriveSettle
+capture-status-rejected/Commission | ElectricalIdentification/InductanceDriveSettle | c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadPreStatus
+capture-status-rejected/Commission | ElectricalIdentification/InductanceReadPreStatus | R7c | ReadyNow | ElectricalIdentification/InductanceReadStartPhi
+capture-status-rejected/Commission | ElectricalIdentification/InductanceReadStartPhi | R23 c:elapsed_us | At(8700) | ElectricalIdentification/InductanceSample
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8900) | ElectricalIdentification/InductanceSample
+  ... 99 identical-shape polls, last:
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(28500) | ElectricalIdentification/InductanceSample
+capture-status-rejected/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadStatus
+capture-status-rejected/Commission | ElectricalIdentification/InductanceReadStatus | R7c EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
+capture-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W24=00000000 R24 | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 9 identical-shape polls, last:
+capture-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W52=00000000 R52 | ReadyNow | ElectricalIdentification/InductanceRestore
+capture-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W1a=00000000 R1a | ReadyNow | ElectricalIdentification/InductanceRestore
+capture-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W67=00000000 R67 | ReadyNow | ElectricalIdentification/InductanceRestore
+capture-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W5d=00000400 R5d | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 2 identical-shape polls, last:
+capture-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6d=00000004 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+capture-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+capture-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6d=00000005 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+capture-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+capture-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6d=00000006 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+capture-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+capture-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6d=00000007 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+capture-status-rejected/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | InnerFailed(InductanceCaptureRejected) | Failed/InductanceCaptureRejected
+end capture-status-rejected: InnerFailed(InductanceCaptureRejected) Failed/InductanceCaptureRejected  selftest[r=None l=None] diag [5 41 1 4294967295 76030498 100][5 36 0 6553800 16777216 0][5 37 0 200 0 0] en=0
+no-velocity/Commission | ElectricalIdentification/InductanceSetup |  | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W5d=00000200 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W24=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+no-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W21=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W1f=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W20=000fffff | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W21=000004b0 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W52=00000002 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+no-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W63=00000008 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W1a=00000007 R1a | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | c:interlock_tripped W7c=00000000 c:elapsed_us c:interlock_tripped EN1 | ReadyNow | ElectricalIdentification/InductanceWaitVelocity
+no-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us | At(200) | ElectricalIdentification/InductanceWaitVelocity
+  ... 10 identical-shape polls, last:
+no-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us | At(2000) | ElectricalIdentification/InductanceWaitVelocity
+no-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
+no-velocity/Commission | ElectricalIdentification/InductanceRestore | W24=00000000 R24 | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 9 identical-shape polls, last:
+no-velocity/Commission | ElectricalIdentification/InductanceRestore | W52=00000000 R52 | ReadyNow | ElectricalIdentification/InductanceRestore
+no-velocity/Commission | ElectricalIdentification/InductanceRestore | W1a=00000000 R1a | ReadyNow | ElectricalIdentification/InductanceRestore
+no-velocity/Commission | ElectricalIdentification/InductanceRestore | W67=00000000 R67 | ReadyNow | ElectricalIdentification/InductanceRestore
+no-velocity/Commission | ElectricalIdentification/InductanceRestore | W5d=00000400 R5d | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 2 identical-shape polls, last:
+no-velocity/Commission | ElectricalIdentification/InductanceRestore | W6d=00000004 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+no-velocity/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+no-velocity/Commission | ElectricalIdentification/InductanceRestore | W6d=00000005 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+no-velocity/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+no-velocity/Commission | ElectricalIdentification/InductanceRestore | W6d=00000006 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+no-velocity/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+no-velocity/Commission | ElectricalIdentification/InductanceRestore | W6d=00000007 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+no-velocity/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | InnerFailed(InductanceVelocityTimeout) | Failed/InductanceVelocityTimeout
+end no-velocity: InnerFailed(InductanceVelocityTimeout) Failed/InductanceVelocityTimeout  selftest[r=None l=None] diag  en=0
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetup |  | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetupOperation | W5d=00000200 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetupOperation | W24=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetupOperation | W21=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetupOperation | W1f=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetupOperation | W20=000fffff | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetupOperation | W21=000004b0 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetupOperation | W52=00000002 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetupOperation | W63=00000008 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetupOperation | W1a=00000007 R1a | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetupOperation | c:interlock_tripped W7c=00000000 c:elapsed_us c:interlock_tripped EN1 | ReadyNow | ElectricalIdentification/InductanceWaitVelocity
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 | ReadyNow | ElectricalIdentification/InductanceReadEncoderStart
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceReadEncoderStart | R27 | ReadyNow | ElectricalIdentification/InductanceApplyDrive
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceApplyDrive | W24=00000300 c:elapsed_us | At(8500) | ElectricalIdentification/InductanceDriveSettle
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceDriveSettle | c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadPreStatus
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceReadPreStatus | R7c | ReadyNow | ElectricalIdentification/InductanceReadStartPhi
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceReadStartPhi | R23 c:elapsed_us | At(8700) | ElectricalIdentification/InductanceSample
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8900) | ElectricalIdentification/InductanceSample
+  ... 99 identical-shape polls, last:
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(28500) | ElectricalIdentification/InductanceSample
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadStatus
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceReadStatus | R7c | ReadyNow | ElectricalIdentification/InductanceReadEncoder
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceReadEncoder | R27 | ReadyNow | ElectricalIdentification/InductanceEvaluate
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceEvaluate | EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceRestore | W24=00000000 R24 | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 9 identical-shape polls, last:
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceRestore | W52=00000000 R52 | ReadyNow | ElectricalIdentification/InductanceRestore
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceRestore | W1a=00000000 R1a | ReadyNow | ElectricalIdentification/InductanceRestore
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceRestore | W67=00000000 R67 | ReadyNow | ElectricalIdentification/InductanceRestore
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceRestore | W5d=00000400 R5d | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 2 identical-shape polls, last:
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceRestore | W6d=00000004 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceRestore | W6d=00000005 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceRestore | W6d=00000006 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceRestore | W6d=00000007 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+no-quadrature-signal/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | InnerFailed(InductanceLowQuadratureSignal) | Failed/InductanceLowQuadratureSignal
+end no-quadrature-signal: InnerFailed(InductanceLowQuadratureSignal) Failed/InductanceLowQuadratureSignal  selftest[r=None l=None] diag [5 36 0 6553800 16777216 0][5 37 0 200 0 0] en=0
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSetup |  | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSetupOperation | W5d=00000200 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSetupOperation | W24=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSetupOperation | W21=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSetupOperation | W1f=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSetupOperation | W20=000fffff | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSetupOperation | W21=000004b0 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSetupOperation | W52=00000002 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSetupOperation | W63=00000008 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSetupOperation | W1a=00000007 R1a | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSetupOperation | c:interlock_tripped W7c=00000000 c:elapsed_us c:interlock_tripped EN1 | ReadyNow | ElectricalIdentification/InductanceWaitVelocity
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 | ReadyNow | ElectricalIdentification/InductanceReadEncoderStart
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceReadEncoderStart | R27 | ReadyNow | ElectricalIdentification/InductanceApplyDrive
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceApplyDrive | W24=00000300 c:elapsed_us | At(8500) | ElectricalIdentification/InductanceDriveSettle
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceDriveSettle | c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadPreStatus
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceReadPreStatus | R7c | ReadyNow | ElectricalIdentification/InductanceReadStartPhi
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceReadStartPhi | R23 c:elapsed_us | At(8700) | ElectricalIdentification/InductanceSample
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8900) | ElectricalIdentification/InductanceSample
+  ... 89 identical-shape polls, last:
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(26500) | ElectricalIdentification/InductanceSample
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadStatus
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceReadStatus | R7c | ReadyNow | ElectricalIdentification/InductanceReadEncoder
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceReadEncoder | R27 | ReadyNow | ElectricalIdentification/InductanceEvaluate
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceEvaluate | EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceRestore | W24=00000000 R24 | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 9 identical-shape polls, last:
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceRestore | W52=00000000 R52 | ReadyNow | ElectricalIdentification/InductanceRestore
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceRestore | W1a=00000000 R1a | ReadyNow | ElectricalIdentification/InductanceRestore
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceRestore | W67=00000000 R67 | ReadyNow | ElectricalIdentification/InductanceRestore
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceRestore | W5d=00000400 R5d | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 2 identical-shape polls, last:
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceRestore | W6d=00000004 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceRestore | W6d=00000005 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceRestore | W6d=00000006 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceRestore | W6d=00000007 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+frequency-out-of-range/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | InnerFailed(InductanceFrequencyOutOfRange) | Failed/InductanceFrequencyOutOfRange
+end frequency-out-of-range: InnerFailed(InductanceFrequencyOutOfRange) Failed/InductanceFrequencyOutOfRange  selftest[r=None l=None] diag [5 32 1 1111111 18000 90][5 36 0 5898440 16777216 0][5 37 0 200 0 0] en=0
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceSetup |  | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W5d=00000200 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W24=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W21=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W1f=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W20=000fffff | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W21=000004b0 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W52=00000002 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W63=00000008 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | W1a=00000007 R1a | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | c:interlock_tripped W7c=00000000 c:elapsed_us c:interlock_tripped EN1 | ReadyNow | ElectricalIdentification/InductanceWaitVelocity
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us | At(200) | ElectricalIdentification/InductanceWaitVelocity
+  ... 10 identical-shape polls, last:
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us | At(2000) | ElectricalIdentification/InductanceWaitVelocity
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W24=00000000 R24 | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 9 identical-shape polls, last:
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W52=00000000 R52 | ReadyNow | ElectricalIdentification/InductanceRestore
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W1a=00000000 R1a | ReadyNow | ElectricalIdentification/InductanceRestore
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W67=00000000 R67 | ReadyNow | ElectricalIdentification/InductanceRestore
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W5d=00000400 R5d | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 2 identical-shape polls, last:
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W6d=00000004 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W6d=00000005 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W6d=00000006 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W6d=00000007 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | InnerFailed(InductanceVelocityTimeout) | Failed/InductanceVelocityTimeout
+end ramp-overshoots-velocity: InnerFailed(InductanceVelocityTimeout) Failed/InductanceVelocityTimeout  selftest[r=None l=None] diag  en=0
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetup |  | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetupOperation | W5d=00000200 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetupOperation | W24=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetupOperation | W21=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetupOperation | W1f=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetupOperation | W20=000fffff | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetupOperation | W21=000004b0 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetupOperation | W52=00000002 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+  ... 2 identical-shape polls, last:
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetupOperation | W63=00000008 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetupOperation | W1a=00000007 R1a | ReadyNow | ElectricalIdentification/InductanceSetupOperation
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetupOperation | c:interlock_tripped W7c=00000000 c:elapsed_us c:interlock_tripped EN1 | ReadyNow | ElectricalIdentification/InductanceWaitVelocity
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 | ReadyNow | ElectricalIdentification/InductanceReadEncoderStart
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceReadEncoderStart | R27 | ReadyNow | ElectricalIdentification/InductanceApplyDrive
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceApplyDrive | W24=00000300 c:elapsed_us | At(8500) | ElectricalIdentification/InductanceDriveSettle
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceDriveSettle | c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadPreStatus
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceReadPreStatus | R7c | ReadyNow | ElectricalIdentification/InductanceReadStartPhi
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceReadStartPhi | R23 c:elapsed_us | At(8700) | ElectricalIdentification/InductanceSample
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(8900) | ElectricalIdentification/InductanceSample
+  ... 99 identical-shape polls, last:
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | At(28500) | ElectricalIdentification/InductanceSample
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceSample | c:elapsed_us c:is_shutdown_requested c:elapsed_us R23 R69 c:elapsed_us c:elapsed_us c:elapsed_us | ReadyNow | ElectricalIdentification/InductanceReadStatus
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceReadStatus | R7c | ReadyNow | ElectricalIdentification/InductanceReadEncoder
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceReadEncoder | R27 | ReadyNow | ElectricalIdentification/InductanceEvaluate
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceEvaluate | EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceRestore | W24=00000000 R24 | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 9 identical-shape polls, last:
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceRestore | W52=00000000 R52 | ReadyNow | ElectricalIdentification/InductanceRestore
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceRestore | W1a=00000000 R1a | ReadyNow | ElectricalIdentification/InductanceRestore
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceRestore | W67=00000000 R67 | ReadyNow | ElectricalIdentification/InductanceRestore
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceRestore | W5d=00000400 R5d | ReadyNow | ElectricalIdentification/InductanceRestore
+  ... 2 identical-shape polls, last:
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceRestore | W6d=00000004 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceRestore | W6d=00000005 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceRestore | W6d=00000006 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceRestore | W6d=00000007 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c c:elapsed_us | At(78500) | ElectricalIdentification/InductanceDisable
+tolerated-status-bit/Commission | ElectricalIdentification/InductanceDisable | c:elapsed_us | ReadyNow | ElectricalIdentification/Validate
+tolerated-status-bit/Commission | ElectricalIdentification/Validate |  | PhaseChanged(CurrentTune) | CurrentTune/ElectricalModel
+end tolerated-status-bit: PhaseChanged(CurrentTune) CurrentTune/ElectricalModel evidence(warn 8 status_or 131072 freq 1000000 elapsed 20000 enc_delta 2) selftest[r=None l=None] diag [5 36 0 6553800 16777216 0][5 37 0 200 0 0] en=0
