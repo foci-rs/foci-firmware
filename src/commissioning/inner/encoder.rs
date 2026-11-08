@@ -720,6 +720,50 @@ fn encoder_align_settle<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn encoder_align_stability1<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    diagnostics: &mut CommissionDiagnostics,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::EncoderAlign { state } = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let EncoderAlignState::StabilityCheck1 {
+        count_before,
+        min_movement,
+    } = state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let count1 = match read_mechanical_encoder_position_counts_stable(
+        backend,
+        Some(diagnostics),
+        CommissionPhase::EncoderAlign,
+    )
+    .await
+    {
+        Ok(value) => value,
+        Err(error) => {
+            let _ = stop_encoder_current_drive(backend).await;
+            return super::fail_inner(phase, error);
+        }
+    };
+    let deadline = match backend
+        .elapsed_us()
+        .checked_add(ENCODER_ALIGNMENT_STABILITY_US)
+    {
+        Some(deadline) => deadline,
+        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    };
+    *state = EncoderAlignState::StabilityCheck2 {
+        count_before: *count_before,
+        count1,
+        deadline_us: deadline,
+        min_movement: *min_movement,
+    };
+    StepResult::At(deadline)
+}
+
 pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -743,37 +787,8 @@ pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
 
         EncoderAlignState::Settle { .. } => encoder_align_settle(phase, backend),
 
-        EncoderAlignState::StabilityCheck1 {
-            count_before,
-            min_movement,
-        } => {
-            let count1 = match read_mechanical_encoder_position_counts_stable(
-                backend,
-                Some(diagnostics),
-                CommissionPhase::EncoderAlign,
-            )
-            .await
-            {
-                Ok(value) => value,
-                Err(error) => {
-                    let _ = stop_encoder_current_drive(backend).await;
-                    return super::fail_inner(phase, error);
-                }
-            };
-            let deadline = match backend
-                .elapsed_us()
-                .checked_add(ENCODER_ALIGNMENT_STABILITY_US)
-            {
-                Some(deadline) => deadline,
-                None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
-            };
-            *state = EncoderAlignState::StabilityCheck2 {
-                count_before: *count_before,
-                count1,
-                deadline_us: deadline,
-                min_movement: *min_movement,
-            };
-            StepResult::At(deadline)
+        EncoderAlignState::StabilityCheck1 { .. } => {
+            encoder_align_stability1(phase, diagnostics, backend).await
         }
 
         EncoderAlignState::StabilityCheck2 {
