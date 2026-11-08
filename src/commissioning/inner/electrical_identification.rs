@@ -1677,6 +1677,72 @@ fn electrical_id_drive_settle<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn electrical_id_read_pre_status<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    diagnostics: &mut crate::selftest::CommissionDiagnostics,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::STATUS_FLAGS;
+
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::InductanceReadPreStatus {
+        encoder_start,
+        encoder_domain,
+    } = electrical_identification_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let status_flags_or = match backend.read_register(STATUS_FLAGS).await {
+        Ok(status) => status,
+        Err(_) => {
+            return begin_inductance_restore(
+                electrical_identification_state,
+                backend,
+                Some(CommissionError::Spi),
+                None,
+                None,
+            );
+        }
+    };
+    let entry_mask = crate::commissioning::analysis::current_loop_entry_actionable_status_mask(
+        backend.feedback_config(),
+    );
+    if crate::commissioning::analysis::is_actionable_status(status_flags_or, entry_mask) {
+        defmt::warn!(
+            "Inductance pre-status rejected: status_flags_or=0x{:08x} entry_mask=0x{:08x}",
+            status_flags_or,
+            entry_mask,
+        );
+        diagnostics.push(crate::selftest::CommissionDiagnostic {
+            phase: CommissionPhase::ElectricalIdentification.to_u8(),
+            code: DIAG_ELECTRICAL_ID_INDUCTANCE_STATUS_REJECT,
+            status: 1,
+            value0: status_flags_or,
+            value1: entry_mask,
+            value2: 0,
+        });
+        return begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            Some(CommissionError::InductanceCaptureRejected),
+            None,
+            None,
+        );
+    }
+    *electrical_identification_state = ElectricalIdentificationState::InductanceReadStartPhi {
+        encoder_start: *encoder_start,
+        encoder_domain: *encoder_domain,
+        status_flags_or,
+    };
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -1761,55 +1827,8 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
             electrical_id_drive_settle(phase, backend)
         }
 
-        ElectricalIdentificationState::InductanceReadPreStatus {
-            encoder_start,
-            encoder_domain,
-        } => {
-            let status_flags_or = match backend.read_register(STATUS_FLAGS).await {
-                Ok(status) => status,
-                Err(_) => {
-                    return begin_inductance_restore(
-                        electrical_identification_state,
-                        backend,
-                        Some(CommissionError::Spi),
-                        None,
-                        None,
-                    );
-                }
-            };
-            let entry_mask =
-                crate::commissioning::analysis::current_loop_entry_actionable_status_mask(
-                    backend.feedback_config(),
-                );
-            if crate::commissioning::analysis::is_actionable_status(status_flags_or, entry_mask) {
-                defmt::warn!(
-                    "Inductance pre-status rejected: status_flags_or=0x{:08x} entry_mask=0x{:08x}",
-                    status_flags_or,
-                    entry_mask,
-                );
-                diagnostics.push(crate::selftest::CommissionDiagnostic {
-                    phase: CommissionPhase::ElectricalIdentification.to_u8(),
-                    code: DIAG_ELECTRICAL_ID_INDUCTANCE_STATUS_REJECT,
-                    status: 1,
-                    value0: status_flags_or,
-                    value1: entry_mask,
-                    value2: 0,
-                });
-                return begin_inductance_restore(
-                    electrical_identification_state,
-                    backend,
-                    Some(CommissionError::InductanceCaptureRejected),
-                    None,
-                    None,
-                );
-            }
-            *electrical_identification_state =
-                ElectricalIdentificationState::InductanceReadStartPhi {
-                    encoder_start: *encoder_start,
-                    encoder_domain: *encoder_domain,
-                    status_flags_or,
-                };
-            StepResult::ReadyNow
+        ElectricalIdentificationState::InductanceReadPreStatus { .. } => {
+            electrical_id_read_pre_status(phase, diagnostics, backend).await
         }
 
         ElectricalIdentificationState::InductanceReadStartPhi {
