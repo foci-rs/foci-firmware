@@ -3377,252 +3377,242 @@ mod tests {
         });
     }
 
-    #[test]
-    fn current_validation_runs_flux_then_torque_and_records_axis_evidence() {
-        #[derive(Clone, Copy)]
-        enum Action {
-            StepSetup {
-                axis: CurrentValidationAxis,
-                direction: CaptureDirection,
-                sample_delay_ms: u16,
-                step_amplitude: u16,
-                flux_count: u8,
-                torque_count: u8,
-                validation_axes: u8,
-            },
-            SampleDelay {
-                deadline_us: u64,
-            },
-            SampleRead {
-                axis: CurrentValidationAxis,
-                direction: CaptureDirection,
-            },
-            Other,
-            SafeState,
-        }
+    /// The inputs of one `AxisStepSetup` poll, read from the phase before it runs.
+    #[derive(Clone, Copy)]
+    struct StepSetupAction {
+        axis: CurrentValidationAxis,
+        direction: CaptureDirection,
+        sample_delay_ms: u16,
+        step_amplitude: u16,
+        flux_count: u8,
+        torque_count: u8,
+        validation_axes: u8,
+    }
 
-        pollster::block_on(async {
-            let mut phase = current_validate_phase();
-            let mut buf = TransientBuffer::new();
-            let mut backend = MockBackend::new();
-            let _ = backend.registers.insert(ABN_DECODER_PPR.addr(), 4000);
-            let mut first_axis = None;
-            let mut saw_flux_setup = false;
-            let mut saw_torque_after_flux_pass = false;
+    /// What the next poll of the current-validation state machine will do, read from the phase.
+    #[derive(Clone, Copy)]
+    enum ValidationAction {
+        StepSetup(StepSetupAction),
+        SampleDelay {
+            deadline_us: u64,
+        },
+        SampleRead {
+            axis: CurrentValidationAxis,
+            direction: CaptureDirection,
+        },
+        Other,
+        SafeState,
+    }
 
-            for _ in 0..120 {
-                let action = match &phase {
-                    InnerPhase::CurrentValidate {
-                        state:
-                            CurrentValidateState::AxisStepSetup {
-                                axis,
-                                direction,
-                                sample_delay_ms,
-                                ..
-                            },
-                        data,
-                    } => {
-                        let axis = *axis;
-                        Action::StepSetup {
-                            axis,
-                            direction: *direction,
-                            sample_delay_ms: *sample_delay_ms,
-                            step_amplitude: validation_step_amplitude(data, axis),
-                            flux_count: data.current_flux_validation_count,
-                            torque_count: data.current_torque_validation_count,
-                            validation_axes: data.current_loop_evidence.current_validation_axes,
-                        }
-                    }
-                    InnerPhase::CurrentValidate {
-                        state: CurrentValidateState::AxisSampleDelay { deadline_us, .. },
-                        ..
-                    } => Action::SampleDelay {
-                        deadline_us: *deadline_us,
-                    },
-                    InnerPhase::CurrentValidate {
-                        state: CurrentValidateState::AxisSampleSettle { deadline_us, .. },
-                        ..
-                    } => Action::SampleDelay {
-                        deadline_us: *deadline_us,
-                    },
-                    InnerPhase::CurrentValidate {
-                        state:
-                            CurrentValidateState::AxisSampleRead {
-                                axis, direction, ..
-                            },
-                        ..
-                    } => Action::SampleRead {
-                        axis: *axis,
-                        direction: *direction,
-                    },
-                    InnerPhase::CurrentValidate {
-                        state: CurrentValidateState::SafeState { .. },
-                        ..
-                    } => Action::SafeState,
-                    InnerPhase::CurrentValidate { .. } => Action::Other,
-                    other => panic!("expected CurrentValidate phase, got {other:?}"),
-                };
-
-                match action {
-                    Action::StepSetup {
+    fn classify_validation_action(phase: &InnerPhase) -> ValidationAction {
+        match phase {
+            InnerPhase::CurrentValidate {
+                state:
+                    CurrentValidateState::AxisStepSetup {
                         axis,
                         direction,
                         sample_delay_ms,
-                        step_amplitude,
-                        flux_count,
-                        torque_count,
-                        validation_axes,
-                    } => {
-                        if first_axis.is_none() {
-                            first_axis = Some(axis);
-                        }
-                        match axis {
-                            CurrentValidationAxis::Flux => {
-                                saw_flux_setup = true;
-                                assert_eq!(torque_count, 0);
-                            }
-                            CurrentValidationAxis::Torque => {
-                                assert!(saw_flux_setup);
-                                assert_eq!(flux_count, 4);
-                                if !saw_torque_after_flux_pass {
-                                    assert_eq!(torque_count, 0);
-                                }
-                                assert_eq!(
-                                    validation_axes & CURRENT_VALIDATION_AXIS_FLUX,
-                                    CURRENT_VALIDATION_AXIS_FLUX
-                                );
-                                saw_torque_after_flux_pass = true;
-                            }
-                        }
+                        ..
+                    },
+                data,
+            } => {
+                let axis = *axis;
+                ValidationAction::StepSetup(StepSetupAction {
+                    axis,
+                    direction: *direction,
+                    sample_delay_ms: *sample_delay_ms,
+                    step_amplitude: validation_step_amplitude(data, axis),
+                    flux_count: data.current_flux_validation_count,
+                    torque_count: data.current_torque_validation_count,
+                    validation_axes: data.current_loop_evidence.current_validation_axes,
+                })
+            }
+            InnerPhase::CurrentValidate {
+                state: CurrentValidateState::AxisSampleDelay { deadline_us, .. },
+                ..
+            } => ValidationAction::SampleDelay {
+                deadline_us: *deadline_us,
+            },
+            InnerPhase::CurrentValidate {
+                state: CurrentValidateState::AxisSampleSettle { deadline_us, .. },
+                ..
+            } => ValidationAction::SampleDelay {
+                deadline_us: *deadline_us,
+            },
+            InnerPhase::CurrentValidate {
+                state:
+                    CurrentValidateState::AxisSampleRead {
+                        axis, direction, ..
+                    },
+                ..
+            } => ValidationAction::SampleRead {
+                axis: *axis,
+                direction: *direction,
+            },
+            InnerPhase::CurrentValidate {
+                state: CurrentValidateState::SafeState { .. },
+                ..
+            } => ValidationAction::SafeState,
+            InnerPhase::CurrentValidate { .. } => ValidationAction::Other,
+            other => panic!("expected CurrentValidate phase, got {other:?}"),
+        }
+    }
 
-                        if sample_delay_ms == 0 {
-                            seed_axis_sample_registers(&mut backend, axis, direction);
-                        }
-                        backend.spi_log.clear();
-                        let result = step_current_validate(
-                            &mut phase,
-                            &mut buf,
-                            CommissionProfile::Balanced,
-                            InnerSequence::Commission,
-                            None,
-                            &mut backend,
-                        )
-                        .await;
-                        let expected_deadline = match &phase {
-                            InnerPhase::CurrentValidate {
-                                state:
-                                    CurrentValidateState::AxisSampleDelay { deadline_us, .. }
-                                    | CurrentValidateState::AxisSampleSettle { deadline_us, .. },
-                                ..
-                            } => *deadline_us,
-                            other => panic!("step setup did not enter a wait: {other:?}"),
-                        };
-                        assert!(
-                            matches!(result, StepResult::At(deadline) if deadline == expected_deadline)
-                        );
-                        assert!(
-                            register_op_count(&backend)
-                                <= CURRENT_VALIDATE_MAX_REGISTER_OPS_PER_ARM
-                        );
+    /// One full current validation driven poll by poll, with what it has seen so far.
+    struct ValidationRun {
+        phase: InnerPhase,
+        buf: TransientBuffer,
+        backend: MockBackend,
+        first_axis: Option<CurrentValidationAxis>,
+        saw_flux_setup: bool,
+        saw_torque_after_flux_pass: bool,
+    }
 
-                        let signed_target = match direction {
-                            CaptureDirection::Forward => step_amplitude as i16,
-                            CaptureDirection::Reverse => -(step_amplitude as i16),
-                        };
-                        let target_write = nonzero_validation_target_write(&backend.spi_log);
-                        assert_eq!(
-                            target_write,
-                            validation_target_register(axis, signed_target)
-                        );
-                        match axis {
-                            CurrentValidationAxis::Flux => assert_eq!(target_write >> 16, 0),
-                            CurrentValidationAxis::Torque => assert_eq!(target_write & 0xffff, 0),
-                        }
+    impl ValidationRun {
+        fn new() -> Self {
+            let mut backend = MockBackend::new();
+            let _ = backend.registers.insert(ABN_DECODER_PPR.addr(), 4000);
+            Self {
+                phase: current_validate_phase(),
+                buf: TransientBuffer::new(),
+                backend,
+                first_axis: None,
+                saw_flux_setup: false,
+                saw_torque_after_flux_pass: false,
+            }
+        }
+
+        /// Clear the operation log, then poll the Commission-sequence validation step once.
+        async fn poll(&mut self) -> StepResult {
+            self.backend.spi_log.clear();
+            step_current_validate(
+                &mut self.phase,
+                &mut self.buf,
+                CommissionProfile::Balanced,
+                InnerSequence::Commission,
+                None,
+                &mut self.backend,
+            )
+            .await
+        }
+
+        fn assert_register_budget(&self) {
+            assert!(register_op_count(&self.backend) <= CURRENT_VALIDATE_MAX_REGISTER_OPS_PER_ARM);
+        }
+
+        async fn on_step_setup(&mut self, setup: StepSetupAction) {
+            let StepSetupAction {
+                axis,
+                direction,
+                sample_delay_ms,
+                step_amplitude,
+                flux_count,
+                torque_count,
+                validation_axes,
+            } = setup;
+            if self.first_axis.is_none() {
+                self.first_axis = Some(axis);
+            }
+            match axis {
+                CurrentValidationAxis::Flux => {
+                    self.saw_flux_setup = true;
+                    assert_eq!(torque_count, 0);
+                }
+                CurrentValidationAxis::Torque => {
+                    assert!(self.saw_flux_setup);
+                    assert_eq!(flux_count, 4);
+                    if !self.saw_torque_after_flux_pass {
+                        assert_eq!(torque_count, 0);
                     }
-                    Action::SampleDelay { deadline_us } => {
-                        backend.elapsed_us_value = deadline_us;
-                        backend.spi_log.clear();
-                        let result = step_current_validate(
-                            &mut phase,
-                            &mut buf,
-                            CommissionProfile::Balanced,
-                            InnerSequence::Commission,
-                            None,
-                            &mut backend,
-                        )
-                        .await;
-                        assert!(matches!(result, StepResult::ReadyNow));
-                        assert!(
-                            register_op_count(&backend)
-                                <= CURRENT_VALIDATE_MAX_REGISTER_OPS_PER_ARM
-                        );
-                    }
-                    Action::SampleRead { axis, direction } => {
-                        if axis == CurrentValidationAxis::Torque {
-                            assert!(saw_torque_after_flux_pass);
-                        }
-                        seed_axis_sample_registers(&mut backend, axis, direction);
-                        backend.spi_log.clear();
-                        let result = step_current_validate(
-                            &mut phase,
-                            &mut buf,
-                            CommissionProfile::Balanced,
-                            InnerSequence::Commission,
-                            None,
-                            &mut backend,
-                        )
-                        .await;
-                        let expected_deadline = match &phase {
-                            InnerPhase::CurrentValidate {
-                                state: CurrentValidateState::AxisSampleSettle { deadline_us, .. },
-                                ..
-                            } => *deadline_us,
-                            other => panic!("sample read did not enter settle: {other:?}"),
-                        };
-                        assert!(
-                            matches!(result, StepResult::At(deadline) if deadline == expected_deadline)
-                        );
-                        assert!(
-                            register_op_count(&backend)
-                                <= CURRENT_VALIDATE_MAX_REGISTER_OPS_PER_ARM
-                        );
-                    }
-                    Action::Other => {
-                        backend.spi_log.clear();
-                        let result = step_current_validate(
-                            &mut phase,
-                            &mut buf,
-                            CommissionProfile::Balanced,
-                            InnerSequence::Commission,
-                            None,
-                            &mut backend,
-                        )
-                        .await;
-                        match result {
-                            StepResult::ReadyNow => {}
-                            StepResult::At(deadline_us) => assert!(matches!(
-                                &phase,
-                                InnerPhase::CurrentValidate {
-                                    state: CurrentValidateState::SafeState {
-                                        deadline_us: expected,
-                                    },
-                                    ..
-                                } if *expected == deadline_us
-                            )),
-                            other => panic!("immediate state returned {other:?}"),
-                        }
-                        assert!(
-                            register_op_count(&backend)
-                                <= CURRENT_VALIDATE_MAX_REGISTER_OPS_PER_ARM
-                        );
-                    }
-                    Action::SafeState => break,
+                    assert_eq!(
+                        validation_axes & CURRENT_VALIDATION_AXIS_FLUX,
+                        CURRENT_VALIDATION_AXIS_FLUX
+                    );
+                    self.saw_torque_after_flux_pass = true;
                 }
             }
 
-            assert_eq!(first_axis, Some(CurrentValidationAxis::Flux));
-            assert!(saw_torque_after_flux_pass);
-            match phase {
+            if sample_delay_ms == 0 {
+                seed_axis_sample_registers(&mut self.backend, axis, direction);
+            }
+            let result = self.poll().await;
+            let expected_deadline = match &self.phase {
+                InnerPhase::CurrentValidate {
+                    state:
+                        CurrentValidateState::AxisSampleDelay { deadline_us, .. }
+                        | CurrentValidateState::AxisSampleSettle { deadline_us, .. },
+                    ..
+                } => *deadline_us,
+                other => panic!("step setup did not enter a wait: {other:?}"),
+            };
+            assert!(matches!(result, StepResult::At(deadline) if deadline == expected_deadline));
+            self.assert_register_budget();
+
+            let signed_target = match direction {
+                CaptureDirection::Forward => step_amplitude as i16,
+                CaptureDirection::Reverse => -(step_amplitude as i16),
+            };
+            let target_write = nonzero_validation_target_write(&self.backend.spi_log);
+            assert_eq!(
+                target_write,
+                validation_target_register(axis, signed_target)
+            );
+            match axis {
+                CurrentValidationAxis::Flux => assert_eq!(target_write >> 16, 0),
+                CurrentValidationAxis::Torque => assert_eq!(target_write & 0xffff, 0),
+            }
+        }
+
+        async fn on_sample_delay(&mut self, deadline_us: u64) {
+            self.backend.elapsed_us_value = deadline_us;
+            let result = self.poll().await;
+            assert!(matches!(result, StepResult::ReadyNow));
+            self.assert_register_budget();
+        }
+
+        async fn on_sample_read(
+            &mut self,
+            axis: CurrentValidationAxis,
+            direction: CaptureDirection,
+        ) {
+            if axis == CurrentValidationAxis::Torque {
+                assert!(self.saw_torque_after_flux_pass);
+            }
+            seed_axis_sample_registers(&mut self.backend, axis, direction);
+            let result = self.poll().await;
+            let expected_deadline = match &self.phase {
+                InnerPhase::CurrentValidate {
+                    state: CurrentValidateState::AxisSampleSettle { deadline_us, .. },
+                    ..
+                } => *deadline_us,
+                other => panic!("sample read did not enter settle: {other:?}"),
+            };
+            assert!(matches!(result, StepResult::At(deadline) if deadline == expected_deadline));
+            self.assert_register_budget();
+        }
+
+        async fn on_other(&mut self) {
+            let result = self.poll().await;
+            match result {
+                StepResult::ReadyNow => {}
+                StepResult::At(deadline_us) => assert!(matches!(
+                    &self.phase,
+                    InnerPhase::CurrentValidate {
+                        state: CurrentValidateState::SafeState {
+                            deadline_us: expected,
+                        },
+                        ..
+                    } if *expected == deadline_us
+                )),
+                other => panic!("immediate state returned {other:?}"),
+            }
+            self.assert_register_budget();
+        }
+
+        fn assert_complete(self) {
+            assert_eq!(self.first_axis, Some(CurrentValidationAxis::Flux));
+            assert!(self.saw_torque_after_flux_pass);
+            match self.phase {
                 InnerPhase::CurrentValidate {
                     state: CurrentValidateState::SafeState { .. },
                     data,
@@ -3644,6 +3634,27 @@ mod tests {
                 }
                 other => panic!("expected validation SafeState, got {other:?}"),
             }
+        }
+    }
+
+    #[test]
+    fn current_validation_runs_flux_then_torque_and_records_axis_evidence() {
+        pollster::block_on(async {
+            let mut run = ValidationRun::new();
+            for _ in 0..120 {
+                match classify_validation_action(&run.phase) {
+                    ValidationAction::StepSetup(setup) => run.on_step_setup(setup).await,
+                    ValidationAction::SampleDelay { deadline_us } => {
+                        run.on_sample_delay(deadline_us).await;
+                    }
+                    ValidationAction::SampleRead { axis, direction } => {
+                        run.on_sample_read(axis, direction).await;
+                    }
+                    ValidationAction::Other => run.on_other().await,
+                    ValidationAction::SafeState => break,
+                }
+            }
+            run.assert_complete();
         });
     }
 
