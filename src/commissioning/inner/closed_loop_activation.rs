@@ -408,6 +408,71 @@ async fn closed_loop_verify_phi_e<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn closed_loop_zero_and_clear<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::{
+        PID_ERROR_PID_FLUX_ERROR_SUM, PID_ERROR_PID_POSITION_ERROR_SUM,
+        PID_ERROR_PID_TORQUE_ERROR_SUM, PID_ERROR_PID_VELOCITY_ERROR_SUM, PID_POSITION_ACTUAL,
+    };
+
+    let InnerPhase::ClosedLoopActivation {
+        state: cle_state, ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ClosedLoopActivationState::ZeroAndClear = cle_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    if backend
+        .write_register(PID_POSITION_ACTUAL, 0)
+        .await
+        .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    let integrators_ok = async {
+        crate::commissioning::helpers::write_sub_register_checked(
+            backend,
+            PID_ERROR_PID_TORQUE_ERROR_SUM,
+            0,
+        )
+        .await
+        .map_err(|()| CommissionError::Spi)?;
+        crate::commissioning::helpers::write_sub_register_checked(
+            backend,
+            PID_ERROR_PID_FLUX_ERROR_SUM,
+            0,
+        )
+        .await
+        .map_err(|()| CommissionError::Spi)?;
+        crate::commissioning::helpers::write_sub_register_checked(
+            backend,
+            PID_ERROR_PID_VELOCITY_ERROR_SUM,
+            0,
+        )
+        .await
+        .map_err(|()| CommissionError::Spi)?;
+        crate::commissioning::helpers::write_sub_register_checked(
+            backend,
+            PID_ERROR_PID_POSITION_ERROR_SUM,
+            0,
+        )
+        .await
+        .map_err(|()| CommissionError::Spi)?;
+        crate::tmc_control::interlock::clear_status_flags_via_backend(backend).await
+    };
+    if let Err(error) = integrators_ok.await {
+        return super::fail_inner(phase, error);
+    }
+
+    *cle_state = ClosedLoopActivationState::WritePositionConfig;
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -417,9 +482,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
 ) -> StepResult {
     use foci_tmc4671::registers::{
         CONFIG_BIQUAD_F_ENABLE, CONFIG_BIQUAD_T_ENABLE, CONFIG_BIQUAD_V_ENABLE,
-        CONFIG_BIQUAD_X_ENABLE, MODE_RAMP_MODE_MOTION, PID_ERROR_PID_FLUX_ERROR_SUM,
-        PID_ERROR_PID_POSITION_ERROR_SUM, PID_ERROR_PID_TORQUE_ERROR_SUM,
-        PID_ERROR_PID_VELOCITY_ERROR_SUM, PID_POSITION_ACTUAL, PID_TORQUE_FLUX_ACTUAL,
+        CONFIG_BIQUAD_X_ENABLE, MODE_RAMP_MODE_MOTION, PID_POSITION_ACTUAL, PID_TORQUE_FLUX_ACTUAL,
         PID_VELOCITY_ACTUAL, POSITION_SELECTION, STATUS_FLAGS, STEP_WIDTH, VELOCITY_SELECTION,
     };
 
@@ -475,53 +538,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
 
         ClosedLoopActivationState::VerifyPhiE => closed_loop_verify_phi_e(phase, backend).await,
 
-        ClosedLoopActivationState::ZeroAndClear => {
-            if backend
-                .write_register(PID_POSITION_ACTUAL, 0)
-                .await
-                .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            let integrators_ok = async {
-                crate::commissioning::helpers::write_sub_register_checked(
-                    backend,
-                    PID_ERROR_PID_TORQUE_ERROR_SUM,
-                    0,
-                )
-                .await
-                .map_err(|()| CommissionError::Spi)?;
-                crate::commissioning::helpers::write_sub_register_checked(
-                    backend,
-                    PID_ERROR_PID_FLUX_ERROR_SUM,
-                    0,
-                )
-                .await
-                .map_err(|()| CommissionError::Spi)?;
-                crate::commissioning::helpers::write_sub_register_checked(
-                    backend,
-                    PID_ERROR_PID_VELOCITY_ERROR_SUM,
-                    0,
-                )
-                .await
-                .map_err(|()| CommissionError::Spi)?;
-                crate::commissioning::helpers::write_sub_register_checked(
-                    backend,
-                    PID_ERROR_PID_POSITION_ERROR_SUM,
-                    0,
-                )
-                .await
-                .map_err(|()| CommissionError::Spi)?;
-                crate::tmc_control::interlock::clear_status_flags_via_backend(backend).await
-            };
-            if let Err(error) = integrators_ok.await {
-                return super::fail_inner(phase, error);
-            }
-
-            *cle_state = ClosedLoopActivationState::WritePositionConfig;
-            StepResult::ReadyNow
-        }
+        ClosedLoopActivationState::ZeroAndClear => closed_loop_zero_and_clear(phase, backend).await,
 
         ClosedLoopActivationState::WritePositionConfig => {
             if backend
