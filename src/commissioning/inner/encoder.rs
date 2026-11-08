@@ -332,6 +332,38 @@ pub(crate) async fn stop_encoder_current_drive<B: CommissioningBackend>(
         .map_err(|_| CommissionError::Spi)
 }
 
+async fn encoder_check_setup<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::EncoderCheck { state } = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let EncoderCheckState::Setup = state else {
+        unreachable!("matched by the dispatcher");
+    };
+    if EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()).is_err() {
+        return super::fail_inner(phase, CommissionError::EncoderFault);
+    }
+
+    if let Err(error) = start_encoder_current_drive(backend, 0, 0).await {
+        return super::fail_inner(phase, error);
+    }
+
+    let deadline = match backend
+        .elapsed_us()
+        .checked_add(ENCODER_ALIGNMENT_SETTLE_US)
+    {
+        Some(deadline) => deadline,
+        None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
+    };
+    *state = EncoderCheckState::Settle {
+        deadline_us: deadline,
+        attempt: 0,
+    };
+    StepResult::At(deadline)
+}
+
 pub(crate) async fn step_encoder_check<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -347,28 +379,7 @@ pub(crate) async fn step_encoder_check<B: CommissioningBackend>(
     };
 
     match state {
-        EncoderCheckState::Setup => {
-            if EncoderDomain::new(backend.mechanical_encoder_quadrature_counts_per_rev()).is_err() {
-                return super::fail_inner(phase, CommissionError::EncoderFault);
-            }
-
-            if let Err(error) = start_encoder_current_drive(backend, 0, 0).await {
-                return super::fail_inner(phase, error);
-            }
-
-            let deadline = match backend
-                .elapsed_us()
-                .checked_add(ENCODER_ALIGNMENT_SETTLE_US)
-            {
-                Some(deadline) => deadline,
-                None => return super::fail_inner(phase, CommissionError::InvalidSchedule),
-            };
-            *state = EncoderCheckState::Settle {
-                deadline_us: deadline,
-                attempt: 0,
-            };
-            StepResult::At(deadline)
-        }
+        EncoderCheckState::Setup => encoder_check_setup(phase, backend).await,
 
         EncoderCheckState::Settle {
             deadline_us,
