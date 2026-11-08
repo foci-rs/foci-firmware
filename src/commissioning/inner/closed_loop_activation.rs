@@ -534,6 +534,74 @@ async fn closed_loop_write_position_config<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn closed_loop_write_filters<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::{
+        CONFIG_BIQUAD_F_ENABLE, CONFIG_BIQUAD_T_ENABLE, CONFIG_BIQUAD_V_ENABLE,
+        CONFIG_BIQUAD_X_ENABLE,
+    };
+
+    let InnerPhase::ClosedLoopActivation {
+        state: cle_state,
+        velocity_filter_hz,
+        torque_filter_hz,
+        position_filter_hz,
+        flux_filter_hz,
+        ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ClosedLoopActivationState::WriteFilters = cle_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    let velocity_filter_hz = *velocity_filter_hz;
+    let torque_filter_hz = *torque_filter_hz;
+    let position_filter_hz = *position_filter_hz;
+    let flux_filter_hz = *flux_filter_hz;
+    let pwm_maxcnt = backend.pwm_maxcnt();
+
+    if velocity_filter_hz > 0 {
+        crate::commissioning::helpers::write_biquad_velocity(
+            backend,
+            velocity_filter_hz,
+            pwm_maxcnt,
+        )
+        .await;
+    } else {
+        crate::commissioning::helpers::write_sub_register(backend, CONFIG_BIQUAD_V_ENABLE, 0).await;
+    }
+
+    if torque_filter_hz > 0 {
+        crate::commissioning::helpers::write_biquad_torque(backend, torque_filter_hz, pwm_maxcnt)
+            .await;
+    } else {
+        crate::commissioning::helpers::write_sub_register(backend, CONFIG_BIQUAD_T_ENABLE, 0).await;
+    }
+
+    if position_filter_hz > 0 {
+        crate::commissioning::helpers::write_biquad_position(
+            backend,
+            position_filter_hz,
+            pwm_maxcnt,
+        )
+        .await;
+    } else {
+        crate::commissioning::helpers::write_sub_register(backend, CONFIG_BIQUAD_X_ENABLE, 0).await;
+    }
+
+    if flux_filter_hz > 0 {
+        crate::commissioning::helpers::write_biquad_flux(backend, flux_filter_hz, pwm_maxcnt).await;
+    } else {
+        crate::commissioning::helpers::write_sub_register(backend, CONFIG_BIQUAD_F_ENABLE, 0).await;
+    }
+
+    *cle_state = ClosedLoopActivationState::EnterPositionMode;
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -542,9 +610,8 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     backend: &mut B,
 ) -> StepResult {
     use foci_tmc4671::registers::{
-        CONFIG_BIQUAD_F_ENABLE, CONFIG_BIQUAD_T_ENABLE, CONFIG_BIQUAD_V_ENABLE,
-        CONFIG_BIQUAD_X_ENABLE, MODE_RAMP_MODE_MOTION, PID_POSITION_ACTUAL, PID_TORQUE_FLUX_ACTUAL,
-        PID_VELOCITY_ACTUAL, STATUS_FLAGS,
+        MODE_RAMP_MODE_MOTION, PID_POSITION_ACTUAL, PID_TORQUE_FLUX_ACTUAL, PID_VELOCITY_ACTUAL,
+        STATUS_FLAGS,
     };
 
     let (
@@ -605,76 +672,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
             closed_loop_write_position_config(phase, backend).await
         }
 
-        ClosedLoopActivationState::WriteFilters => {
-            let pwm_maxcnt = backend.pwm_maxcnt();
-
-            if velocity_filter_hz > 0 {
-                crate::commissioning::helpers::write_biquad_velocity(
-                    backend,
-                    velocity_filter_hz,
-                    pwm_maxcnt,
-                )
-                .await;
-            } else {
-                crate::commissioning::helpers::write_sub_register(
-                    backend,
-                    CONFIG_BIQUAD_V_ENABLE,
-                    0,
-                )
-                .await;
-            }
-
-            if torque_filter_hz > 0 {
-                crate::commissioning::helpers::write_biquad_torque(
-                    backend,
-                    torque_filter_hz,
-                    pwm_maxcnt,
-                )
-                .await;
-            } else {
-                crate::commissioning::helpers::write_sub_register(
-                    backend,
-                    CONFIG_BIQUAD_T_ENABLE,
-                    0,
-                )
-                .await;
-            }
-
-            if position_filter_hz > 0 {
-                crate::commissioning::helpers::write_biquad_position(
-                    backend,
-                    position_filter_hz,
-                    pwm_maxcnt,
-                )
-                .await;
-            } else {
-                crate::commissioning::helpers::write_sub_register(
-                    backend,
-                    CONFIG_BIQUAD_X_ENABLE,
-                    0,
-                )
-                .await;
-            }
-
-            if flux_filter_hz > 0 {
-                crate::commissioning::helpers::write_biquad_flux(
-                    backend,
-                    flux_filter_hz,
-                    pwm_maxcnt,
-                )
-                .await;
-            } else {
-                crate::commissioning::helpers::write_sub_register(
-                    backend,
-                    CONFIG_BIQUAD_F_ENABLE,
-                    0,
-                )
-                .await;
-            }
-
-            *cle_state = ClosedLoopActivationState::EnterPositionMode;
-            StepResult::ReadyNow
-        }
+        ClosedLoopActivationState::WriteFilters => closed_loop_write_filters(phase, backend).await,
 
         ClosedLoopActivationState::EnterPositionMode => {
             if backend
