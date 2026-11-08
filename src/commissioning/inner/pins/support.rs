@@ -111,8 +111,21 @@ fn shape(line: &str) -> std::string::String {
     out
 }
 
+/// A 64-bit FNV-1a digest of lines, so a merged run still changes when any one of its lines does.
+fn digest(lines: &[std::string::String]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for line in lines {
+        for byte in line.bytes().chain(core::iter::once(b'\n')) {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    hash
+}
+
 /// Merge each run of consecutive lines that differ only in their numbers into the run's first
-/// and last line plus a count, so a loop of identical polls does not fill the golden file.
+/// and last line, a count and a digest of every line in the run, so a loop of identical-shape polls
+/// does not fill the golden file but a change to any one poll still changes it.
 pub(super) fn collapse_runs(lines: &[std::string::String]) -> std::vec::Vec<std::string::String> {
     let mut out = std::vec::Vec::new();
     let mut start = 0;
@@ -125,8 +138,9 @@ pub(super) fn collapse_runs(lines: &[std::string::String]) -> std::vec::Vec<std:
         out.push(lines[start].clone());
         if end - start > 1 {
             out.push(std::format!(
-                "  ... {} identical-shape polls, last:",
-                end - start
+                "  ... {} identical-shape polls, digest {:016x}, last:",
+                end - start,
+                digest(&lines[start..end])
             ));
             out.push(lines[end - 1].clone());
         }

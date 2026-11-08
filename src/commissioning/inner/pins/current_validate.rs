@@ -647,14 +647,14 @@ fn a_response_failure_retries_with_scaled_gains_only_while_the_envelope_and_gain
                 LOW,
                 2816,
                 None,
-                "CurrentValidate/WriteGains axes=0 status=Accepted gains=(4380 4380) attempt=1",
+                "CurrentValidate/WriteGains axes=0 status=Accepted gains=(4380 4380) attempt=1 exhausted=0 reason=0",
             ),
             (
                 "high response lowers the gain",
                 HIGH,
                 2816,
                 None,
-                "CurrentValidate/WriteGains axes=0 status=Accepted gains=(1752 1752) attempt=1",
+                "CurrentValidate/WriteGains axes=0 status=Accepted gains=(1752 1752) attempt=1 exhausted=0 reason=0",
             ),
             (
                 "an unreachable validation envelope fails the axis",
@@ -662,7 +662,7 @@ fn a_response_failure_retries_with_scaled_gains_only_while_the_envelope_and_gain
                 1,
                 None,
                 "CurrentValidate/SafeState axes=0 status=Failed(CurrentValidationFailed) \
-                 gains=(256 256) attempt=0",
+                 gains=(256 256) attempt=0 exhausted=0 reason=14",
             ),
             (
                 "a gain the chip cannot represent fails the axis",
@@ -670,14 +670,14 @@ fn a_response_failure_retries_with_scaled_gains_only_while_the_envelope_and_gain
                 2816,
                 Some(30_000),
                 "CurrentValidate/SafeState axes=0 status=Failed(CurrentValidationFailed) \
-                 gains=(256 256) attempt=0",
+                 gains=(256 256) attempt=0 exhausted=0 reason=14",
             ),
         ] {
             let mut backend = fixture();
             backend.current_limit_value = limit(current_limit);
             let (_, phase) = classify_with_p(Flux, &[(status, 100)], flux_p, &mut backend).await;
             let summary = axes_and_state(&phase);
-            assert!(summary.starts_with(expected), "{label}: {summary}");
+            assert_eq!(summary, expected, "{label}");
         }
     });
 }

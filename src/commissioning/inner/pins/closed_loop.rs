@@ -56,7 +56,7 @@ const STABLE: Knobs = Knobs {
 const KNOBS: [Knobs; 16] = [
     STABLE,
     Knobs {
-        name: "velocity-never-settles",
+        name: "velocity-never-settles-enables-at-the-cap",
         velocity: &[500],
         ..STABLE
     },
@@ -119,12 +119,12 @@ const KNOBS: [Knobs; 16] = [
         ..STABLE
     },
     Knobs {
-        name: "hold-position-creeps",
+        name: "hold-position-creep-only-warns",
         hold_step: 1,
         ..STABLE
     },
     Knobs {
-        name: "hold-torque-saturates",
+        name: "hold-large-torque-is-accepted",
         hold_torque: 20_000,
         ..STABLE
     },

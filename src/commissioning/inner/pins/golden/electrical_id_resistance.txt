@@ -1,0 +1,34 @@
+resistance/Selftest | ElectricalIdentification/ResistanceStart | c:elapsed_us | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Selftest | ElectricalIdentification/ResistanceIdentify | c:elapsed_us c:adc_offsets_ready R5d | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Selftest | ElectricalIdentification/ResistanceIdentify | c:elapsed_us R1b | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Selftest | ElectricalIdentification/ResistanceIdentify | c:elapsed_us c:adc_vm_offset | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Selftest | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W63=00000000 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+  ... 2 identical-shape polls, digest 03166f11bdb5b41a, last:
+resistance/Selftest | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W24=00000000 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Selftest | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W5d=00000640 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Selftest | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W1a=00000007 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Selftest | ElectricalIdentification/ResistanceIdentify | c:elapsed_us R1a | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Selftest | ElectricalIdentification/ResistanceIdentify | c:elapsed_us R18 EN0 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Selftest | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W63=00000000 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+  ... 2 identical-shape polls, digest 03166f11bdb5b41a, last:
+resistance/Selftest | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W24=00000000 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Selftest | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W1a=00000000 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Selftest | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W5d=00007148 | InnerFailed(ResistanceWrongPowerStage) | Failed/ResistanceWrongPowerStage
+end resistance/Selftest: InnerFailed(ResistanceWrongPowerStage) Failed/ResistanceWrongPowerStage diag [5 40 0 0 0 1600][5 34 1 0 33554432 0][5 35 0 0 0 0] en=0
+resistance/Commission | ElectricalIdentification/ResistanceStart | c:elapsed_us | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Commission | ElectricalIdentification/ResistanceIdentify | c:elapsed_us c:adc_offsets_ready R5d | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Commission | ElectricalIdentification/ResistanceIdentify | c:elapsed_us R1b | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Commission | ElectricalIdentification/ResistanceIdentify | c:elapsed_us c:adc_vm_offset | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Commission | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W63=00000000 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+  ... 2 identical-shape polls, digest 5ecbb5e0d2246058, last:
+resistance/Commission | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W24=00000000 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Commission | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W5d=00000640 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Commission | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W1a=00000007 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Commission | ElectricalIdentification/ResistanceIdentify | c:elapsed_us R1a | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Commission | ElectricalIdentification/ResistanceIdentify | c:elapsed_us R18 EN0 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Commission | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W63=00000000 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+  ... 2 identical-shape polls, digest 5ecbb5e0d2246058, last:
+resistance/Commission | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W24=00000000 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Commission | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W1a=00000000 | ReadyNow | ElectricalIdentification/ResistanceIdentify
+resistance/Commission | ElectricalIdentification/ResistanceIdentify | c:elapsed_us W5d=00007148 | InnerFailed(ResistanceWrongPowerStage) | Failed/ResistanceWrongPowerStage
+end resistance/Commission: InnerFailed(ResistanceWrongPowerStage) Failed/ResistanceWrongPowerStage diag [5 40 0 0 0 1600][5 34 1 0 33554432 0][5 35 0 0 0 0] en=0

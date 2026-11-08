@@ -252,7 +252,11 @@ fn scenarios() -> std::vec::Vec<Scenario> {
     s.now_us = 100;
     list.push(s);
 
-    let mut s = Scenario::new("scheduler gap exhausts the miss envelope");
+    let mut s = Scenario::new("a gap of a few slots exhausts the miss envelope");
+    s.now_us = 2_000;
+    list.push(s);
+
+    let mut s = Scenario::new("scheduler gap overflows the miss counter");
     s.now_us = 100_000;
     list.push(s);
 

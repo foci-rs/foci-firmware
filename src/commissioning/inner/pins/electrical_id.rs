@@ -18,6 +18,8 @@ use foci_tmc4671::registers::{OPENLOOP_VELOCITY_ACTUAL, STATUS_FLAGS};
 
 const GOLDEN_TRACE: &str = include_str!("golden/electrical_id.txt");
 const GOLDEN_SWEEP: &str = include_str!("golden/electrical_id_sweep.txt");
+const GOLDEN_RESISTANCE: &str = include_str!("golden/electrical_id_resistance.txt");
+const GOLDEN_RESISTANCE_SWEEP: &str = include_str!("golden/electrical_id_resistance_sweep.txt");
 
 const TARGET_PHI_DELTA: u32 = 20 * 65_536;
 const CURRENT: u32 = (((-84i16) as u16 as u32) << 16) | 20;
@@ -572,5 +574,157 @@ fn the_setup_voltage_limit_is_the_smaller_of_the_run_voltage_and_the_ac_drive() 
                 backend.spi_log
             );
         }
+    });
+}
+
+/// The resistance states against the mock chip as it is: the runner starts, reads the chip and
+/// rejects the power stage. A complete resistance sweep needs a plant model that answers with
+/// currents and is covered by the runner's own tests; these runs pin how this function starts the
+/// runner, hands it each poll, stores its timing evidence and maps its failure.
+async fn run_resistance(
+    sequence: InnerSequence,
+    fail_raw_op: Option<(usize, bool)>,
+    trace: bool,
+) -> Run {
+    let _guard = SHARED_STATE_MUTEX.lock().await;
+    let mut backend = fixture(GOOD);
+    crate::commissioning::inner::closed_loop_activation::tests::seed_armed_state_registers(
+        &mut backend,
+    );
+    backend.fail_raw_op = fail_raw_op;
+    let mut data = representative_data();
+    data.resistance_result = None;
+    let mut phase = InnerPhase::ElectricalIdentification {
+        state: ElectricalIdentificationState::ResistanceStart,
+        data,
+    };
+    let mut results = SelftestResults::default();
+    let mut diagnostics = CommissionDiagnostics::default();
+    let name = std::format!("resistance/{sequence:?}");
+    let mut lines = std::vec::Vec::new();
+    for _ in 0..MAX_POLLS {
+        let result = if trace {
+            traced_poll!(
+                lines,
+                name,
+                phase,
+                backend,
+                step_electrical_identification(
+                    &mut phase,
+                    sequence,
+                    &mut results,
+                    &mut diagnostics,
+                    &mut backend,
+                )
+            )
+        } else {
+            step_electrical_identification(
+                &mut phase,
+                sequence,
+                &mut results,
+                &mut diagnostics,
+                &mut backend,
+            )
+            .await
+        };
+        match result {
+            StepResult::At(deadline) => backend.elapsed_us_value = deadline,
+            StepResult::ReadyNow => {}
+            other => {
+                let end = std::format!(
+                    "{} {} diag {} en={}",
+                    support::render_result(&other),
+                    support::phase_label(&phase),
+                    diagnostics_summary(&diagnostics, trace),
+                    u8::from(backend.enable_pin),
+                );
+                return Run {
+                    lines,
+                    end,
+                    raw_ops: backend.raw_op_count,
+                };
+            }
+        }
+        if matches!(
+            phase,
+            InnerPhase::ElectricalIdentification {
+                state: ElectricalIdentificationState::InductanceSetup,
+                ..
+            }
+        ) {
+            return Run {
+                lines,
+                end: std::string::String::from("reached InductanceSetup"),
+                raw_ops: backend.raw_op_count,
+            };
+        }
+    }
+    Run {
+        lines,
+        end: std::string::String::from("STUCK"),
+        raw_ops: backend.raw_op_count,
+    }
+}
+
+async fn record_resistance_trace() -> std::vec::Vec<std::string::String> {
+    let mut lines = std::vec::Vec::new();
+    for sequence in SEQUENCES {
+        let run = run_resistance(sequence, None, true).await;
+        lines.extend(support::collapse_runs(&run.lines));
+        lines.push(std::format!("end resistance/{sequence:?}: {}", run.end));
+    }
+    lines
+}
+
+async fn record_resistance_sweep() -> std::vec::Vec<std::string::String> {
+    let mut lines = std::vec::Vec::new();
+    for sequence in SEQUENCES {
+        let clean = run_resistance(sequence, None, false).await;
+        for (mode, permanent) in [("once", false), ("from", true)] {
+            for n in 1..=clean.raw_ops {
+                let end = run_resistance(sequence, Some((n, permanent)), false)
+                    .await
+                    .end;
+                lines.push(std::format!("{sequence:?} {mode} op {n} | {end}"));
+            }
+        }
+    }
+    lines
+}
+
+#[test]
+fn electrical_id_resistance_trace_matches_the_golden_record() {
+    pollster::block_on(async {
+        support::assert_golden(
+            "electrical_id resistance",
+            &record_resistance_trace().await,
+            GOLDEN_RESISTANCE,
+        );
+    });
+}
+
+#[test]
+fn electrical_id_resistance_failed_operation_table_matches_the_golden_record() {
+    pollster::block_on(async {
+        support::assert_golden(
+            "electrical_id resistance sweep",
+            &record_resistance_sweep().await,
+            GOLDEN_RESISTANCE_SWEEP,
+        );
+    });
+}
+
+#[ignore = "regenerates the golden records; run by hand"]
+#[test]
+fn regenerate_electrical_id_resistance_golden() {
+    pollster::block_on(async {
+        support::write_golden(
+            "electrical_id_resistance.txt",
+            &record_resistance_trace().await,
+        );
+        support::write_golden(
+            "electrical_id_resistance_sweep.txt",
+            &record_resistance_sweep().await,
+        );
     });
 }
