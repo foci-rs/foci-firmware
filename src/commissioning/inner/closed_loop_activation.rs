@@ -731,6 +731,44 @@ async fn closed_loop_assert_enable<B: CommissioningBackend>(
     StepResult::At(deadline_us)
 }
 
+async fn closed_loop_stability_check1<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::PID_POSITION_ACTUAL;
+
+    let InnerPhase::ClosedLoopActivation {
+        state: cle_state, ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ClosedLoopActivationState::StabilityCheck1 {
+        position_1: _,
+        deadline_us,
+    } = cle_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    if backend.elapsed_us() < *deadline_us {
+        return StepResult::At(*deadline_us);
+    }
+
+    let pos1 = match backend.read_register(PID_POSITION_ACTUAL).await {
+        Ok(val) => val as i32,
+        Err(_) => return super::fail_inner(phase, CommissionError::Spi),
+    };
+    let now = backend.elapsed_us();
+    let Some(next_deadline_us) = now.checked_add(20_000) else {
+        return super::fail_inner(phase, CommissionError::InvalidSchedule);
+    };
+    *cle_state = ClosedLoopActivationState::StabilityCheck2 {
+        position_1: pos1,
+        deadline_us: next_deadline_us,
+    };
+    StepResult::At(next_deadline_us)
+}
+
 pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -812,27 +850,8 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
 
         ClosedLoopActivationState::AssertEnable => closed_loop_assert_enable(phase, backend).await,
 
-        ClosedLoopActivationState::StabilityCheck1 {
-            position_1: _,
-            deadline_us,
-        } => {
-            if backend.elapsed_us() < *deadline_us {
-                return StepResult::At(*deadline_us);
-            }
-
-            let pos1 = match backend.read_register(PID_POSITION_ACTUAL).await {
-                Ok(val) => val as i32,
-                Err(_) => return super::fail_inner(phase, CommissionError::Spi),
-            };
-            let now = backend.elapsed_us();
-            let Some(next_deadline_us) = now.checked_add(20_000) else {
-                return super::fail_inner(phase, CommissionError::InvalidSchedule);
-            };
-            *cle_state = ClosedLoopActivationState::StabilityCheck2 {
-                position_1: pos1,
-                deadline_us: next_deadline_us,
-            };
-            StepResult::At(next_deadline_us)
+        ClosedLoopActivationState::StabilityCheck1 { .. } => {
+            closed_loop_stability_check1(phase, backend).await
         }
 
         ClosedLoopActivationState::StabilityCheck2 {
