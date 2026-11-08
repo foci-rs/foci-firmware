@@ -2144,6 +2144,76 @@ fn electrical_id_disable<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn electrical_id_validate<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    sequence: InnerSequence,
+    selftest_results: &mut crate::selftest::SelftestResults,
+    diagnostics: &mut crate::selftest::CommissionDiagnostics,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::Validate = electrical_identification_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    let assembly =
+        match assemble_electrical_model(data, backend.tmc_config().electrical_model_theta_e_us) {
+            Ok(assembly) => assembly,
+            Err(err) => {
+                log_model_assembly_failure(err);
+                record_electrical_id_measurement_diagnostics(data, diagnostics);
+                diagnostics.push(diagnostic_for_model_assembly_failure(err));
+                return fail_electrical_id(phase, diagnostics, CommissionError::from(err));
+            }
+        };
+    let timing = electrical_timing_summaries(data);
+    push_timing_diagnostics(diagnostics, timing);
+
+    match sequence {
+        InnerSequence::Selftest => {
+            selftest_results.set(
+                crate::selftest::SelftestStage::RModelEvidence,
+                crate::selftest::SelftestStageValue {
+                    status: 0,
+                    value: assembly.model.r_count_milli,
+                },
+            );
+            selftest_results.set(
+                crate::selftest::SelftestStage::LModelEvidence,
+                crate::selftest::SelftestStageValue {
+                    status: 0,
+                    value: assembly.model.l_count_micro,
+                },
+            );
+            crate::tmc_safe_state::restore_safe_state_via_backend(backend).await;
+            StepResult::SelftestDone
+        }
+        InnerSequence::Commission => {
+            let resistance_result = data
+                .resistance_result
+                .expect("resistance result populated before Validate");
+            *phase = InnerPhase::CurrentTune {
+                model: assembly.model,
+                inner_warning_flags: assembly.warning_flags,
+                resistance_result,
+                inductance: data
+                    .inductance
+                    .unwrap_or(crate::commissioning::types::InductanceEvidence::EMPTY),
+                timing,
+            };
+            StepResult::PhaseChanged(CommissionPhase::CurrentTune)
+        }
+        InnerSequence::Calibrate => {
+            unreachable!()
+        }
+    }
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -2259,59 +2329,7 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
         }
 
         ElectricalIdentificationState::Validate => {
-            let assembly = match assemble_electrical_model(
-                data,
-                backend.tmc_config().electrical_model_theta_e_us,
-            ) {
-                Ok(assembly) => assembly,
-                Err(err) => {
-                    log_model_assembly_failure(err);
-                    record_electrical_id_measurement_diagnostics(data, diagnostics);
-                    diagnostics.push(diagnostic_for_model_assembly_failure(err));
-                    return fail_electrical_id(phase, diagnostics, CommissionError::from(err));
-                }
-            };
-            let timing = electrical_timing_summaries(data);
-            push_timing_diagnostics(diagnostics, timing);
-
-            match sequence {
-                InnerSequence::Selftest => {
-                    selftest_results.set(
-                        crate::selftest::SelftestStage::RModelEvidence,
-                        crate::selftest::SelftestStageValue {
-                            status: 0,
-                            value: assembly.model.r_count_milli,
-                        },
-                    );
-                    selftest_results.set(
-                        crate::selftest::SelftestStage::LModelEvidence,
-                        crate::selftest::SelftestStageValue {
-                            status: 0,
-                            value: assembly.model.l_count_micro,
-                        },
-                    );
-                    crate::tmc_safe_state::restore_safe_state_via_backend(backend).await;
-                    StepResult::SelftestDone
-                }
-                InnerSequence::Commission => {
-                    let resistance_result = data
-                        .resistance_result
-                        .expect("resistance result populated before Validate");
-                    *phase = InnerPhase::CurrentTune {
-                        model: assembly.model,
-                        inner_warning_flags: assembly.warning_flags,
-                        resistance_result,
-                        inductance: data
-                            .inductance
-                            .unwrap_or(crate::commissioning::types::InductanceEvidence::EMPTY),
-                        timing,
-                    };
-                    StepResult::PhaseChanged(CommissionPhase::CurrentTune)
-                }
-                InnerSequence::Calibrate => {
-                    unreachable!()
-                }
-            }
+            electrical_id_validate(phase, sequence, selftest_results, diagnostics, backend).await
         }
     }
 }
