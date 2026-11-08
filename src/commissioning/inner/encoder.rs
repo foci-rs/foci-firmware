@@ -854,6 +854,59 @@ async fn encoder_align_stability2<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn encoder_align_commit<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::{
+        ABN_DECODER_COUNT, ABN_DECODER_PHI_E_PHI_M_OFFSET, PHI_E_SELECTION,
+    };
+
+    let InnerPhase::EncoderAlign { state } = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let EncoderAlignState::Commit {
+        old_count,
+        electrical_residual_counts,
+        stability_counts,
+        movement_counts,
+        min_movement_counts,
+        counts_per_electrical_rev,
+    } = state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    if backend.write_register(ABN_DECODER_COUNT, 0).await.is_err()
+        || backend
+            .write_register(ABN_DECODER_PHI_E_PHI_M_OFFSET, 0)
+            .await
+            .is_err()
+        || backend.write_register(PHI_E_SELECTION, 3).await.is_err()
+    {
+        let _ = stop_encoder_current_drive(backend).await;
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    if backend
+        .read_register_verified(PHI_E_SELECTION, 3)
+        .await
+        .is_err()
+    {
+        let _ = stop_encoder_current_drive(backend).await;
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    *state = EncoderAlignState::StopDrive {
+        old_count: *old_count,
+        electrical_residual_counts: *electrical_residual_counts,
+        stability_counts: *stability_counts,
+        movement_counts: *movement_counts,
+        min_movement_counts: *min_movement_counts,
+        counts_per_electrical_rev: *counts_per_electrical_rev,
+    };
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -863,10 +916,6 @@ pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
     diagnostics: &mut CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::{
-        ABN_DECODER_COUNT, ABN_DECODER_PHI_E_PHI_M_OFFSET, PHI_E_SELECTION,
-    };
-
     let state = match phase {
         InnerPhase::EncoderAlign { state } => state,
         _ => return StepResult::ReadyNow,
@@ -885,44 +934,7 @@ pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
             encoder_align_stability2(phase, diagnostics, backend).await
         }
 
-        EncoderAlignState::Commit {
-            old_count,
-            electrical_residual_counts,
-            stability_counts,
-            movement_counts,
-            min_movement_counts,
-            counts_per_electrical_rev,
-        } => {
-            if backend.write_register(ABN_DECODER_COUNT, 0).await.is_err()
-                || backend
-                    .write_register(ABN_DECODER_PHI_E_PHI_M_OFFSET, 0)
-                    .await
-                    .is_err()
-                || backend.write_register(PHI_E_SELECTION, 3).await.is_err()
-            {
-                let _ = stop_encoder_current_drive(backend).await;
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            if backend
-                .read_register_verified(PHI_E_SELECTION, 3)
-                .await
-                .is_err()
-            {
-                let _ = stop_encoder_current_drive(backend).await;
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            *state = EncoderAlignState::StopDrive {
-                old_count: *old_count,
-                electrical_residual_counts: *electrical_residual_counts,
-                stability_counts: *stability_counts,
-                movement_counts: *movement_counts,
-                min_movement_counts: *min_movement_counts,
-                counts_per_electrical_rev: *counts_per_electrical_rev,
-            };
-            StepResult::ReadyNow
-        }
+        EncoderAlignState::Commit { .. } => encoder_align_commit(phase, backend).await,
 
         EncoderAlignState::StopDrive {
             old_count,
