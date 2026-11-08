@@ -1386,6 +1386,28 @@ fn electrical_id_resistance_start<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+fn electrical_id_inductance_setup(
+    phase: &mut InnerPhase,
+    diagnostics: &mut crate::selftest::CommissionDiagnostics,
+) -> StepResult {
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::InductanceSetup = electrical_identification_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    if data.encoder_domain.is_none() {
+        return fail_electrical_id(phase, diagnostics, CommissionError::EncoderFault);
+    }
+    *electrical_identification_state =
+        ElectricalIdentificationState::InductanceSetupOperation { operation: 0 };
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -1451,12 +1473,7 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
         }
 
         ElectricalIdentificationState::InductanceSetup => {
-            if data.encoder_domain.is_none() {
-                return fail_electrical_id(phase, diagnostics, CommissionError::EncoderFault);
-            }
-            *electrical_identification_state =
-                ElectricalIdentificationState::InductanceSetupOperation { operation: 0 };
-            StepResult::ReadyNow
+            electrical_id_inductance_setup(phase, diagnostics)
         }
 
         ElectricalIdentificationState::InductanceSetupOperation { operation } => {
