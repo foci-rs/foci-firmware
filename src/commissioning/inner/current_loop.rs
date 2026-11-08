@@ -1942,6 +1942,27 @@ async fn current_validate_axis_classify<B: CommissioningBackend>(
     StepResult::At(deadline)
 }
 
+fn current_validate_safe_state<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::CurrentValidate {
+        state: validate_state,
+        ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let CurrentValidateState::SafeState { deadline_us } = validate_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    if backend.elapsed_us() < *deadline_us {
+        return StepResult::At(*deadline_us);
+    }
+    *validate_state = CurrentValidateState::Finalize;
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_current_validate<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     _buf: &mut TransientBuffer,
@@ -1978,13 +1999,7 @@ pub(crate) async fn step_current_validate<B: CommissioningBackend>(
             current_validate_axis_classify(phase, profile, backend).await
         }
 
-        CurrentValidateState::SafeState { deadline_us } => {
-            if backend.elapsed_us() < *deadline_us {
-                return StepResult::At(*deadline_us);
-            }
-            *validate_state = CurrentValidateState::Finalize;
-            StepResult::ReadyNow
-        }
+        CurrentValidateState::SafeState { .. } => current_validate_safe_state(phase, backend),
 
         CurrentValidateState::Finalize => {
             let resistance = data.resistance_result;
