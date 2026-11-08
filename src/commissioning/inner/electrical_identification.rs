@@ -1648,6 +1648,35 @@ async fn electrical_id_apply_drive<B: CommissioningBackend>(
     StepResult::At(deadline_us)
 }
 
+fn electrical_id_drive_settle<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::InductanceDriveSettle {
+        deadline_us,
+        encoder_start,
+        encoder_domain,
+    } = electrical_identification_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    if backend.elapsed_us() < *deadline_us {
+        return StepResult::At(*deadline_us);
+    }
+    *electrical_identification_state = ElectricalIdentificationState::InductanceReadPreStatus {
+        encoder_start: *encoder_start,
+        encoder_domain: *encoder_domain,
+    };
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -1728,20 +1757,8 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
             electrical_id_apply_drive(phase, backend).await
         }
 
-        ElectricalIdentificationState::InductanceDriveSettle {
-            deadline_us,
-            encoder_start,
-            encoder_domain,
-        } => {
-            if backend.elapsed_us() < *deadline_us {
-                return StepResult::At(*deadline_us);
-            }
-            *electrical_identification_state =
-                ElectricalIdentificationState::InductanceReadPreStatus {
-                    encoder_start: *encoder_start,
-                    encoder_domain: *encoder_domain,
-                };
-            StepResult::ReadyNow
+        ElectricalIdentificationState::InductanceDriveSettle { .. } => {
+            electrical_id_drive_settle(phase, backend)
         }
 
         ElectricalIdentificationState::InductanceReadPreStatus {
