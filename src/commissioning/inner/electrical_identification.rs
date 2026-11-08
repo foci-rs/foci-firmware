@@ -1817,6 +1817,51 @@ async fn electrical_id_read_start_phi<B: CommissioningBackend>(
     StepResult::At(next_sample_us)
 }
 
+async fn electrical_id_sample<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    diagnostics: &mut crate::selftest::CommissionDiagnostics,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::InductanceSample { capture } =
+        electrical_identification_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let now_us = backend.elapsed_us();
+    match poll_inductance_sample(backend, diagnostics, capture, now_us).await {
+        Ok(InductanceSamplePoll::At) => StepResult::At(capture.next_sample_us),
+        Ok(InductanceSamplePoll::Complete { elapsed_us, timing }) => {
+            *electrical_identification_state =
+                ElectricalIdentificationState::InductanceReadStatus {
+                    capture: *capture,
+                    completed_elapsed_us: elapsed_us,
+                    timing,
+                };
+            StepResult::ReadyNow
+        }
+        Err(error) => {
+            let (evidence, overflowed) = capture.timing.snapshot();
+            data.inductance_timing = Some(evidence);
+            data.timing_overflow_mask |=
+                u8::from(overflowed) << COMMISSION_TIMING_METHOD_INDUCTANCE;
+            begin_inductance_restore(
+                electrical_identification_state,
+                backend,
+                Some(error),
+                None,
+                Some(evidence),
+            )
+        }
+    }
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -1909,33 +1954,8 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
             electrical_id_read_start_phi(phase, backend).await
         }
 
-        ElectricalIdentificationState::InductanceSample { capture } => {
-            let now_us = backend.elapsed_us();
-            match poll_inductance_sample(backend, diagnostics, capture, now_us).await {
-                Ok(InductanceSamplePoll::At) => StepResult::At(capture.next_sample_us),
-                Ok(InductanceSamplePoll::Complete { elapsed_us, timing }) => {
-                    *electrical_identification_state =
-                        ElectricalIdentificationState::InductanceReadStatus {
-                            capture: *capture,
-                            completed_elapsed_us: elapsed_us,
-                            timing,
-                        };
-                    StepResult::ReadyNow
-                }
-                Err(error) => {
-                    let (evidence, overflowed) = capture.timing.snapshot();
-                    data.inductance_timing = Some(evidence);
-                    data.timing_overflow_mask |=
-                        u8::from(overflowed) << COMMISSION_TIMING_METHOD_INDUCTANCE;
-                    begin_inductance_restore(
-                        electrical_identification_state,
-                        backend,
-                        Some(error),
-                        None,
-                        Some(evidence),
-                    )
-                }
-            }
+        ElectricalIdentificationState::InductanceSample { .. } => {
+            electrical_id_sample(phase, diagnostics, backend).await
         }
 
         ElectricalIdentificationState::InductanceReadStatus {
