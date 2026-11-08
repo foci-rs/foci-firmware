@@ -1213,9 +1213,8 @@ impl TmcControlRuntime {
                 if self.offset_headroom_engaged() {
                     return self.retry_homing_state_1();
                 }
-                let gains = match refs.tmc.load_outer_gains(Relaxed) {
-                    Ok(gains) => gains,
-                    Err(_) => return self.retry_homing_state_1(),
+                let Ok(gains) = refs.tmc.load_outer_gains(Relaxed) else {
+                    return self.retry_homing_state_1();
                 };
                 let reg = PidGainPair::new(gains.position_p, PidIGain::ZERO).register_value();
                 let _ = tmc_spi
@@ -1250,9 +1249,8 @@ impl TmcControlRuntime {
                 HomingMaintenanceResult::ReadyToAdvance
             }
             3 => {
-                let gains = match refs.tmc.load_outer_gains(Relaxed) {
-                    Ok(gains) => gains,
-                    Err(_) => return HomingMaintenanceResult::RetryCurrentState,
+                let Ok(gains) = refs.tmc.load_outer_gains(Relaxed) else {
+                    return HomingMaintenanceResult::RetryCurrentState;
                 };
                 let reg = PidGainPair::new(gains.position_p, gains.position_i).register_value();
                 let _ = tmc_spi
@@ -1322,12 +1320,10 @@ impl TmcControlRuntime {
             defmt::error!("homing: no motion scale published, refusing clamp");
             return HomingMaintenanceResult::FailClosed;
         };
-        let limit = if let Ok(limit) = crate::tmc_control::current_limit::current_limit_from_run_ma(
+        let Ok(limit) = crate::tmc_control::current_limit::current_limit_from_run_ma(
             homing_ma,
             config.current_scale_ma_per_lsb,
-        ) {
-            limit
-        } else {
+        ) else {
             defmt::error!("homing: invalid homing current {} mA", homing_ma);
             return HomingMaintenanceResult::FailClosed;
         };

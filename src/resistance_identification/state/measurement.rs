@@ -121,9 +121,8 @@ impl ResistanceRunner {
         &mut self,
         backend: &mut B,
     ) -> ResistancePoll {
-        let anchor = match self.axis.safe_anchor {
-            Some(anchor) => anchor,
-            None => return self.fail(backend, ResistanceError::MeasurementEnvelopeUnsupported),
+        let Some(anchor) = self.axis.safe_anchor else {
+            return self.fail(backend, ResistanceError::MeasurementEnvelopeUnsupported);
         };
         let signed = build_signed_anchor(
             self.axis

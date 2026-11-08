@@ -375,11 +375,8 @@ impl ResistanceRunner {
             return ResistancePoll::At(capture.next_sample_us);
         }
         let io_start = backend.elapsed_us();
-        let packed = match backend.read_register(ADC_IWY_IUX.addr()).await {
-            Ok(value) => value,
-            Err(_) => {
-                return self.fail_window(backend, &capture, ResistanceError::BackendIo, false);
-            }
+        let Ok(packed) = backend.read_register(ADC_IWY_IUX.addr()).await else {
+            return self.fail_window(backend, &capture, ResistanceError::BackendIo, false);
         };
         let axis = self.profile.axes[self.axis_index as usize];
         let current = phase_current_for_axis(axis, packed);
@@ -397,11 +394,8 @@ impl ResistanceRunner {
             }
         }
         let first_done = backend.elapsed_us();
-        let flags = match backend.read_register(STATUS_FLAGS.addr()).await {
-            Ok(value) => value,
-            Err(_) => {
-                return self.fail_window(backend, &capture, ResistanceError::BackendIo, false);
-            }
+        let Ok(flags) = backend.read_register(STATUS_FLAGS.addr()).await else {
+            return self.fail_window(backend, &capture, ResistanceError::BackendIo, false);
         };
         self.record_status_evidence(flags);
         if flags & current_loop_actionable_status_mask(backend.feedback_config()) != 0 {
@@ -421,15 +415,12 @@ impl ResistanceRunner {
             return self.fail_window(backend, &capture, ResistanceError::TimingRejected, true);
         };
         let due_us = capture.next_sample_us;
-        let slot = match sample_slot(
+        let Ok(slot) = sample_slot(
             due_us,
             self.profile.sample_interval_ms.saturating_mul(1_000),
             now_us,
-        ) {
-            Ok(slot) => slot,
-            Err(_) => {
-                return self.fail_window(backend, &capture, ResistanceError::TimingRejected, true);
-            }
+        ) else {
+            return self.fail_window(backend, &capture, ResistanceError::TimingRejected, true);
         };
         capture.status_or |= flags;
         let acquisition_opportunities = match acquisition_opportunities_through(
@@ -481,16 +472,13 @@ impl ResistanceRunner {
             );
         }
         if capture.acquisition_samples == SAMPLES_PER_WINDOW {
-            let evidence = match capture.timing.finish() {
-                Ok(evidence) => evidence,
-                Err(_) => {
-                    return self.fail_window(
-                        backend,
-                        &capture,
-                        ResistanceError::TimingRejected,
-                        capture.timing.snapshot().1,
-                    );
-                }
+            let Ok(evidence) = capture.timing.finish() else {
+                return self.fail_window(
+                    backend,
+                    &capture,
+                    ResistanceError::TimingRejected,
+                    capture.timing.snapshot().1,
+                );
             };
             self.timing.completed_windows =
                 if let Some(value) = self.timing.completed_windows.checked_add(1) {
@@ -533,9 +521,8 @@ impl ResistanceRunner {
         backend: &mut B,
         capture: WindowCapture,
     ) -> ResistancePoll {
-        let after = match backend.read_register(ABN_DECODER_COUNT.addr()).await {
-            Ok(value) => value,
-            Err(_) => return self.fail(backend, ResistanceError::BackendIo),
+        let Ok(after) = backend.read_register(ABN_DECODER_COUNT.addr()).await else {
+            return self.fail(backend, ResistanceError::BackendIo);
         };
         let delta = wrapped_encoder_delta(
             capture.encoder_before,

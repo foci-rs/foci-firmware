@@ -454,13 +454,11 @@ impl ChannelDriver {
         Spi: SpiDevice<u8>,
         SharedCommissioningBackend<'b, Spi, Pin, Hooks>: CommissioningBackend,
     {
-        let flags = if let Ok(flags) = backend
+        let Ok(flags) = backend
             .tmc_spi()
             .read_register(foci_tmc4671::registers::STATUS_FLAGS)
             .await
-        {
-            flags
-        } else {
+        else {
             defmt::error!(
                 "TMC4671 channel {} STATUS audit read failed",
                 self.channel()

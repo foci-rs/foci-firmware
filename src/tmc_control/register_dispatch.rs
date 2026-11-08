@@ -116,14 +116,12 @@ where
     P: TmcChannelPolicy,
 {
     let channel = req.channel;
-    let tmc_state =
-        if let Some(state) = tmc_channel(channel).filter(|_| env.policy.accepts_channel(channel)) {
-            state
-        } else {
-            defmt::error!("Invalid TMC channel {}", channel);
-            report_invalid_channel(env.sender, channel);
-            return Err(RegisterRequestError::Other);
-        };
+    let Some(tmc_state) = tmc_channel(channel).filter(|_| env.policy.accepts_channel(channel))
+    else {
+        defmt::error!("Invalid TMC channel {}", channel);
+        report_invalid_channel(env.sender, channel);
+        return Err(RegisterRequestError::Other);
+    };
 
     let kind = req.kind;
     match apply_shared_tmc_request(

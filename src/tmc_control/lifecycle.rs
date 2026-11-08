@@ -157,12 +157,11 @@ impl ClosedLoopHoldSettleStep {
 
         match self {
             Self::CheckMode => {
-                let mode = match backend
+                let Ok(mode) = backend
                     .read_register(foci_tmc4671::registers::MODE_RAMP_MODE_MOTION)
                     .await
-                {
-                    Ok(mode) => mode,
-                    Err(_) => return Some(Err(CommissionError::Spi)),
+                else {
+                    return Some(Err(CommissionError::Spi));
                 };
                 if mode != MOTION_POSITION_ADVANCED_PI {
                     return Some(Ok(()));
