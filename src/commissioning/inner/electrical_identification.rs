@@ -1743,6 +1743,80 @@ async fn electrical_id_read_pre_status<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn electrical_id_read_start_phi<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::OPENLOOP_PHI;
+
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::InductanceReadStartPhi {
+        encoder_start,
+        encoder_domain,
+        status_flags_or,
+    } = electrical_identification_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let previous_phi = match backend.read_register(OPENLOOP_PHI).await {
+        Ok(phi) => phi as u16,
+        Err(_) => {
+            return begin_inductance_restore(
+                electrical_identification_state,
+                backend,
+                Some(CommissionError::Spi),
+                None,
+                None,
+            );
+        }
+    };
+    let start_us = backend.elapsed_us();
+    let Some(next_sample_us) = start_us.checked_add(u64::from(INDUCTANCE_AC_SAMPLE_PERIOD_US))
+    else {
+        return begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            Some(CommissionError::InvalidSchedule),
+            None,
+            None,
+        );
+    };
+    set_timing_state(
+        data,
+        COMMISSION_TIMING_METHOD_INDUCTANCE,
+        crate::commissioning::types::COMMISSION_TIMING_REJECTED,
+    );
+    *electrical_identification_state = ElectricalIdentificationState::InductanceSample {
+        capture: InductanceCaptureState {
+            encoder_domain: *encoder_domain,
+            encoder_start: *encoder_start,
+            start_us,
+            previous_elapsed_us: 0,
+            previous_phi,
+            accumulated_phi_delta_counts: 0,
+            accumulator: crate::electrical_capture::AcFrameAccumulator::new(),
+            first_half: crate::electrical_capture::AcFrameAccumulator::new(),
+            second_half: crate::electrical_capture::AcFrameAccumulator::new(),
+            saliency: crate::electrical_capture::AcSaliencyAccumulator::new(),
+            sample_count: 0,
+            status_flags_or: *status_flags_or,
+            next_sample_us,
+            timing: CaptureTiming::new(INDUCTANCE_AC_SAMPLE_PERIOD_US, TimingEnvelope::INDUCTANCE),
+            current_envelope: crate::tmc_control::current_limit::diagnostic_current_envelope(
+                data.current_limit,
+                INDUCTANCE_DIAGNOSTIC_CURRENT_FRACTION,
+            ),
+        },
+    };
+    StepResult::At(next_sample_us)
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -1750,7 +1824,7 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     diagnostics: &mut crate::selftest::CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::{ABN_DECODER_COUNT, OPENLOOP_PHI, STATUS_FLAGS};
+    use foci_tmc4671::registers::{ABN_DECODER_COUNT, STATUS_FLAGS};
 
     let (electrical_identification_state, data) = match phase {
         InnerPhase::ElectricalIdentification { state, data } => (state, data),
@@ -1831,67 +1905,8 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
             electrical_id_read_pre_status(phase, diagnostics, backend).await
         }
 
-        ElectricalIdentificationState::InductanceReadStartPhi {
-            encoder_start,
-            encoder_domain,
-            status_flags_or,
-        } => {
-            let previous_phi = match backend.read_register(OPENLOOP_PHI).await {
-                Ok(phi) => phi as u16,
-                Err(_) => {
-                    return begin_inductance_restore(
-                        electrical_identification_state,
-                        backend,
-                        Some(CommissionError::Spi),
-                        None,
-                        None,
-                    );
-                }
-            };
-            let start_us = backend.elapsed_us();
-            let Some(next_sample_us) =
-                start_us.checked_add(u64::from(INDUCTANCE_AC_SAMPLE_PERIOD_US))
-            else {
-                return begin_inductance_restore(
-                    electrical_identification_state,
-                    backend,
-                    Some(CommissionError::InvalidSchedule),
-                    None,
-                    None,
-                );
-            };
-            set_timing_state(
-                data,
-                COMMISSION_TIMING_METHOD_INDUCTANCE,
-                crate::commissioning::types::COMMISSION_TIMING_REJECTED,
-            );
-            *electrical_identification_state = ElectricalIdentificationState::InductanceSample {
-                capture: InductanceCaptureState {
-                    encoder_domain: *encoder_domain,
-                    encoder_start: *encoder_start,
-                    start_us,
-                    previous_elapsed_us: 0,
-                    previous_phi,
-                    accumulated_phi_delta_counts: 0,
-                    accumulator: crate::electrical_capture::AcFrameAccumulator::new(),
-                    first_half: crate::electrical_capture::AcFrameAccumulator::new(),
-                    second_half: crate::electrical_capture::AcFrameAccumulator::new(),
-                    saliency: crate::electrical_capture::AcSaliencyAccumulator::new(),
-                    sample_count: 0,
-                    status_flags_or: *status_flags_or,
-                    next_sample_us,
-                    timing: CaptureTiming::new(
-                        INDUCTANCE_AC_SAMPLE_PERIOD_US,
-                        TimingEnvelope::INDUCTANCE,
-                    ),
-                    current_envelope:
-                        crate::tmc_control::current_limit::diagnostic_current_envelope(
-                            data.current_limit,
-                            INDUCTANCE_DIAGNOSTIC_CURRENT_FRACTION,
-                        ),
-                },
-            };
-            StepResult::At(next_sample_us)
+        ElectricalIdentificationState::InductanceReadStartPhi { .. } => {
+            electrical_id_read_start_phi(phase, backend).await
         }
 
         ElectricalIdentificationState::InductanceSample { capture } => {
