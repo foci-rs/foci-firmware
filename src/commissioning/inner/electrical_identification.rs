@@ -713,86 +713,20 @@ async fn wait_for_capture_deadline<B: CommissioningBackend>(
     }
 }
 
-async fn poll_inductance_sample<B: CommissioningBackend>(
-    backend: &mut B,
+/// Weigh one accepted sample into the frame, saliency and half-window accumulators.
+///
+/// # Errors
+///
+/// [`CommissionError::InductanceCurrentEnvelope`] when the current magnitude exceeds the capture
+/// envelope; [`CommissionError::InductanceCaptureRejected`] (with the rejection recorded in
+/// `diagnostics`) when an accumulator refuses the sample.
+fn push_inductance_sample(
     diagnostics: &mut crate::selftest::CommissionDiagnostics,
     capture: &mut InductanceCaptureState,
-    now_us: u64,
-) -> Result<InductanceSamplePoll, CommissionError> {
-    use foci_tmc4671::registers::{OPENLOOP_PHI, PID_TORQUE_FLUX_ACTUAL};
-
-    if now_us < capture.next_sample_us {
-        return Ok(InductanceSamplePoll::At);
-    }
-    if backend.is_shutdown_requested() {
-        return Err(CommissionError::Shutdown);
-    }
-    if capture.sample_count >= INDUCTANCE_MAX_AC_SAMPLE_COUNT {
-        return Err(CommissionError::InductanceCaptureWindow);
-    }
-    let sample_start = capture
-        .timing
-        .classify_sample_start(capture.next_sample_us, now_us)
-        .map_err(CommissionError::from);
-    match sample_start? {
-        SampleStart::Sample => {}
-        SampleStart::Skip { next_deadline_us } => {
-            capture.next_sample_us = next_deadline_us;
-            return Ok(InductanceSamplePoll::At);
-        }
-    }
-
-    let sample_io = timed_read_register_pair(backend, OPENLOOP_PHI, PID_TORQUE_FLUX_ACTUAL).await;
-    let (current_phi, actual) = sample_io.result.map_err(|_| CommissionError::Spi)?;
-    let current_phi = current_phi as u16;
-    let observation_us = backend.elapsed_us();
-    let current_elapsed_us = observation_us
-        .checked_sub(capture.start_us)
-        .and_then(|elapsed| u32::try_from(elapsed).ok())
-        .ok_or(CommissionError::ElapsedTimeConversionInvalid)?;
-    let expected_phi_delta_counts = match current_elapsed_us
-        .checked_sub(capture.previous_elapsed_us)
-    {
-        Some(elapsed_since_previous_us) => crate::electrical_capture::expected_phi_delta_counts(
-            INDUCTANCE_REALIZED_FREQUENCY_TARGET_MILLIHZ,
-            elapsed_since_previous_us,
-        )
-        .ok_or(CommissionError::TimingArithmeticOverflow)?,
-        None => {
-            crate::electrical_capture::phi_delta_counts_forward(capture.previous_phi, current_phi)
-        }
-    };
-    if sample_io.overflowed {
-        capture.timing.mark_source_overflow(sample_io.wall_us);
-        return Err(CommissionError::TimingTelemetryOverflow);
-    }
-    let spi_wall_us = sample_io.wall_us;
-    let interval = crate::electrical_capture::phi_locked_ac_interval(
-        capture.accumulated_phi_delta_counts,
-        INDUCTANCE_AC_TARGET_PHI_DELTA_COUNTS,
-        capture.previous_phi,
-        current_phi,
-        expected_phi_delta_counts,
-    )
-    .ok_or_else(|| {
-        push_inductance_capture_rejection(
-            diagnostics,
-            InductanceCaptureRejectReason::PhiInterval,
-            capture.sample_count,
-            pack_u16_pair(capture.previous_phi, current_phi),
-        );
-        CommissionError::InductanceCaptureRejected
-    })?;
-    if interval.sample_weight_counts == 0 {
-        push_inductance_capture_rejection(
-            diagnostics,
-            InductanceCaptureRejectReason::ZeroPhiDelta,
-            capture.sample_count,
-            pack_u16_pair(capture.previous_phi, current_phi),
-        );
-        return Err(CommissionError::InductanceCaptureRejected);
-    }
-
+    current_phi: u16,
+    actual: u32,
+    interval: crate::electrical_capture::PhiLockedAcInterval,
+) -> Result<(), CommissionError> {
     let (id_count, iq_count) = decode_rotating_frame_current(actual);
     let magnitude_sq =
         i64::from(id_count) * i64::from(id_count) + i64::from(iq_count) * i64::from(iq_count);
@@ -878,6 +812,90 @@ async fn poll_inductance_sample<B: CommissioningBackend>(
         );
         return Err(CommissionError::InductanceCaptureRejected);
     }
+    Ok(())
+}
+
+async fn poll_inductance_sample<B: CommissioningBackend>(
+    backend: &mut B,
+    diagnostics: &mut crate::selftest::CommissionDiagnostics,
+    capture: &mut InductanceCaptureState,
+    now_us: u64,
+) -> Result<InductanceSamplePoll, CommissionError> {
+    use foci_tmc4671::registers::{OPENLOOP_PHI, PID_TORQUE_FLUX_ACTUAL};
+
+    if now_us < capture.next_sample_us {
+        return Ok(InductanceSamplePoll::At);
+    }
+    if backend.is_shutdown_requested() {
+        return Err(CommissionError::Shutdown);
+    }
+    if capture.sample_count >= INDUCTANCE_MAX_AC_SAMPLE_COUNT {
+        return Err(CommissionError::InductanceCaptureWindow);
+    }
+    let sample_start = capture
+        .timing
+        .classify_sample_start(capture.next_sample_us, now_us)
+        .map_err(CommissionError::from);
+    match sample_start? {
+        SampleStart::Sample => {}
+        SampleStart::Skip { next_deadline_us } => {
+            capture.next_sample_us = next_deadline_us;
+            return Ok(InductanceSamplePoll::At);
+        }
+    }
+
+    let sample_io = timed_read_register_pair(backend, OPENLOOP_PHI, PID_TORQUE_FLUX_ACTUAL).await;
+    let (current_phi, actual) = sample_io.result.map_err(|_| CommissionError::Spi)?;
+    let current_phi = current_phi as u16;
+    let observation_us = backend.elapsed_us();
+    let current_elapsed_us = observation_us
+        .checked_sub(capture.start_us)
+        .and_then(|elapsed| u32::try_from(elapsed).ok())
+        .ok_or(CommissionError::ElapsedTimeConversionInvalid)?;
+    let expected_phi_delta_counts = match current_elapsed_us
+        .checked_sub(capture.previous_elapsed_us)
+    {
+        Some(elapsed_since_previous_us) => crate::electrical_capture::expected_phi_delta_counts(
+            INDUCTANCE_REALIZED_FREQUENCY_TARGET_MILLIHZ,
+            elapsed_since_previous_us,
+        )
+        .ok_or(CommissionError::TimingArithmeticOverflow)?,
+        None => {
+            crate::electrical_capture::phi_delta_counts_forward(capture.previous_phi, current_phi)
+        }
+    };
+    if sample_io.overflowed {
+        capture.timing.mark_source_overflow(sample_io.wall_us);
+        return Err(CommissionError::TimingTelemetryOverflow);
+    }
+    let spi_wall_us = sample_io.wall_us;
+    let interval = crate::electrical_capture::phi_locked_ac_interval(
+        capture.accumulated_phi_delta_counts,
+        INDUCTANCE_AC_TARGET_PHI_DELTA_COUNTS,
+        capture.previous_phi,
+        current_phi,
+        expected_phi_delta_counts,
+    )
+    .ok_or_else(|| {
+        push_inductance_capture_rejection(
+            diagnostics,
+            InductanceCaptureRejectReason::PhiInterval,
+            capture.sample_count,
+            pack_u16_pair(capture.previous_phi, current_phi),
+        );
+        CommissionError::InductanceCaptureRejected
+    })?;
+    if interval.sample_weight_counts == 0 {
+        push_inductance_capture_rejection(
+            diagnostics,
+            InductanceCaptureRejectReason::ZeroPhiDelta,
+            capture.sample_count,
+            pack_u16_pair(capture.previous_phi, current_phi),
+        );
+        return Err(CommissionError::InductanceCaptureRejected);
+    }
+
+    push_inductance_sample(diagnostics, capture, current_phi, actual, interval)?;
 
     capture.sample_count = capture.sample_count.saturating_add(1);
     let completed_elapsed_us = if interval.complete {
