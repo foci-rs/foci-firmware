@@ -1,0 +1,12 @@
+calibrate once ops 1-24 | InnerFailed(Spi) Failed/Spi diag  en=0
+calibrate once ops 25-72 | CalibrateDone adc=(i0 32100 i1 32200 enc 123 resid 3) ClosedLoopActivation/StabilityCheck2 diag  en=1
+calibrate once ops 73-99 | InnerFailed(Spi) Failed/Spi diag  en=0
+calibrate once ops 100-101 | InnerFailed(Spi) Failed/Spi diag  en=1
+calibrate from ops 1-99 | InnerFailed(Spi) Failed/Spi diag  en=0
+calibrate from ops 100-101 | InnerFailed(Spi) Failed/Spi diag  en=1
+commission once ops 1-24 | InnerFailed(Spi) Failed/Spi diag  en=0
+commission once ops 25-72 | CommissionDone status=Accepted activation=(status 1 pos 0 0 drift 0 runaway 0) hold=(status 1 samples 250 span 0 drift 0 torque 20 0 flux -3 status_or 0 warn 0) reason=0 outer=(627 1 1434 2 lim 500000 f 11 13 17 19) ClosedLoopActivation/SustainedHoldSample diag  en=1
+commission once ops 73-99 | InnerFailed(Spi) Failed/Spi diag  en=0
+commission once ops 100-851 | InnerFailed(Spi) Failed/Spi diag  en=1
+commission from ops 1-99 | InnerFailed(Spi) Failed/Spi diag  en=0
+commission from ops 100-851 | InnerFailed(Spi) Failed/Spi diag  en=1

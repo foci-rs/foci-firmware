@@ -1022,7 +1022,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::commissioning::inner) mod tests {
     use super::*;
     use crate::commission_dispatch::test_support::{MockBackend, SpiOp, current_limit};
     use crate::commissioning::analysis::{
@@ -1058,7 +1058,9 @@ mod tests {
         );
     }
 
-    fn closed_loop_phase_at(state: ClosedLoopActivationState) -> InnerPhase {
+    pub(in crate::commissioning::inner) fn closed_loop_phase_at(
+        state: ClosedLoopActivationState,
+    ) -> InnerPhase {
         InnerPhase::ClosedLoopActivation {
             state,
             flux_p: PidPGain::ZERO,
@@ -1221,7 +1223,7 @@ mod tests {
         (u32::from(torque as u16) << 16) | u32::from(flux as u16)
     }
 
-    fn seed_armed_state_registers(backend: &mut MockBackend) {
+    pub(in crate::commissioning::inner) fn seed_armed_state_registers(backend: &mut MockBackend) {
         backend.current_limit_value = current_limit(2816);
         backend.operational_voltage_limit_value = 29_000;
         backend.configured_physical_width = Some(16);

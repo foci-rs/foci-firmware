@@ -35,6 +35,7 @@ macro_rules! traced_poll {
 }
 
 mod adc_calibrate;
+mod closed_loop;
 mod current_validate;
 mod electrical_id;
 mod encoder_align;
