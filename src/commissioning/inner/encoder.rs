@@ -408,6 +408,56 @@ async fn encoder_check_settle<B: CommissioningBackend>(
     StepResult::At(sweep_deadline)
 }
 
+async fn encoder_check_sweep<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::PHI_E_EXT;
+
+    let InnerPhase::EncoderCheck { state } = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let EncoderCheckState::Sweep {
+        step,
+        deadline_us,
+        count_start,
+        attempt,
+    } = state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let now_us = backend.elapsed_us();
+    if now_us < *deadline_us {
+        return StepResult::At(*deadline_us);
+    }
+
+    *step += 1;
+    if *step > ENCODER_DIRECTION_STEPS {
+        let cs = *count_start;
+        let att = *attempt;
+        *state = EncoderCheckState::Finalize {
+            count_start: cs,
+            attempt: att,
+        };
+        return StepResult::ReadyNow;
+    }
+
+    let phi = (u64::from(ENCODER_DIRECTION_TARGET_PHI_E) * u64::from(*step)
+        / u64::from(ENCODER_DIRECTION_STEPS)) as u32;
+    let _ = backend.write_register(PHI_E_EXT, phi).await;
+
+    let next_deadline = match crate::commissioning::schedule::next_grid_deadline(
+        *deadline_us,
+        ENCODER_DIRECTION_STEP_US,
+        now_us,
+    ) {
+        Ok(deadline) => deadline,
+        Err(error) => return super::fail_inner(phase, error),
+    };
+    *deadline_us = next_deadline;
+    StepResult::At(next_deadline)
+}
+
 pub(crate) async fn step_encoder_check<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -415,8 +465,6 @@ pub(crate) async fn step_encoder_check<B: CommissioningBackend>(
     diagnostics: &mut CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::PHI_E_EXT;
-
     let state = match phase {
         InnerPhase::EncoderCheck { state } => state,
         _ => return StepResult::ReadyNow,
@@ -427,43 +475,7 @@ pub(crate) async fn step_encoder_check<B: CommissioningBackend>(
 
         EncoderCheckState::Settle { .. } => encoder_check_settle(phase, diagnostics, backend).await,
 
-        EncoderCheckState::Sweep {
-            step,
-            deadline_us,
-            count_start,
-            attempt,
-        } => {
-            let now_us = backend.elapsed_us();
-            if now_us < *deadline_us {
-                return StepResult::At(*deadline_us);
-            }
-
-            *step += 1;
-            if *step > ENCODER_DIRECTION_STEPS {
-                let cs = *count_start;
-                let att = *attempt;
-                *state = EncoderCheckState::Finalize {
-                    count_start: cs,
-                    attempt: att,
-                };
-                return StepResult::ReadyNow;
-            }
-
-            let phi = (u64::from(ENCODER_DIRECTION_TARGET_PHI_E) * u64::from(*step)
-                / u64::from(ENCODER_DIRECTION_STEPS)) as u32;
-            let _ = backend.write_register(PHI_E_EXT, phi).await;
-
-            let next_deadline = match crate::commissioning::schedule::next_grid_deadline(
-                *deadline_us,
-                ENCODER_DIRECTION_STEP_US,
-                now_us,
-            ) {
-                Ok(deadline) => deadline,
-                Err(error) => return super::fail_inner(phase, error),
-            };
-            *deadline_us = next_deadline;
-            StepResult::At(next_deadline)
-        }
+        EncoderCheckState::Sweep { .. } => encoder_check_sweep(phase, backend).await,
 
         EncoderCheckState::Finalize {
             count_start,
