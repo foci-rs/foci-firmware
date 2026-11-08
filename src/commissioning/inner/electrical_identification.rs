@@ -1597,6 +1597,57 @@ async fn electrical_id_read_encoder_start<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn electrical_id_apply_drive<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::UQ_UD_EXT;
+
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::InductanceApplyDrive { encoder_start } =
+        electrical_identification_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    if backend
+        .write_register(UQ_UD_EXT, pack_ud_drive(INDUCTANCE_AC_UD_EXT))
+        .await
+        .is_err()
+    {
+        return begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            Some(CommissionError::Spi),
+            None,
+            None,
+        );
+    }
+    let Some(deadline_us) = backend.elapsed_us().checked_add(INDUCTANCE_AC_SETTLE_US) else {
+        return begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            Some(CommissionError::InvalidSchedule),
+            None,
+            None,
+        );
+    };
+    let encoder_domain = data
+        .encoder_domain
+        .expect("validated before inductance setup");
+    *electrical_identification_state = ElectricalIdentificationState::InductanceDriveSettle {
+        deadline_us,
+        encoder_start: *encoder_start,
+        encoder_domain,
+    };
+    StepResult::At(deadline_us)
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -1604,7 +1655,7 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     diagnostics: &mut crate::selftest::CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    use foci_tmc4671::registers::{ABN_DECODER_COUNT, OPENLOOP_PHI, STATUS_FLAGS, UQ_UD_EXT};
+    use foci_tmc4671::registers::{ABN_DECODER_COUNT, OPENLOOP_PHI, STATUS_FLAGS};
 
     let (electrical_identification_state, data) = match phase {
         InnerPhase::ElectricalIdentification { state, data } => (state, data),
@@ -1673,40 +1724,8 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
             electrical_id_read_encoder_start(phase, backend).await
         }
 
-        ElectricalIdentificationState::InductanceApplyDrive { encoder_start } => {
-            if backend
-                .write_register(UQ_UD_EXT, pack_ud_drive(INDUCTANCE_AC_UD_EXT))
-                .await
-                .is_err()
-            {
-                return begin_inductance_restore(
-                    electrical_identification_state,
-                    backend,
-                    Some(CommissionError::Spi),
-                    None,
-                    None,
-                );
-            }
-            let Some(deadline_us) = backend.elapsed_us().checked_add(INDUCTANCE_AC_SETTLE_US)
-            else {
-                return begin_inductance_restore(
-                    electrical_identification_state,
-                    backend,
-                    Some(CommissionError::InvalidSchedule),
-                    None,
-                    None,
-                );
-            };
-            let encoder_domain = data
-                .encoder_domain
-                .expect("validated before inductance setup");
-            *electrical_identification_state =
-                ElectricalIdentificationState::InductanceDriveSettle {
-                    deadline_us,
-                    encoder_start: *encoder_start,
-                    encoder_domain,
-                };
-            StepResult::At(deadline_us)
+        ElectricalIdentificationState::InductanceApplyDrive { .. } => {
+            electrical_id_apply_drive(phase, backend).await
         }
 
         ElectricalIdentificationState::InductanceDriveSettle {
