@@ -324,6 +324,53 @@ async fn closed_loop_write_gains<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn closed_loop_write_limits<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::{PID_VELOCITY_LIMIT, PIDOUT_UQ_UD_LIMITS};
+
+    let InnerPhase::ClosedLoopActivation {
+        state: cle_state,
+        velocity_limit,
+        ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ClosedLoopActivationState::WriteLimits = cle_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    let velocity_limit = *velocity_limit;
+    if backend
+        .write_register(PID_VELOCITY_LIMIT, velocity_limit)
+        .await
+        .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    let voltage_limit = backend.operational_voltage_limit();
+    if backend
+        .write_register(PIDOUT_UQ_UD_LIMITS, voltage_limit)
+        .await
+        .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+    let voltage_limit_readback = backend.read_register(PIDOUT_UQ_UD_LIMITS).await;
+    match voltage_limit_readback {
+        Ok(value) if value == voltage_limit => {}
+        _ => {
+            defmt::error!("closed-loop: PIDOUT_UQ_UD_LIMITS readback mismatch");
+            return super::fail_inner(phase, CommissionError::Spi);
+        }
+    }
+
+    *cle_state = ClosedLoopActivationState::VerifyPhiE;
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -336,8 +383,8 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
         CONFIG_BIQUAD_X_ENABLE, MODE_RAMP_MODE_MOTION, PHI_E_SELECTION,
         PID_ERROR_PID_FLUX_ERROR_SUM, PID_ERROR_PID_POSITION_ERROR_SUM,
         PID_ERROR_PID_TORQUE_ERROR_SUM, PID_ERROR_PID_VELOCITY_ERROR_SUM, PID_POSITION_ACTUAL,
-        PID_TORQUE_FLUX_ACTUAL, PID_VELOCITY_ACTUAL, PID_VELOCITY_LIMIT, PIDOUT_UQ_UD_LIMITS,
-        POSITION_SELECTION, STATUS_FLAGS, STEP_WIDTH, VELOCITY_SELECTION,
+        PID_TORQUE_FLUX_ACTUAL, PID_VELOCITY_ACTUAL, POSITION_SELECTION, STATUS_FLAGS, STEP_WIDTH,
+        VELOCITY_SELECTION,
     };
 
     let (
@@ -388,35 +435,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     match cle_state {
         ClosedLoopActivationState::WriteGains => closed_loop_write_gains(phase, backend).await,
 
-        ClosedLoopActivationState::WriteLimits => {
-            if backend
-                .write_register(PID_VELOCITY_LIMIT, velocity_limit)
-                .await
-                .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            let voltage_limit = backend.operational_voltage_limit();
-            if backend
-                .write_register(PIDOUT_UQ_UD_LIMITS, voltage_limit)
-                .await
-                .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-            let voltage_limit_readback = backend.read_register(PIDOUT_UQ_UD_LIMITS).await;
-            match voltage_limit_readback {
-                Ok(value) if value == voltage_limit => {}
-                _ => {
-                    defmt::error!("closed-loop: PIDOUT_UQ_UD_LIMITS readback mismatch");
-                    return super::fail_inner(phase, CommissionError::Spi);
-                }
-            }
-
-            *cle_state = ClosedLoopActivationState::VerifyPhiE;
-            StepResult::ReadyNow
-        }
+        ClosedLoopActivationState::WriteLimits => closed_loop_write_limits(phase, backend).await,
 
         ClosedLoopActivationState::VerifyPhiE => {
             if backend
