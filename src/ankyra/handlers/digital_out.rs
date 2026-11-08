@@ -31,16 +31,15 @@ pub fn config_digital_out(
         return;
     }
 
-    let channel = match ctx.enable_pin_channel(pin) {
-        Some(channel) => channel,
-        None => {
-            defmt::error!("config_digital_out: unknown ENA pin {}", pin);
-            if ctx.enter_shutdown() {
-                let clock = ctx.now();
-                ctx.send_shutdown(ShutdownReason::ConfigDigitalOutFailed, clock);
-            }
-            return;
+    let channel = if let Some(channel) = ctx.enable_pin_channel(pin) {
+        channel
+    } else {
+        defmt::error!("config_digital_out: unknown ENA pin {}", pin);
+        if ctx.enter_shutdown() {
+            let clock = ctx.now();
+            ctx.send_shutdown(ShutdownReason::ConfigDigitalOutFailed, clock);
         }
+        return;
     };
 
     if let Err(e) =
@@ -126,15 +125,14 @@ pub trait DigitalOutConfigHost: ShutdownRecovery + BoardChannels {}
 impl<T: ?Sized + ShutdownRecovery + BoardChannels> DigitalOutConfigHost for T {}
 
 fn enable_channel_or_shutdown(ctx: &mut dyn ShutdownRecovery, oid: u8) -> Option<u8> {
-    match ctx.state().enable_channel(oid) {
-        Some(channel) => Some(channel),
-        None => {
-            if ctx.enter_shutdown() {
-                let clock = ctx.now();
-                ctx.send_shutdown(ShutdownReason::InvalidTmcChannel, clock);
-            }
-            None
+    if let Some(channel) = ctx.state().enable_channel(oid) {
+        Some(channel)
+    } else {
+        if ctx.enter_shutdown() {
+            let clock = ctx.now();
+            ctx.send_shutdown(ShutdownReason::InvalidTmcChannel, clock);
         }
+        None
     }
 }
 

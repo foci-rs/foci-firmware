@@ -56,36 +56,33 @@ pub fn trsync_set_timeout(ctx: &mut dyn TrsyncLifecycleHost, oid: u8, clock: u32
 /// Manually trigger a `TrSync` (no-op if already triggered), stop its timers, and send a final `trsync_state` with `can_trigger=0`.
 #[klipper_command]
 pub fn trsync_trigger(ctx: &mut dyn TrsyncLifecycleHost, oid: u8, reason: u8) {
-    match ctx.trsync_trigger(oid, reason) {
-        Ok(trigger_reason) => {
-            use core::sync::atomic::Ordering::Relaxed;
-            HOMING_TRIGGERED.store(0xFF, Relaxed);
-            // The host ends every homing move with this command. The move is
-            // over whether preparation (state 1) finished or not, so hand both
-            // the armed state and a still-preparing state to the restore step;
-            // leaving state 1 to advance to 2 afterwards would strand the state
-            // machine in 2 with its trigger already cleared, and the next homing
-            // would park its steps until the segment queue overflowed.
-            if HOMING_STATE
-                .compare_exchange(2, 3, Relaxed, Relaxed)
-                .is_err()
-            {
-                let _ = HOMING_STATE.compare_exchange(1, 3, Relaxed, Relaxed);
-            }
-            ::ankyra::klipper_reply!(
-                crate::ankyra::replies::TrsyncState,
-                oid: u8 = oid,
-                can_trigger: u8 = 0,
-                trigger_reason: u8 = trigger_reason,
-                clock: u32 = 0
-            );
+    if let Ok(trigger_reason) = ctx.trsync_trigger(oid, reason) {
+        use core::sync::atomic::Ordering::Relaxed;
+        HOMING_TRIGGERED.store(0xFF, Relaxed);
+        // The host ends every homing move with this command. The move is
+        // over whether preparation (state 1) finished or not, so hand both
+        // the armed state and a still-preparing state to the restore step;
+        // leaving state 1 to advance to 2 afterwards would strand the state
+        // machine in 2 with its trigger already cleared, and the next homing
+        // would park its steps until the segment queue overflowed.
+        if HOMING_STATE
+            .compare_exchange(2, 3, Relaxed, Relaxed)
+            .is_err()
+        {
+            let _ = HOMING_STATE.compare_exchange(1, 3, Relaxed, Relaxed);
         }
-        Err(()) => {
-            defmt::error!("trsync_trigger: unknown oid={}", oid);
-            if ctx.enter_shutdown() {
-                let clock = ctx.now();
-                ctx.send_shutdown(ShutdownReason::TrsyncTriggerFailed, clock);
-            }
+        ::ankyra::klipper_reply!(
+            crate::ankyra::replies::TrsyncState,
+            oid: u8 = oid,
+            can_trigger: u8 = 0,
+            trigger_reason: u8 = trigger_reason,
+            clock: u32 = 0
+        );
+    } else {
+        defmt::error!("trsync_trigger: unknown oid={}", oid);
+        if ctx.enter_shutdown() {
+            let clock = ctx.now();
+            ctx.send_shutdown(ShutdownReason::TrsyncTriggerFailed, clock);
         }
     }
 }

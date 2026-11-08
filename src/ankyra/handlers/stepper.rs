@@ -20,27 +20,25 @@ pub fn config_stepper(
     _invert_step: u8,
     _step_pulse_ticks: u32,
 ) {
-    let step_channel = match ctx.step_pin_channel(step_pin) {
-        Some(channel) => channel,
-        None => {
-            defmt::error!("config_stepper: unknown STEP pin {}", step_pin);
-            if ctx.enter_shutdown() {
-                let clock = ctx.now();
-                ctx.send_shutdown(ShutdownReason::ConfigStepperFailed, clock);
-            }
-            return;
+    let step_channel = if let Some(channel) = ctx.step_pin_channel(step_pin) {
+        channel
+    } else {
+        defmt::error!("config_stepper: unknown STEP pin {}", step_pin);
+        if ctx.enter_shutdown() {
+            let clock = ctx.now();
+            ctx.send_shutdown(ShutdownReason::ConfigStepperFailed, clock);
         }
+        return;
     };
-    let dir_channel = match ctx.dir_pin_channel(dir_pin) {
-        Some(channel) => channel,
-        None => {
-            defmt::error!("config_stepper: unknown DIR pin {}", dir_pin);
-            if ctx.enter_shutdown() {
-                let clock = ctx.now();
-                ctx.send_shutdown(ShutdownReason::ConfigStepperFailed, clock);
-            }
-            return;
+    let dir_channel = if let Some(channel) = ctx.dir_pin_channel(dir_pin) {
+        channel
+    } else {
+        defmt::error!("config_stepper: unknown DIR pin {}", dir_pin);
+        if ctx.enter_shutdown() {
+            let clock = ctx.now();
+            ctx.send_shutdown(ShutdownReason::ConfigStepperFailed, clock);
         }
+        return;
     };
     if step_channel != dir_channel {
         defmt::error!(
@@ -159,17 +157,16 @@ fn stepper_channel_or_shutdown(
     oid: u8,
     emit_diagnostic: impl FnOnce(),
 ) -> Option<u8> {
-    match ctx.state().stepper_channel(oid) {
-        Some(channel) => Some(channel),
-        None => {
-            defmt::error!("stepper command: unknown stepper oid={}", oid);
-            emit_diagnostic();
-            if ctx.enter_shutdown() {
-                let clock = ctx.now();
-                ctx.send_shutdown(ShutdownReason::UnknownStepperOid, clock);
-            }
-            None
+    if let Some(channel) = ctx.state().stepper_channel(oid) {
+        Some(channel)
+    } else {
+        defmt::error!("stepper command: unknown stepper oid={}", oid);
+        emit_diagnostic();
+        if ctx.enter_shutdown() {
+            let clock = ctx.now();
+            ctx.send_shutdown(ShutdownReason::UnknownStepperOid, clock);
         }
+        None
     }
 }
 
@@ -213,19 +210,17 @@ pub fn stepper_get_commanded_position(ctx: &mut dyn StateAccess, oid: u8) {
 }
 
 fn stepper_position(ctx: &mut dyn StateAccess, oid: u8) -> i32 {
-    let channel = match ctx.state().stepper_channel(oid) {
-        Some(channel) => channel,
-        None => {
-            defmt::error!("stepper_get_position: unknown stepper oid={}", oid);
-            return 0;
-        }
+    let channel = if let Some(channel) = ctx.state().stepper_channel(oid) {
+        channel
+    } else {
+        defmt::error!("stepper_get_position: unknown stepper oid={}", oid);
+        return 0;
     };
-    let state = match stepper_channel(channel) {
-        Some(state) => state,
-        None => {
-            defmt::error!("stepper_get_position: invalid channel={}", channel);
-            return 0;
-        }
+    let state = if let Some(state) = stepper_channel(channel) {
+        state
+    } else {
+        defmt::error!("stepper_get_position: invalid channel={}", channel);
+        return 0;
     };
     state.position.load(core::sync::atomic::Ordering::Relaxed)
 }
@@ -233,16 +228,15 @@ fn stepper_position(ctx: &mut dyn StateAccess, oid: u8) -> i32 {
 /// Link a stepper to a `TrSync` so it stops when the `TrSync` triggers.
 #[klipper_command]
 pub fn stepper_stop_on_trigger(ctx: &mut dyn StepperStopOnTrigger, oid: u8, trsync_oid: u8) {
-    let stepper_idx = match ctx.state().steppers_by_oid.get(&oid).copied() {
-        Some(idx) => idx,
-        None => {
-            defmt::error!("stepper_stop_on_trigger: unknown stepper oid={}", oid);
-            if ctx.enter_shutdown() {
-                let clock = ctx.now();
-                ctx.send_shutdown(ShutdownReason::StepperStopOnTriggerUnknownStepper, clock);
-            }
-            return;
+    let stepper_idx = if let Some(idx) = ctx.state().steppers_by_oid.get(&oid).copied() {
+        idx
+    } else {
+        defmt::error!("stepper_stop_on_trigger: unknown stepper oid={}", oid);
+        if ctx.enter_shutdown() {
+            let clock = ctx.now();
+            ctx.send_shutdown(ShutdownReason::StepperStopOnTriggerUnknownStepper, clock);
         }
+        return;
     };
 
     match ctx.link_stepper_stop(stepper_idx, trsync_oid) {

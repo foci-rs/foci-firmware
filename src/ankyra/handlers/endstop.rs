@@ -10,16 +10,15 @@ use crate::state::trsync::{ENDSTOP_PIN_IDS, GPIO_MAX_PIN_VALUE};
 /// Virtual pins (>= `GPIO_MAX_PIN_VALUE`) skip GPIO setup and may map to a TMC stall channel.
 #[klipper_command]
 pub fn config_endstop(ctx: &mut dyn EndstopConfigHost, oid: u8, pin: u8, pull_up: u8) {
-    let idx = match ctx.register_endstop(oid) {
-        Ok(idx) => idx,
-        Err(()) => {
-            defmt::error!("config_endstop: oid={}", oid);
-            if ctx.enter_shutdown() {
-                let clock = ctx.now();
-                ctx.send_shutdown(ShutdownReason::ConfigEndstopFailed, clock);
-            }
-            return;
+    let idx = if let Ok(idx) = ctx.register_endstop(oid) {
+        idx
+    } else {
+        defmt::error!("config_endstop: oid={}", oid);
+        if ctx.enter_shutdown() {
+            let clock = ctx.now();
+            ctx.send_shutdown(ShutdownReason::ConfigEndstopFailed, clock);
         }
+        return;
     };
 
     let pin = ctx.physical_pin_for_alias(pin).unwrap_or(pin);
@@ -90,27 +89,24 @@ pub fn endstop_home(
 /// Query homing status, next sample clock, and pin value.
 #[klipper_command]
 pub fn endstop_query_state(ctx: &mut dyn EndstopConfigHost, oid: u8) {
-    match ctx.endstop_query(oid) {
-        Ok((homing, next_clock, pin_id)) => {
-            let pin_state = if pin_id == 0xFF {
-                false
-            } else {
-                ctx.read_pin(pin_id)
-            };
-            ::ankyra::klipper_reply!(
-                crate::ankyra::replies::EndstopState,
-                oid: u8 = oid,
-                homing: u8 = u8::from(homing),
-                next_clock: u32 = next_clock,
-                pin_value: u8 = u8::from(pin_state)
-            );
-        }
-        Err(()) => {
-            defmt::error!("endstop_query_state: unknown oid={}", oid);
-            if ctx.enter_shutdown() {
-                let clock = ctx.now();
-                ctx.send_shutdown(ShutdownReason::EndstopQueryStateFailed, clock);
-            }
+    if let Ok((homing, next_clock, pin_id)) = ctx.endstop_query(oid) {
+        let pin_state = if pin_id == 0xFF {
+            false
+        } else {
+            ctx.read_pin(pin_id)
+        };
+        ::ankyra::klipper_reply!(
+            crate::ankyra::replies::EndstopState,
+            oid: u8 = oid,
+            homing: u8 = u8::from(homing),
+            next_clock: u32 = next_clock,
+            pin_value: u8 = u8::from(pin_state)
+        );
+    } else {
+        defmt::error!("endstop_query_state: unknown oid={}", oid);
+        if ctx.enter_shutdown() {
+            let clock = ctx.now();
+            ctx.send_shutdown(ShutdownReason::EndstopQueryStateFailed, clock);
         }
     }
 }

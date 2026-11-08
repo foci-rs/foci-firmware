@@ -316,18 +316,16 @@ fn foci_tmc_state_or_shutdown(
     ctx: &mut dyn ShutdownRecovery,
     oid: u8,
 ) -> Option<(u8, &'static TmcChannelState)> {
-    match ctx.state().stepper_channel(oid) {
-        Some(channel) => match crate::state::tmc::tmc_channel(channel) {
-            Some(state) => Some((channel, state)),
-            None => {
-                shutdown_invalid_tmc_channel(ctx);
-                None
-            }
-        },
-        None => {
+    if let Some(channel) = ctx.state().stepper_channel(oid) {
+        if let Some(state) = crate::state::tmc::tmc_channel(channel) {
+            Some((channel, state))
+        } else {
             shutdown_invalid_tmc_channel(ctx);
             None
         }
+    } else {
+        shutdown_invalid_tmc_channel(ctx);
+        None
     }
 }
 
