@@ -2214,6 +2214,62 @@ async fn electrical_id_validate<B: CommissioningBackend>(
     }
 }
 
+async fn electrical_id_resistance_identify<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    diagnostics: &mut crate::selftest::CommissionDiagnostics,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::ResistanceIdentify { runner } =
+        electrical_identification_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let now_us = backend.elapsed_us();
+    let poll = runner
+        .poll(
+            &mut CommissionResistanceBackend {
+                backend,
+                current_limit: data.current_limit,
+            },
+            now_us,
+        )
+        .await;
+    let resistance_timing = runner.timing_evidence();
+    data.resistance_timing = Some(resistance_timing.capture_evidence());
+    data.timing_overflow_mask = (data.timing_overflow_mask
+        & !(1 << COMMISSION_TIMING_METHOD_RESISTANCE))
+        | (u8::from(resistance_timing.overflowed) << COMMISSION_TIMING_METHOD_RESISTANCE);
+
+    match poll {
+        crate::resistance_identification::ResistancePoll::ReadyNow => StepResult::ReadyNow,
+        crate::resistance_identification::ResistancePoll::At(deadline_us) => {
+            StepResult::At(deadline_us)
+        }
+        crate::resistance_identification::ResistancePoll::Complete(Ok(resistance)) => {
+            data.resistance_result = Some(resistance);
+            set_timing_state(
+                data,
+                COMMISSION_TIMING_METHOD_RESISTANCE,
+                crate::commissioning::types::COMMISSION_TIMING_ACCEPTED,
+            );
+            *electrical_identification_state = ElectricalIdentificationState::InductanceSetup;
+            StepResult::ReadyNow
+        }
+        crate::resistance_identification::ResistancePoll::Complete(Err(error)) => {
+            defmt::warn!("resistance id failed: {}", error);
+            push_resistance_current_diagnostic(diagnostics, runner.current_evidence());
+            fail_electrical_id(phase, diagnostics, CommissionError::from(error))
+        }
+    }
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -2221,8 +2277,8 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     diagnostics: &mut crate::selftest::CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
-    let (electrical_identification_state, data) = match phase {
-        InnerPhase::ElectricalIdentification { state, data } => (state, data),
+    let electrical_identification_state = match phase {
+        InnerPhase::ElectricalIdentification { state, .. } => state,
         _ => return StepResult::ReadyNow,
     };
 
@@ -2231,45 +2287,8 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
             electrical_id_resistance_start(phase, diagnostics, backend)
         }
 
-        ElectricalIdentificationState::ResistanceIdentify { runner } => {
-            let now_us = backend.elapsed_us();
-            let poll = runner
-                .poll(
-                    &mut CommissionResistanceBackend {
-                        backend,
-                        current_limit: data.current_limit,
-                    },
-                    now_us,
-                )
-                .await;
-            let resistance_timing = runner.timing_evidence();
-            data.resistance_timing = Some(resistance_timing.capture_evidence());
-            data.timing_overflow_mask = (data.timing_overflow_mask
-                & !(1 << COMMISSION_TIMING_METHOD_RESISTANCE))
-                | (u8::from(resistance_timing.overflowed) << COMMISSION_TIMING_METHOD_RESISTANCE);
-
-            match poll {
-                crate::resistance_identification::ResistancePoll::ReadyNow => StepResult::ReadyNow,
-                crate::resistance_identification::ResistancePoll::At(deadline_us) => {
-                    StepResult::At(deadline_us)
-                }
-                crate::resistance_identification::ResistancePoll::Complete(Ok(resistance)) => {
-                    data.resistance_result = Some(resistance);
-                    set_timing_state(
-                        data,
-                        COMMISSION_TIMING_METHOD_RESISTANCE,
-                        crate::commissioning::types::COMMISSION_TIMING_ACCEPTED,
-                    );
-                    *electrical_identification_state =
-                        ElectricalIdentificationState::InductanceSetup;
-                    StepResult::ReadyNow
-                }
-                crate::resistance_identification::ResistancePoll::Complete(Err(error)) => {
-                    defmt::warn!("resistance id failed: {}", error);
-                    push_resistance_current_diagnostic(diagnostics, runner.current_evidence());
-                    fail_electrical_id(phase, diagnostics, CommissionError::from(error))
-                }
-            }
+        ElectricalIdentificationState::ResistanceIdentify { .. } => {
+            electrical_id_resistance_identify(phase, diagnostics, backend).await
         }
 
         ElectricalIdentificationState::InductanceSetup => {
