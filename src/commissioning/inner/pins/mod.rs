@@ -34,6 +34,7 @@ macro_rules! traced_poll {
     }};
 }
 
+mod adc_calibrate;
 mod encoder_align;
 mod encoder_check;
 mod inductance_sample;

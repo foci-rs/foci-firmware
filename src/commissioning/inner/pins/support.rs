@@ -92,3 +92,45 @@ pub(super) fn write_golden(file: &str, lines: &[std::string::String]) {
     text.push('\n');
     std::fs::write(path, text).expect("golden file is writable");
 }
+
+/// Replace every digit run with `#`, so lines that differ only by a deadline compare equal.
+fn shape(line: &str) -> std::string::String {
+    let mut out = std::string::String::new();
+    let mut in_digits = false;
+    for c in line.chars() {
+        if c.is_ascii_digit() {
+            if !in_digits {
+                out.push('#');
+            }
+            in_digits = true;
+        } else {
+            in_digits = false;
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Merge each run of consecutive lines that differ only in their numbers into the run's first
+/// and last line plus a count, so a loop of identical polls does not fill the golden file.
+pub(super) fn collapse_runs(lines: &[std::string::String]) -> std::vec::Vec<std::string::String> {
+    let mut out = std::vec::Vec::new();
+    let mut start = 0;
+    while start < lines.len() {
+        let key = shape(&lines[start]);
+        let mut end = start + 1;
+        while end < lines.len() && shape(&lines[end]) == key {
+            end += 1;
+        }
+        out.push(lines[start].clone());
+        if end - start > 1 {
+            out.push(std::format!(
+                "  ... {} identical-shape polls, last:",
+                end - start
+            ));
+            out.push(lines[end - 1].clone());
+        }
+        start = end;
+    }
+    out
+}
