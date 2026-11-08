@@ -155,7 +155,7 @@ fn fixture() -> MockBackend {
     seed_armed_state_registers(&mut backend);
     let _ = backend.registers.insert(PID_POSITION_ACTUAL.addr(), 0);
     let _ = backend.registers.insert(PID_VELOCITY_ACTUAL.addr(), 0);
-    let _ = backend.registers.insert(STATUS_FLAGS.addr(), 0);
+    backend.seed_status_flags(0);
     let _ = backend.registers.insert(PID_TORQUE_FLUX_ACTUAL.addr(), 0);
     backend
 }

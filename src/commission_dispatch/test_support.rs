@@ -287,6 +287,13 @@ impl MockBackend {
         }
     }
 
+    /// Seed the value the chip reports for `STATUS_FLAGS`.
+    pub fn seed_status_flags(&mut self, value: u32) {
+        let _ = self
+            .registers
+            .insert(foci_tmc4671::registers::STATUS_FLAGS.addr(), value);
+    }
+
     /// Set sequential `ABN_DECODER_COUNT` values for read-register tests.
     pub fn set_abn_decoder_count_sequence(&mut self, values: &[u32]) {
         self.abn_decoder_count_sequence.clear();

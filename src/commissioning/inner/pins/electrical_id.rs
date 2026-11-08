@@ -63,7 +63,7 @@ fn fixture(knobs: Knobs) -> MockBackend {
     let _ = backend
         .registers
         .insert(OPENLOOP_VELOCITY_ACTUAL.addr(), knobs.velocity);
-    let _ = backend.registers.insert(STATUS_FLAGS.addr(), 0);
+    backend.seed_status_flags(0);
     backend
 }
 
@@ -165,7 +165,7 @@ async fn run(
                 state,
                 ElectricalIdentificationState::InductanceReadStatus { .. }
             ) {
-                let _ = backend.registers.insert(STATUS_FLAGS.addr(), 0);
+                backend.seed_status_flags(0);
             }
         }
         let result = if trace {

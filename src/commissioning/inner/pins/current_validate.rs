@@ -14,9 +14,7 @@ use crate::commissioning::inner::{CurrentValidateState, InnerPhase};
 use crate::commissioning::run_types::{CommissionProfile, InnerSequence};
 use crate::commissioning::transient_buffer::TransientBuffer;
 use crate::commissioning::types::{AdcCalResult, AdcResidualEvidence, StepResult};
-use foci_tmc4671::registers::{
-    ABN_DECODER_PPR, INTERIM_FOC_UQ_UD_LIMITED, PID_TORQUE_FLUX_ACTUAL, STATUS_FLAGS,
-};
+use foci_tmc4671::registers::{ABN_DECODER_PPR, INTERIM_FOC_UQ_UD_LIMITED, PID_TORQUE_FLUX_ACTUAL};
 
 const GOLDEN_TRACE: &str = include_str!("golden/current_validate.txt");
 const GOLDEN_SWEEP: &str = include_str!("golden/current_validate_sweep.txt");
@@ -121,7 +119,7 @@ fn seed(
     let _ = backend
         .registers
         .insert(INTERIM_FOC_UQ_UD_LIMITED.data.addr(), foc);
-    let _ = backend.registers.insert(STATUS_FLAGS.addr(), 0);
+    backend.seed_status_flags(0);
 }
 
 /// The validation phase with gains and limits the retry logic can recompute from.
