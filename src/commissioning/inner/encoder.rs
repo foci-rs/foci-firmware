@@ -695,6 +695,31 @@ async fn encoder_align_setup<B: CommissioningBackend>(
     StepResult::At(deadline)
 }
 
+fn encoder_align_settle<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::EncoderAlign { state } = phase else {
+        unreachable!("matched by the dispatcher");
+    };
+    let EncoderAlignState::Settle {
+        count_before,
+        deadline_us,
+        min_movement,
+    } = state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    if backend.elapsed_us() < *deadline_us {
+        return StepResult::At(*deadline_us);
+    }
+    *state = EncoderAlignState::StabilityCheck1 {
+        count_before: *count_before,
+        min_movement: *min_movement,
+    };
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -716,20 +741,7 @@ pub(crate) async fn step_encoder_align<B: CommissioningBackend>(
     match state {
         EncoderAlignState::Setup { .. } => encoder_align_setup(phase, backend).await,
 
-        EncoderAlignState::Settle {
-            count_before,
-            deadline_us,
-            min_movement,
-        } => {
-            if backend.elapsed_us() < *deadline_us {
-                return StepResult::At(*deadline_us);
-            }
-            *state = EncoderAlignState::StabilityCheck1 {
-                count_before: *count_before,
-                min_movement: *min_movement,
-            };
-            StepResult::ReadyNow
-        }
+        EncoderAlignState::Settle { .. } => encoder_align_settle(phase, backend),
 
         EncoderAlignState::StabilityCheck1 {
             count_before,
