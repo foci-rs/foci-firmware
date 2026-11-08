@@ -116,11 +116,11 @@ impl embedded_hal_async::spi::SpiDevice<u8> for DiagnosticMockSpi {
                     buf.copy_from_slice(&value.to_be_bytes());
                 }
                 embedded_hal_async::spi::Operation::Write(_)
-                | embedded_hal_async::spi::Operation::DelayNs(_) => {}
+                | embedded_hal_async::spi::Operation::DelayNs(_)
+                | embedded_hal_async::spi::Operation::TransferInPlace(_) => {}
                 embedded_hal_async::spi::Operation::Transfer(read, write) => {
                     read.copy_from_slice(write);
                 }
-                embedded_hal_async::spi::Operation::TransferInPlace(_) => {}
             }
         }
         Ok(())

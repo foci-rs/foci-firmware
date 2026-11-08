@@ -1026,9 +1026,9 @@ mod tests {
                         let value = self.read_queue.pop_front().unwrap_or(self.read_value);
                         buf.copy_from_slice(&value.to_be_bytes());
                     }
-                    Operation::Write(_) | Operation::DelayNs(_) => {}
+                    Operation::Write(_) | Operation::DelayNs(_) | Operation::TransferInPlace(_) => {
+                    }
                     Operation::Transfer(read, write) => read.copy_from_slice(write),
-                    Operation::TransferInPlace(_) => {}
                 }
             }
             Ok(())

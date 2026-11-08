@@ -32,11 +32,10 @@ impl CommissionProfile {
     /// | 1 (default) | `Balanced` |
     /// | 2 | `Stiff` |
     ///
-    /// Unknown values map to `Balanced`.
+    /// `1` and any unknown value map to `Balanced`.
     pub fn from_u8(v: u8) -> Self {
         match v {
             0 => Self::Conservative,
-            1 => Self::Balanced,
             2 => Self::Stiff,
             _ => Self::Balanced,
         }

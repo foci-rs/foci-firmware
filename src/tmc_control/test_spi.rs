@@ -129,11 +129,10 @@ impl SpiDevice<u8> for RuntimeMockSpi {
                     });
                     buf.copy_from_slice(&value.to_be_bytes());
                 }
-                Operation::Write(_) | Operation::DelayNs(_) => {}
+                Operation::Write(_) | Operation::DelayNs(_) | Operation::TransferInPlace(_) => {}
                 Operation::Transfer(read, write) => {
                     read.copy_from_slice(write);
                 }
-                Operation::TransferInPlace(_) => {}
             }
         }
         Ok(())
@@ -178,11 +177,11 @@ impl embedded_hal::spi::SpiDevice<u8> for RuntimeMockSpi {
                     buf.copy_from_slice(&value.to_be_bytes());
                 }
                 embedded_hal::spi::Operation::Write(_)
-                | embedded_hal::spi::Operation::DelayNs(_) => {}
+                | embedded_hal::spi::Operation::DelayNs(_)
+                | embedded_hal::spi::Operation::TransferInPlace(_) => {}
                 embedded_hal::spi::Operation::Transfer(read, write) => {
                     read.copy_from_slice(write);
                 }
-                embedded_hal::spi::Operation::TransferInPlace(_) => {}
             }
         }
         Ok(())
@@ -346,8 +345,7 @@ impl SpiDevice<u8> for MockRawSpi {
                 Operation::Transfer(read, write) => {
                     read.copy_from_slice(write);
                 }
-                Operation::TransferInPlace(_) => {}
-                Operation::DelayNs(_) => {}
+                Operation::TransferInPlace(_) | Operation::DelayNs(_) => {}
             }
         }
         Ok(())

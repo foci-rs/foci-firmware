@@ -236,10 +236,8 @@ impl ChannelDriver {
             (UnitClass::Bootstrap, DriverPhase::Bootstrap(step)) => {
                 self.drive_bootstrap(step, backend, &ctx).await
             }
-            (UnitClass::Bootstrap, _) => UnitOutcome::Idle,
-            (_, DriverPhase::Bootstrap(_)) => UnitOutcome::Idle,
+            (UnitClass::Bootstrap, _) | (_, DriverPhase::Bootstrap(_)) => UnitOutcome::Idle,
             (UnitClass::StatusAudit, _) => self.drive_audit(backend, &ctx).await,
-            (_, DriverPhase::Parked(_)) => UnitOutcome::Idle,
             (UnitClass::Fast, DriverPhase::Ready) => self.drive_fast(backend, &ctx).await,
             (UnitClass::Maintenance, DriverPhase::Ready) => {
                 if self.mode() == ChannelMode::Ready {
@@ -251,7 +249,7 @@ impl ChannelDriver {
             (UnitClass::Commission | UnitClass::Restore, DriverPhase::Ready) => {
                 self.drive_commission(backend, ctx).await
             }
-            (UnitClass::MaintenanceFinalize, _) => UnitOutcome::Idle,
+            (_, DriverPhase::Parked(_)) | (UnitClass::MaintenanceFinalize, _) => UnitOutcome::Idle,
         }
     }
 

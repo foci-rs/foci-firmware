@@ -421,7 +421,7 @@ fn validation_gate(
         CurrentValidationAxis::Torque => config.current_validation_torque_max_encoder_delta_counts,
     };
     let (min_response_permille, max_response_permille) = match (axis, sample_delay_ms) {
-        (CurrentValidationAxis::Flux, 1) => (250, 1250),
+        (CurrentValidationAxis::Flux | CurrentValidationAxis::Torque, 1) => (250, 1250),
         (CurrentValidationAxis::Flux, 2) => (700, 1250),
         (CurrentValidationAxis::Flux, 5) => (850, 1150),
         (CurrentValidationAxis::Flux, _) => (
@@ -429,7 +429,6 @@ fn validation_gate(
             SETTLED_FLUX_MAX_RESPONSE_PERMILLE,
         ),
         (CurrentValidationAxis::Torque, 0) => (0, 1250),
-        (CurrentValidationAxis::Torque, 1) => (250, 1250),
         (CurrentValidationAxis::Torque, _) => (550, 1250),
     };
     CurrentAxisSampleCriteria::commissioning_short_sample(
@@ -1045,7 +1044,7 @@ fn status_priority(status: u8) -> u8 {
         crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_ZERO_TARGET => 2,
         crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_LOW_RESPONSE
         | crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE => 1,
-        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS => 0,
+        // CURRENT_AXIS_VALIDATION_PASS and any status without a rule rank lowest.
         _ => 0,
     }
 }
@@ -1138,7 +1137,7 @@ fn axis_failure_reason_for_samples(
         | crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_HIGH_RESPONSE => {
             crate::commissioning::analysis::CURRENT_LOOP_FAILURE_RESPONSE_MAGNITUDE
         }
-        crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS => axis_failure_reason(axis),
+        // CURRENT_AXIS_VALIDATION_PASS and any status without a rule use the axis's own reason.
         _ => axis_failure_reason(axis),
     }
 }
@@ -3542,10 +3541,8 @@ pub(in crate::commissioning::inner) mod tests {
             InnerPhase::CurrentValidate {
                 state: CurrentValidateState::AxisSampleDelay { deadline_us, .. },
                 ..
-            } => ValidationAction::SampleDelay {
-                deadline_us: *deadline_us,
-            },
-            InnerPhase::CurrentValidate {
+            }
+            | InnerPhase::CurrentValidate {
                 state: CurrentValidateState::AxisSampleSettle { deadline_us, .. },
                 ..
             } => ValidationAction::SampleDelay {

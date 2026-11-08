@@ -1305,14 +1305,8 @@ pub(crate) fn push_active_electrical_diagnostics(
         }
         ElectricalIdentificationState::InductanceReadStatus { timing, .. }
         | ElectricalIdentificationState::InductanceReadEncoder { timing, .. }
-        | ElectricalIdentificationState::InductanceEvaluate { timing, .. } => {
-            summaries[usize::from(COMMISSION_TIMING_METHOD_INDUCTANCE)] =
-                crate::commissioning::types::CommissionTimingSummary::rejected(
-                    *timing,
-                    data.timing_overflow_mask & (1 << COMMISSION_TIMING_METHOD_INDUCTANCE) != 0,
-                );
-        }
-        ElectricalIdentificationState::InductanceRestore {
+        | ElectricalIdentificationState::InductanceEvaluate { timing, .. }
+        | ElectricalIdentificationState::InductanceRestore {
             timing: Some(timing),
             ..
         } => {

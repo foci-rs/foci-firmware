@@ -122,8 +122,8 @@ mod tests {
                     embedded_hal_async::spi::Operation::Transfer(read, write) => {
                         read.copy_from_slice(write);
                     }
-                    embedded_hal_async::spi::Operation::TransferInPlace(_) => {}
-                    embedded_hal_async::spi::Operation::DelayNs(_) => {}
+                    embedded_hal_async::spi::Operation::TransferInPlace(_)
+                    | embedded_hal_async::spi::Operation::DelayNs(_) => {}
                 }
             }
             Ok(())
