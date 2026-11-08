@@ -2121,6 +2121,29 @@ async fn electrical_id_restore<B: CommissioningBackend>(
     StepResult::At(deadline_us)
 }
 
+fn electrical_id_disable<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::InductanceDisable { deadline_us } =
+        electrical_identification_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    if backend.elapsed_us() < *deadline_us {
+        return StepResult::At(*deadline_us);
+    }
+    *electrical_identification_state = ElectricalIdentificationState::Validate;
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -2231,12 +2254,8 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
             electrical_id_restore(phase, diagnostics, backend).await
         }
 
-        ElectricalIdentificationState::InductanceDisable { deadline_us } => {
-            if backend.elapsed_us() < *deadline_us {
-                return StepResult::At(*deadline_us);
-            }
-            *electrical_identification_state = ElectricalIdentificationState::Validate;
-            StepResult::ReadyNow
+        ElectricalIdentificationState::InductanceDisable { .. } => {
+            electrical_id_disable(phase, backend)
         }
 
         ElectricalIdentificationState::Validate => {
