@@ -1978,6 +1978,77 @@ async fn electrical_id_read_encoder<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+fn electrical_id_evaluate<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    diagnostics: &mut crate::selftest::CommissionDiagnostics,
+    backend: &mut B,
+) -> StepResult {
+    let InnerPhase::ElectricalIdentification {
+        state: electrical_identification_state,
+        data,
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ElectricalIdentificationState::InductanceEvaluate {
+        capture,
+        encoder_after,
+        completed_elapsed_us,
+        timing,
+    } = electrical_identification_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let capture = *capture;
+    let encoder_after = *encoder_after;
+    let completed_elapsed_us = *completed_elapsed_us;
+    let timing = *timing;
+    let evidence = finish_inductance_evidence(InductanceCaptureFinish {
+        data,
+        encoder_domain: capture.encoder_domain,
+        encoder_start: capture.encoder_start,
+        encoder_after,
+        elapsed_us: completed_elapsed_us,
+        phi_delta_counts: capture.accumulated_phi_delta_counts,
+        sample_count: capture.sample_count,
+        status_flags_or: capture.status_flags_or,
+        accumulator: capture.accumulator,
+        first_half: capture.first_half,
+        second_half: capture.second_half,
+        saliency_accumulator: capture.saliency,
+    });
+    match evidence {
+        Ok(evidence) => begin_inductance_restore(
+            electrical_identification_state,
+            backend,
+            None,
+            Some(evidence),
+            Some(timing),
+        ),
+        Err(error) => {
+            if error == InductanceReject::Frequency {
+                let frequency = crate::electrical_capture::realized_frequency_millihz(
+                    capture.accumulated_phi_delta_counts,
+                    completed_elapsed_us,
+                )
+                .unwrap_or(0);
+                diagnostics.push(inductance_frequency_rejection_diagnostic(
+                    frequency,
+                    completed_elapsed_us,
+                    capture.sample_count,
+                ));
+            }
+            begin_inductance_restore(
+                electrical_identification_state,
+                backend,
+                Some(error.commission_error()),
+                None,
+                Some(timing),
+            )
+        }
+    }
+}
+
 pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -2080,60 +2151,8 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
             electrical_id_read_encoder(phase, backend).await
         }
 
-        ElectricalIdentificationState::InductanceEvaluate {
-            capture,
-            encoder_after,
-            completed_elapsed_us,
-            timing,
-        } => {
-            let capture = *capture;
-            let encoder_after = *encoder_after;
-            let completed_elapsed_us = *completed_elapsed_us;
-            let timing = *timing;
-            let evidence = finish_inductance_evidence(InductanceCaptureFinish {
-                data,
-                encoder_domain: capture.encoder_domain,
-                encoder_start: capture.encoder_start,
-                encoder_after,
-                elapsed_us: completed_elapsed_us,
-                phi_delta_counts: capture.accumulated_phi_delta_counts,
-                sample_count: capture.sample_count,
-                status_flags_or: capture.status_flags_or,
-                accumulator: capture.accumulator,
-                first_half: capture.first_half,
-                second_half: capture.second_half,
-                saliency_accumulator: capture.saliency,
-            });
-            match evidence {
-                Ok(evidence) => begin_inductance_restore(
-                    electrical_identification_state,
-                    backend,
-                    None,
-                    Some(evidence),
-                    Some(timing),
-                ),
-                Err(error) => {
-                    if error == InductanceReject::Frequency {
-                        let frequency = crate::electrical_capture::realized_frequency_millihz(
-                            capture.accumulated_phi_delta_counts,
-                            completed_elapsed_us,
-                        )
-                        .unwrap_or(0);
-                        diagnostics.push(inductance_frequency_rejection_diagnostic(
-                            frequency,
-                            completed_elapsed_us,
-                            capture.sample_count,
-                        ));
-                    }
-                    begin_inductance_restore(
-                        electrical_identification_state,
-                        backend,
-                        Some(error.commission_error()),
-                        None,
-                        Some(timing),
-                    )
-                }
-            }
+        ElectricalIdentificationState::InductanceEvaluate { .. } => {
+            electrical_id_evaluate(phase, diagnostics, backend)
         }
 
         ElectricalIdentificationState::InductanceRestore {
