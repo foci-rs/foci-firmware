@@ -243,6 +243,87 @@ async fn fail_closed_loop_activation<B: CommissioningBackend>(
     Some(finish_commission(inner, terminal))
 }
 
+async fn closed_loop_write_gains<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::{
+        PID_FLUX_P_FLUX_I, PID_POSITION_P_POSITION_I, PID_TORQUE_P_TORQUE_I,
+        PID_VELOCITY_P_VELOCITY_I,
+    };
+
+    let InnerPhase::ClosedLoopActivation {
+        state: cle_state,
+        flux_p,
+        flux_i,
+        torque_p,
+        torque_i,
+        velocity_p,
+        velocity_i,
+        position_p,
+        position_i,
+        ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ClosedLoopActivationState::WriteGains = cle_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    let flux_p = *flux_p;
+    let flux_i = *flux_i;
+    let torque_p = *torque_p;
+    let torque_i = *torque_i;
+    let velocity_p = *velocity_p;
+    let velocity_i = *velocity_i;
+    let position_p = *position_p;
+    let position_i = *position_i;
+    let (flux_reg, torque_reg, velocity_reg, position_reg) = gain_registers(
+        crate::pid::InnerLoopGains {
+            flux_p,
+            flux_i,
+            torque_p,
+            torque_i,
+        },
+        crate::pid::OuterLoopGains {
+            position_p,
+            position_i,
+            velocity_p,
+            velocity_i,
+        },
+    );
+    if backend
+        .write_register(PID_FLUX_P_FLUX_I, flux_reg)
+        .await
+        .is_err()
+        || backend
+            .write_register(PID_TORQUE_P_TORQUE_I, torque_reg)
+            .await
+            .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    if backend
+        .write_register(PID_VELOCITY_P_VELOCITY_I, velocity_reg)
+        .await
+        .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    if backend
+        .write_register(PID_POSITION_P_POSITION_I, position_reg)
+        .await
+        .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    *cle_state = ClosedLoopActivationState::WriteLimits;
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -254,18 +335,13 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
         CONFIG_BIQUAD_F_ENABLE, CONFIG_BIQUAD_T_ENABLE, CONFIG_BIQUAD_V_ENABLE,
         CONFIG_BIQUAD_X_ENABLE, MODE_RAMP_MODE_MOTION, PHI_E_SELECTION,
         PID_ERROR_PID_FLUX_ERROR_SUM, PID_ERROR_PID_POSITION_ERROR_SUM,
-        PID_ERROR_PID_TORQUE_ERROR_SUM, PID_ERROR_PID_VELOCITY_ERROR_SUM, PID_FLUX_P_FLUX_I,
-        PID_POSITION_ACTUAL, PID_POSITION_P_POSITION_I, PID_TORQUE_FLUX_ACTUAL,
-        PID_TORQUE_P_TORQUE_I, PID_VELOCITY_ACTUAL, PID_VELOCITY_LIMIT, PID_VELOCITY_P_VELOCITY_I,
-        PIDOUT_UQ_UD_LIMITS, POSITION_SELECTION, STATUS_FLAGS, STEP_WIDTH, VELOCITY_SELECTION,
+        PID_ERROR_PID_TORQUE_ERROR_SUM, PID_ERROR_PID_VELOCITY_ERROR_SUM, PID_POSITION_ACTUAL,
+        PID_TORQUE_FLUX_ACTUAL, PID_VELOCITY_ACTUAL, PID_VELOCITY_LIMIT, PIDOUT_UQ_UD_LIMITS,
+        POSITION_SELECTION, STATUS_FLAGS, STEP_WIDTH, VELOCITY_SELECTION,
     };
 
     let (
         cle_state,
-        flux_p,
-        flux_i,
-        torque_p,
-        torque_i,
         velocity_p,
         velocity_i,
         position_p,
@@ -280,10 +356,6 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     ) = match phase {
         InnerPhase::ClosedLoopActivation {
             state,
-            flux_p,
-            flux_i,
-            torque_p,
-            torque_i,
             velocity_p,
             velocity_i,
             position_p,
@@ -295,12 +367,9 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
             flux_filter_hz,
             inner_result,
             attempt,
+            ..
         } => (
             state,
-            *flux_p,
-            *flux_i,
-            *torque_p,
-            *torque_i,
             *velocity_p,
             *velocity_i,
             *position_p,
@@ -317,52 +386,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     };
 
     match cle_state {
-        ClosedLoopActivationState::WriteGains => {
-            let (flux_reg, torque_reg, velocity_reg, position_reg) = gain_registers(
-                crate::pid::InnerLoopGains {
-                    flux_p,
-                    flux_i,
-                    torque_p,
-                    torque_i,
-                },
-                crate::pid::OuterLoopGains {
-                    position_p,
-                    position_i,
-                    velocity_p,
-                    velocity_i,
-                },
-            );
-            if backend
-                .write_register(PID_FLUX_P_FLUX_I, flux_reg)
-                .await
-                .is_err()
-                || backend
-                    .write_register(PID_TORQUE_P_TORQUE_I, torque_reg)
-                    .await
-                    .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            if backend
-                .write_register(PID_VELOCITY_P_VELOCITY_I, velocity_reg)
-                .await
-                .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            if backend
-                .write_register(PID_POSITION_P_POSITION_I, position_reg)
-                .await
-                .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            *cle_state = ClosedLoopActivationState::WriteLimits;
-            StepResult::ReadyNow
-        }
+        ClosedLoopActivationState::WriteGains => closed_loop_write_gains(phase, backend).await,
 
         ClosedLoopActivationState::WriteLimits => {
             if backend
