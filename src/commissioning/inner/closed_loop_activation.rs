@@ -602,6 +602,44 @@ async fn closed_loop_write_filters<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn closed_loop_enter_position_mode<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::MODE_RAMP_MODE_MOTION;
+
+    let InnerPhase::ClosedLoopActivation {
+        state: cle_state, ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ClosedLoopActivationState::EnterPositionMode = cle_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    if backend
+        .write_register(MODE_RAMP_MODE_MOTION, MOTION_POSITION_ADVANCED_PI)
+        .await
+        .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+    if verify_closed_loop_armed_state(backend).await.is_err() {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+
+    let now = backend.elapsed_us();
+    let Some(deadline_us) = now.checked_add(CLOSED_LOOP_ACTIVATION_VELOCITY_SETTLE_CAP_US) else {
+        return super::fail_inner(phase, CommissionError::InvalidSchedule);
+    };
+    *cle_state = ClosedLoopActivationState::VelocitySettle {
+        next_sample_us: now,
+        deadline_us,
+        quiet_samples: 0,
+    };
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -675,28 +713,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
         ClosedLoopActivationState::WriteFilters => closed_loop_write_filters(phase, backend).await,
 
         ClosedLoopActivationState::EnterPositionMode => {
-            if backend
-                .write_register(MODE_RAMP_MODE_MOTION, MOTION_POSITION_ADVANCED_PI)
-                .await
-                .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-            if verify_closed_loop_armed_state(backend).await.is_err() {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-
-            let now = backend.elapsed_us();
-            let Some(deadline_us) = now.checked_add(CLOSED_LOOP_ACTIVATION_VELOCITY_SETTLE_CAP_US)
-            else {
-                return super::fail_inner(phase, CommissionError::InvalidSchedule);
-            };
-            *cle_state = ClosedLoopActivationState::VelocitySettle {
-                next_sample_us: now,
-                deadline_us,
-                quiet_samples: 0,
-            };
-            StepResult::ReadyNow
+            closed_loop_enter_position_mode(phase, backend).await
         }
 
         ClosedLoopActivationState::VelocitySettle {
