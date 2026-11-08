@@ -473,6 +473,67 @@ async fn closed_loop_zero_and_clear<B: CommissioningBackend>(
     StepResult::ReadyNow
 }
 
+async fn closed_loop_write_position_config<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::{POSITION_SELECTION, STEP_WIDTH, VELOCITY_SELECTION};
+
+    let InnerPhase::ClosedLoopActivation {
+        state: cle_state, ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ClosedLoopActivationState::WritePositionConfig = cle_state else {
+        unreachable!("matched by the dispatcher");
+    };
+    if backend
+        .write_register(VELOCITY_SELECTION, CLOSED_LOOP_VELOCITY_SELECTION)
+        .await
+        .is_err()
+        || backend
+            .write_register(POSITION_SELECTION, CLOSED_LOOP_POSITION_SELECTION)
+            .await
+            .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+    match backend.read_register(POSITION_SELECTION).await {
+        Ok(CLOSED_LOOP_POSITION_SELECTION) => {}
+        _ => {
+            defmt::error!("closed-loop: POSITION_SELECTION readback mismatch");
+            return super::fail_inner(phase, CommissionError::Spi);
+        }
+    }
+
+    let physical_step_width = match backend.configured_physical_step_width() {
+        Some(value) if value != 0 => value,
+        _ => {
+            defmt::error!("closed-loop: configured physical STEP_WIDTH is missing or zero");
+            return super::fail_inner(phase, CommissionError::Spi);
+        }
+    };
+    if backend
+        .write_register(STEP_WIDTH, physical_step_width)
+        .await
+        .is_err()
+    {
+        return super::fail_inner(phase, CommissionError::Spi);
+    }
+    match backend.read_register(STEP_WIDTH).await {
+        Ok(val) if val == physical_step_width => {}
+        _ => {
+            defmt::error!("closed-loop: STEP_WIDTH readback mismatch");
+            return super::fail_inner(phase, CommissionError::Spi);
+        }
+    }
+    defmt::info!("STEP_WIDTH(0x78) = {} written", physical_step_width);
+
+    *cle_state = ClosedLoopActivationState::WriteFilters;
+    StepResult::ReadyNow
+}
+
 pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -483,7 +544,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     use foci_tmc4671::registers::{
         CONFIG_BIQUAD_F_ENABLE, CONFIG_BIQUAD_T_ENABLE, CONFIG_BIQUAD_V_ENABLE,
         CONFIG_BIQUAD_X_ENABLE, MODE_RAMP_MODE_MOTION, PID_POSITION_ACTUAL, PID_TORQUE_FLUX_ACTUAL,
-        PID_VELOCITY_ACTUAL, POSITION_SELECTION, STATUS_FLAGS, STEP_WIDTH, VELOCITY_SELECTION,
+        PID_VELOCITY_ACTUAL, STATUS_FLAGS,
     };
 
     let (
@@ -541,50 +602,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
         ClosedLoopActivationState::ZeroAndClear => closed_loop_zero_and_clear(phase, backend).await,
 
         ClosedLoopActivationState::WritePositionConfig => {
-            if backend
-                .write_register(VELOCITY_SELECTION, CLOSED_LOOP_VELOCITY_SELECTION)
-                .await
-                .is_err()
-                || backend
-                    .write_register(POSITION_SELECTION, CLOSED_LOOP_POSITION_SELECTION)
-                    .await
-                    .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-            match backend.read_register(POSITION_SELECTION).await {
-                Ok(CLOSED_LOOP_POSITION_SELECTION) => {}
-                _ => {
-                    defmt::error!("closed-loop: POSITION_SELECTION readback mismatch");
-                    return super::fail_inner(phase, CommissionError::Spi);
-                }
-            }
-
-            let physical_step_width = match backend.configured_physical_step_width() {
-                Some(value) if value != 0 => value,
-                _ => {
-                    defmt::error!("closed-loop: configured physical STEP_WIDTH is missing or zero");
-                    return super::fail_inner(phase, CommissionError::Spi);
-                }
-            };
-            if backend
-                .write_register(STEP_WIDTH, physical_step_width)
-                .await
-                .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-            match backend.read_register(STEP_WIDTH).await {
-                Ok(val) if val == physical_step_width => {}
-                _ => {
-                    defmt::error!("closed-loop: STEP_WIDTH readback mismatch");
-                    return super::fail_inner(phase, CommissionError::Spi);
-                }
-            }
-            defmt::info!("STEP_WIDTH(0x78) = {} written", physical_step_width);
-
-            *cle_state = ClosedLoopActivationState::WriteFilters;
-            StepResult::ReadyNow
+            closed_loop_write_position_config(phase, backend).await
         }
 
         ClosedLoopActivationState::WriteFilters => {
