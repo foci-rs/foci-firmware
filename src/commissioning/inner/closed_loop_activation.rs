@@ -769,6 +769,233 @@ async fn closed_loop_stability_check1<B: CommissioningBackend>(
     StepResult::At(next_deadline_us)
 }
 
+async fn closed_loop_stability_check2<B: CommissioningBackend>(
+    phase: &mut InnerPhase,
+    sequence: InnerSequence,
+    adc_cal: &mut Option<AdcCalResult>,
+    diagnostics: &mut crate::selftest::CommissionDiagnostics,
+    backend: &mut B,
+) -> StepResult {
+    use foci_tmc4671::registers::{MODE_RAMP_MODE_MOTION, PID_POSITION_ACTUAL};
+
+    let InnerPhase::ClosedLoopActivation {
+        state: cle_state,
+        velocity_p,
+        velocity_i,
+        position_p,
+        position_i,
+        velocity_limit,
+        velocity_filter_hz,
+        torque_filter_hz,
+        position_filter_hz,
+        flux_filter_hz,
+        inner_result,
+        attempt,
+        ..
+    } = phase
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let ClosedLoopActivationState::StabilityCheck2 {
+        position_1,
+        deadline_us,
+    } = cle_state
+    else {
+        unreachable!("matched by the dispatcher");
+    };
+    let velocity_p = *velocity_p;
+    let velocity_i = *velocity_i;
+    let position_p = *position_p;
+    let position_i = *position_i;
+    let velocity_limit = *velocity_limit;
+    let velocity_filter_hz = *velocity_filter_hz;
+    let torque_filter_hz = *torque_filter_hz;
+    let position_filter_hz = *position_filter_hz;
+    let flux_filter_hz = *flux_filter_hz;
+    let attempt = *attempt;
+    if backend.elapsed_us() < *deadline_us {
+        return StepResult::At(*deadline_us);
+    }
+
+    let pos2 = match backend.read_register(PID_POSITION_ACTUAL).await {
+        Ok(val) => val as i32,
+        Err(_) => {
+            return super::fail_inner(phase, CommissionError::Spi);
+        }
+    };
+
+    if pos2.unsigned_abs() > CLOSED_LOOP_ACTIVATION_RUNAWAY_THRESHOLD
+        && pos2.unsigned_abs() > position_1.unsigned_abs()
+    {
+        defmt::error!(
+            "closed-loop: runaway detected: pos1={}, pos2={}",
+            position_1,
+            pos2
+        );
+        let drift = (pos2.wrapping_sub(*position_1)).unsigned_abs();
+        push_closed_loop_activation_result(
+            diagnostics,
+            CLOSED_LOOP_ACTIVATION_STATUS_FAIL_RUNAWAY,
+            *position_1,
+            pos2,
+            drift,
+        );
+        if matches!(sequence, InnerSequence::Commission)
+            && let Some(result) = fail_closed_loop_activation(
+                inner_result,
+                backend,
+                ActivationFailureMetrics {
+                    entry_status: CLOSED_LOOP_ACTIVATION_STATUS_FAIL_RUNAWAY,
+                    position_1: *position_1,
+                    position_2: pos2,
+                    drift,
+                    runaway: true,
+                },
+                TerminalState {
+                    velocity_p,
+                    velocity_i,
+                    position_p,
+                    position_i,
+                    velocity_limit,
+                    velocity_filter_hz,
+                    torque_filter_hz,
+                    position_filter_hz,
+                    flux_filter_hz,
+                },
+            )
+            .await
+        {
+            return result;
+        }
+        let _ = backend
+            .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
+            .await;
+        return super::fail_inner(phase, CommissionError::ClosedLoopActivationUnstable);
+    }
+
+    let drift = (pos2.wrapping_sub(*position_1)).unsigned_abs();
+    let bounded_hunt = drift > CLOSED_LOOP_ACTIVATION_STABILITY_THRESHOLD
+        && drift <= CLOSED_LOOP_ACTIVATION_BOUNDED_DRIFT_WARN_THRESHOLD;
+
+    if bounded_hunt && matches!(sequence, InnerSequence::Commission) {
+        defmt::warn!(
+            "closed-loop: bounded entry drift: pos1={}, pos2={}, drift={}",
+            position_1,
+            pos2,
+            drift
+        );
+        if let Some(inner) = inner_result.as_mut() {
+            copy_closed_loop_activation_metrics(
+                inner,
+                CLOSED_LOOP_ACTIVATION_STATUS_WARN_DRIFT,
+                *position_1,
+                pos2,
+                drift,
+                false,
+            );
+        }
+        *cle_state = ClosedLoopActivationState::SustainedHoldStart;
+        return StepResult::ReadyNow;
+    }
+
+    if drift > CLOSED_LOOP_ACTIVATION_STABILITY_THRESHOLD && !bounded_hunt {
+        defmt::error!(
+            "closed-loop: unstable (attempt {}): pos1={}, pos2={}, drift={}",
+            attempt,
+            position_1,
+            pos2,
+            drift
+        );
+        push_closed_loop_activation_result(
+            diagnostics,
+            CLOSED_LOOP_ACTIVATION_STATUS_FAIL_DRIFT,
+            *position_1,
+            pos2,
+            drift,
+        );
+        let _ = backend
+            .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
+            .await;
+
+        let next_attempt = attempt + 1;
+        if next_attempt < CLOSED_LOOP_ACTIVATION_MAX_ATTEMPTS {
+            backend.set_enable_pin(false);
+            let InnerPhase::ClosedLoopActivation { state, attempt, .. } = phase else {
+                unreachable!("phase was just matched as ClosedLoopActivation");
+            };
+            *state = ClosedLoopActivationState::WriteGains;
+            *attempt = next_attempt;
+            return StepResult::ReadyNow;
+        }
+
+        if matches!(sequence, InnerSequence::Commission)
+            && let Some(result) = fail_closed_loop_activation(
+                inner_result,
+                backend,
+                ActivationFailureMetrics {
+                    entry_status: CLOSED_LOOP_ACTIVATION_STATUS_FAIL_DRIFT,
+                    position_1: *position_1,
+                    position_2: pos2,
+                    drift,
+                    runaway: false,
+                },
+                TerminalState {
+                    velocity_p,
+                    velocity_i,
+                    position_p,
+                    position_i,
+                    velocity_limit,
+                    velocity_filter_hz,
+                    torque_filter_hz,
+                    position_filter_hz,
+                    flux_filter_hz,
+                },
+            )
+            .await
+        {
+            return result;
+        }
+        return super::fail_inner(phase, CommissionError::ClosedLoopActivationUnstable);
+    }
+
+    defmt::info!("closed-loop position mode active (engine)");
+
+    match sequence {
+        InnerSequence::Calibrate => {
+            let adc_result = adc_cal.clone().unwrap_or(AdcCalResult {
+                adc_i0: 0,
+                adc_i1: 0,
+                encoder_count: 0,
+                encoder_alignment_electrical_residual_counts: 0,
+                encoder_alignment_stability_counts: 0,
+                encoder_alignment_movement_counts: 0,
+                encoder_alignment_min_movement_counts: 0,
+                encoder_alignment_counts_per_electrical_rev: 0,
+                adc_residual_chop0: AdcResidualEvidence::EMPTY,
+                adc_residual_chop7: AdcResidualEvidence::EMPTY,
+            });
+            StepResult::CalibrateDone(adc_result)
+        }
+        InnerSequence::Commission => {
+            if let Some(inner) = inner_result.as_mut() {
+                copy_closed_loop_activation_metrics(
+                    inner,
+                    CLOSED_LOOP_ACTIVATION_STATUS_PASS,
+                    *position_1,
+                    pos2,
+                    drift,
+                    false,
+                );
+            }
+            *cle_state = ClosedLoopActivationState::SustainedHoldStart;
+            StepResult::ReadyNow
+        }
+        InnerSequence::Selftest => {
+            unreachable!("Selftest never reaches ClosedLoopActivation")
+        }
+    }
+}
+
 pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
@@ -792,7 +1019,6 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
         position_filter_hz,
         flux_filter_hz,
         inner_result,
-        attempt,
     ) = match phase {
         InnerPhase::ClosedLoopActivation {
             state,
@@ -806,7 +1032,6 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
             position_filter_hz,
             flux_filter_hz,
             inner_result,
-            attempt,
             ..
         } => (
             state,
@@ -820,7 +1045,6 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
             *position_filter_hz,
             *flux_filter_hz,
             inner_result,
-            *attempt,
         ),
         _ => return StepResult::ReadyNow,
     };
@@ -854,191 +1078,8 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
             closed_loop_stability_check1(phase, backend).await
         }
 
-        ClosedLoopActivationState::StabilityCheck2 {
-            position_1,
-            deadline_us,
-        } => {
-            if backend.elapsed_us() < *deadline_us {
-                return StepResult::At(*deadline_us);
-            }
-
-            let pos2 = match backend.read_register(PID_POSITION_ACTUAL).await {
-                Ok(val) => val as i32,
-                Err(_) => {
-                    return super::fail_inner(phase, CommissionError::Spi);
-                }
-            };
-
-            if pos2.unsigned_abs() > CLOSED_LOOP_ACTIVATION_RUNAWAY_THRESHOLD
-                && pos2.unsigned_abs() > position_1.unsigned_abs()
-            {
-                defmt::error!(
-                    "closed-loop: runaway detected: pos1={}, pos2={}",
-                    position_1,
-                    pos2
-                );
-                let drift = (pos2.wrapping_sub(*position_1)).unsigned_abs();
-                push_closed_loop_activation_result(
-                    diagnostics,
-                    CLOSED_LOOP_ACTIVATION_STATUS_FAIL_RUNAWAY,
-                    *position_1,
-                    pos2,
-                    drift,
-                );
-                if matches!(sequence, InnerSequence::Commission)
-                    && let Some(result) = fail_closed_loop_activation(
-                        inner_result,
-                        backend,
-                        ActivationFailureMetrics {
-                            entry_status: CLOSED_LOOP_ACTIVATION_STATUS_FAIL_RUNAWAY,
-                            position_1: *position_1,
-                            position_2: pos2,
-                            drift,
-                            runaway: true,
-                        },
-                        TerminalState {
-                            velocity_p,
-                            velocity_i,
-                            position_p,
-                            position_i,
-                            velocity_limit,
-                            velocity_filter_hz,
-                            torque_filter_hz,
-                            position_filter_hz,
-                            flux_filter_hz,
-                        },
-                    )
-                    .await
-                {
-                    return result;
-                }
-                let _ = backend
-                    .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
-                    .await;
-                return super::fail_inner(phase, CommissionError::ClosedLoopActivationUnstable);
-            }
-
-            let drift = (pos2.wrapping_sub(*position_1)).unsigned_abs();
-            let bounded_hunt = drift > CLOSED_LOOP_ACTIVATION_STABILITY_THRESHOLD
-                && drift <= CLOSED_LOOP_ACTIVATION_BOUNDED_DRIFT_WARN_THRESHOLD;
-
-            if bounded_hunt && matches!(sequence, InnerSequence::Commission) {
-                defmt::warn!(
-                    "closed-loop: bounded entry drift: pos1={}, pos2={}, drift={}",
-                    position_1,
-                    pos2,
-                    drift
-                );
-                if let Some(inner) = inner_result.as_mut() {
-                    copy_closed_loop_activation_metrics(
-                        inner,
-                        CLOSED_LOOP_ACTIVATION_STATUS_WARN_DRIFT,
-                        *position_1,
-                        pos2,
-                        drift,
-                        false,
-                    );
-                }
-                *cle_state = ClosedLoopActivationState::SustainedHoldStart;
-                return StepResult::ReadyNow;
-            }
-
-            if drift > CLOSED_LOOP_ACTIVATION_STABILITY_THRESHOLD && !bounded_hunt {
-                defmt::error!(
-                    "closed-loop: unstable (attempt {}): pos1={}, pos2={}, drift={}",
-                    attempt,
-                    position_1,
-                    pos2,
-                    drift
-                );
-                push_closed_loop_activation_result(
-                    diagnostics,
-                    CLOSED_LOOP_ACTIVATION_STATUS_FAIL_DRIFT,
-                    *position_1,
-                    pos2,
-                    drift,
-                );
-                let _ = backend
-                    .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)
-                    .await;
-
-                let next_attempt = attempt + 1;
-                if next_attempt < CLOSED_LOOP_ACTIVATION_MAX_ATTEMPTS {
-                    backend.set_enable_pin(false);
-                    let InnerPhase::ClosedLoopActivation { state, attempt, .. } = phase else {
-                        unreachable!("phase was just matched as ClosedLoopActivation");
-                    };
-                    *state = ClosedLoopActivationState::WriteGains;
-                    *attempt = next_attempt;
-                    return StepResult::ReadyNow;
-                }
-
-                if matches!(sequence, InnerSequence::Commission)
-                    && let Some(result) = fail_closed_loop_activation(
-                        inner_result,
-                        backend,
-                        ActivationFailureMetrics {
-                            entry_status: CLOSED_LOOP_ACTIVATION_STATUS_FAIL_DRIFT,
-                            position_1: *position_1,
-                            position_2: pos2,
-                            drift,
-                            runaway: false,
-                        },
-                        TerminalState {
-                            velocity_p,
-                            velocity_i,
-                            position_p,
-                            position_i,
-                            velocity_limit,
-                            velocity_filter_hz,
-                            torque_filter_hz,
-                            position_filter_hz,
-                            flux_filter_hz,
-                        },
-                    )
-                    .await
-                {
-                    return result;
-                }
-                return super::fail_inner(phase, CommissionError::ClosedLoopActivationUnstable);
-            }
-
-            defmt::info!("closed-loop position mode active (engine)");
-
-            match sequence {
-                InnerSequence::Calibrate => {
-                    let adc_result = adc_cal.clone().unwrap_or(AdcCalResult {
-                        adc_i0: 0,
-                        adc_i1: 0,
-                        encoder_count: 0,
-                        encoder_alignment_electrical_residual_counts: 0,
-                        encoder_alignment_stability_counts: 0,
-                        encoder_alignment_movement_counts: 0,
-                        encoder_alignment_min_movement_counts: 0,
-                        encoder_alignment_counts_per_electrical_rev: 0,
-                        adc_residual_chop0: AdcResidualEvidence::EMPTY,
-                        adc_residual_chop7: AdcResidualEvidence::EMPTY,
-                    });
-                    StepResult::CalibrateDone(adc_result)
-                }
-                InnerSequence::Commission => {
-                    if let Some(inner) = inner_result.as_mut() {
-                        copy_closed_loop_activation_metrics(
-                            inner,
-                            CLOSED_LOOP_ACTIVATION_STATUS_PASS,
-                            *position_1,
-                            pos2,
-                            drift,
-                            false,
-                        );
-                    }
-                    *cle_state = ClosedLoopActivationState::SustainedHoldStart;
-                    StepResult::ReadyNow
-                }
-                InnerSequence::Selftest => {
-                    unreachable!("Selftest never reaches ClosedLoopActivation")
-                }
-            }
+        ClosedLoopActivationState::StabilityCheck2 { .. } => {
+            closed_loop_stability_check2(phase, sequence, adc_cal, diagnostics, backend).await
         }
 
         ClosedLoopActivationState::SustainedHoldStart => {
