@@ -99,8 +99,7 @@ pub fn tmc_set_current(ctx: &mut dyn TmcWriteHost, oid: u8, run_ma: u32) {
         .store(run_ma, Ordering::Relaxed);
     state
         .host_config
-        .config_apply_pending
-        .fetch_or(crate::state::tmc::PENDING_CURRENT, Ordering::Release);
+        .raise_pending(crate::state::tmc::PENDING_CURRENT);
 }
 
 /// Configure independent encoder-feedback and planner-motion scales while idle.
@@ -155,8 +154,7 @@ pub fn tmc_set_encoder_dir(ctx: &mut dyn TmcWriteHost, oid: u8, channel: u8, inv
         .store(Some(invert != 0), Ordering::Relaxed);
     state
         .host_config
-        .config_apply_pending
-        .fetch_or(crate::state::tmc::PENDING_ENCODER_DIR, Ordering::Release);
+        .raise_pending(crate::state::tmc::PENDING_ENCODER_DIR);
 }
 
 /// Set inner loop PI gains from host config.
@@ -192,8 +190,7 @@ pub fn tmc_set_pid_gains(
     );
     state
         .host_config
-        .config_apply_pending
-        .fetch_or(crate::state::tmc::PENDING_INNER_GAINS, Ordering::Release);
+        .raise_pending(crate::state::tmc::PENDING_INNER_GAINS);
 }
 
 /// Set velocity biquad filter cutoff frequency.
@@ -212,8 +209,7 @@ pub fn tmc_set_velocity_filter(ctx: &mut dyn TmcWriteHost, oid: u8, filter_hz: u
     );
     state
         .host_config
-        .config_apply_pending
-        .fetch_or(crate::state::tmc::PENDING_FILTERS, Ordering::Release);
+        .raise_pending(crate::state::tmc::PENDING_FILTERS);
 }
 
 /// Set torque biquad filter cutoff frequency.
@@ -232,8 +228,7 @@ pub fn tmc_set_torque_filter(ctx: &mut dyn TmcWriteHost, oid: u8, filter_hz: u16
         .fetch_or(crate::state::tmc::FILTER_TOUCHED_TORQUE, Ordering::Relaxed);
     state
         .host_config
-        .config_apply_pending
-        .fetch_or(crate::state::tmc::PENDING_FILTERS, Ordering::Release);
+        .raise_pending(crate::state::tmc::PENDING_FILTERS);
 }
 
 /// Set position target biquad filter cutoff frequency.
@@ -252,8 +247,7 @@ pub fn tmc_set_position_filter(ctx: &mut dyn TmcWriteHost, oid: u8, filter_hz: u
     );
     state
         .host_config
-        .config_apply_pending
-        .fetch_or(crate::state::tmc::PENDING_FILTERS, Ordering::Release);
+        .raise_pending(crate::state::tmc::PENDING_FILTERS);
 }
 
 /// Set flux biquad filter cutoff frequency.
@@ -272,8 +266,7 @@ pub fn tmc_set_flux_filter(ctx: &mut dyn TmcWriteHost, oid: u8, filter_hz: u16) 
         .fetch_or(crate::state::tmc::FILTER_TOUCHED_FLUX, Ordering::Relaxed);
     state
         .host_config
-        .config_apply_pending
-        .fetch_or(crate::state::tmc::PENDING_FILTERS, Ordering::Release);
+        .raise_pending(crate::state::tmc::PENDING_FILTERS);
 }
 
 /// Set position/velocity PI gains from host config.
@@ -309,8 +302,7 @@ pub fn tmc_set_position_gains(
     );
     state
         .host_config
-        .config_apply_pending
-        .fetch_or(crate::state::tmc::PENDING_OUTER_GAINS, Ordering::Release);
+        .raise_pending(crate::state::tmc::PENDING_OUTER_GAINS);
 }
 
 /// Enable or disable RPM-domain velocity feedforward from host config.
@@ -332,10 +324,9 @@ pub fn tmc_set_velocity_feedforward_rpm(
         .feedforward
         .pending_velocity_feedforward_gain_permille
         .store(gain_permille, Ordering::Relaxed);
-    state.host_config.config_apply_pending.fetch_or(
-        crate::state::tmc::PENDING_VELOCITY_FEEDFORWARD,
-        Ordering::Release,
-    );
+    state
+        .host_config
+        .raise_pending(crate::state::tmc::PENDING_VELOCITY_FEEDFORWARD);
     defmt::info!(
         "Velocity feedforward: {} gain_permille={}",
         enable != 0,
@@ -367,10 +358,9 @@ pub fn tmc_set_accel_feedforward(
         .feedforward
         .pending_accel_feedforward_decel_gain_permille
         .store(decel_gain_permille, Ordering::Relaxed);
-    state.host_config.config_apply_pending.fetch_or(
-        crate::state::tmc::PENDING_ACCEL_FEEDFORWARD,
-        Ordering::Release,
-    );
+    state
+        .host_config
+        .raise_pending(crate::state::tmc::PENDING_ACCEL_FEEDFORWARD);
     defmt::info!(
         "Acceleration feedforward: {} accel_gain_permille={} decel_gain_permille={}",
         enable != 0,
@@ -414,8 +404,7 @@ pub fn tmc_set_voltage_limit(ctx: &mut dyn TmcWriteHost, oid: u8, voltage_limit:
         .store(voltage_limit, Ordering::Relaxed);
     state
         .host_config
-        .config_apply_pending
-        .fetch_or(crate::state::tmc::PENDING_VOLTAGE_LIMIT, Ordering::Release);
+        .raise_pending(crate::state::tmc::PENDING_VOLTAGE_LIMIT);
 }
 
 /// Run a bounded current-loop step diagnostic.
@@ -1923,34 +1912,5 @@ mod tests {
             "tmc_set_motion_scale is the one connect-time handler that still \
              enqueues and must still shut down on QueueFull"
         );
-    }
-
-    #[test]
-    fn connect_time_config_handlers_raise_their_pending_bit_with_release_ordering() {
-        let source = include_str!("tmc.rs");
-        let handlers = source
-            .split("#[cfg(test)]")
-            .next()
-            .expect("the module has a non-test half");
-
-        let raises: std::vec::Vec<&str> = handlers
-            .split(';')
-            .filter(|statement| statement.contains("config_apply_pending"))
-            .filter(|statement| statement.contains("fetch_or("))
-            .collect();
-
-        assert_eq!(
-            raises.len(),
-            11,
-            "expected one pending-bit raise per connect-time config handler"
-        );
-        for statement in raises {
-            assert!(
-                statement.contains("Ordering::Release"),
-                "a pending bit raised with anything weaker than Release does \
-                 not publish the value it points at: {}",
-                statement.trim()
-            );
-        }
     }
 }

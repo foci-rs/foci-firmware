@@ -118,6 +118,14 @@ impl HostConfigState {
         self.config_apply_pending.store(0, Ordering::Relaxed);
     }
 
+    /// Record `PENDING_*` bits for the TMC task to apply on its next control tick.
+    ///
+    /// Uses `Release` so the Relaxed stores of the values the bits point at are visible to the
+    /// task that observes the bits. Config handlers must raise bits through this method.
+    pub fn raise_pending(&self, bits: u8) {
+        self.config_apply_pending.fetch_or(bits, Ordering::Release);
+    }
+
     /// Load and validate the retained outer-loop gains.
     pub fn load_outer_gains(
         &self,
