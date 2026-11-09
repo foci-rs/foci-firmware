@@ -307,7 +307,11 @@ impl TerminalRestoreMachine {
             state.tmc.motor_armed.store(false, Relaxed);
             *state.calibrated = false;
             *state.motor_enabled = false;
-            state.tmc.commission_in_flight.store(false, Relaxed);
+            state
+                .tmc
+                .commissioning
+                .commission_in_flight
+                .store(false, Relaxed);
             let consumed = self.take_engine(engine);
             let oid = consumed.oid();
             defmt::error!("foci_commission failed: oid={} status={}", oid, status);
@@ -352,7 +356,11 @@ impl TerminalRestoreMachine {
         state: &mut DispatchState<'_>,
     ) -> RestoreStep {
         let mut step = step.unwrap_or_else(|| {
-            state.tmc.commission_in_flight.store(false, Relaxed);
+            state
+                .tmc
+                .commissioning
+                .commission_in_flight
+                .store(false, Relaxed);
             restore::CalibrateGainsRestoreStep::start(*state.stored_gains)
         });
         if let Some(result) = step.advance(backend, state.tmc).await {
@@ -385,7 +393,11 @@ impl TerminalRestoreMachine {
         state: &mut DispatchState<'_>,
     ) -> RestoreStep {
         if step.is_start() {
-            state.tmc.commission_in_flight.store(false, Relaxed);
+            state
+                .tmc
+                .commissioning
+                .commission_in_flight
+                .store(false, Relaxed);
         }
         if step.advance(backend).await {
             self.cursor = RestoreCursor::InnerFailedSafeState(step);
@@ -535,7 +547,11 @@ impl TerminalRestoreMachine {
                 else {
                     unreachable!("calibrate cursor without a calibrate payload")
                 };
-                state.tmc.commission_in_flight.store(false, Relaxed);
+                state
+                    .tmc
+                    .commissioning
+                    .commission_in_flight
+                    .store(false, Relaxed);
                 let consumed = self.take_engine(engine);
                 return RestoreStep::Done(CommissionOutcome::Terminal {
                     reply: ReplyPayload::CalibrateResult {
@@ -587,7 +603,11 @@ impl TerminalRestoreMachine {
             self.cursor = RestoreCursor::CalibrateDisarm(step, status);
             return RestoreStep::Pending;
         }
-        state.tmc.commission_in_flight.store(false, Relaxed);
+        state
+            .tmc
+            .commissioning
+            .commission_in_flight
+            .store(false, Relaxed);
         let consumed = self.take_engine(engine);
         RestoreStep::Done(CommissionOutcome::Terminal {
             reply: ReplyPayload::CalibrateResult {
@@ -673,7 +693,11 @@ impl TerminalRestoreMachine {
                     .tmc
                     .velocity_limit_cfg
                     .store(commission_result.velocity_limit, Relaxed);
-                state.tmc.commission_in_flight.store(false, Relaxed);
+                state
+                    .tmc
+                    .commissioning
+                    .commission_in_flight
+                    .store(false, Relaxed);
 
                 let status = commission_status_code(inner.status);
                 let consumed = self.take_engine(engine);
@@ -712,7 +736,11 @@ impl TerminalRestoreMachine {
         else {
             unreachable!("commission cursor without a commission payload")
         };
-        state.tmc.commission_in_flight.store(false, Relaxed);
+        state
+            .tmc
+            .commissioning
+            .commission_in_flight
+            .store(false, Relaxed);
         let consumed = self.take_engine(engine);
         RestoreStep::Done(CommissionOutcome::Terminal {
             reply: ReplyPayload::CommissionResult {
@@ -735,7 +763,11 @@ impl TerminalRestoreMachine {
         state: &mut DispatchState<'_>,
     ) -> RestoreStep {
         crate::tmc_control::lifecycle::disarm_motor(backend, state).await;
-        state.tmc.commission_in_flight.store(false, Relaxed);
+        state
+            .tmc
+            .commissioning
+            .commission_in_flight
+            .store(false, Relaxed);
         let status_error = self.terminal.status_error;
         let consumed = self.take_engine(engine);
         RestoreStep::Done(CommissionOutcome::Terminal {

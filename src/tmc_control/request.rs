@@ -358,6 +358,7 @@ where
         if !runtime.is_calibrated() {
             if board
                 .tmc_state()
+                .commissioning
                 .commission_in_flight
                 .swap(true, core::sync::atomic::Ordering::Relaxed)
             {
@@ -366,6 +367,7 @@ where
             }
             board
                 .tmc_state()
+                .commissioning
                 .cancel_requested
                 .store(false, core::sync::atomic::Ordering::Relaxed);
             defmt::info!("Auto-calibrating on enable");
@@ -424,6 +426,7 @@ where
         defmt::warn!("foci_calibrate rejected: commission in flight");
         board
             .tmc_state()
+            .commissioning
             .commission_in_flight
             .store(false, core::sync::atomic::Ordering::Relaxed);
         emit_failure::<Board, Spi>(
@@ -436,6 +439,7 @@ where
         defmt::warn!("foci_calibrate rejected: motor already enabled");
         board
             .tmc_state()
+            .commissioning
             .commission_in_flight
             .store(false, core::sync::atomic::Ordering::Relaxed);
         emit_failure::<Board, Spi>(
@@ -451,6 +455,7 @@ where
     {
         board
             .tmc_state()
+            .commissioning
             .commission_in_flight
             .store(false, core::sync::atomic::Ordering::Relaxed);
         emit_failure::<Board, Spi>(
@@ -462,6 +467,7 @@ where
     if !pi_representation_available(tmc, board.tmc_state()).await {
         board
             .tmc_state()
+            .commissioning
             .commission_in_flight
             .store(false, core::sync::atomic::Ordering::Relaxed);
         emit_failure::<Board, Spi>(
@@ -473,6 +479,7 @@ where
     runtime.clear_calibrated();
     board
         .tmc_state()
+        .commissioning
         .cancel_requested
         .store(false, core::sync::atomic::Ordering::Relaxed);
     runtime.set_commission_engine(
@@ -602,6 +609,7 @@ where
     if board.commissioning_blocked(runtime) {
         board
             .tmc_state()
+            .commissioning
             .commission_in_flight
             .store(false, core::sync::atomic::Ordering::Relaxed);
         emit_failure::<Board, Spi>(
@@ -613,6 +621,7 @@ where
     if runtime.is_motor_enabled() {
         board
             .tmc_state()
+            .commissioning
             .commission_in_flight
             .store(false, core::sync::atomic::Ordering::Relaxed);
         emit_failure::<Board, Spi>(
@@ -628,6 +637,7 @@ where
     {
         board
             .tmc_state()
+            .commissioning
             .commission_in_flight
             .store(false, core::sync::atomic::Ordering::Relaxed);
         emit_failure::<Board, Spi>(
@@ -639,6 +649,7 @@ where
     if !pi_representation_available(tmc, board.tmc_state()).await {
         board
             .tmc_state()
+            .commissioning
             .commission_in_flight
             .store(false, core::sync::atomic::Ordering::Relaxed);
         emit_failure::<Board, Spi>(
@@ -653,6 +664,7 @@ where
     if current_limit.raw() == 0 {
         board
             .tmc_state()
+            .commissioning
             .commission_in_flight
             .store(false, core::sync::atomic::Ordering::Relaxed);
         emit_failure::<Board, Spi>(
@@ -664,6 +676,7 @@ where
     if !pi_representation_available(tmc, board.tmc_state()).await {
         board
             .tmc_state()
+            .commissioning
             .commission_in_flight
             .store(false, core::sync::atomic::Ordering::Relaxed);
         emit_failure::<Board, Spi>(
@@ -675,6 +688,7 @@ where
     runtime.clear_calibrated();
     board
         .tmc_state()
+        .commissioning
         .cancel_requested
         .store(false, core::sync::atomic::Ordering::Relaxed);
     runtime.set_commission_engine(CommissioningEngine::new_commission_for_tmc_with_trace_seq(
@@ -700,6 +714,7 @@ where
     if board.commissioning_blocked(runtime) {
         board
             .tmc_state()
+            .commissioning
             .commission_in_flight
             .store(false, core::sync::atomic::Ordering::Relaxed);
         emit_failure::<Board, Spi>(
@@ -712,6 +727,7 @@ where
         defmt::warn!("foci_selftest rejected: motor enabled");
         board
             .tmc_state()
+            .commissioning
             .commission_in_flight
             .store(false, core::sync::atomic::Ordering::Relaxed);
         emit_failure::<Board, Spi>(
@@ -727,6 +743,7 @@ where
     {
         board
             .tmc_state()
+            .commissioning
             .commission_in_flight
             .store(false, core::sync::atomic::Ordering::Relaxed);
         emit_failure::<Board, Spi>(
@@ -737,6 +754,7 @@ where
     }
     board
         .tmc_state()
+        .commissioning
         .cancel_requested
         .store(false, core::sync::atomic::Ordering::Relaxed);
     runtime.set_commission_engine(CommissioningEngine::new_selftest_for_tmc_with_trace_seq(
@@ -1334,13 +1352,21 @@ mod tests {
             ));
             let active_kind = runtime.pending_commission_kind();
             let mut board = RecordingBoard::skip_tick_tail();
-            tmc_channel0().commission_in_flight.store(true, Relaxed);
+            tmc_channel0()
+                .commissioning
+                .commission_in_flight
+                .store(true, Relaxed);
             let tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
             let outcome = handle_commission_wait_reject(request.clone(), &mut board);
 
             assert_eq!(runtime.pending_commission_kind(), active_kind);
-            assert!(tmc_channel0().commission_in_flight.load(Relaxed));
+            assert!(
+                tmc_channel0()
+                    .commissioning
+                    .commission_in_flight
+                    .load(Relaxed)
+            );
             assert!(tmc.into_inner().write_attempts.is_empty());
             assert_eq!(board.arm_calls, 0);
             assert_eq!(board.disarm_calls, 0);
@@ -1775,7 +1801,11 @@ mod tests {
         board
             .tmc_state()
             .store_current_limit(current_limit(2_816), Relaxed);
-        board.tmc_state().cancel_requested.store(true, Relaxed);
+        board
+            .tmc_state()
+            .commissioning
+            .cancel_requested
+            .store(true, Relaxed);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
         let outcome = handle_tmc_control_request(
@@ -1794,7 +1824,7 @@ mod tests {
             "the request must actually admit a new Commission engine"
         );
         assert!(
-            !tmc_channel0().cancel_requested.load(Relaxed),
+            !tmc_channel0().commissioning.cancel_requested.load(Relaxed),
             "a fresh admission must clear a stale cancel_requested"
         );
 
@@ -2202,7 +2232,12 @@ mod tests {
         .await;
         assert_eq!(tmc.into_inner().write_attempts, std::vec![(offset_addr, 0)]);
         assert!(!runtime.is_commission_active(), "the run must not start");
-        assert!(!tmc_channel0().commission_in_flight.load(Relaxed));
+        assert!(
+            !tmc_channel0()
+                .commissioning
+                .commission_in_flight
+                .load(Relaxed)
+        );
         set_auto_calibrate_on_enable_allowed(0, false);
     }
 

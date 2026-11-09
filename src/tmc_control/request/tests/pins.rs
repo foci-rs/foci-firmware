@@ -101,7 +101,10 @@ fn assert_single_reply_on_channel_zero(observed: &Observed) {
 
 fn assert_in_flight_cleared(label: &str) {
     assert!(
-        !tmc_channel0().commission_in_flight.load(Relaxed),
+        !tmc_channel0()
+            .commissioning
+            .commission_in_flight
+            .load(Relaxed),
         "{label}: a refusal clears commission_in_flight"
     );
 }
@@ -196,8 +199,14 @@ async fn enable_is_refused_without_a_verified_pi_representation_and_does_not_arm
 async fn enable_is_skipped_while_a_commission_is_already_in_flight() {
     let board = RecordingBoard::fall_through();
     set_auto_calibrate_on_enable_allowed(0, true);
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
-    tmc_channel0().cancel_requested.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .cancel_requested
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::SetEnable(true)),
@@ -209,11 +218,14 @@ async fn enable_is_skipped_while_a_commission_is_already_in_flight() {
 
     assert_refused(&observed);
     assert!(
-        tmc_channel0().commission_in_flight.load(Relaxed),
+        tmc_channel0()
+            .commissioning
+            .commission_in_flight
+            .load(Relaxed),
         "the swap leaves the flag set for the commission that owns it"
     );
     assert!(
-        tmc_channel0().cancel_requested.load(Relaxed),
+        tmc_channel0().commissioning.cancel_requested.load(Relaxed),
         "a skipped admission must not clear the other commission's cancel request"
     );
 }
@@ -254,7 +266,10 @@ async fn enable_of_an_already_armed_motor_synchronizes_without_rearming() {
 #[fixture_test]
 async fn calibrate_is_refused_while_the_motor_is_enabled() {
     let board = RecordingBoard::fall_through();
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::Calibrate { oid: 4 }),
@@ -280,7 +295,10 @@ async fn calibrate_is_refused_while_the_motor_is_enabled() {
 #[fixture_test]
 async fn calibrate_is_refused_when_the_offset_headroom_release_fails() {
     let board = RecordingBoard::fall_through();
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::Calibrate { oid: 4 }),
@@ -304,7 +322,10 @@ async fn calibrate_is_refused_when_the_offset_headroom_release_fails() {
 async fn calibrate_is_refused_without_a_verified_pi_representation() {
     let board = RecordingBoard::fall_through();
     board.tmc_state().clear_pi_representation_established();
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::Calibrate { oid: 4 }),
@@ -327,7 +348,10 @@ async fn calibrate_is_refused_without_a_verified_pi_representation() {
 #[fixture_test]
 async fn commission_is_refused_while_the_motor_is_enabled() {
     let board = RecordingBoard::fall_through();
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::Commission { oid: 2, profile: 0 }),
@@ -350,7 +374,10 @@ async fn commission_is_refused_while_the_motor_is_enabled() {
 #[fixture_test]
 async fn commission_is_refused_when_the_offset_headroom_release_fails() {
     let board = RecordingBoard::fall_through();
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::Commission { oid: 2, profile: 0 }),
@@ -374,7 +401,10 @@ async fn commission_is_refused_when_the_offset_headroom_release_fails() {
 async fn commission_is_refused_when_no_current_limit_is_configured() {
     let board = RecordingBoard::fall_through();
     assert_eq!(board.tmc_state().load_current_limit(Relaxed).raw(), 0);
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::Commission { oid: 2, profile: 0 }),
@@ -402,7 +432,10 @@ async fn commission_second_pi_check_refuses_with_the_selftest_chip_reset_payload
     board
         .tmc_state()
         .store_current_limit(current_limit(2_816), Relaxed);
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
     let spi = RuntimeMockSpi::default().with_reads(&[ADVANCED_PI_REPRESENT_P_Q8_8_I_Q4_12, 0]);
 
     let observed = std::boxed::Box::pin(drive(
@@ -431,7 +464,10 @@ async fn commission_second_pi_check_refuses_with_the_selftest_chip_reset_payload
 #[fixture_test]
 async fn selftest_is_refused_while_the_motor_is_enabled() {
     let board = RecordingBoard::fall_through();
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::SelfTest { oid: 6 }),
@@ -454,7 +490,10 @@ async fn selftest_is_refused_while_the_motor_is_enabled() {
 #[fixture_test]
 async fn selftest_is_refused_when_the_offset_headroom_release_fails() {
     let board = RecordingBoard::fall_through();
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::SelfTest { oid: 6 }),
@@ -558,7 +597,10 @@ async fn a_failed_live_outer_gain_write_shuts_down_and_keeps_the_stored_gains() 
 async fn calibrate_is_refused_while_commissioning_is_blocked() {
     let mut board = RecordingBoard::fall_through();
     board.commissioning_blocked = true;
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::Calibrate { oid: 4 }),
@@ -582,7 +624,10 @@ async fn calibrate_is_refused_while_commissioning_is_blocked() {
 async fn commission_is_refused_while_commissioning_is_blocked() {
     let mut board = RecordingBoard::fall_through();
     board.commissioning_blocked = true;
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::Commission { oid: 2, profile: 0 }),
@@ -606,7 +651,10 @@ async fn commission_is_refused_while_commissioning_is_blocked() {
 async fn selftest_is_refused_while_commissioning_is_blocked() {
     let mut board = RecordingBoard::fall_through();
     board.commissioning_blocked = true;
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::SelfTest { oid: 6 }),
@@ -630,7 +678,10 @@ async fn selftest_is_refused_while_commissioning_is_blocked() {
 async fn commission_first_pi_check_refuses_with_a_commission_chip_reset_payload() {
     let board = RecordingBoard::fall_through();
     board.tmc_state().clear_pi_representation_established();
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::Commission { oid: 2, profile: 0 }),
@@ -673,7 +724,10 @@ async fn enable_is_refused_when_the_auto_calibrate_headroom_release_fails() {
 #[fixture_test]
 async fn an_admitted_calibrate_queues_the_engine_and_leaves_the_tail_to_the_board() {
     let board = RecordingBoard::fall_through();
-    tmc_channel0().commission_in_flight.store(true, Relaxed);
+    tmc_channel0()
+        .commissioning
+        .commission_in_flight
+        .store(true, Relaxed);
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::Calibrate { oid: 4 }),
@@ -687,7 +741,12 @@ async fn an_admitted_calibrate_queues_the_engine_and_leaves_the_tail_to_the_boar
     assert_eq!(observed.outcome.shutdown, None);
     assert!(observed.runtime.pending_commission_kind().is_some());
     assert!(observed.board.replies.is_empty());
-    assert!(tmc_channel0().commission_in_flight.load(Relaxed));
+    assert!(
+        tmc_channel0()
+            .commissioning
+            .commission_in_flight
+            .load(Relaxed)
+    );
 }
 
 #[fixture_test]
@@ -707,7 +766,12 @@ async fn an_enable_that_auto_calibrates_queues_the_engine_and_skips_the_tick_tai
     assert!(observed.runtime.pending_commission_kind().is_some());
     assert!(!observed.runtime.is_motor_enabled());
     assert_eq!(observed.board.arm_calls, 0);
-    assert!(tmc_channel0().commission_in_flight.load(Relaxed));
+    assert!(
+        tmc_channel0()
+            .commissioning
+            .commission_in_flight
+            .load(Relaxed)
+    );
 }
 
 #[cfg(feature = "dev")]

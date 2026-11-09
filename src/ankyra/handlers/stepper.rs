@@ -168,7 +168,7 @@ fn stepper_channel_or_shutdown(
 
 fn refuse_if_commissioning_owned(ctx: &mut dyn ShutdownRecovery, oid: u8, channel: u8) -> bool {
     let owned = crate::state::tmc::tmc_channel(channel)
-        .is_some_and(|tmc| tmc.commission_in_flight.load(Relaxed));
+        .is_some_and(|tmc| tmc.commissioning.commission_in_flight.load(Relaxed));
     if owned {
         defmt::error!(
             "stepper command on commissioning-owned channel: oid={} channel={}",
@@ -545,7 +545,7 @@ mod tests {
 
     fn commissioning_owned_channel0() -> &'static crate::state::tmc::TmcChannelState {
         let tmc = crate::state::tmc::tmc_channel0();
-        tmc.commission_in_flight.store(true, Relaxed);
+        tmc.commissioning.commission_in_flight.store(true, Relaxed);
         tmc
     }
 
@@ -563,7 +563,7 @@ mod tests {
             ctx.last_shutdown,
             Some(ShutdownReason::StepperOwnedByCommissioning)
         );
-        tmc.commission_in_flight.store(false, Relaxed);
+        tmc.commissioning.commission_in_flight.store(false, Relaxed);
     }
 
     #[fixture_test]
@@ -580,7 +580,7 @@ mod tests {
             ctx.last_shutdown,
             Some(ShutdownReason::StepperOwnedByCommissioning)
         );
-        tmc.commission_in_flight.store(false, Relaxed);
+        tmc.commissioning.commission_in_flight.store(false, Relaxed);
     }
 
     #[fixture_test]
@@ -597,7 +597,7 @@ mod tests {
             ctx.last_shutdown,
             Some(ShutdownReason::StepperOwnedByCommissioning)
         );
-        tmc.commission_in_flight.store(false, Relaxed);
+        tmc.commissioning.commission_in_flight.store(false, Relaxed);
     }
 
     #[fixture_test]
@@ -606,7 +606,7 @@ mod tests {
         let mut sender = MockSender::new();
         foci_klipper::commands::stepper::config_stepper_channel(ctx.state(), 10, 0).unwrap();
         let tmc = commissioning_owned_channel0();
-        tmc.commission_in_flight.store(false, Relaxed);
+        tmc.commissioning.commission_in_flight.store(false, Relaxed);
 
         queue_step(&mut ctx, &mut sender, 10, 100, 7, 0);
 

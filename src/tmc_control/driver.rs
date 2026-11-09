@@ -298,7 +298,9 @@ impl ChannelDriver {
             }
             BootstrapStep::AdcVmOffset => {
                 if let Ok(capture) = crate::adc_vm::capture_adc_vm_offset(backend.tmc_spi()).await {
-                    tmc_state.store_adc_vm_offset(capture.offset_raw, capture.sample_count);
+                    tmc_state
+                        .commissioning
+                        .store_adc_vm_offset(capture.offset_raw, capture.sample_count);
                 } else {
                     defmt::warn!(
                         "TMC4671 channel {} ADC_VM offset capture failed; host connect will reject VM decode",

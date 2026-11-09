@@ -634,6 +634,7 @@ pub fn tmc_set_auto_calibrate_on_enable(ctx: &mut dyn ShutdownRecovery, oid: u8,
         return;
     };
     state
+        .commissioning
         .auto_calibrate_on_enable_allowed
         .store(enable != 0, Ordering::Relaxed);
     defmt::info!("Auto-calibrate on enable: {}", enable != 0);

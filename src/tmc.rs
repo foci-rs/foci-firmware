@@ -466,6 +466,7 @@ pub fn set_auto_calibrate_on_enable_allowed(channel: u8, enable: bool) -> bool {
         return false;
     };
     state
+        .commissioning
         .auto_calibrate_on_enable_allowed
         .store(enable, Ordering::Relaxed);
     true
@@ -475,6 +476,7 @@ pub fn set_auto_calibrate_on_enable_allowed(channel: u8, enable: bool) -> bool {
 pub fn auto_calibrate_on_enable_allowed(channel: u8) -> bool {
     crate::state::tmc::tmc_channel(channel).is_some_and(|state| {
         state
+            .commissioning
             .auto_calibrate_on_enable_allowed
             .load(Ordering::Relaxed)
     })

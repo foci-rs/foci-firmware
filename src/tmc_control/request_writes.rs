@@ -194,6 +194,7 @@ where
         return Err(());
     }
     tmc_state
+        .commissioning
         .encoder_reversed
         .store(invert, core::sync::atomic::Ordering::Relaxed);
     tmc_state

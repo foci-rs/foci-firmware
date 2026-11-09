@@ -844,7 +844,7 @@ impl TmcControlRuntime {
         B: CommissioningBackend,
     {
         use core::sync::atomic::Ordering::Relaxed;
-        if !tmc.cancel_requested.swap(false, Relaxed) {
+        if !tmc.commissioning.cancel_requested.swap(false, Relaxed) {
             return None;
         }
         if self.restore_machine.is_some() {
@@ -906,6 +906,7 @@ impl TmcControlRuntime {
         }
         if !self.calibrated {
             if !tmc
+                .commissioning
                 .auto_calibrate_on_enable_allowed
                 .load(core::sync::atomic::Ordering::Relaxed)
             {
@@ -1732,7 +1733,7 @@ mod tests {
             let stepper = crate::state::stepper::stepper_channel0();
             let mut runtime = TmcControlRuntime::new_for_channel(0);
             let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
-            tmc.cancel_requested.store(true, Relaxed);
+            tmc.commissioning.cancel_requested.store(true, Relaxed);
 
             assert!(!runtime.is_restore_pending());
             assert!(!runtime.is_commission_active());
@@ -1746,7 +1747,7 @@ mod tests {
                 "a cancel with nothing in flight must be a no-op"
             );
             assert!(
-                !tmc.cancel_requested.load(Relaxed),
+                !tmc.commissioning.cancel_requested.load(Relaxed),
                 "the cancel flag must still be consumed"
             );
             assert!(

@@ -511,7 +511,7 @@ where
     }
 
     fn adc_vm_offset(&self) -> Option<crate::state::tmc::AdcVmOffsetSnapshot> {
-        self.tmc_state.adc_vm_offset_snapshot()
+        self.tmc_state.commissioning.adc_vm_offset_snapshot()
     }
 
     fn feedback_config(&self) -> crate::config::FeedbackConfig {

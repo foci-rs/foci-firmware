@@ -10,6 +10,7 @@ use foci_tmc4671::pid::{PidGainOutOfRange, PidIGain, PidPGain};
 use crate::pid::{InnerLoopGains, OuterLoopGains};
 use crate::trace::control_state::ControlStateRecord;
 
+use commissioning::CommissioningState;
 use homing::HomingState;
 
 /// Maximum number of board-local TMC4671 channels supported by shared firmware.
@@ -51,9 +52,11 @@ pub const FILTER_TOUCHED_FLUX: u8 = 1 << 3;
 /// each board asserts at compile time that `TMC_CHANNEL_SIZE` covers this times the channel count.
 pub const CONNECT_TIME_QUEUE_SLOTS_PER_CHANNEL: usize = 1;
 
+pub mod commissioning;
 pub mod homing;
 mod optional;
 
+pub use commissioning::AdcVmOffsetSnapshot;
 pub use optional::{AtomicOptionalFilterHz, AtomicOptionalInvert};
 
 /// Sentinel above the `0..=0x7fff` limit domain meaning no run limit is pending.
@@ -169,25 +172,17 @@ pub struct TmcChannelState {
     pending_outer_gain_position_i: AtomicU16,
     pending_outer_gain_velocity_p: AtomicU16,
     pending_outer_gain_velocity_i: AtomicU16,
-    adc_vm_offset_raw: AtomicU16,
-    adc_vm_offset_sample_count: AtomicU8,
-    pub encoder_reversed: AtomicBool,
-    pub commission_in_flight: AtomicBool,
-    /// Operator-requested cancel of this channel's in-flight commissioning run. Set by
-    /// `foci_commission_cancel` (P2); reset to `false` at every run start so a stale write cannot
-    /// cancel the next run.
-    pub cancel_requested: AtomicBool,
     /// Written by the control tick every pass: true when no feedforward surface is left applied on
     /// the chip.
     pub feedforward_surfaces_idle: AtomicBool,
-    /// Host-controlled gate for raw-enable auto-calibration.
-    pub auto_calibrate_on_enable_allowed: AtomicBool,
     position_p_value: AtomicU16,
     position_i_value: AtomicU16,
     velocity_p_value: AtomicU16,
     velocity_i_value: AtomicU16,
     velocity_ff_clamp_latched: AtomicBool,
     velocity_ff_clamp_count: AtomicU32,
+    /// Commissioning-run flags and cached `ADC_VM` offset.
+    pub commissioning: CommissioningState,
     /// Homing clamp and stall-detector configuration and results.
     pub homing: HomingState,
 }
@@ -247,13 +242,7 @@ impl TmcChannelState {
             pending_outer_gain_position_i: AtomicU16::new(0),
             pending_outer_gain_velocity_p: AtomicU16::new(0),
             pending_outer_gain_velocity_i: AtomicU16::new(0),
-            adc_vm_offset_raw: AtomicU16::new(0),
-            adc_vm_offset_sample_count: AtomicU8::new(0),
-            encoder_reversed: AtomicBool::new(false),
-            commission_in_flight: AtomicBool::new(false),
-            cancel_requested: AtomicBool::new(false),
             feedforward_surfaces_idle: AtomicBool::new(false),
-            auto_calibrate_on_enable_allowed: AtomicBool::new(false),
             position_p_value: AtomicU16::new(
                 crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS.position_p.raw(),
             ),
@@ -268,6 +257,7 @@ impl TmcChannelState {
             ),
             velocity_ff_clamp_latched: AtomicBool::new(false),
             velocity_ff_clamp_count: AtomicU32::new(0),
+            commissioning: CommissioningState::new(),
             homing: HomingState::new(),
         }
     }
@@ -332,11 +322,8 @@ impl TmcChannelState {
         self.pending_outer_gain_velocity_p.store(0, Relaxed);
         self.pending_outer_gain_velocity_i.store(0, Relaxed);
         self.config_apply_pending.store(0, Relaxed);
-        self.encoder_reversed.store(false, Relaxed);
-        self.commission_in_flight.store(false, Relaxed);
-        self.cancel_requested.store(false, Relaxed);
+        self.commissioning.reset();
         self.feedforward_surfaces_idle.store(false, Relaxed);
-        self.auto_calibrate_on_enable_allowed.store(false, Relaxed);
         self.store_outer_gains(crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS, Relaxed);
         self.clear_velocity_clamp_latch();
         self.homing.reset();
@@ -553,28 +540,6 @@ impl TmcChannelState {
             .then(|| self.step_width.load(Ordering::Relaxed))
     }
 
-    /// Store the `ADC_VM` mode-5 startup offset captured for this channel.
-    pub fn store_adc_vm_offset(&self, offset_raw: u16, sample_count: u8) {
-        use core::sync::atomic::Ordering::Relaxed;
-
-        self.adc_vm_offset_raw.store(offset_raw, Relaxed);
-        self.adc_vm_offset_sample_count.store(sample_count, Relaxed);
-    }
-
-    /// Return the cached `ADC_VM` startup offset when one has been captured.
-    pub fn adc_vm_offset_snapshot(&self) -> Option<AdcVmOffsetSnapshot> {
-        use core::sync::atomic::Ordering::Relaxed;
-
-        let sample_count = self.adc_vm_offset_sample_count.load(Relaxed);
-        if sample_count == 0 {
-            return None;
-        }
-        Some(AdcVmOffsetSnapshot {
-            offset_raw: self.adc_vm_offset_raw.load(Relaxed),
-            sample_count,
-        })
-    }
-
     /// Latch the velocity feedforward clamp flag and saturating-increment
     /// its engagement counter.
     pub fn record_velocity_clamp_engagement(&self) {
@@ -667,14 +632,6 @@ mod motion_scale_tests {
         assert_eq!(stepper.planner_steps_per_rev(&tmc), None);
         assert_eq!(tmc.physical_step_width(), None);
     }
-}
-
-/// Cached `ADC_VM` mode-5 offset evidence for one TMC channel.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub struct AdcVmOffsetSnapshot {
-    /// Averaged raw `ADC_VM` count captured in mode 5 (`VDD/2`).
-    pub offset_raw: u16,
-    pub sample_count: u8,
 }
 
 impl Default for TmcChannelState {
@@ -832,11 +789,11 @@ mod tests {
     #[test]
     fn adc_vm_offset_cache_starts_empty_and_reset_preserves_it() {
         let channel = TmcChannelState::new();
-        assert_eq!(channel.adc_vm_offset_snapshot(), None);
+        assert_eq!(channel.commissioning.adc_vm_offset_snapshot(), None);
 
-        channel.store_adc_vm_offset(33_662, 8);
+        channel.commissioning.store_adc_vm_offset(33_662, 8);
         assert_eq!(
-            channel.adc_vm_offset_snapshot(),
+            channel.commissioning.adc_vm_offset_snapshot(),
             Some(AdcVmOffsetSnapshot {
                 offset_raw: 33_662,
                 sample_count: 8,
@@ -846,7 +803,7 @@ mod tests {
         channel.reset();
 
         assert_eq!(
-            channel.adc_vm_offset_snapshot(),
+            channel.commissioning.adc_vm_offset_snapshot(),
             Some(AdcVmOffsetSnapshot {
                 offset_raw: 33_662,
                 sample_count: 8,
@@ -863,11 +820,14 @@ mod tests {
             "boot state must leave the motor disarmed"
         );
         assert!(
-            !channel.commission_in_flight.load(Relaxed),
+            !channel.commissioning.commission_in_flight.load(Relaxed),
             "boot state must not have commissioning in flight"
         );
         assert!(
-            !channel.auto_calibrate_on_enable_allowed.load(Relaxed),
+            !channel
+                .commissioning
+                .auto_calibrate_on_enable_allowed
+                .load(Relaxed),
             "auto-calibrate-on-enable must be gated closed at boot; only an \
              explicit host command may open it"
         );
@@ -877,16 +837,25 @@ mod tests {
     fn reset_recloses_auto_energize_gates() {
         let channel = TmcChannelState::new();
         channel.motor_armed.store(true, Relaxed);
-        channel.commission_in_flight.store(true, Relaxed);
         channel
+            .commissioning
+            .commission_in_flight
+            .store(true, Relaxed);
+        channel
+            .commissioning
             .auto_calibrate_on_enable_allowed
             .store(true, Relaxed);
 
         channel.reset();
 
         assert!(!channel.motor_armed.load(Relaxed));
-        assert!(!channel.commission_in_flight.load(Relaxed));
-        assert!(!channel.auto_calibrate_on_enable_allowed.load(Relaxed));
+        assert!(!channel.commissioning.commission_in_flight.load(Relaxed));
+        assert!(
+            !channel
+                .commissioning
+                .auto_calibrate_on_enable_allowed
+                .load(Relaxed)
+        );
     }
 
     #[test]
@@ -957,6 +926,7 @@ mod tests {
         let state = TmcChannelState::new();
         assert!(
             !state
+                .commissioning
                 .cancel_requested
                 .load(core::sync::atomic::Ordering::Relaxed)
         );
@@ -1052,11 +1022,17 @@ mod reset_tests {
         state.store_pending_inner_gains(test_inner_gains(11, 12, 13, 14), Relaxed);
         state.store_pending_outer_gains(test_outer_gains(21, 22, 23, 24), Relaxed);
         state.config_apply_pending.store(PENDING_CURRENT, Relaxed);
-        state.encoder_reversed.store(true, Relaxed);
-        state.commission_in_flight.store(true, Relaxed);
-        state.cancel_requested.store(true, Relaxed);
+        state.commissioning.encoder_reversed.store(true, Relaxed);
+        state
+            .commissioning
+            .commission_in_flight
+            .store(true, Relaxed);
+        state.commissioning.cancel_requested.store(true, Relaxed);
         state.feedforward_surfaces_idle.store(true, Relaxed);
-        state.auto_calibrate_on_enable_allowed.store(true, Relaxed);
+        state
+            .commissioning
+            .auto_calibrate_on_enable_allowed
+            .store(true, Relaxed);
         state.store_outer_gains(test_outer_gains(31, 32, 33, 34), Relaxed);
         state.record_velocity_clamp_engagement();
         state.homing.homing_current_ma.store(800, Relaxed);
@@ -1263,15 +1239,15 @@ mod reset_tests {
             ),
             (
                 "encoder_reversed",
-                u32::from(state.encoder_reversed.load(Relaxed))
+                u32::from(state.commissioning.encoder_reversed.load(Relaxed))
             ),
             (
                 "commission_in_flight",
-                u32::from(state.commission_in_flight.load(Relaxed))
+                u32::from(state.commissioning.commission_in_flight.load(Relaxed))
             ),
             (
                 "cancel_requested",
-                u32::from(state.cancel_requested.load(Relaxed))
+                u32::from(state.commissioning.cancel_requested.load(Relaxed))
             ),
             (
                 "feedforward_surfaces_idle",
@@ -1279,7 +1255,12 @@ mod reset_tests {
             ),
             (
                 "auto_calibrate_on_enable_allowed",
-                u32::from(state.auto_calibrate_on_enable_allowed.load(Relaxed)),
+                u32::from(
+                    state
+                        .commissioning
+                        .auto_calibrate_on_enable_allowed
+                        .load(Relaxed)
+                ),
             ),
             (
                 "position_p_value",
@@ -1388,14 +1369,14 @@ mod reset_tests {
         let state = TmcChannelState::new();
         state.enable_pin_asserted.store(true, Relaxed);
         state.control_state.record(AppliedRequest::OuterGains);
-        state.store_adc_vm_offset(33_662, 8);
+        state.commissioning.store_adc_vm_offset(33_662, 8);
 
         state.reset();
 
         assert!(state.enable_pin_asserted.load(Relaxed));
         assert!(state.control_state.is_dirty());
         assert_eq!(
-            state.adc_vm_offset_snapshot(),
+            state.commissioning.adc_vm_offset_snapshot(),
             Some(AdcVmOffsetSnapshot {
                 offset_raw: 33_662,
                 sample_count: 8,

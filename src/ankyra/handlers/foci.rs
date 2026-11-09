@@ -22,7 +22,7 @@ pub fn foci_selftest(ctx: &mut dyn FociRuntimeHost, oid: u8) {
     let Some((channel, state)) = foci_tmc_state_or_shutdown(ctx, oid) else {
         return;
     };
-    if state.commission_in_flight.swap(true, Relaxed) {
+    if state.commissioning.commission_in_flight.swap(true, Relaxed) {
         defmt::warn!("foci_selftest rejected: commission in flight");
         ::ankyra::klipper_reply!(
             crate::ankyra::replies::FociSelftestDone,
@@ -35,7 +35,10 @@ pub fn foci_selftest(ctx: &mut dyn FociRuntimeHost, oid: u8) {
         .enqueue_request(crate::tmc::tmc_selftest(channel, oid))
         .is_err()
     {
-        state.commission_in_flight.store(false, Relaxed);
+        state
+            .commissioning
+            .commission_in_flight
+            .store(false, Relaxed);
         ::ankyra::klipper_reply!(
             crate::ankyra::replies::FociSelftestDone,
             oid: u8 = oid,
@@ -65,7 +68,7 @@ pub fn foci_calibrate(ctx: &mut dyn FociRuntimeHost, oid: u8) {
         );
         return;
     }
-    if state.commission_in_flight.swap(true, Relaxed) {
+    if state.commissioning.commission_in_flight.swap(true, Relaxed) {
         defmt::warn!("foci_calibrate rejected: commission in flight");
         ::ankyra::klipper_reply!(
             crate::ankyra::replies::FociCalibrateResult,
@@ -81,7 +84,10 @@ pub fn foci_calibrate(ctx: &mut dyn FociRuntimeHost, oid: u8) {
         .enqueue_request(crate::tmc::tmc_calibrate(channel, oid))
         .is_err()
     {
-        state.commission_in_flight.store(false, Relaxed);
+        state
+            .commissioning
+            .commission_in_flight
+            .store(false, Relaxed);
         ::ankyra::klipper_reply!(
             crate::ankyra::replies::FociCalibrateResult,
             oid: u8 = oid,
@@ -124,7 +130,7 @@ pub fn foci_adc_vm_offset(ctx: &mut dyn FociRuntimeHost, oid: u8) {
     let Some((_channel, state)) = foci_tmc_state_or_shutdown(ctx, oid) else {
         return;
     };
-    let Some(offset) = state.adc_vm_offset_snapshot() else {
+    let Some(offset) = state.commissioning.adc_vm_offset_snapshot() else {
         ::ankyra::klipper_reply!(
             crate::ankyra::replies::FociAdcVmOffsetResult,
             oid: u8 = oid,
@@ -185,7 +191,7 @@ pub fn foci_commission(ctx: &mut dyn FociRuntimeHost, oid: u8, profile: u8) {
     let Some((channel, state)) = foci_tmc_state_or_shutdown(ctx, oid) else {
         return;
     };
-    if state.commission_in_flight.swap(true, Relaxed) {
+    if state.commissioning.commission_in_flight.swap(true, Relaxed) {
         ::ankyra::klipper_reply!(
             crate::ankyra::replies::FociCommissionPhase,
             oid: u8 = oid,
@@ -198,7 +204,10 @@ pub fn foci_commission(ctx: &mut dyn FociRuntimeHost, oid: u8, profile: u8) {
         .enqueue_request(crate::tmc::tmc_commission(channel, oid, profile))
         .is_err()
     {
-        state.commission_in_flight.store(false, Relaxed);
+        state
+            .commissioning
+            .commission_in_flight
+            .store(false, Relaxed);
         ::ankyra::klipper_reply!(
             crate::ankyra::replies::FociCommissionPhase,
             oid: u8 = oid,
@@ -214,7 +223,7 @@ pub fn foci_commission_cancel(ctx: &mut dyn FociRuntimeHost, oid: u8) {
     let Some((_channel, state)) = foci_tmc_state_or_shutdown(ctx, oid) else {
         return;
     };
-    state.cancel_requested.store(true, Relaxed);
+    state.commissioning.cancel_requested.store(true, Relaxed);
 }
 
 const STALL_THRESHOLD_MAX_UNITS: u32 = 16_384;
@@ -612,7 +621,7 @@ mod tests {
         let mut sender = MockSender::new();
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
-        tmc_state.store_adc_vm_offset(33_662, 8);
+        tmc_state.commissioning.store_adc_vm_offset(33_662, 8);
 
         foci_adc_vm_offset(&mut ctx, &mut sender, 10);
 
@@ -636,7 +645,7 @@ mod tests {
         let mut sender = MockSender::new();
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
-        tmc_state.store_adc_vm_offset(0, 0);
+        tmc_state.commissioning.store_adc_vm_offset(0, 0);
 
         foci_adc_vm_offset(&mut ctx, &mut sender, 10);
 
@@ -793,7 +802,7 @@ mod tests {
         foci_commission_cancel(&mut ctx, &mut sender, 10);
 
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
-        assert!(tmc_state.cancel_requested.load(Relaxed));
+        assert!(tmc_state.commissioning.cancel_requested.load(Relaxed));
     }
 
     #[test]

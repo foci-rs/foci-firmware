@@ -285,6 +285,7 @@ fn clear_motor_sentinel() {
 #[fixture_test]
 async fn selftest_done_zero_stages_emits_done_only() {
     tmc_state()
+        .commissioning
         .commission_in_flight
         .store(true, core::sync::atomic::Ordering::Relaxed);
     let mut backend = MockBackend::new();
@@ -318,6 +319,7 @@ async fn selftest_done_zero_stages_emits_done_only() {
     assert!(engine.is_none());
     assert!(
         !tmc_state()
+            .commissioning
             .commission_in_flight
             .load(core::sync::atomic::Ordering::Relaxed)
     );
@@ -326,6 +328,7 @@ async fn selftest_done_zero_stages_emits_done_only() {
 #[fixture_test]
 async fn inner_failed_commission_emits_phase_reply() {
     tmc_state()
+        .commissioning
         .commission_in_flight
         .store(true, core::sync::atomic::Ordering::Relaxed);
     let mut backend = MockBackend::new();
@@ -383,6 +386,7 @@ async fn inner_failed_commission_emits_phase_reply() {
     assert!(engine.is_none());
     assert!(
         !tmc_state()
+            .commissioning
             .commission_in_flight
             .load(core::sync::atomic::Ordering::Relaxed)
     );
@@ -414,6 +418,7 @@ fn safe_state_incomplete_maps_onto_its_own_calibration_status() {
 #[fixture_test]
 async fn inner_failed_calibrate_emits_calibrate_reply() {
     tmc_state()
+        .commissioning
         .commission_in_flight
         .store(true, core::sync::atomic::Ordering::Relaxed);
     let mut backend = MockBackend::new();
@@ -469,6 +474,7 @@ async fn inner_failed_calibrate_emits_calibrate_reply() {
     assert!(engine.is_none());
     assert!(
         !tmc_state()
+            .commissioning
             .commission_in_flight
             .load(core::sync::atomic::Ordering::Relaxed)
     );
@@ -477,6 +483,7 @@ async fn inner_failed_calibrate_emits_calibrate_reply() {
 #[fixture_test]
 async fn inner_failed_selftest_emits_selftest_pair() {
     tmc_state()
+        .commissioning
         .commission_in_flight
         .store(true, core::sync::atomic::Ordering::Relaxed);
     let mut backend = MockBackend::new();
@@ -525,6 +532,7 @@ async fn inner_failed_selftest_emits_selftest_pair() {
     assert!(engine.is_none());
     assert!(
         !tmc_state()
+            .commissioning
             .commission_in_flight
             .load(core::sync::atomic::Ordering::Relaxed)
     );
@@ -535,6 +543,7 @@ async fn selftest_done_restores_stored_current_gains() {
     use foci_tmc4671::registers::{PID_FLUX_P_FLUX_I, PID_TORQUE_P_TORQUE_I};
 
     tmc_state()
+        .commissioning
         .commission_in_flight
         .store(true, core::sync::atomic::Ordering::Relaxed);
     let mut backend = MockBackend::new();
@@ -580,6 +589,7 @@ async fn inner_failed_selftest_restores_stored_current_gains() {
     use foci_tmc4671::registers::{PID_FLUX_P_FLUX_I, PID_TORQUE_P_TORQUE_I};
 
     tmc_state()
+        .commissioning
         .commission_in_flight
         .store(true, core::sync::atomic::Ordering::Relaxed);
     let mut backend = MockBackend::new();
@@ -626,6 +636,7 @@ async fn inner_failed_calibrate_restores_stored_current_gains() {
     use foci_tmc4671::registers::{PID_FLUX_P_FLUX_I, PID_TORQUE_P_TORQUE_I};
 
     tmc_state()
+        .commissioning
         .commission_in_flight
         .store(true, core::sync::atomic::Ordering::Relaxed);
     let mut backend = MockBackend::new();

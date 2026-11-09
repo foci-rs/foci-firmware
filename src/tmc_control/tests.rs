@@ -446,7 +446,7 @@ fn shared_dispatch_set_encoder_dir_writes_mode_and_marks_reset() {
             spi.write_attempts,
             std::vec![(ABN_DECODER_MODE.addr(), 1 << 12)]
         );
-        assert!(tmc_state.encoder_reversed.load(Relaxed));
+        assert!(tmc_state.commissioning.encoder_reversed.load(Relaxed));
         assert!(tmc_state.feedforward_reset.load(Relaxed));
     });
 }
@@ -883,7 +883,11 @@ fn scheduled_dispatch_preserves_accepted_commission_reply_and_actions() {
         assert!(runtime.stored_gains().is_some());
         assert!(backend.enable_pin);
         assert!(!tmc.motor_armed.load(Ordering::Relaxed));
-        assert!(!tmc.commission_in_flight.load(Ordering::Relaxed));
+        assert!(
+            !tmc.commissioning
+                .commission_in_flight
+                .load(Ordering::Relaxed)
+        );
 
         tmc.reset();
         stepper.reset();
@@ -2457,7 +2461,9 @@ fn clear_calibrated_resets_flag() {
 fn enable_before_calibration_without_gate_is_noop() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     let tmc = crate::state::tmc::TmcChannelState::new();
-    tmc.auto_calibrate_on_enable_allowed.store(false, Relaxed);
+    tmc.commissioning
+        .auto_calibrate_on_enable_allowed
+        .store(false, Relaxed);
 
     let action = runtime.prepare_enable_request(&tmc);
 
@@ -2470,7 +2476,9 @@ fn enable_before_calibration_without_gate_is_noop() {
 fn enable_before_calibration_with_auto_calibrate_gate_still_does_not_energize() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     let tmc = crate::state::tmc::TmcChannelState::new();
-    tmc.auto_calibrate_on_enable_allowed.store(true, Relaxed);
+    tmc.commissioning
+        .auto_calibrate_on_enable_allowed
+        .store(true, Relaxed);
 
     let action = runtime.prepare_enable_request(&tmc);
 
@@ -3407,7 +3415,7 @@ fn armed_runtime_with_restore_started(runtime: &mut TmcControlRuntime, backend: 
     let tmc = crate::state::tmc::tmc_channel0();
     tmc.mark_pi_representation_established();
     tmc.motor_armed.store(true, Relaxed);
-    tmc.commission_in_flight.store(true, Relaxed);
+    tmc.commissioning.commission_in_flight.store(true, Relaxed);
     backend.set_enable_pin(true);
     runtime.set_calibrated_for_test(true);
     runtime.set_motor_enabled_for_test(true);
@@ -3465,7 +3473,7 @@ async fn assert_drain_reaches_safe_state(
     assert!(!tmc.motor_armed.load(Relaxed));
     assert!(!runtime.is_motor_enabled());
     assert!(!runtime.is_calibrated());
-    assert!(!tmc.commission_in_flight.load(Relaxed));
+    assert!(!tmc.commissioning.commission_in_flight.load(Relaxed));
     assert!(
         !runtime.is_restore_pending(),
         "restore machine must be gone"
@@ -3613,7 +3621,7 @@ fn cancelled_mid_restore_reports_cancelled_status_not_shutdown() {
 
         let tmc = crate::state::tmc::tmc_channel0();
         let stepper = crate::state::stepper::stepper_channel0();
-        tmc.cancel_requested.store(true, Relaxed);
+        tmc.commissioning.cancel_requested.store(true, Relaxed);
 
         let pwm_maxcnt = commissioning_runtime_config().tmc.pwm_maxcnt;
         let outcome = runtime
@@ -3636,9 +3644,9 @@ fn cancelled_mid_restore_reports_cancelled_status_not_shutdown() {
         }
 
         assert!(!backend.enable_pin, "the motor must be de-energized");
-        assert!(!tmc.commission_in_flight.load(Relaxed));
+        assert!(!tmc.commissioning.commission_in_flight.load(Relaxed));
         assert!(
-            !tmc.cancel_requested.load(Relaxed),
+            !tmc.commissioning.cancel_requested.load(Relaxed),
             "the cancel flag must be consumed"
         );
         assert!(!runtime.is_restore_pending());
@@ -3660,8 +3668,8 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
         let stepper = crate::state::stepper::stepper_channel0();
         tmc.mark_pi_representation_established();
         tmc.motor_armed.store(true, Relaxed);
-        tmc.commission_in_flight.store(true, Relaxed);
-        tmc.cancel_requested.store(true, Relaxed);
+        tmc.commissioning.commission_in_flight.store(true, Relaxed);
+        tmc.commissioning.cancel_requested.store(true, Relaxed);
 
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
@@ -3699,9 +3707,9 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
             "channel 0's motor must be de-energized"
         );
         assert!(!tmc.motor_armed.load(Relaxed));
-        assert!(!tmc.commission_in_flight.load(Relaxed));
+        assert!(!tmc.commissioning.commission_in_flight.load(Relaxed));
         assert!(
-            !tmc.cancel_requested.load(Relaxed),
+            !tmc.commissioning.cancel_requested.load(Relaxed),
             "the cancel flag must be consumed"
         );
         assert!(!runtime.is_commission_active());
@@ -3714,11 +3722,14 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
             "the other channel's motor state must be untouched"
         );
         assert!(
-            !other_channel.commission_in_flight.load(Relaxed),
+            !other_channel
+                .commissioning
+                .commission_in_flight
+                .load(Relaxed),
             "the other channel's commissioning state must be untouched"
         );
         assert!(
-            !other_channel.cancel_requested.load(Relaxed),
+            !other_channel.commissioning.cancel_requested.load(Relaxed),
             "the other channel's cancel flag must be untouched"
         );
     });
@@ -3813,7 +3824,7 @@ fn an_operator_cancel_mid_commission_disarms_then_restores_safe_state() {
                 !runtime.is_restore_pending(),
                 "{scenario}: an engine in flight has not yet produced a terminal restore"
             );
-            tmc.cancel_requested.store(true, Relaxed);
+            tmc.commissioning.cancel_requested.store(true, Relaxed);
 
             let pwm_maxcnt = commissioning_runtime_config().tmc.pwm_maxcnt;
             let outcome = runtime
@@ -3878,7 +3889,7 @@ fn an_operator_cancel_mid_restore_disarms_then_restores_safe_state() {
 
         let tmc = crate::state::tmc::tmc_channel0();
         let stepper = crate::state::stepper::stepper_channel0();
-        tmc.cancel_requested.store(true, Relaxed);
+        tmc.commissioning.cancel_requested.store(true, Relaxed);
 
         let pwm_maxcnt = commissioning_runtime_config().tmc.pwm_maxcnt;
         let outcome = runtime
