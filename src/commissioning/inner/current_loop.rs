@@ -14,8 +14,9 @@ use crate::commissioning::run_types::{
 use crate::commissioning::transient_buffer::{CaptureDirection, TransientBuffer};
 use crate::commissioning::types::{
     ClosedLoopActivationEvidence, CommissionResult, CommissioningBackend, CurrentHoldEvidence,
-    CurrentValidationAxisEvidence, CurrentValidationSettledSampleEvidence,
-    EncoderAlignmentEvidence, InductanceEvidence, InnerResult, ResistanceEvidence, StepResult,
+    CurrentValidationAxisEvidence, CurrentValidationEvidence,
+    CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, InductanceEvidence,
+    InnerResult, ResistanceEvidence, StepResult,
 };
 use crate::permille::Permille;
 use crate::tmc_register_values::{
@@ -2056,7 +2057,22 @@ fn current_validate_finalize(
         measured_axis_split_permille: data.current_loop_evidence.measured_axis_split_permille,
         applied_axis_split_permille: data.current_loop_evidence.applied_axis_split_permille,
         axis_split_clamped: data.current_loop_evidence.axis_split_clamped,
-        current_validation_axes: data.current_loop_evidence.current_validation_axes,
+        validation: CurrentValidationEvidence {
+            axes: data.current_loop_evidence.current_validation_axes,
+            step_amplitude: data.flux_step_amplitude,
+            flux_step_amplitude: data.flux_step_amplitude,
+            torque_step_amplitude: data.torque_step_amplitude,
+            pidout_limit: data.pidout_limit.min(u32::from(u16::MAX)) as u16,
+            current_limited: data.current_limited.min(u32::from(u16::MAX)) as u16,
+            voltage_limited: data.voltage_limited.min(u32::from(u16::MAX)) as u16,
+            max_p: data.max_p.min(u32::from(u16::MAX)) as u16,
+            settled_sample_count: data.current_settled_validation_count,
+            settled_samples: data.current_settled_validation,
+            flux_sample_count: data.current_flux_validation_count,
+            flux_samples: data.current_flux_validation,
+            torque_sample_count: data.current_torque_validation_count,
+            torque_samples: data.current_torque_validation,
+        },
         retry_budget_exhausted: data.current_loop_evidence.retry_budget_exhausted,
         current_loop_failure_reason: data.current_loop_evidence.failure_reason,
         closed_loop_activation: ClosedLoopActivationEvidence {
@@ -2087,19 +2103,6 @@ fn current_validate_finalize(
             status_flags_or: 0,
             actionable_status_count: 0,
         },
-        current_validation_step_amplitude: data.flux_step_amplitude,
-        current_validation_flux_step_amplitude: data.flux_step_amplitude,
-        current_validation_torque_step_amplitude: data.torque_step_amplitude,
-        current_validation_pidout_limit: data.pidout_limit.min(u32::from(u16::MAX)) as u16,
-        current_validation_current_limited: data.current_limited.min(u32::from(u16::MAX)) as u16,
-        current_validation_voltage_limited: data.voltage_limited.min(u32::from(u16::MAX)) as u16,
-        current_validation_max_p: data.max_p.min(u32::from(u16::MAX)) as u16,
-        current_settled_validation_count: data.current_settled_validation_count,
-        current_settled_validation: data.current_settled_validation,
-        current_flux_validation_count: data.current_flux_validation_count,
-        current_flux_validation: data.current_flux_validation,
-        current_torque_validation_count: data.current_torque_validation_count,
-        current_torque_validation: data.current_torque_validation,
     };
 
     match sequence {
@@ -3194,10 +3197,7 @@ pub(in crate::commissioning::inner) mod tests {
                         result.inner.current_loop_failure_reason,
                         CURRENT_LOOP_FAILURE_TORQUE_VALIDATION
                     );
-                    assert_eq!(
-                        result.inner.current_validation_axes,
-                        CURRENT_VALIDATION_AXIS_FLUX
-                    );
+                    assert_eq!(result.inner.validation.axes, CURRENT_VALIDATION_AXIS_FLUX);
                     assert_eq!(result.inner.encoder_alignment_count, 163);
                     assert_eq!(result.inner.encoder_alignment.electrical_residual_counts, 3);
                     assert_eq!(result.inner.encoder_alignment.stability_counts, 1);

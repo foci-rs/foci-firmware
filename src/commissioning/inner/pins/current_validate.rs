@@ -224,11 +224,11 @@ fn result_summary(result: &StepResult) -> std::string::String {
                 inner.candidate_torque_p,
                 inner.candidate_torque_i,
                 inner.candidate_attempt,
-                inner.current_validation_axes,
+                inner.validation.axes,
                 inner.retry_budget_exhausted,
                 inner.current_loop_failure_reason,
-                inner.current_flux_validation_count,
-                inner.current_torque_validation_count,
+                inner.validation.flux_sample_count,
+                inner.validation.torque_sample_count,
                 inner.encoder_alignment_count,
             )
         }

@@ -1,6 +1,8 @@
 //! Per-phase evidence groups held by [`InnerResult`](crate::commissioning::types::InnerResult).
 
-use crate::commissioning::types::AdcResidualEvidence;
+use crate::commissioning::types::{
+    AdcResidualEvidence, CurrentValidationAxisEvidence, CurrentValidationSettledSampleEvidence,
+};
 
 /// Encoder-alignment evidence with the ADC residual blocks sampled around it.
 #[derive(Debug, Clone, defmt::Format)]
@@ -98,4 +100,27 @@ pub struct ClosedLoopActivationEvidence {
     pub drift_count: u16,
     pub threshold_count: u16,
     pub runaway: u8,
+}
+
+/// Current-loop validation evidence: step amplitudes, limits, and per-delay samples.
+#[derive(Debug, Clone, defmt::Format)]
+pub struct CurrentValidationEvidence {
+    /// Bitmask of `CURRENT_VALIDATION_AXIS_*` axes that passed validation.
+    pub axes: u8,
+    pub step_amplitude: u16,
+    pub flux_step_amplitude: u16,
+    pub torque_step_amplitude: u16,
+    pub pidout_limit: u16,
+    pub current_limited: u16,
+    pub voltage_limited: u16,
+    pub max_p: u16,
+    pub settled_sample_count: u8,
+    pub settled_samples: [CurrentValidationSettledSampleEvidence;
+        crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
+    pub flux_sample_count: u8,
+    pub flux_samples: [CurrentValidationAxisEvidence;
+        crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+    pub torque_sample_count: u8,
+    pub torque_samples: [CurrentValidationAxisEvidence;
+        crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
 }

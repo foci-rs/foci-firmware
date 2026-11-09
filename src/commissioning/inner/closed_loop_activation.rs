@@ -1405,7 +1405,26 @@ pub(in crate::commissioning::inner) mod tests {
             measured_axis_split_permille: 1000,
             applied_axis_split_permille: 1000,
             axis_split_clamped: 0,
-            current_validation_axes: CURRENT_VALIDATION_AXIS_TORQUE,
+            validation: crate::commissioning::types::CurrentValidationEvidence {
+                axes: CURRENT_VALIDATION_AXIS_TORQUE,
+                step_amplitude: 128,
+                flux_step_amplitude: 128,
+                torque_step_amplitude: 128,
+                pidout_limit: 2400,
+                current_limited: 422,
+                voltage_limited: 128,
+                max_p: 3474,
+                settled_sample_count: 0,
+                settled_samples:
+                    [crate::commissioning::types::CurrentValidationSettledSampleEvidence::EMPTY;
+                        crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
+                flux_sample_count: 0,
+                flux_samples: [CurrentValidationAxisEvidence::EMPTY;
+                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+                torque_sample_count: 0,
+                torque_samples: [CurrentValidationAxisEvidence::EMPTY;
+                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+            },
             retry_budget_exhausted: 0,
             current_loop_failure_reason: crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE,
             closed_loop_activation: crate::commissioning::types::ClosedLoopActivationEvidence {
@@ -1436,23 +1455,6 @@ pub(in crate::commissioning::inner) mod tests {
                 status_flags_or: 0,
                 actionable_status_count: 0,
             },
-            current_validation_step_amplitude: 128,
-            current_validation_flux_step_amplitude: 128,
-            current_validation_torque_step_amplitude: 128,
-            current_validation_pidout_limit: 2400,
-            current_validation_current_limited: 422,
-            current_validation_voltage_limited: 128,
-            current_validation_max_p: 3474,
-            current_settled_validation_count: 0,
-            current_settled_validation:
-                [crate::commissioning::types::CurrentValidationSettledSampleEvidence::EMPTY;
-                    crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
-            current_flux_validation_count: 0,
-            current_flux_validation: [CurrentValidationAxisEvidence::EMPTY;
-                crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
-            current_torque_validation_count: 0,
-            current_torque_validation: [CurrentValidationAxisEvidence::EMPTY;
-                crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
         }
     }
 
@@ -2729,10 +2731,7 @@ pub(in crate::commissioning::inner) mod tests {
             };
             assert_eq!(result.inner.status, CommissionStatus::Accepted);
             assert_eq!(result.inner.r_count_milli, 1706);
-            assert_eq!(
-                result.inner.current_validation_axes,
-                CURRENT_VALIDATION_AXIS_TORQUE
-            );
+            assert_eq!(result.inner.validation.axes, CURRENT_VALIDATION_AXIS_TORQUE);
             assert_eq!(result.inner.hold.status, HOLD_GATE_STATUS_PASS);
             assert_eq!(result.inner.hold.sample_count, 2);
             assert_eq!(result.inner.hold.elapsed_us, HOLD_GATE_SAMPLE_PERIOD_US);

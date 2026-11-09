@@ -648,7 +648,7 @@ mod tests {
         let scheduled_step = size_of_val(&runtime.step_commissioning_scheduled(&mut backend));
 
         assert_eq!(size_of::<TraceRunState>(), 12);
-        assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 928);
+        assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 936);
         assert_eq!(
             size_of::<inner::InnerPhase>(),
             3_392,
@@ -667,15 +667,15 @@ mod tests {
             size_of::<crate::commissioning::transient_buffer::DelayTimestampOffsets>(),
             514
         );
-        assert_eq!(engine_step, 4_336);
-        assert!(engine_step <= 4_336);
-        assert_eq!(step_inner, 4_288);
-        assert!(step_inner <= 4_288);
+        assert_eq!(engine_step, 4_352);
+        assert!(engine_step <= 4_352);
+        assert_eq!(step_inner, 4_304);
+        assert!(step_inner <= 4_304);
         assert_eq!(electrical_id, 656);
         assert!(electrical_id <= 656);
         assert!(electrical_id <= 720);
-        assert_eq!(scheduled_step, 4_416);
-        assert!(scheduled_step <= 4_416);
+        assert_eq!(scheduled_step, 4_432);
+        assert!(scheduled_step <= 4_432);
     }
 
     fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {
@@ -745,7 +745,26 @@ mod tests {
             measured_axis_split_permille: 1000,
             applied_axis_split_permille: 1000,
             axis_split_clamped: 0,
-            current_validation_axes: crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_TORQUE,
+            validation: crate::commissioning::types::CurrentValidationEvidence {
+                axes: crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_TORQUE,
+                step_amplitude: 128,
+                flux_step_amplitude: 128,
+                torque_step_amplitude: 128,
+                pidout_limit: 2400,
+                current_limited: 422,
+                voltage_limited: 128,
+                max_p: 3474,
+                settled_sample_count: 0,
+                settled_samples:
+                    [crate::commissioning::types::CurrentValidationSettledSampleEvidence::EMPTY;
+                        crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
+                flux_sample_count: 0,
+                flux_samples: [crate::commissioning::types::CurrentValidationAxisEvidence::EMPTY;
+                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+                torque_sample_count: 0,
+                torque_samples: [crate::commissioning::types::CurrentValidationAxisEvidence::EMPTY;
+                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+            },
             retry_budget_exhausted: 0,
             current_loop_failure_reason: crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE,
             closed_loop_activation: crate::commissioning::types::ClosedLoopActivationEvidence {
@@ -776,25 +795,6 @@ mod tests {
                 status_flags_or: 0,
                 actionable_status_count: 0,
             },
-            current_validation_step_amplitude: 128,
-            current_validation_flux_step_amplitude: 128,
-            current_validation_torque_step_amplitude: 128,
-            current_validation_pidout_limit: 2400,
-            current_validation_current_limited: 422,
-            current_validation_voltage_limited: 128,
-            current_validation_max_p: 3474,
-            current_settled_validation_count: 0,
-            current_settled_validation:
-                [crate::commissioning::types::CurrentValidationSettledSampleEvidence::EMPTY;
-                    crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
-            current_flux_validation_count: 0,
-            current_flux_validation:
-                [crate::commissioning::types::CurrentValidationAxisEvidence::EMPTY;
-                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
-            current_torque_validation_count: 0,
-            current_torque_validation:
-                [crate::commissioning::types::CurrentValidationAxisEvidence::EMPTY;
-                    crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
         }
     }
 

@@ -5,7 +5,8 @@ use crate::commissioning::run_types::{CommissionError, CommissionPhase, Commissi
 /// Compatibility re-export for existing `commissioning::types` backend users.
 pub use crate::commissioning::backend::CommissioningBackend;
 pub use crate::commissioning::inner_result::{
-    ClosedLoopActivationEvidence, CurrentHoldEvidence, EncoderAlignmentEvidence, ResistanceEvidence,
+    ClosedLoopActivationEvidence, CurrentHoldEvidence, CurrentValidationEvidence,
+    EncoderAlignmentEvidence, ResistanceEvidence,
 };
 
 /// One current-axis validation evidence item for a single sample delay.
@@ -400,29 +401,12 @@ pub struct InnerResult {
     pub measured_axis_split_permille: u16,
     pub applied_axis_split_permille: u16,
     pub axis_split_clamped: u8,
-    /// Bitmask of `CURRENT_VALIDATION_AXIS_*` axes that passed validation.
-    pub current_validation_axes: u8,
+    pub validation: CurrentValidationEvidence,
     pub retry_budget_exhausted: u8,
     /// `CURRENT_LOOP_FAILURE_*`.
     pub current_loop_failure_reason: u8,
     pub closed_loop_activation: ClosedLoopActivationEvidence,
     pub hold: CurrentHoldEvidence,
-    pub current_validation_step_amplitude: u16,
-    pub current_validation_flux_step_amplitude: u16,
-    pub current_validation_torque_step_amplitude: u16,
-    pub current_validation_pidout_limit: u16,
-    pub current_validation_current_limited: u16,
-    pub current_validation_voltage_limited: u16,
-    pub current_validation_max_p: u16,
-    pub current_settled_validation_count: u8,
-    pub current_settled_validation: [CurrentValidationSettledSampleEvidence;
-        crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
-    pub current_flux_validation_count: u8,
-    pub current_flux_validation: [CurrentValidationAxisEvidence;
-        crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
-    pub current_torque_validation_count: u8,
-    pub current_torque_validation: [CurrentValidationAxisEvidence;
-        crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
 }
 
 /// ADC residual stage sampled with PWM chopping disabled after offset programming.

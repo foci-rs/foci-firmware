@@ -160,8 +160,9 @@ fn zero_adc_cal_result() -> AdcCalResult {
 fn zero_commission_result() -> CommissionResult {
     use crate::commissioning::types::{
         ClosedLoopActivationEvidence, CommissionTimingSummary, CurrentHoldEvidence,
-        CurrentValidationAxisEvidence, CurrentValidationSettledSampleEvidence,
-        EncoderAlignmentEvidence, InductanceEvidence, InnerResult, ResistanceEvidence,
+        CurrentValidationAxisEvidence, CurrentValidationEvidence,
+        CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, InductanceEvidence,
+        InnerResult, ResistanceEvidence,
     };
 
     let inner = InnerResult {
@@ -225,7 +226,25 @@ fn zero_commission_result() -> CommissionResult {
         measured_axis_split_permille: 0,
         applied_axis_split_permille: 0,
         axis_split_clamped: 0,
-        current_validation_axes: 0,
+        validation: CurrentValidationEvidence {
+            axes: 0,
+            step_amplitude: 0,
+            flux_step_amplitude: 0,
+            torque_step_amplitude: 0,
+            pidout_limit: 0,
+            current_limited: 0,
+            voltage_limited: 0,
+            max_p: 0,
+            settled_sample_count: 0,
+            settled_samples: [CurrentValidationSettledSampleEvidence::EMPTY;
+                crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
+            flux_sample_count: 0,
+            flux_samples: [CurrentValidationAxisEvidence::EMPTY;
+                crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+            torque_sample_count: 0,
+            torque_samples: [CurrentValidationAxisEvidence::EMPTY;
+                crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
+        },
         retry_budget_exhausted: 0,
         current_loop_failure_reason: 0,
         closed_loop_activation: ClosedLoopActivationEvidence {
@@ -255,22 +274,6 @@ fn zero_commission_result() -> CommissionResult {
             status_flags_or: 0,
             actionable_status_count: 0,
         },
-        current_validation_step_amplitude: 0,
-        current_validation_flux_step_amplitude: 0,
-        current_validation_torque_step_amplitude: 0,
-        current_validation_pidout_limit: 0,
-        current_validation_current_limited: 0,
-        current_validation_voltage_limited: 0,
-        current_validation_max_p: 0,
-        current_settled_validation_count: 0,
-        current_settled_validation: [CurrentValidationSettledSampleEvidence::EMPTY;
-            crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
-        current_flux_validation_count: 0,
-        current_flux_validation: [CurrentValidationAxisEvidence::EMPTY;
-            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
-        current_torque_validation_count: 0,
-        current_torque_validation: [CurrentValidationAxisEvidence::EMPTY;
-            crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
     };
 
     CommissionResult {

@@ -292,9 +292,10 @@ fn emit_current_loop_evidence<S: CommissionReplySink>(
 ) {
     let inner = &result.inner;
     for (sample_index, evidence) in inner
-        .current_flux_validation
+        .validation
+        .flux_samples
         .iter()
-        .take(inner.current_flux_validation_count as usize)
+        .take(inner.validation.flux_sample_count as usize)
         .enumerate()
     {
         sink.foci_current_validation_axis(current_validation_axis_report(
@@ -305,9 +306,10 @@ fn emit_current_loop_evidence<S: CommissionReplySink>(
         ));
     }
     for (sample_index, evidence) in inner
-        .current_torque_validation
+        .validation
+        .torque_samples
         .iter()
-        .take(inner.current_torque_validation_count as usize)
+        .take(inner.validation.torque_sample_count as usize)
         .enumerate()
     {
         sink.foci_current_validation_axis(current_validation_axis_report(
@@ -374,9 +376,9 @@ fn commission_current_loop_run_report(
         candidate_torque_p: inner.candidate_torque_p,
         candidate_torque_i: inner.candidate_torque_i,
         candidate_attempt: inner.candidate_attempt,
-        current_validation_axes: inner.current_validation_axes,
-        flux_validation_sample_count: inner.current_flux_validation_count,
-        torque_validation_sample_count: inner.current_torque_validation_count,
+        current_validation_axes: inner.validation.axes,
+        flux_validation_sample_count: inner.validation.flux_sample_count,
+        torque_validation_sample_count: inner.validation.torque_sample_count,
         retry_budget_exhausted: inner.retry_budget_exhausted,
         failure_reason: inner.current_loop_failure_reason,
     }
@@ -1035,8 +1037,22 @@ mod tests {
                 measured_axis_split_permille: 1000,
                 applied_axis_split_permille: 1000,
                 axis_split_clamped: 0,
-                current_validation_axes: CURRENT_VALIDATION_AXIS_FLUX
-                    | CURRENT_VALIDATION_AXIS_TORQUE,
+                validation: crate::commissioning::types::CurrentValidationEvidence {
+                    axes: CURRENT_VALIDATION_AXIS_FLUX | CURRENT_VALIDATION_AXIS_TORQUE,
+                    step_amplitude: 128,
+                    flux_step_amplitude: 128,
+                    torque_step_amplitude: 128,
+                    pidout_limit: 2400,
+                    current_limited: 422,
+                    voltage_limited: 128,
+                    max_p: 3474,
+                    settled_sample_count: 1,
+                    settled_samples: settled_validation,
+                    flux_sample_count: 1,
+                    flux_samples: flux_validation,
+                    torque_sample_count: 1,
+                    torque_samples: torque_validation,
+                },
                 retry_budget_exhausted: 0,
                 current_loop_failure_reason: CURRENT_LOOP_FAILURE_NONE,
                 closed_loop_activation: crate::commissioning::types::ClosedLoopActivationEvidence {
@@ -1067,19 +1083,6 @@ mod tests {
                     status_flags_or: 0,
                     actionable_status_count: 0,
                 },
-                current_validation_step_amplitude: 128,
-                current_validation_flux_step_amplitude: 128,
-                current_validation_torque_step_amplitude: 128,
-                current_validation_pidout_limit: 2400,
-                current_validation_current_limited: 422,
-                current_validation_voltage_limited: 128,
-                current_validation_max_p: 3474,
-                current_settled_validation_count: 1,
-                current_settled_validation: settled_validation,
-                current_flux_validation_count: 1,
-                current_flux_validation: flux_validation,
-                current_torque_validation_count: 1,
-                current_torque_validation: torque_validation,
             },
             velocity_p: 31,
             velocity_i: 32,
@@ -1529,7 +1532,7 @@ mod tests {
         result.inner.candidate_torque_p = 711;
         result.inner.candidate_torque_i = 26;
         result.inner.candidate_attempt = 1;
-        result.inner.current_validation_axes = CURRENT_VALIDATION_AXIS_FLUX;
+        result.inner.validation.axes = CURRENT_VALIDATION_AXIS_FLUX;
         result.inner.retry_budget_exhausted = 1;
         result.inner.current_loop_failure_reason = CURRENT_LOOP_FAILURE_SATURATION;
         let mut sink = RecordingSink::default();
