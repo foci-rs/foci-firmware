@@ -110,8 +110,7 @@ fn homing_state(runtime: &mut TmcControlRuntime) -> crate::state::tmc::TmcChanne
             3_200,
         )
         .unwrap();
-    runtime.set_motor_enabled_for_test(true);
-    runtime.set_calibrated_for_test(true);
+    runtime.seed().motor_enabled(true).calibrated(true).apply();
     tmc_state
 }
 
@@ -176,8 +175,11 @@ impl ReservationRig {
             crate::state::stepper::StepperChannelState::new(),
         ));
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
+        runtime
+            .seed()
+            .motor_enabled(true)
+            .planner_velocity_scale(84_000_000)
+            .apply();
         tmc_state.feedforward.accel_feedforward.store(true, Relaxed);
         tmc_state
             .feedforward

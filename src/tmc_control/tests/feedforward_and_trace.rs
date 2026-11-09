@@ -4,8 +4,11 @@ use super::*;
 fn feedforward_tick_writes_velocity_offset_and_marks_active() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
+        runtime
+            .seed()
+            .motor_enabled(true)
+            .planner_velocity_scale(84_000_000)
+            .apply();
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -53,8 +56,11 @@ fn feedforward_tick_writes_velocity_offset_and_marks_active() {
 fn feedforward_tick_stays_suppressed_while_commissioning() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
+        runtime
+            .seed()
+            .motor_enabled(true)
+            .planner_velocity_scale(84_000_000)
+            .apply();
         runtime.set_commission_engine(in_flight_commission_engine());
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
@@ -99,8 +105,11 @@ fn feedforward_tick_stays_suppressed_while_commissioning() {
 fn feedforward_tick_clamps_velocity_offset_to_command_multiple_and_latches() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
+        runtime
+            .seed()
+            .motor_enabled(true)
+            .planner_velocity_scale(84_000_000)
+            .apply();
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -150,9 +159,12 @@ fn feedforward_tick_clamps_velocity_offset_to_command_multiple_and_latches() {
 fn feedforward_tick_clears_velocity_offset_once_after_deactivation() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
-        runtime.set_feedforward_was_active(true);
+        runtime
+            .seed()
+            .motor_enabled(true)
+            .planner_velocity_scale(84_000_000)
+            .feedforward_was_active(true)
+            .apply();
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -200,8 +212,11 @@ fn feedforward_tick_clears_velocity_offset_once_after_deactivation() {
 fn feedforward_tick_retries_failed_velocity_offset_clear() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
+        runtime
+            .seed()
+            .motor_enabled(true)
+            .planner_velocity_scale(84_000_000)
+            .apply();
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -303,8 +318,11 @@ fn feedforward_tick_retries_failed_velocity_offset_clear() {
 fn feedforward_tick_retries_failed_torque_flux_offset_clear() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
+        runtime
+            .seed()
+            .motor_enabled(true)
+            .planner_velocity_scale(84_000_000)
+            .apply();
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -435,8 +453,11 @@ fn feedforward_tick_retries_failed_torque_flux_offset_clear() {
 fn feedforward_tick_skips_unchanged_velocity_offset_write() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
+        runtime
+            .seed()
+            .motor_enabled(true)
+            .planner_velocity_scale(84_000_000)
+            .apply();
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -492,8 +513,11 @@ fn feedforward_tick_skips_unchanged_velocity_offset_write() {
 fn feedforward_tick_retries_velocity_offset_after_a_failed_change() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
+        runtime
+            .seed()
+            .motor_enabled(true)
+            .planner_velocity_scale(84_000_000)
+            .apply();
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -568,8 +592,11 @@ fn feedforward_tick_retries_velocity_offset_after_a_failed_change() {
 fn feedforward_tick_skips_unchanged_torque_flux_offset_write() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
+        runtime
+            .seed()
+            .motor_enabled(true)
+            .planner_velocity_scale(84_000_000)
+            .apply();
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -637,8 +664,11 @@ fn feedforward_tick_skips_unchanged_torque_flux_offset_write() {
 fn feedforward_tick_retries_torque_flux_offset_after_a_failed_change() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
+        runtime
+            .seed()
+            .motor_enabled(true)
+            .planner_velocity_scale(84_000_000)
+            .apply();
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -724,8 +754,11 @@ fn feedforward_tick_retries_torque_flux_offset_after_a_failed_change() {
 fn feedforward_fast_tick_skips_torque_flux_offset_slow_work() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
+        runtime
+            .seed()
+            .motor_enabled(true)
+            .planner_velocity_scale(84_000_000)
+            .apply();
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -768,8 +801,11 @@ fn command_velocity_reference_zeroes_when_reset_is_requested() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     let tmc = crate::state::tmc::TmcChannelState::new();
     let stepper = crate::state::stepper::StepperChannelState::new();
-    runtime.set_motor_enabled_for_test(true);
-    runtime.set_planner_velocity_scale_for_test(84_000_000);
+    runtime
+        .seed()
+        .motor_enabled(true)
+        .planner_velocity_scale(84_000_000)
+        .apply();
     stepper.interval.store(2_800, Relaxed);
     stepper.direction.store(false, Relaxed);
 
@@ -784,8 +820,11 @@ fn command_velocity_reference_can_use_single_consumed_reset_latch() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     let tmc = crate::state::tmc::TmcChannelState::new();
     let stepper = crate::state::stepper::StepperChannelState::new();
-    runtime.set_motor_enabled_for_test(true);
-    runtime.set_planner_velocity_scale_for_test(84_000_000);
+    runtime
+        .seed()
+        .motor_enabled(true)
+        .planner_velocity_scale(84_000_000)
+        .apply();
     tmc.feedforward.feedforward_reset.store(true, Relaxed);
     stepper.interval.store(2_800, Relaxed);
     stepper.direction.store(false, Relaxed);
@@ -804,8 +843,11 @@ fn command_velocity_reference_uses_motion_when_reset_false() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     let tmc = crate::state::tmc::TmcChannelState::new();
     let stepper = crate::state::stepper::StepperChannelState::new();
-    runtime.set_motor_enabled_for_test(true);
-    runtime.set_planner_velocity_scale_for_test(84_000_000);
+    runtime
+        .seed()
+        .motor_enabled(true)
+        .planner_velocity_scale(84_000_000)
+        .apply();
     stepper.interval.store(2_800, Relaxed);
     stepper.direction.store(false, Relaxed);
 
@@ -827,7 +869,7 @@ fn command_velocity_reference_zeroes_when_runtime_inactive() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     let tmc = crate::state::tmc::TmcChannelState::new();
     let stepper = crate::state::stepper::StepperChannelState::new();
-    runtime.set_planner_velocity_scale_for_test(84_000_000);
+    runtime.seed().planner_velocity_scale(84_000_000).apply();
     stepper.interval.store(2_800, Relaxed);
     stepper.direction.store(false, Relaxed);
 
@@ -842,7 +884,7 @@ fn planner_velocity_scale_accessors_round_trip() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     assert_eq!(runtime.planner_velocity_scale(), None);
     assert_eq!(runtime.planner_rpm_scale(), None);
-    runtime.set_planner_velocity_scale_for_test(123_456);
+    runtime.seed().planner_velocity_scale(123_456).apply();
     assert_eq!(
         runtime.planner_velocity_scale(),
         Some(crate::motion_scale::PlannerVelocityScale::from_reduced(
@@ -872,7 +914,7 @@ fn trace_tick_returns_sample_before_incremented_control_tick() {
 #[test]
 fn trace_tick_marks_status_detail_due_at_100() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
-    runtime.set_trace_control_tick_for_test(99);
+    runtime.seed().trace_control_tick(99).apply();
 
     let tick = runtime.advance_trace_tick();
 
@@ -885,7 +927,7 @@ fn trace_tick_marks_status_detail_due_at_100() {
 #[test]
 fn trace_tick_marks_metadata_due_at_1000() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
-    runtime.set_trace_control_tick_for_test(999);
+    runtime.seed().trace_control_tick(999).apply();
 
     let tick = runtime.advance_trace_tick();
 

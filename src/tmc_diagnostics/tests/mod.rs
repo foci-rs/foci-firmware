@@ -209,8 +209,7 @@ static TEST_TMC_CONFIG: crate::config::TmcConfig = crate::config::TmcConfig {
 
 fn ready_runtime() -> TmcControlRuntime {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
-    runtime.set_motor_enabled_for_test(true);
-    runtime.set_calibrated_for_test(true);
+    runtime.seed().motor_enabled(true).calibrated(true).apply();
     runtime
 }
 

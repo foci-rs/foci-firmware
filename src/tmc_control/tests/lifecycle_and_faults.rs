@@ -10,15 +10,17 @@ fn shutdown_quiesce_clears_safe_state_without_config_reset() {
         torque_i: crate::pid::i_gain(14),
     };
 
-    runtime.set_calibrated_for_test(true);
-    runtime.set_motor_enabled_for_test(true);
+    runtime.seed().calibrated(true).motor_enabled(true).apply();
     runtime.set_commission_engine(
         crate::commissioning::CommissioningEngine::test_calibrate(0).build(),
     );
-    runtime.set_stored_gains(gains);
-    runtime.set_planner_velocity_scale_for_test(123_456);
-    runtime.set_feedforward_was_active(true);
-    runtime.set_pid_error_clear_countdown_ms(9);
+    runtime
+        .seed()
+        .stored_gains(gains)
+        .planner_velocity_scale(123_456)
+        .feedforward_was_active(true)
+        .pid_error_clear_countdown_ms(9)
+        .apply();
 
     let actions = runtime.prepare_shutdown_quiesce();
 
@@ -41,8 +43,11 @@ fn shutdown_quiesce_clears_safe_state_without_config_reset() {
 fn shutdown_quiesce_clears_torque_flux_offset_activity() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_planner_velocity_scale_for_test(84_000_000);
+        runtime
+            .seed()
+            .motor_enabled(true)
+            .planner_velocity_scale(84_000_000)
+            .apply();
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
@@ -133,11 +138,11 @@ fn feedforward_and_pid_settle_accessors_round_trip() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
 
     assert!(!runtime.feedforward_was_active());
-    runtime.set_feedforward_was_active(true);
+    runtime.seed().feedforward_was_active(true).apply();
     assert!(runtime.feedforward_was_active());
 
     assert_eq!(runtime.pid_error_clear_countdown_ms(), 0);
-    runtime.set_pid_error_clear_countdown_ms(5);
+    runtime.seed().pid_error_clear_countdown_ms(5).apply();
     assert_eq!(runtime.pid_error_clear_countdown_ms(), 5);
 }
 
@@ -151,8 +156,7 @@ fn dispatch_state_remains_usable_after_shutdown_quiesce() {
         std::boxed::Box::new(crate::state::stepper::StepperChannelState::new()),
     );
 
-    runtime.set_calibrated_for_test(true);
-    runtime.set_motor_enabled_for_test(true);
+    runtime.seed().calibrated(true).motor_enabled(true).apply();
     runtime.prepare_shutdown_quiesce();
 
     {
@@ -263,7 +267,7 @@ fn take_commission_engine_is_none_when_idle() {
 #[test]
 fn clear_calibrated_resets_flag() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
-    runtime.set_calibrated_for_test(true);
+    runtime.seed().calibrated(true).apply();
     runtime.clear_calibrated();
     assert!(!runtime.is_calibrated());
 }
@@ -302,7 +306,7 @@ fn enable_before_calibration_with_auto_calibrate_gate_still_does_not_energize() 
 fn enable_after_calibration_emits_only_arm_preserve_position_check() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     let tmc = crate::state::tmc::TmcChannelState::new();
-    runtime.set_calibrated_for_test(true);
+    runtime.seed().calibrated(true).apply();
 
     let action = runtime.prepare_enable_request(&tmc);
 
@@ -315,8 +319,7 @@ fn enable_after_calibration_emits_only_arm_preserve_position_check() {
 fn enable_when_already_enabled_is_noop() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     let tmc = crate::state::tmc::TmcChannelState::new();
-    runtime.set_calibrated_for_test(true);
-    runtime.set_motor_enabled_for_test(true);
+    runtime.seed().calibrated(true).motor_enabled(true).apply();
 
     let action = runtime.prepare_enable_request(&tmc);
 
@@ -328,8 +331,7 @@ fn enable_when_already_enabled_is_noop() {
 #[test]
 fn disable_request_stops_and_clears_runtime_flags() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
-    runtime.set_calibrated_for_test(true);
-    runtime.set_motor_enabled_for_test(true);
+    runtime.seed().calibrated(true).motor_enabled(true).apply();
 
     let actions = runtime.prepare_disable_request();
 
@@ -346,8 +348,7 @@ fn diagnostic_trip_clears_runtime_and_step_acceptance_state() {
     let stepper = crate::state::stepper::stepper_channel0();
     tmc.reset();
     stepper.reset();
-    runtime.set_calibrated_for_test(true);
-    runtime.set_motor_enabled_for_test(true);
+    runtime.seed().calibrated(true).motor_enabled(true).apply();
     tmc.arming.motor_armed.store(true, Relaxed);
     stepper.timer_active_mirror.store(true, Relaxed);
 

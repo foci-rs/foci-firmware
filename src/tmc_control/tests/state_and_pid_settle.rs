@@ -29,17 +29,23 @@ fn dispatch_state_view_mutates_runtime_owned_flags() {
     assert!(runtime.is_calibrated());
     assert!(runtime.is_motor_enabled());
 
-    runtime.set_calibrated_for_test(false);
-    runtime.set_motor_enabled_for_test(false);
+    runtime
+        .seed()
+        .calibrated(false)
+        .motor_enabled(false)
+        .apply();
 }
 
 #[test]
 fn config_reset_runtime_state_clears_owned_flags_and_defaults() {
     let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.blocking_lock();
     let mut runtime = TmcControlRuntime::new_for_channel(0);
-    runtime.set_calibrated_for_test(true);
-    runtime.set_motor_enabled_for_test(true);
-    runtime.set_planner_velocity_scale_for_test(1234);
+    runtime
+        .seed()
+        .calibrated(true)
+        .motor_enabled(true)
+        .planner_velocity_scale(1234)
+        .apply();
 
     runtime.reset_runtime_state();
 
@@ -102,8 +108,7 @@ fn queue_flush_without_signal_does_not_mutate_state() {
     let stepper = crate::state::stepper::StepperChannelState::new();
     let mut runtime = TmcControlRuntime::new_for_channel(0);
 
-    runtime.set_calibrated_for_test(true);
-    runtime.set_motor_enabled_for_test(true);
+    runtime.seed().calibrated(true).motor_enabled(true).apply();
     tmc.limits.store_current_limit(current_limit(88), Relaxed);
     stepper.position.store(55, Relaxed);
 
@@ -135,8 +140,7 @@ fn queue_flush_signal_resets_runtime_and_channel_state() {
     let stepper = crate::state::stepper::StepperChannelState::new();
     let mut runtime = TmcControlRuntime::new_for_channel(0);
 
-    runtime.set_calibrated_for_test(true);
-    runtime.set_motor_enabled_for_test(true);
+    runtime.seed().calibrated(true).motor_enabled(true).apply();
     tmc.limits.store_current_limit(current_limit(88), Relaxed);
     stepper.position.store(55, Relaxed);
     queue_flush.store(true, Relaxed);
@@ -238,7 +242,7 @@ fn pid_error_settle_tick_waits_for_inactive_timer_then_clears() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
-        runtime.set_motor_enabled_for_test(true);
+        runtime.seed().motor_enabled(true).apply();
         tmc_state
             .motion_scale
             .configure(&stepper_state, 1_000, 3_200)
@@ -262,7 +266,7 @@ fn pid_error_settle_tick_waits_for_inactive_timer_then_clears() {
         assert!(busy_tmc.into_inner().writes.is_empty());
 
         stepper_state.timer_active_mirror.store(false, Relaxed);
-        runtime.set_pid_error_clear_countdown_ms(1);
+        runtime.seed().pid_error_clear_countdown_ms(1).apply();
         let mut settle_tmc =
             Tmc4671Spi::new(RuntimeMockSpi::default().with_read(1_000).with_read(1_000));
 

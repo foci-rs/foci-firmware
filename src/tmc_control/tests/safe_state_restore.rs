@@ -8,8 +8,7 @@ fn armed_runtime_with_restore_started(runtime: &mut TmcControlRuntime, backend: 
     tmc.arming.motor_armed.store(true, Relaxed);
     tmc.commissioning.commission_in_flight.store(true, Relaxed);
     backend.set_enable_pin(true);
-    runtime.set_calibrated_for_test(true);
-    runtime.set_motor_enabled_for_test(true);
+    runtime.seed().calibrated(true).motor_enabled(true).apply();
     runtime.set_commission_engine(CommissioningEngine::test_calibrate(0).build());
 
     runtime.begin_commissioning_terminal(
@@ -270,8 +269,7 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
         backend.set_enable_pin(true);
-        runtime.set_calibrated_for_test(true);
-        runtime.set_motor_enabled_for_test(true);
+        runtime.seed().calibrated(true).motor_enabled(true).apply();
         runtime.set_commission_engine(
             CommissioningEngine::test_commission(
                 7,

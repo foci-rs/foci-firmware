@@ -965,7 +965,7 @@ mod tests {
                 driver.reset_for_maintenance = true;
             }),
             ("runtime.motor_enabled", |driver| {
-                driver.runtime.set_motor_enabled_for_test(true);
+                driver.runtime.seed().motor_enabled(true).apply();
             }),
             ("runtime.commission_engine", |driver| {
                 driver.runtime.set_commission_engine(
@@ -981,21 +981,23 @@ mod tests {
                 );
             }),
             ("runtime.feedforward_was_active", |driver| {
-                driver.runtime.set_feedforward_was_active(true);
+                driver.runtime.seed().feedforward_was_active(true).apply();
             }),
             ("runtime.torque_flux_offset_was_active", |driver| {
                 driver
                     .runtime
-                    .set_torque_flux_offset_was_active_for_test(true);
+                    .seed()
+                    .torque_flux_offset_was_active(true)
+                    .apply();
             }),
             ("runtime.stall_detector", |driver| {
                 driver.runtime.arm_stall_detector_for_test(1, 1, 1);
             }),
             ("runtime.homing_state_1_retries", |driver| {
-                driver.runtime.set_homing_state_1_retries_for_test(1);
+                driver.runtime.seed().homing_state_1_retries(1).apply();
             }),
             ("runtime.homing_state_3_retries", |driver| {
-                driver.runtime.set_homing_state_3_retries_for_test(1);
+                driver.runtime.seed().homing_state_3_retries(1).apply();
             }),
         ];
 
@@ -1014,26 +1016,30 @@ mod tests {
     fn maintenance_obligations_ignore_passive_caches_and_configuration() {
         let cases: [MaintenanceObligationCase; 6] = [
             ("runtime.applied_velocity_offset", |driver| {
-                driver.runtime.set_applied_velocity_offset_for_test(Some(1));
+                driver.runtime.seed().applied_velocity_offset(1).apply();
             }),
             ("runtime.applied_torque_flux_offset", |driver| {
-                driver
-                    .runtime
-                    .set_applied_torque_flux_offset_for_test(Some(1));
+                driver.runtime.seed().applied_torque_flux_offset(1).apply();
             }),
             ("runtime.stored_gains", |driver| {
                 driver
                     .runtime
-                    .set_stored_gains(crate::pid::test_inner_gains(1, 2, 3, 4));
+                    .seed()
+                    .stored_gains(crate::pid::test_inner_gains(1, 2, 3, 4))
+                    .apply();
             }),
             ("runtime.calibrated", |driver| {
-                driver.runtime.set_calibrated_for_test(true);
+                driver.runtime.seed().calibrated(true).apply();
             }),
             ("runtime.pid_error_clear_countdown_ms", |driver| {
-                driver.runtime.set_pid_error_clear_countdown_ms(1);
+                driver
+                    .runtime
+                    .seed()
+                    .pid_error_clear_countdown_ms(1)
+                    .apply();
             }),
             ("runtime.planner scales", |driver| {
-                driver.runtime.set_planner_velocity_scale_for_test(1);
+                driver.runtime.seed().planner_velocity_scale(1).apply();
             }),
         ];
 
@@ -1061,7 +1067,7 @@ mod tests {
         tmc_state
             .host_config
             .store_outer_gains(crate::pid::DEFAULT_OUTER_GAINS, Relaxed);
-        rig.driver.runtime.set_homing_state_3_retries_for_test(1);
+        rig.driver.runtime.seed().homing_state_3_retries(1).apply();
         assert!(matches!(
             retry,
             UnitOutcome::Maintenance {
@@ -1432,10 +1438,12 @@ mod tests {
         rig.driver.runtime.set_commission_engine(
             crate::commission_dispatch::test_support::in_flight_commission_engine(),
         );
-        rig.driver.runtime.set_motor_enabled_for_test(true);
+        rig.driver.runtime.seed().motor_enabled(true).apply();
         rig.driver
             .runtime
-            .set_planner_velocity_scale_for_test(84_000_000);
+            .seed()
+            .planner_velocity_scale(84_000_000)
+            .apply();
         assert_eq!(rig.driver.mode(), ChannelMode::Commissioning);
         rig
     }
@@ -1459,7 +1467,11 @@ mod tests {
     async fn commission_unit_keeps_ticking_until_every_carried_surface_is_restored() {
         let mut rig = commissioning_rig();
         let tmc_state = crate::state::tmc::tmc_channel0();
-        rig.driver.runtime.set_feedforward_was_active(true);
+        rig.driver
+            .runtime
+            .seed()
+            .feedforward_was_active(true)
+            .apply();
         assert!(rig.driver.runtime.feedforward_restoration_pending());
         let writes_before = rig.spi().writes.len();
 
@@ -1493,10 +1505,12 @@ mod tests {
         rig.driver.runtime.set_commission_engine(
             crate::commissioning::CommissioningEngine::test_calibrate(0).build(),
         );
-        rig.driver.runtime.set_motor_enabled_for_test(true);
+        rig.driver.runtime.seed().motor_enabled(true).apply();
         rig.driver
             .runtime
-            .set_planner_velocity_scale_for_test(84_000_000);
+            .seed()
+            .planner_velocity_scale(84_000_000)
+            .apply();
         rig.driver.runtime.begin_commissioning_terminal(
             CommissionTerminal::InnerFailed(crate::commissioning::run_types::CommissionError::Spi),
             &rig.config,
@@ -1509,7 +1523,11 @@ mod tests {
     async fn restore_branch_restores_feedforward_before_polling_the_machine() {
         let mut rig = terminal_rig(RuntimeMockSpi::default().echo_writes());
         let tmc_state = crate::state::tmc::tmc_channel0();
-        rig.driver.runtime.set_feedforward_was_active(true);
+        rig.driver
+            .runtime
+            .seed()
+            .feedforward_was_active(true)
+            .apply();
         let writes_before = rig.spi().writes.len();
 
         let outcome = rig.drive(UnitClass::Restore).await;
@@ -1548,7 +1566,11 @@ mod tests {
                 .echo_writes()
                 .fail_writes_to(PID_VELOCITY_OFFSET.addr()),
         );
-        rig.driver.runtime.set_feedforward_was_active(true);
+        rig.driver
+            .runtime
+            .seed()
+            .feedforward_was_active(true)
+            .apply();
 
         for attempt in 1..RESTORE_ATTEMPT_LIMIT {
             let outcome = rig.drive(UnitClass::Restore).await;

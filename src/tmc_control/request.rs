@@ -1460,7 +1460,7 @@ mod tests {
                 expected
             }
             MotionScaleRevalidationRejection::RuntimeEnabled => {
-                runtime.set_motor_enabled_for_test(true);
+                runtime.seed().motor_enabled(true).apply();
                 crate::motion_scale::MotionScaleRejection::RuntimeEnabled
             }
             MotionScaleRevalidationRejection::MotorArmedMirror => {
@@ -1624,7 +1624,7 @@ mod tests {
     #[fixture_test]
     async fn auto_calibrate_on_enable_uses_stored_gains() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_stored_gains(stored_gains());
+        runtime.seed().stored_gains(stored_gains()).apply();
         let mut board = RecordingBoard::skip_tick_tail();
         set_auto_calibrate_on_enable_allowed(0, true);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
@@ -1652,7 +1652,7 @@ mod tests {
     #[fixture_test]
     async fn explicit_calibrate_uses_stored_gains() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_stored_gains(stored_gains());
+        runtime.seed().stored_gains(stored_gains()).apply();
         let mut board = RecordingBoard::fall_through();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
@@ -2090,8 +2090,7 @@ mod tests {
             .limits
             .store_current_limit(current_limit(2_816), Relaxed);
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
-        runtime.set_calibrated_for_test(true);
+        runtime.seed().motor_enabled(true).calibrated(true).apply();
         runtime.hold_offset_headroom_for_test(tmc_channel0(), 0x0400_0000);
         (runtime, current_limit(2_816).register_value())
     }
@@ -2252,7 +2251,7 @@ mod tests {
     #[fixture_test]
     async fn failed_arm_disarms_once_and_returns_skip_tick_tail() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_calibrated_for_test(true);
+        runtime.seed().calibrated(true).apply();
         let mut board = RecordingBoard::fall_through();
         board.arm_result = Err(CommissionError::Spi);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());

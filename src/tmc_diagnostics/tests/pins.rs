@@ -92,8 +92,11 @@ fn readiness(homing_active: bool, stepper_active: bool) -> DiagnosticReadiness {
 
 fn runtime_with(enabled: bool, calibrated: bool) -> TmcControlRuntime {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
-    runtime.set_motor_enabled_for_test(enabled);
-    runtime.set_calibrated_for_test(calibrated);
+    runtime
+        .seed()
+        .motor_enabled(enabled)
+        .calibrated(calibrated)
+        .apply();
     runtime
 }
 

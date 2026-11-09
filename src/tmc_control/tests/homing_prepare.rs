@@ -207,7 +207,7 @@ fn homing_prepare_fails_closed_when_not_armed_for_steps() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let tmc_state = homing_state(&mut runtime);
-        runtime.set_calibrated_for_test(false);
+        runtime.seed().calibrated(false).apply();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 

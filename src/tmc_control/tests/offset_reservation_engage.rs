@@ -2,8 +2,11 @@ use super::*;
 
 async fn last_accel_offset_written(limit_raw: u32, interval_add: i32) -> Option<i16> {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
-    runtime.set_motor_enabled_for_test(true);
-    runtime.set_planner_velocity_scale_for_test(84_000_000);
+    runtime
+        .seed()
+        .motor_enabled(true)
+        .planner_velocity_scale(84_000_000)
+        .apply();
     let tmc_state = crate::state::tmc::TmcChannelState::new();
     let stepper_state = crate::state::stepper::StepperChannelState::new();
     let config = commissioning_runtime_config();
@@ -132,7 +135,7 @@ fn disengage_clears_the_offset_before_restoring_the_limit() {
             false
         }),
         ("motor disabled", |rig| {
-            rig.runtime.set_motor_enabled_for_test(false);
+            rig.runtime.seed().motor_enabled(false).apply();
             false
         }),
         ("reset", |_| true),

@@ -61,8 +61,7 @@ fn fresh_runtime() -> TmcControlRuntime {
 
 fn enabled_runtime() -> TmcControlRuntime {
     let mut runtime = fresh_runtime();
-    runtime.set_motor_enabled_for_test(true);
-    runtime.set_calibrated_for_test(true);
+    runtime.seed().motor_enabled(true).calibrated(true).apply();
     runtime
 }
 
@@ -79,7 +78,7 @@ fn headroom_runtime_not_enabled() -> TmcControlRuntime {
         .limits
         .store_current_limit(current_limit(2_816), Relaxed);
     let mut runtime = fresh_runtime();
-    runtime.set_calibrated_for_test(true);
+    runtime.seed().calibrated(true).apply();
     runtime.hold_offset_headroom_for_test(tmc_channel0(), 0x0400_0000);
     runtime
 }
@@ -185,7 +184,7 @@ async fn enable_is_refused_without_a_verified_pi_representation_and_does_not_arm
         .arming
         .clear_pi_representation_established();
     let mut runtime = fresh_runtime();
-    runtime.set_calibrated_for_test(true);
+    runtime.seed().calibrated(true).apply();
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::SetEnable(true)),
@@ -728,7 +727,7 @@ async fn enable_is_refused_when_the_auto_calibrate_headroom_release_fails() {
     let board = RecordingBoard::fall_through();
     set_auto_calibrate_on_enable_allowed(0, true);
     let mut runtime = headroom_runtime_not_enabled();
-    runtime.set_calibrated_for_test(false);
+    runtime.seed().calibrated(false).apply();
 
     let observed = std::boxed::Box::pin(drive(
         request(TmcRequestKind::SetEnable(true)),

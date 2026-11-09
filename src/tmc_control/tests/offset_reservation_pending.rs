@@ -17,7 +17,7 @@ fn configure_homing(rig: &mut ReservationRig) {
             3_200,
         )
         .unwrap();
-    rig.runtime.set_calibrated_for_test(true);
+    rig.runtime.seed().calibrated(true).apply();
 }
 
 #[test]
@@ -225,7 +225,7 @@ fn reservation_obligation_keeps_maintenance_alive() {
     pollster::block_on(async {
         let mut rig = ReservationRig::eligible(1_000);
         rig.tick().await.unwrap();
-        rig.runtime.set_motor_enabled_for_test(false);
+        rig.runtime.seed().motor_enabled(false).apply();
         let failing = RuntimeMockSpi::default().fail_writes_to(PID_TORQUE_FLUX_LIMITS.addr());
         let _ = rig.tick_on(failing, false, false).await;
 

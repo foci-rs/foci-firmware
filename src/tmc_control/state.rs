@@ -211,12 +211,6 @@ impl TmcControlRuntime {
         self.stored_gains
     }
 
-    /// Store inner-loop gains for future calibration/commissioning.
-    #[cfg(test)]
-    pub(crate) fn set_stored_gains(&mut self, gains: InnerLoopGains) {
-        self.stored_gains = Some(gains);
-    }
-
     /// Mutably borrow the stored inner-loop gains slot.
     pub fn stored_gains_mut(&mut self) -> &mut Option<InnerLoopGains> {
         &mut self.stored_gains
@@ -604,13 +598,6 @@ impl TmcControlRuntime {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn restore_status_error_for_test(&self) -> Option<CommissionError> {
-        self.restore_machine
-            .as_ref()
-            .map(TerminalRestoreMachine::status_error)
-    }
-
     /// Install a new commissioning engine, replacing any existing one.
     pub fn set_commission_engine(&mut self, engine: CommissioningEngine) {
         self.commission_engine = Some(engine);
@@ -984,12 +971,6 @@ impl TmcControlRuntime {
         self.feedforward_was_active
     }
 
-    /// Store whether velocity feedforward is active for the current control tick.
-    #[cfg(test)]
-    pub(crate) fn set_feedforward_was_active(&mut self, active: bool) {
-        self.feedforward_was_active = active;
-    }
-
     /// Invalidate the cached applied `PID_TORQUE_FLUX_OFFSET` value.
     ///
     /// Call after any write to that register outside the feedforward path.
@@ -1000,12 +981,6 @@ impl TmcControlRuntime {
     /// Return the remaining PID error-clear settle countdown in milliseconds.
     pub const fn pid_error_clear_countdown_ms(&self) -> u8 {
         self.pid_error_clear_countdown_ms
-    }
-
-    /// Store the remaining PID error-clear settle countdown in milliseconds.
-    #[cfg(test)]
-    pub(crate) fn set_pid_error_clear_countdown_ms(&mut self, value: u8) {
-        self.pid_error_clear_countdown_ms = value;
     }
 
     /// Compute current command velocity reference for feedforward surfaces.
@@ -1526,145 +1501,6 @@ impl TmcControlRuntime {
         }
         crate::tmc::CONTROL_PERIOD_ACTIVE_US
     }
-
-    #[cfg(test)]
-    pub(crate) async fn drive_commissioning_terminal_for_test<B>(
-        &mut self,
-        result: CommissionTerminal,
-        backend: &mut B,
-        config: &TmcControlConfig,
-    ) -> ScheduledCommissionTickAction
-    where
-        B: CommissioningBackend,
-    {
-        let tmc = crate::state::tmc::tmc_channel0();
-        let stepper = crate::state::stepper::stepper_channel0();
-        self.begin_commissioning_terminal(result, config);
-        loop {
-            if let Some(action) = self
-                .poll_commissioning_terminal(backend, tmc, stepper)
-                .await
-            {
-                return action;
-            }
-        }
-    }
-
-    #[cfg(test)]
-    pub(crate) const fn offset_headroom_phase_for_test(&self) -> OffsetHeadroomPhase {
-        self.offset_headroom
-    }
-
-    #[cfg(test)]
-    pub(crate) fn hold_offset_headroom_for_test(
-        &mut self,
-        tmc_state: &TmcChannelState,
-        offset: u32,
-    ) {
-        tmc_state.limits.set_offset_headroom_reserved(true, Relaxed);
-        self.offset_headroom = OffsetHeadroomPhase::Held;
-        self.torque_flux_offset_was_active = true;
-        self.applied_torque_flux_offset = Some(offset);
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_calibrated_for_test(&mut self, value: bool) {
-        self.calibrated = value;
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_motor_enabled_for_test(&mut self, value: bool) {
-        self.motor_enabled = value;
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_torque_flux_offset_was_active_for_test(&mut self, value: bool) {
-        self.torque_flux_offset_was_active = value;
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_homing_state_1_retries_for_test(&mut self, value: u8) {
-        self.homing_state_1_retries = value;
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_homing_state_3_retries_for_test(&mut self, value: u8) {
-        self.homing_state_3_retries = value;
-    }
-
-    #[cfg(test)]
-    pub(crate) const fn homing_retry_counts_for_test(&self) -> (u8, u8) {
-        (self.homing_state_1_retries, self.homing_state_3_retries)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_applied_velocity_offset_for_test(&mut self, value: Option<u32>) {
-        self.applied_velocity_offset = value;
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_applied_torque_flux_offset_for_test(&mut self, value: Option<u32>) {
-        self.applied_torque_flux_offset = value;
-    }
-
-    #[cfg(test)]
-    pub(crate) fn stall_detector_armed_for_test(&self) -> bool {
-        self.stall_detector.is_some()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn homing_state_1_retries_for_test(&self) -> u8 {
-        self.homing_state_1_retries
-    }
-
-    #[cfg(test)]
-    pub(crate) fn arm_stall_detector_for_test(
-        &mut self,
-        ceiling: u32,
-        margin: u32,
-        persistence: u8,
-    ) {
-        self.stall_detector = Some(crate::tmc_control::stall_detector::StallDetector::new(
-            ceiling,
-            margin,
-            persistence,
-            4_000,
-        ));
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_planner_velocity_scale_for_test(&mut self, numerator: u64) {
-        self.planner_velocity_scale = Some(
-            crate::motion_scale::PlannerVelocityScale::from_reduced(numerator, 1),
-        );
-        self.planner_rpm_scale = Some(crate::motion_scale::PlannerRpmScale::from_reduced(
-            numerator, 1,
-        ));
-    }
-
-    #[cfg(test)]
-    pub(crate) fn pid_error_clear_countdown_for_test(&self) -> u8 {
-        self.pid_error_clear_countdown_ms
-    }
-
-    #[cfg(test)]
-    pub(crate) fn pending_calibrate_inner_gains_for_test(
-        &self,
-    ) -> Option<crate::pid::InnerLoopGains> {
-        self.commission_engine
-            .as_ref()
-            .and_then(crate::commissioning::CommissioningEngine::calibrate_entry_inner_gains)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn torque_flux_offset_was_active_for_test(&self) -> bool {
-        self.torque_flux_offset_was_active
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_trace_control_tick_for_test(&mut self, value: u32) {
-        self.trace.control_tick = value;
-    }
 }
 
 const STATUS_ADC_I_CLIPPED: u32 = 1 << 26;
@@ -1712,6 +1548,9 @@ pub fn combine_emergency_disable_fault(
 }
 
 #[cfg(test)]
+mod test_support;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1734,7 +1573,7 @@ mod tests {
     #[test]
     fn control_period_us_returns_active_period_when_enabled() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        runtime.set_motor_enabled_for_test(true);
+        runtime.seed().motor_enabled(true).apply();
 
         assert_eq!(
             runtime.control_period_us(),

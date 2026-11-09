@@ -27,7 +27,7 @@ fn runtime_stores_inner_gains_without_spi_side_effects() {
         torque_i: crate::pid::i_gain(14),
     };
 
-    runtime.set_stored_gains(gains);
+    runtime.seed().stored_gains(gains).apply();
 
     assert_eq!(runtime.stored_gains(), Some(gains));
 }
@@ -79,7 +79,7 @@ fn apply_live_inner_gains_publishes_only_after_both_writes_succeed() {
 
         for (fail_flux, fail_torque, expected_first_ok, expected_second_ok) in cases {
             let mut runtime = TmcControlRuntime::new_for_channel(0);
-            runtime.set_stored_gains(previous);
+            runtime.seed().stored_gains(previous).apply();
             let tmc_state = crate::state::tmc::TmcChannelState::new();
             tmc_state.arming.mark_pi_representation_established();
             let mut spi = RuntimeMockSpi::default()
