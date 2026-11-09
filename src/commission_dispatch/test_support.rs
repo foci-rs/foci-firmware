@@ -946,12 +946,16 @@ pub fn accepted_commission_result() -> crate::commissioning::types::CommissionRe
             },
             encoder_alignment_count: 0,
             encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
-            current_gains_source: crate::commissioning::analysis::CURRENT_GAINS_SOURCE_MEASURED,
-            axis_split_source: crate::commissioning::analysis::AXIS_SPLIT_SOURCE_NONE,
-            gains_tier: crate::commissioning::analysis::CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
-            measured_axis_split_permille: 1000,
-            applied_axis_split_permille: 1000,
-            axis_split_clamped: 0,
+            gains: crate::commissioning::types::GainsVerdict {
+                gains_source: crate::commissioning::analysis::CURRENT_GAINS_SOURCE_MEASURED,
+                axis_split_source: crate::commissioning::analysis::AXIS_SPLIT_SOURCE_NONE,
+                gains_tier: crate::commissioning::analysis::CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
+                measured_axis_split_permille: 1000,
+                applied_axis_split_permille: 1000,
+                axis_split_clamped: 0,
+                retry_budget_exhausted: 0,
+                failure_reason: crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE,
+            },
             validation: crate::commissioning::types::CurrentValidationEvidence {
                 axes: crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_TORQUE,
                 step_amplitude: 128,
@@ -972,8 +976,6 @@ pub fn accepted_commission_result() -> crate::commissioning::types::CommissionRe
                 torque_samples: [crate::commissioning::types::CurrentValidationAxisEvidence::EMPTY;
                     crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
             },
-            retry_budget_exhausted: 0,
-            current_loop_failure_reason: crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE,
             closed_loop_activation: crate::commissioning::types::ClosedLoopActivationEvidence {
                 status: crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
                 position_1: 0,

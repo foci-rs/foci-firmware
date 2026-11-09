@@ -359,17 +359,17 @@ fn commission_current_loop_run_report(
     CurrentLoopRunReport {
         oid,
         status,
-        gains_source: inner.current_gains_source,
+        gains_source: inner.gains.gains_source,
         candidate_gains_source: inner.candidate.gains_source,
-        axis_split_source: inner.axis_split_source,
+        axis_split_source: inner.gains.axis_split_source,
         candidate_axis_split_source: inner.candidate.axis_split_source,
-        gains_tier: inner.gains_tier,
+        gains_tier: inner.gains.gains_tier,
         candidate_gains_tier: inner.candidate.gains_tier,
-        measured_axis_split_permille: inner.measured_axis_split_permille,
+        measured_axis_split_permille: inner.gains.measured_axis_split_permille,
         candidate_measured_axis_split_permille: inner.candidate.measured_axis_split_permille,
-        applied_axis_split_permille: inner.applied_axis_split_permille,
+        applied_axis_split_permille: inner.gains.applied_axis_split_permille,
         candidate_applied_axis_split_permille: inner.candidate.applied_axis_split_permille,
-        axis_split_clamped: inner.axis_split_clamped,
+        axis_split_clamped: inner.gains.axis_split_clamped,
         candidate_axis_split_clamped: inner.candidate.axis_split_clamped,
         candidate_flux_p: inner.candidate.flux_p,
         candidate_flux_i: inner.candidate.flux_i,
@@ -379,8 +379,8 @@ fn commission_current_loop_run_report(
         current_validation_axes: inner.validation.axes,
         flux_validation_sample_count: inner.validation.flux_sample_count,
         torque_validation_sample_count: inner.validation.torque_sample_count,
-        retry_budget_exhausted: inner.retry_budget_exhausted,
-        failure_reason: inner.current_loop_failure_reason,
+        retry_budget_exhausted: inner.gains.retry_budget_exhausted,
+        failure_reason: inner.gains.failure_reason,
     }
 }
 
@@ -1035,12 +1035,16 @@ mod tests {
                     adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
                     adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
                 },
-                current_gains_source: CURRENT_GAINS_SOURCE_MEASURED,
-                axis_split_source: AXIS_SPLIT_SOURCE_NONE,
-                gains_tier: CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
-                measured_axis_split_permille: 1000,
-                applied_axis_split_permille: 1000,
-                axis_split_clamped: 0,
+                gains: crate::commissioning::types::GainsVerdict {
+                    gains_source: CURRENT_GAINS_SOURCE_MEASURED,
+                    axis_split_source: AXIS_SPLIT_SOURCE_NONE,
+                    gains_tier: CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
+                    measured_axis_split_permille: 1000,
+                    applied_axis_split_permille: 1000,
+                    axis_split_clamped: 0,
+                    retry_budget_exhausted: 0,
+                    failure_reason: CURRENT_LOOP_FAILURE_NONE,
+                },
                 validation: crate::commissioning::types::CurrentValidationEvidence {
                     axes: CURRENT_VALIDATION_AXIS_FLUX | CURRENT_VALIDATION_AXIS_TORQUE,
                     step_amplitude: 128,
@@ -1057,8 +1061,6 @@ mod tests {
                     torque_sample_count: 1,
                     torque_samples: torque_validation,
                 },
-                retry_budget_exhausted: 0,
-                current_loop_failure_reason: CURRENT_LOOP_FAILURE_NONE,
                 closed_loop_activation: crate::commissioning::types::ClosedLoopActivationEvidence {
                     status: crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
                     position_1: 0,
@@ -1527,8 +1529,8 @@ mod tests {
     fn failed_commission_result_emits_current_loop_failure_before_terminal_result() {
         let mut result = commission_result();
         result.inner.status = CommissionStatus::Failed(CommissionError::CurrentValidationFailed);
-        result.inner.current_gains_source = CURRENT_GAINS_SOURCE_FAILED;
-        result.inner.gains_tier = CURRENT_GAINS_TIER_NONE;
+        result.inner.gains.gains_source = CURRENT_GAINS_SOURCE_FAILED;
+        result.inner.gains.gains_tier = CURRENT_GAINS_TIER_NONE;
         result.inner.candidate.gains_source = CURRENT_GAINS_SOURCE_MEASURED;
         result.inner.candidate.axis_split_source = AXIS_SPLIT_SOURCE_NONE;
         result.inner.candidate.gains_tier = CURRENT_GAINS_TIER_MEASURED_SYMMETRIC;
@@ -1538,8 +1540,8 @@ mod tests {
         result.inner.candidate.torque_i = 26;
         result.inner.candidate.attempt = 1;
         result.inner.validation.axes = CURRENT_VALIDATION_AXIS_FLUX;
-        result.inner.retry_budget_exhausted = 1;
-        result.inner.current_loop_failure_reason = CURRENT_LOOP_FAILURE_SATURATION;
+        result.inner.gains.retry_budget_exhausted = 1;
+        result.inner.gains.failure_reason = CURRENT_LOOP_FAILURE_SATURATION;
         let mut sink = RecordingSink::default();
 
         emit_terminal_reply(

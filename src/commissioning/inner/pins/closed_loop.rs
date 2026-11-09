@@ -272,7 +272,7 @@ fn result_summary(result: &StepResult) -> std::string::String {
                 inner.hold.flux_mean_count,
                 inner.hold.status_flags_or,
                 inner.hold.warning_flags,
-                inner.current_loop_failure_reason,
+                inner.gains.failure_reason,
                 done.velocity_p,
                 done.velocity_i,
                 done.position_p,

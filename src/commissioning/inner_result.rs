@@ -149,6 +149,25 @@ pub struct CandidateGains {
     pub attempt: u8,
 }
 
+/// Final current-loop gains verdict: where the gains came from, the axis split behind them, and
+/// why the current-loop stage failed (`failure_reason` is 0 when it did not).
+#[derive(Debug, Clone, defmt::Format)]
+pub struct GainsVerdict {
+    /// `CURRENT_GAINS_SOURCE_*`.
+    pub gains_source: u8,
+    /// `AXIS_SPLIT_SOURCE_*`.
+    pub axis_split_source: u8,
+    /// `CURRENT_GAINS_TIER_*`.
+    pub gains_tier: u8,
+    /// Measured axis split ratio, permille where 1000 = 1.000x.
+    pub measured_axis_split_permille: u16,
+    pub applied_axis_split_permille: u16,
+    pub axis_split_clamped: u8,
+    pub retry_budget_exhausted: u8,
+    /// `CURRENT_LOOP_FAILURE_*`.
+    pub failure_reason: u8,
+}
+
 /// Results of the inductance run that sized the gain synthesis (loop delay terms, bandwidth,
 /// timing), reported in the inductance and timing replies.
 #[derive(Debug, Clone, defmt::Format)]

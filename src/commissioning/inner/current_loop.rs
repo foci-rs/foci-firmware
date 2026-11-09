@@ -15,8 +15,9 @@ use crate::commissioning::transient_buffer::{CaptureDirection, TransientBuffer};
 use crate::commissioning::types::{
     CandidateGains, ClosedLoopActivationEvidence, CommissionResult, CommissioningBackend,
     CurrentHoldEvidence, CurrentValidationAxisEvidence, CurrentValidationEvidence,
-    CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, InductanceEvidence,
-    InductanceIdentificationEvidence, InnerResult, ResistanceEvidence, StepResult,
+    CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, GainsVerdict,
+    InductanceEvidence, InductanceIdentificationEvidence, InnerResult, ResistanceEvidence,
+    StepResult,
 };
 use crate::permille::Permille;
 use crate::tmc_register_values::{
@@ -2057,12 +2058,16 @@ fn current_validate_finalize(
         encoder_alignment: alignment.map_or(EncoderAlignmentEvidence::EMPTY, |result| {
             result.encoder_alignment.clone()
         }),
-        current_gains_source: data.current_loop_evidence.gains_source,
-        axis_split_source: data.current_loop_evidence.axis_split_source,
-        gains_tier: data.current_loop_evidence.gains_tier,
-        measured_axis_split_permille: data.current_loop_evidence.measured_axis_split_permille,
-        applied_axis_split_permille: data.current_loop_evidence.applied_axis_split_permille,
-        axis_split_clamped: data.current_loop_evidence.axis_split_clamped,
+        gains: GainsVerdict {
+            gains_source: data.current_loop_evidence.gains_source,
+            axis_split_source: data.current_loop_evidence.axis_split_source,
+            gains_tier: data.current_loop_evidence.gains_tier,
+            measured_axis_split_permille: data.current_loop_evidence.measured_axis_split_permille,
+            applied_axis_split_permille: data.current_loop_evidence.applied_axis_split_permille,
+            axis_split_clamped: data.current_loop_evidence.axis_split_clamped,
+            retry_budget_exhausted: data.current_loop_evidence.retry_budget_exhausted,
+            failure_reason: data.current_loop_evidence.failure_reason,
+        },
         validation: CurrentValidationEvidence {
             axes: data.current_loop_evidence.current_validation_axes,
             step_amplitude: data.flux_step_amplitude,
@@ -2079,8 +2084,6 @@ fn current_validate_finalize(
             torque_sample_count: data.current_torque_validation_count,
             torque_samples: data.current_torque_validation,
         },
-        retry_budget_exhausted: data.current_loop_evidence.retry_budget_exhausted,
-        current_loop_failure_reason: data.current_loop_evidence.failure_reason,
         closed_loop_activation: ClosedLoopActivationEvidence {
             status: crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
             position_1: 0,
@@ -3196,11 +3199,11 @@ pub(in crate::commissioning::inner) mod tests {
                         CommissionStatus::Failed(CommissionError::CurrentValidationFailed)
                     );
                     assert_eq!(
-                        result.inner.current_gains_source,
+                        result.inner.gains.gains_source,
                         crate::commissioning::analysis::CURRENT_GAINS_SOURCE_FAILED
                     );
                     assert_eq!(
-                        result.inner.current_loop_failure_reason,
+                        result.inner.gains.failure_reason,
                         CURRENT_LOOP_FAILURE_TORQUE_VALIDATION
                     );
                     assert_eq!(result.inner.validation.axes, CURRENT_VALIDATION_AXIS_FLUX);
@@ -4135,7 +4138,7 @@ pub(in crate::commissioning::inner) mod tests {
                 CommissionStatus::Failed(CommissionError::CurrentValidationFailed)
             );
             assert_eq!(
-                result.inner.current_loop_failure_reason,
+                result.inner.gains.failure_reason,
                 crate::commissioning::analysis::CURRENT_LOOP_FAILURE_MOTION
             );
         });

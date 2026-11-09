@@ -909,16 +909,16 @@ fn commission_result_maps_current_loop_evidence() {
         crate::commissioning::types::CurrentValidationAxisEvidence::EMPTY,
     ];
     let mut result = sample_commission_result();
-    result.inner.current_gains_source = evidence.gains_source;
-    result.inner.axis_split_source = evidence.axis_split_source;
-    result.inner.gains_tier = evidence.gains_tier;
-    result.inner.measured_axis_split_permille = evidence.measured_axis_split_permille;
-    result.inner.applied_axis_split_permille = evidence.applied_axis_split_permille;
-    result.inner.axis_split_clamped = evidence.axis_split_clamped;
+    result.inner.gains.gains_source = evidence.gains_source;
+    result.inner.gains.axis_split_source = evidence.axis_split_source;
+    result.inner.gains.gains_tier = evidence.gains_tier;
+    result.inner.gains.measured_axis_split_permille = evidence.measured_axis_split_permille;
+    result.inner.gains.applied_axis_split_permille = evidence.applied_axis_split_permille;
+    result.inner.gains.axis_split_clamped = evidence.axis_split_clamped;
     result.inner.validation.axes = crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_FLUX
         | crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_TORQUE;
-    result.inner.retry_budget_exhausted = evidence.retry_budget_exhausted;
-    result.inner.current_loop_failure_reason = evidence.failure_reason;
+    result.inner.gains.retry_budget_exhausted = evidence.retry_budget_exhausted;
+    result.inner.gains.failure_reason = evidence.failure_reason;
     result.inner.validation.flux_sample_count = 4;
     result.inner.validation.flux_samples = flux_validation;
     result.inner.validation.torque_sample_count = 2;
@@ -1124,10 +1124,11 @@ async fn commission_done_failed_inner_status_skips_persist_and_arm() {
     commission_result.inner.status = crate::commissioning::run_types::CommissionStatus::Failed(
         crate::commissioning::run_types::CommissionError::CurrentValidationFailed,
     );
-    commission_result.inner.current_gains_source =
+    commission_result.inner.gains.gains_source =
         crate::commissioning::analysis::CURRENT_GAINS_SOURCE_FAILED;
-    commission_result.inner.gains_tier = crate::commissioning::analysis::CURRENT_GAINS_TIER_NONE;
-    commission_result.inner.current_loop_failure_reason =
+    commission_result.inner.gains.gains_tier =
+        crate::commissioning::analysis::CURRENT_GAINS_TIER_NONE;
+    commission_result.inner.gains.failure_reason =
         crate::commissioning::analysis::CURRENT_LOOP_FAILURE_SATURATION;
     commission_result.inner.validation.axes =
         crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_FLUX;
@@ -1164,7 +1165,7 @@ async fn commission_done_failed_inner_status_skips_persist_and_arm() {
                     .status_code()
             );
             assert_eq!(
-                result.inner.current_loop_failure_reason,
+                result.inner.gains.failure_reason,
                 crate::commissioning::analysis::CURRENT_LOOP_FAILURE_SATURATION
             );
             assert!(actions.stop_trace);

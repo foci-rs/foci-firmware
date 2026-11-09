@@ -161,8 +161,8 @@ fn zero_commission_result() -> CommissionResult {
     use crate::commissioning::types::{
         CandidateGains, ClosedLoopActivationEvidence, CommissionTimingSummary, CurrentHoldEvidence,
         CurrentValidationAxisEvidence, CurrentValidationEvidence,
-        CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, InductanceEvidence,
-        InductanceIdentificationEvidence, InnerResult, ResistanceEvidence,
+        CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, GainsVerdict,
+        InductanceEvidence, InductanceIdentificationEvidence, InnerResult, ResistanceEvidence,
     };
 
     let inner = InnerResult {
@@ -224,12 +224,16 @@ fn zero_commission_result() -> CommissionResult {
         },
         encoder_alignment_count: 0,
         encoder_alignment: EncoderAlignmentEvidence::EMPTY,
-        current_gains_source: 0,
-        axis_split_source: 0,
-        gains_tier: 0,
-        measured_axis_split_permille: 0,
-        applied_axis_split_permille: 0,
-        axis_split_clamped: 0,
+        gains: GainsVerdict {
+            gains_source: 0,
+            axis_split_source: 0,
+            gains_tier: 0,
+            measured_axis_split_permille: 0,
+            applied_axis_split_permille: 0,
+            axis_split_clamped: 0,
+            retry_budget_exhausted: 0,
+            failure_reason: 0,
+        },
         validation: CurrentValidationEvidence {
             axes: 0,
             step_amplitude: 0,
@@ -249,8 +253,6 @@ fn zero_commission_result() -> CommissionResult {
             torque_samples: [CurrentValidationAxisEvidence::EMPTY;
                 crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
         },
-        retry_budget_exhausted: 0,
-        current_loop_failure_reason: 0,
         closed_loop_activation: ClosedLoopActivationEvidence {
             status: 0,
             position_1: 0,

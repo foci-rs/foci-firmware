@@ -191,7 +191,7 @@ async fn fail_sustained_hold<B: CommissioningBackend>(
 ) -> StepResult {
     crate::tmc_safe_state::restore_safe_state_via_backend(backend).await;
     inner.status = CommissionStatus::Failed(CommissionError::CurrentHoldFailed);
-    inner.current_loop_failure_reason = failure_reason;
+    inner.gains.failure_reason = failure_reason;
     finish_commission(inner, terminal)
 }
 
@@ -230,7 +230,7 @@ async fn fail_closed_loop_activation<B: CommissioningBackend>(
 
     crate::tmc_safe_state::restore_safe_state_via_backend(backend).await;
     inner.status = CommissionStatus::Failed(CommissionError::ClosedLoopActivationUnstable);
-    inner.current_loop_failure_reason =
+    inner.gains.failure_reason =
         crate::commissioning::analysis::CURRENT_LOOP_FAILURE_CLOSED_LOOP_ACTIVATION;
     copy_closed_loop_activation_metrics(
         &mut inner,
@@ -1402,12 +1402,16 @@ pub(in crate::commissioning::inner) mod tests {
             },
             encoder_alignment_count: 0,
             encoder_alignment: EncoderAlignmentEvidence::EMPTY,
-            current_gains_source: crate::commissioning::analysis::CURRENT_GAINS_SOURCE_MEASURED,
-            axis_split_source: crate::commissioning::analysis::AXIS_SPLIT_SOURCE_NONE,
-            gains_tier: crate::commissioning::analysis::CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
-            measured_axis_split_permille: 1000,
-            applied_axis_split_permille: 1000,
-            axis_split_clamped: 0,
+            gains: crate::commissioning::types::GainsVerdict {
+                gains_source: crate::commissioning::analysis::CURRENT_GAINS_SOURCE_MEASURED,
+                axis_split_source: crate::commissioning::analysis::AXIS_SPLIT_SOURCE_NONE,
+                gains_tier: crate::commissioning::analysis::CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
+                measured_axis_split_permille: 1000,
+                applied_axis_split_permille: 1000,
+                axis_split_clamped: 0,
+                retry_budget_exhausted: 0,
+                failure_reason: crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE,
+            },
             validation: crate::commissioning::types::CurrentValidationEvidence {
                 axes: CURRENT_VALIDATION_AXIS_TORQUE,
                 step_amplitude: 128,
@@ -1428,8 +1432,6 @@ pub(in crate::commissioning::inner) mod tests {
                 torque_samples: [CurrentValidationAxisEvidence::EMPTY;
                     crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
             },
-            retry_budget_exhausted: 0,
-            current_loop_failure_reason: crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE,
             closed_loop_activation: crate::commissioning::types::ClosedLoopActivationEvidence {
                 status: crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
                 position_1: 0,
@@ -2331,7 +2333,7 @@ pub(in crate::commissioning::inner) mod tests {
             };
             assert_eq!(inner.status, CommissionStatus::Accepted);
             assert_eq!(
-                inner.current_loop_failure_reason,
+                inner.gains.failure_reason,
                 crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE
             );
             assert_eq!(
@@ -2603,7 +2605,7 @@ pub(in crate::commissioning::inner) mod tests {
                 result.inner.status,
                 CommissionStatus::Failed(CommissionError::ClosedLoopActivationUnstable)
             );
-            assert_eq!(result.inner.current_loop_failure_reason, 17);
+            assert_eq!(result.inner.gains.failure_reason, 17);
             assert_eq!(
                 result.inner.closed_loop_activation.status,
                 CLOSED_LOOP_ACTIVATION_STATUS_FAIL_DRIFT
@@ -2672,7 +2674,7 @@ pub(in crate::commissioning::inner) mod tests {
             };
             assert_eq!(result.inner.status, CommissionStatus::Accepted);
             assert_eq!(
-                result.inner.current_loop_failure_reason,
+                result.inner.gains.failure_reason,
                 crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE
             );
             assert_eq!(result.inner.hold.status, HOLD_GATE_STATUS_PASS);
@@ -2794,7 +2796,7 @@ pub(in crate::commissioning::inner) mod tests {
             };
             assert_eq!(result.inner.status, CommissionStatus::Accepted);
             assert_eq!(
-                result.inner.current_loop_failure_reason,
+                result.inner.gains.failure_reason,
                 crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE
             );
             assert_eq!(result.inner.hold.status, HOLD_GATE_STATUS_PASS);

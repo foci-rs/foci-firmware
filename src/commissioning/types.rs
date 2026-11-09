@@ -6,7 +6,7 @@ use crate::commissioning::run_types::{CommissionError, CommissionPhase, Commissi
 pub use crate::commissioning::backend::CommissioningBackend;
 pub use crate::commissioning::inner_result::{
     CandidateGains, ClosedLoopActivationEvidence, CurrentHoldEvidence, CurrentValidationEvidence,
-    EncoderAlignmentEvidence, InductanceIdentificationEvidence, ResistanceEvidence,
+    EncoderAlignmentEvidence, GainsVerdict, InductanceIdentificationEvidence, ResistanceEvidence,
 };
 
 /// One current-axis validation evidence item for a single sample delay.
@@ -368,20 +368,8 @@ pub struct InnerResult {
     pub encoder_alignment_count: u32,
     pub encoder_alignment: EncoderAlignmentEvidence,
 
-    /// `CURRENT_GAINS_SOURCE_*`.
-    pub current_gains_source: u8,
-    /// `AXIS_SPLIT_SOURCE_*`.
-    pub axis_split_source: u8,
-    /// `CURRENT_GAINS_TIER_*`.
-    pub gains_tier: u8,
-    /// Measured axis split ratio, permille where 1000 = 1.000x.
-    pub measured_axis_split_permille: u16,
-    pub applied_axis_split_permille: u16,
-    pub axis_split_clamped: u8,
+    pub gains: GainsVerdict,
     pub validation: CurrentValidationEvidence,
-    pub retry_budget_exhausted: u8,
-    /// `CURRENT_LOOP_FAILURE_*`.
-    pub current_loop_failure_reason: u8,
     pub closed_loop_activation: ClosedLoopActivationEvidence,
     pub hold: CurrentHoldEvidence,
 }
