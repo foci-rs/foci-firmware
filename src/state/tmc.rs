@@ -1134,3 +1134,404 @@ mod tests {
         assert!(!channel.feedforward_surfaces_idle.load(Relaxed));
     }
 }
+
+#[cfg(test)]
+mod reset_tests {
+    use super::*;
+    use crate::pid::{test_inner_gains, test_outer_gains};
+    use crate::state::stepper::StepperChannelState;
+    use crate::trace::control_state::AppliedRequest;
+    use core::sync::atomic::Ordering::Relaxed;
+
+    /// Writes a value different from the default to every field `reset()` restores.
+    fn dirty(state: &TmcChannelState) {
+        state.store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Relaxed);
+        state.set_offset_headroom_reserved(true, Relaxed);
+        state.store_pending_run_limit(PidTorqueFluxLimit::new(600).unwrap());
+        state.motor_armed.store(true, Relaxed);
+        state.motor_sentinel.store(0x0002_0032, Relaxed);
+        state.safe_state_incomplete.store(true, Relaxed);
+        state.safe_state_last_pass_failed.store(true, Relaxed);
+        state.safe_state_failed_writes.store(3, Relaxed);
+        state.safe_state_first_failed_register.store(0x12, Relaxed);
+        state.safe_state_first_failed_sub_addr.store(0x05, Relaxed);
+        state.safe_state_failure_timestamp_ms.store(777, Relaxed);
+        state.safe_state_pass_count.store(9, Relaxed);
+        state.mark_pi_representation_established();
+        state
+            .configure_motion_scale(&StepperChannelState::new(), 1_000, 3_200)
+            .unwrap();
+        state.status_pin_asserted.store(true, Relaxed);
+        state.velocity_filter_hz.store(Some(100), Relaxed);
+        state.torque_filter_hz.store(Some(0), Relaxed);
+        state.position_filter_hz.store(Some(200), Relaxed);
+        state.flux_filter_hz.store(Some(300), Relaxed);
+        state.filters_touched.store(FILTER_TOUCHED_FLUX, Relaxed);
+        state.velocity_feedforward.store(true, Relaxed);
+        state.velocity_feedforward_gain_permille.store(750, Relaxed);
+        state.accel_feedforward.store(true, Relaxed);
+        state
+            .accel_feedforward_accel_gain_permille
+            .store(600, Relaxed);
+        state
+            .accel_feedforward_decel_gain_permille
+            .store(500, Relaxed);
+        state.pending_velocity_feedforward.store(true, Relaxed);
+        state
+            .pending_velocity_feedforward_gain_permille
+            .store(400, Relaxed);
+        state.pending_accel_feedforward.store(true, Relaxed);
+        state
+            .pending_accel_feedforward_accel_gain_permille
+            .store(300, Relaxed);
+        state
+            .pending_accel_feedforward_decel_gain_permille
+            .store(200, Relaxed);
+        state.feedforward_reset.store(true, Relaxed);
+        state.pid_error_sums_clear.store(true, Relaxed);
+        state.velocity_limit_cfg.store(123_456, Relaxed);
+        state.voltage_limit_cfg.store(12_345, Relaxed);
+        state.run_current_ma_cfg.store(1_500, Relaxed);
+        state.encoder_invert_cfg.store(Some(true), Relaxed);
+        state.store_pending_inner_gains(test_inner_gains(11, 12, 13, 14), Relaxed);
+        state.store_pending_outer_gains(test_outer_gains(21, 22, 23, 24), Relaxed);
+        state.config_apply_pending.store(PENDING_CURRENT, Relaxed);
+        state.encoder_reversed.store(true, Relaxed);
+        state.commission_in_flight.store(true, Relaxed);
+        state.cancel_requested.store(true, Relaxed);
+        state.feedforward_surfaces_idle.store(true, Relaxed);
+        state.auto_calibrate_on_enable_allowed.store(true, Relaxed);
+        state.store_outer_gains(test_outer_gains(31, 32, 33, 34), Relaxed);
+        state.record_velocity_clamp_engagement();
+        state.homing_current_ma.store(800, Relaxed);
+        state.stall_ceiling_units.store(65_536, Relaxed);
+        state.stall_margin_units.store(4_096, Relaxed);
+        state.stall_persistence.store(5, Relaxed);
+        state.stall_endstop_configured.store(true, Relaxed);
+        state.stall_latched.store(true, Relaxed);
+        state.homing_clamp_active.store(true, Relaxed);
+        state.stall_result_latched.store(true, Relaxed);
+        state.stall_peak_error_units.store(9_000, Relaxed);
+        state.stall_trigger_tick.store(42, Relaxed);
+        state.stall_trigger_path.store(2, Relaxed);
+        state.stall_peak_margin_delta_units.store(8_000, Relaxed);
+    }
+
+    /// Loads every field `reset()` restores as a `u32`, options in their raw encoding.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one entry per field; splitting would hide which field is missing"
+    )]
+    fn snapshot(state: &TmcChannelState) -> std::vec::Vec<(&'static str, u32)> {
+        std::vec![
+            (
+                "current_limit_value",
+                u32::from(state.current_limit_value.load(Relaxed))
+            ),
+            (
+                "offset_headroom_reserved",
+                u32::from(state.offset_headroom_reserved.load(Relaxed))
+            ),
+            (
+                "pending_run_limit",
+                u32::from(state.pending_run_limit.load(Relaxed))
+            ),
+            ("motor_armed", u32::from(state.motor_armed.load(Relaxed))),
+            ("motor_sentinel", state.motor_sentinel.load(Relaxed)),
+            (
+                "safe_state_incomplete",
+                u32::from(state.safe_state_incomplete.load(Relaxed))
+            ),
+            (
+                "safe_state_last_pass_failed",
+                u32::from(state.safe_state_last_pass_failed.load(Relaxed)),
+            ),
+            (
+                "safe_state_failed_writes",
+                u32::from(state.safe_state_failed_writes.load(Relaxed))
+            ),
+            (
+                "safe_state_first_failed_register",
+                u32::from(state.safe_state_first_failed_register.load(Relaxed)),
+            ),
+            (
+                "safe_state_first_failed_sub_addr",
+                u32::from(state.safe_state_first_failed_sub_addr.load(Relaxed)),
+            ),
+            (
+                "safe_state_failure_timestamp_ms",
+                state.safe_state_failure_timestamp_ms.load(Relaxed),
+            ),
+            (
+                "safe_state_pass_count",
+                u32::from(state.safe_state_pass_count.load(Relaxed))
+            ),
+            (
+                "pi_representation_established",
+                u32::from(state.pi_representation_established.load(Relaxed)),
+            ),
+            ("encoder_ppr", state.encoder_ppr.load(Relaxed)),
+            (
+                "encoder_counts_per_rev",
+                state.encoder_counts_per_rev.load(Relaxed)
+            ),
+            ("tmc_grid", state.tmc_grid.load(Relaxed)),
+            ("step_width", state.step_width.load(Relaxed)),
+            (
+                "motion_scale_configured",
+                u32::from(state.motion_scale_configured.load(Relaxed))
+            ),
+            (
+                "config_apply_pending",
+                u32::from(state.config_apply_pending.load(Relaxed))
+            ),
+            (
+                "status_pin_asserted",
+                u32::from(state.status_pin_asserted.load(Relaxed))
+            ),
+            (
+                "velocity_filter_hz",
+                state.velocity_filter_hz.raw.load(Relaxed)
+            ),
+            ("torque_filter_hz", state.torque_filter_hz.raw.load(Relaxed)),
+            (
+                "position_filter_hz",
+                state.position_filter_hz.raw.load(Relaxed)
+            ),
+            ("flux_filter_hz", state.flux_filter_hz.raw.load(Relaxed)),
+            (
+                "filters_touched",
+                u32::from(state.filters_touched.load(Relaxed))
+            ),
+            (
+                "velocity_feedforward",
+                u32::from(state.velocity_feedforward.load(Relaxed))
+            ),
+            (
+                "velocity_feedforward_gain_permille",
+                u32::from(state.velocity_feedforward_gain_permille.load(Relaxed)),
+            ),
+            (
+                "accel_feedforward",
+                u32::from(state.accel_feedforward.load(Relaxed))
+            ),
+            (
+                "accel_feedforward_accel_gain_permille",
+                u32::from(state.accel_feedforward_accel_gain_permille.load(Relaxed)),
+            ),
+            (
+                "accel_feedforward_decel_gain_permille",
+                u32::from(state.accel_feedforward_decel_gain_permille.load(Relaxed)),
+            ),
+            (
+                "pending_velocity_feedforward",
+                u32::from(state.pending_velocity_feedforward.load(Relaxed)),
+            ),
+            (
+                "pending_velocity_feedforward_gain_permille",
+                u32::from(
+                    state
+                        .pending_velocity_feedforward_gain_permille
+                        .load(Relaxed)
+                ),
+            ),
+            (
+                "pending_accel_feedforward",
+                u32::from(state.pending_accel_feedforward.load(Relaxed)),
+            ),
+            (
+                "pending_accel_feedforward_accel_gain_permille",
+                u32::from(
+                    state
+                        .pending_accel_feedforward_accel_gain_permille
+                        .load(Relaxed)
+                ),
+            ),
+            (
+                "pending_accel_feedforward_decel_gain_permille",
+                u32::from(
+                    state
+                        .pending_accel_feedforward_decel_gain_permille
+                        .load(Relaxed)
+                ),
+            ),
+            (
+                "feedforward_reset",
+                u32::from(state.feedforward_reset.load(Relaxed))
+            ),
+            (
+                "pid_error_sums_clear",
+                u32::from(state.pid_error_sums_clear.load(Relaxed))
+            ),
+            ("velocity_limit_cfg", state.velocity_limit_cfg.load(Relaxed)),
+            ("voltage_limit_cfg", state.voltage_limit_cfg.load(Relaxed)),
+            ("run_current_ma_cfg", state.run_current_ma_cfg.load(Relaxed)),
+            (
+                "encoder_invert_cfg",
+                u32::from(state.encoder_invert_cfg.raw.load(Relaxed))
+            ),
+            (
+                "pending_inner_gain_flux_p",
+                u32::from(state.pending_inner_gain_flux_p.load(Relaxed)),
+            ),
+            (
+                "pending_inner_gain_flux_i",
+                u32::from(state.pending_inner_gain_flux_i.load(Relaxed)),
+            ),
+            (
+                "pending_inner_gain_torque_p",
+                u32::from(state.pending_inner_gain_torque_p.load(Relaxed)),
+            ),
+            (
+                "pending_inner_gain_torque_i",
+                u32::from(state.pending_inner_gain_torque_i.load(Relaxed)),
+            ),
+            (
+                "pending_outer_gain_position_p",
+                u32::from(state.pending_outer_gain_position_p.load(Relaxed)),
+            ),
+            (
+                "pending_outer_gain_position_i",
+                u32::from(state.pending_outer_gain_position_i.load(Relaxed)),
+            ),
+            (
+                "pending_outer_gain_velocity_p",
+                u32::from(state.pending_outer_gain_velocity_p.load(Relaxed)),
+            ),
+            (
+                "pending_outer_gain_velocity_i",
+                u32::from(state.pending_outer_gain_velocity_i.load(Relaxed)),
+            ),
+            (
+                "encoder_reversed",
+                u32::from(state.encoder_reversed.load(Relaxed))
+            ),
+            (
+                "commission_in_flight",
+                u32::from(state.commission_in_flight.load(Relaxed))
+            ),
+            (
+                "cancel_requested",
+                u32::from(state.cancel_requested.load(Relaxed))
+            ),
+            (
+                "feedforward_surfaces_idle",
+                u32::from(state.feedforward_surfaces_idle.load(Relaxed)),
+            ),
+            (
+                "auto_calibrate_on_enable_allowed",
+                u32::from(state.auto_calibrate_on_enable_allowed.load(Relaxed)),
+            ),
+            (
+                "position_p_value",
+                u32::from(state.position_p_value.load(Relaxed))
+            ),
+            (
+                "position_i_value",
+                u32::from(state.position_i_value.load(Relaxed))
+            ),
+            (
+                "velocity_p_value",
+                u32::from(state.velocity_p_value.load(Relaxed))
+            ),
+            (
+                "velocity_i_value",
+                u32::from(state.velocity_i_value.load(Relaxed))
+            ),
+            (
+                "velocity_ff_clamp_latched",
+                u32::from(state.velocity_ff_clamp_latched.load(Relaxed)),
+            ),
+            (
+                "velocity_ff_clamp_count",
+                state.velocity_ff_clamp_count.load(Relaxed)
+            ),
+            ("homing_current_ma", state.homing_current_ma.load(Relaxed)),
+            (
+                "stall_ceiling_units",
+                state.stall_ceiling_units.load(Relaxed)
+            ),
+            ("stall_margin_units", state.stall_margin_units.load(Relaxed)),
+            (
+                "stall_persistence",
+                u32::from(state.stall_persistence.load(Relaxed))
+            ),
+            (
+                "stall_endstop_configured",
+                u32::from(state.stall_endstop_configured.load(Relaxed))
+            ),
+            (
+                "stall_latched",
+                u32::from(state.stall_latched.load(Relaxed))
+            ),
+            (
+                "homing_clamp_active",
+                u32::from(state.homing_clamp_active.load(Relaxed))
+            ),
+            (
+                "stall_result_latched",
+                u32::from(state.stall_result_latched.load(Relaxed))
+            ),
+            (
+                "stall_peak_error_units",
+                state.stall_peak_error_units.load(Relaxed)
+            ),
+            ("stall_trigger_tick", state.stall_trigger_tick.load(Relaxed)),
+            (
+                "stall_trigger_path",
+                u32::from(state.stall_trigger_path.load(Relaxed))
+            ),
+            (
+                "stall_peak_margin_delta_units",
+                state.stall_peak_margin_delta_units.load(Relaxed)
+            ),
+        ]
+    }
+
+    #[test]
+    fn reset_restores_every_resettable_field_to_default() {
+        let dirty_state = TmcChannelState::new();
+        dirty(&dirty_state);
+        let fresh = snapshot(&TmcChannelState::new());
+        let before = snapshot(&dirty_state);
+        for (dirty_entry, fresh_entry) in before.iter().zip(&fresh) {
+            assert_ne!(
+                dirty_entry.1, fresh_entry.1,
+                "`dirty` leaves {} at its default, so the reset check below cannot see it",
+                dirty_entry.0
+            );
+        }
+
+        dirty_state.reset();
+
+        let after = snapshot(&dirty_state);
+        assert_eq!(after.len(), fresh.len());
+        for (after_entry, fresh_entry) in after.iter().zip(&fresh) {
+            assert_eq!(
+                after_entry.1, fresh_entry.1,
+                "reset left {} away from its default",
+                after_entry.0
+            );
+        }
+    }
+
+    #[test]
+    fn reset_preserves_enable_pin_control_state_and_adc_vm_cache() {
+        let state = TmcChannelState::new();
+        state.enable_pin_asserted.store(true, Relaxed);
+        state.control_state.record(AppliedRequest::OuterGains);
+        state.store_adc_vm_offset(33_662, 8);
+
+        state.reset();
+
+        assert!(state.enable_pin_asserted.load(Relaxed));
+        assert!(state.control_state.is_dirty());
+        assert_eq!(
+            state.adc_vm_offset_snapshot(),
+            Some(AdcVmOffsetSnapshot {
+                offset_raw: 33_662,
+                sample_count: 8,
+            })
+        );
+    }
+}
