@@ -1136,7 +1136,7 @@ mod tests {
 
     fn lcg_noise(seed: &mut u64, amplitude: f64) -> f64 {
         *seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
-        let unit = ((*seed >> 11) as f64) / ((1u64 << 53) as f64);
+        let unit = crate::lossy_float!(*seed >> 11, f64) / crate::lossy_float!(1u64 << 53, f64);
         (unit - 0.5) * 2.0 * amplitude
     }
 

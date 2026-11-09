@@ -32,11 +32,14 @@ pub fn current_limit_from_run_ma(
         return Err(CurrentLimitConversionError::InvalidScale);
     }
 
-    let counts = run_ma as f32 * core::f32::consts::SQRT_2 / current_scale_ma_per_lsb;
+    let counts =
+        crate::lossy_float!(run_ma, f32) * core::f32::consts::SQRT_2 / current_scale_ma_per_lsb;
     if !counts.is_finite() {
         return Err(CurrentLimitConversionError::NonFiniteResult);
     }
-    if counts < 0.0 || counts >= PidTorqueFluxLimit::MAX.register_value() as f32 + 1.0 {
+    if counts < 0.0
+        || counts >= crate::lossy_float!(PidTorqueFluxLimit::MAX.register_value(), f32) + 1.0
+    {
         return Err(CurrentLimitConversionError::OutOfRange);
     }
 

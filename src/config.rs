@@ -87,7 +87,7 @@ impl TmcConfig {
 
     /// Default torque/flux filter cutoff in Hz: `0.4 * fPWM`, capped at the ceiling.
     pub fn default_current_filter_hz(&self) -> u16 {
-        ((self.pwm_freq_hz() as f32 * CURRENT_FILTER_PWM_RATIO) as u16)
+        ((crate::lossy_float!(self.pwm_freq_hz(), f32) * CURRENT_FILTER_PWM_RATIO) as u16)
             .min(crate::biquad::CURRENT_CUTOFF_MAX_HZ)
     }
 

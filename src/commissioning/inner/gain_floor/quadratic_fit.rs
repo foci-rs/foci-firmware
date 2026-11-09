@@ -47,11 +47,11 @@ pub(crate) fn fit_accel_raw(
         sum_sq_residual += residual * residual;
         sum_abs_y += y.abs();
     }
-    let n = samples.len() as f64;
+    let n = crate::lossy_float!(samples.len(), f64);
     let mean_abs_y = (sum_abs_y / n).max(1.0);
     let rmse = libm::sqrt(sum_sq_residual / n);
     let residual_permille = (rmse / mean_abs_y) * 1000.0;
-    if residual_permille > RESIDUAL_FAIL_PERMILLE as f64 {
+    if residual_permille > crate::lossy_float!(RESIDUAL_FAIL_PERMILLE, f64) {
         return Err(GainFloorFitError::HighResidual);
     }
 
@@ -64,14 +64,14 @@ pub(crate) fn fit_accel_raw(
     }
 
     let accel_raw_q32 = accel_raw_f64 * ACCEL_RAW_Q32_SHIFT;
-    if !accel_raw_q32.is_finite() || accel_raw_q32.abs() >= i64::MAX as f64 {
+    if !accel_raw_q32.is_finite() || accel_raw_q32.abs() >= crate::lossy_float!(i64::MAX, f64) {
         return Err(GainFloorFitError::HighResidual);
     }
     Ok(accel_raw_q32 as i64)
 }
 
 fn quadratic_coefficients(samples: &[(u32, i32)]) -> Option<[f64; 3]> {
-    let n = samples.len() as f64;
+    let n = crate::lossy_float!(samples.len(), f64);
     let (mut sx, mut sx2, mut sx3, mut sx4) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
     let (mut sy, mut sxy, mut sx2y) = (0.0f64, 0.0f64, 0.0f64);
     for &(t, y) in samples {
@@ -273,7 +273,8 @@ mod tests {
             breakaway_index
                 ..breakaway_index + 1 + (CONSTANT_ACCELERATION_SPAN_US / period) as usize
         );
-        let fitted = fit_accel_raw(&v, 1).expect("fits") as f64 / 4_294_967_296.0;
+        let fitted =
+            crate::lossy_float!(fit_accel_raw(&v, 1).expect("fits"), f64) / 4_294_967_296.0;
         assert!(
             (fitted - accel).abs() < 0.01 * accel,
             "fitted {fitted} should track the early regime {accel}"

@@ -56,8 +56,8 @@ pub enum PhaseDelayRejection {
 pub fn estimate_phase_delay(
     input: &PhaseDelayInput,
 ) -> Result<PhaseDelayEstimate, PhaseDelayRejection> {
-    let id_mean = input.id_mean_milli_count as f32;
-    let iq_mean = input.iq_mean_milli_count as f32;
+    let id_mean = crate::lossy_float!(input.id_mean_milli_count, f32);
+    let iq_mean = crate::lossy_float!(input.iq_mean_milli_count, f32);
     let i_milli = hypotf(id_mean, iq_mean);
 
     if input.sample_count == 0
@@ -68,8 +68,8 @@ pub fn estimate_phase_delay(
         return Err(PhaseDelayRejection::NoSamples);
     }
 
-    let f_hz = input.realized_frequency_millihz as f32 / 1000.0;
-    let r = input.r_count_milli as f32 / 1000.0;
+    let f_hz = crate::lossy_float!(input.realized_frequency_millihz, f32) / 1000.0;
+    let r = crate::lossy_float!(input.r_count_milli, f32) / 1000.0;
     let i_mag = i_milli / 1000.0;
     let u = f32::from(input.ud_count);
 
@@ -93,8 +93,8 @@ pub fn estimate_phase_delay(
     let theta_e_us = 1_000_000.0 * excess_rad / two_pi_f;
 
     let psi = atan2f(iq_mean, id_mean);
-    let sigma_perp = (sinf(psi).abs() * input.id_rms_milli_count as f32
-        + cosf(psi).abs() * input.iq_rms_milli_count as f32)
+    let sigma_perp = (sinf(psi).abs() * crate::lossy_float!(input.id_rms_milli_count, f32)
+        + cosf(psi).abs() * crate::lossy_float!(input.iq_rms_milli_count, f32))
         / 1000.0;
     let sigma_theta_us =
         1_000_000.0 * sigma_perp / (i_mag * sqrtf(f32::from(input.sample_count)) * two_pi_f);
@@ -140,7 +140,7 @@ mod tests {
         for (id, iq, id_rms, iq_rms, r, theta, sigma) in RECORDED_RUNS {
             let estimate = estimate_phase_delay(&run(id, iq, id_rms, iq_rms, r)).unwrap();
             assert!(
-                (estimate.theta_e_us as f32 - theta).abs() <= 0.5,
+                (crate::lossy_float!(estimate.theta_e_us, f32) - theta).abs() <= 0.5,
                 "id {id}: theta {}",
                 estimate.theta_e_us
             );

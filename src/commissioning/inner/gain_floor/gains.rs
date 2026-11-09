@@ -10,8 +10,9 @@ pub(crate) fn compute_velocity_p(
     accel_per_count: f32,
     reference_bw_hz: u32,
 ) -> Result<foci_tmc4671::pid::PidPGain, crate::commissioning::run_types::CommissionError> {
-    let omega_target_rad_s = 2.0 * core::f32::consts::PI * reference_bw_hz as f32
-        / REFERENCE_TO_VELOCITY_BANDWIDTH_RATIO;
+    let omega_target_rad_s =
+        2.0 * core::f32::consts::PI * crate::lossy_float!(reference_bw_hz, f32)
+            / REFERENCE_TO_VELOCITY_BANDWIDTH_RATIO;
     let velocity_p_raw = libm::ceilf(
         256.0 * omega_target_rad_s * 2.0 * core::f32::consts::PI / (60.0 * accel_per_count),
     );
@@ -48,8 +49,9 @@ pub(crate) fn compute_velocity_i(
 pub(crate) fn compute_position_p(
     reference_bw_hz: u32,
 ) -> Result<foci_tmc4671::pid::PidPGain, crate::commissioning::run_types::CommissionError> {
-    let bw_position_target_rad_s = 2.0 * core::f32::consts::PI * reference_bw_hz as f32
-        / REFERENCE_TO_POSITION_BANDWIDTH_RATIO;
+    let bw_position_target_rad_s =
+        2.0 * core::f32::consts::PI * crate::lossy_float!(reference_bw_hz, f32)
+            / REFERENCE_TO_POSITION_BANDWIDTH_RATIO;
     let position_p_raw = libm::ceilf(bw_position_target_rad_s * 60.0 * 256.0 / 65536.0);
     if position_p_raw <= 0.0 {
         return Err(

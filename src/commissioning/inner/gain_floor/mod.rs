@@ -105,7 +105,7 @@ where
     };
     let accel_per_count: f32 = match gains::accel_raw_per_count_to_accel_per_count(
         plant_gain,
-        crate::motion_scale::POSITION_UNITS_PER_REV as f64,
+        crate::lossy_float!(crate::motion_scale::POSITION_UNITS_PER_REV, f64),
     ) {
         Some(v) => v,
         None => {
@@ -192,11 +192,12 @@ fn fit_plant_gain(points: &[GainFloorPoint; 3]) -> Result<f64, CommissionError> 
         );
         return Err(CommissionError::GainFloorNonPositiveSlope);
     }
-    let pooled = f64::from(d0 + d1 + d2) / (i0 + i1 + i2) as f64;
+    let pooled = f64::from(d0 + d1 + d2) / crate::lossy_float!(i0 + i1 + i2, f64);
     for (index, point) in points.iter().enumerate() {
-        let ratio = f64::from(point.displacement_units) / point.current_impulse as f64;
+        let ratio =
+            f64::from(point.displacement_units) / crate::lossy_float!(point.current_impulse, f64);
         let deviation_permille = ((ratio / pooled - 1.0) * 1000.0).abs();
-        if deviation_permille > PLANT_GAIN_STEP_DEVIATION_FAIL_PERMILLE as f64 {
+        if deviation_permille > crate::lossy_float!(PLANT_GAIN_STEP_DEVIATION_FAIL_PERMILLE, f64) {
             defmt::warn!(
                 "gain-floor: step {} off the pooled plant gain by {} permille",
                 index,
@@ -436,7 +437,8 @@ mod tests {
                 .unwrap();
         }
         let point = measure_step(&capture, 1280).expect("measures");
-        let ratio = f64::from(point.displacement_units) / point.current_impulse as f64;
+        let ratio =
+            f64::from(point.displacement_units) / crate::lossy_float!(point.current_impulse, f64);
         assert!(
             ((ratio - k) / k).abs() < 0.06,
             "ratio {ratio} against plant {k}"

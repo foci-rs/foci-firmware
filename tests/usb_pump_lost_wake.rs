@@ -136,7 +136,7 @@ impl Rng {
         self.0
     }
     fn chance(&mut self, p: f64) -> bool {
-        (self.next() % 10_000) as f64 / 10_000.0 < p
+        foci_firmware::lossy_float!(self.next() % 10_000, f64) / 10_000.0 < p
     }
     fn below(&mut self, n: u64) -> u64 {
         self.next() % n

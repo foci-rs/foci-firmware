@@ -478,7 +478,8 @@ impl CommissionRegisterIo for MockBackend {
         if let Some(script) = self.script_gain_floor_capture {
             let t = self
                 .elapsed_us_value
-                .saturating_sub(self.gain_floor_step_start_us) as f64;
+                .saturating_sub(self.gain_floor_step_start_us);
+            let t = crate::lossy_float!(t, f64);
             let target = f64::from(self.gain_floor_commanded_target);
             if addr == foci_tmc4671::registers::PID_POSITION_ACTUAL.addr() {
                 let creep = if self.gain_floor_commanded_target <= script.creep_below_target {

@@ -354,7 +354,7 @@ fn physical_current_p_raw_from_l_count_micro(
     if l_count_micro == 0 || !valid_physical_current_bandwidth_hz(bandwidth_hz) {
         return Err(CurrentGainSynthesisError::InvalidElectricalModel);
     }
-    let l_count_seconds = l_count_micro as f32 * 1e-6;
+    let l_count_seconds = crate::lossy_float!(l_count_micro, f32) * 1e-6;
     let p_float =
         2.0 * core::f32::consts::PI * bandwidth_hz * l_count_seconds * CURRENT_P_Q8_8_SCALE;
     pid_gain_from_float(p_float)
@@ -365,7 +365,7 @@ fn physical_current_bandwidth_hz_for_p_raw(l_count_micro: u32, p_raw: u16) -> Op
     if l_count_micro == 0 || p_raw == 0 {
         return None;
     }
-    let l_count_seconds = l_count_micro as f32 * 1e-6;
+    let l_count_seconds = crate::lossy_float!(l_count_micro, f32) * 1e-6;
     Some(f32::from(p_raw) / (2.0 * core::f32::consts::PI * l_count_seconds * CURRENT_P_Q8_8_SCALE))
 }
 
@@ -374,7 +374,7 @@ fn bandwidth_period_us(bandwidth_hz: f32) -> Option<u32> {
         return None;
     }
     let period_us = 1_000_000.0 / (2.0 * core::f32::consts::PI * bandwidth_hz);
-    if period_us > u32::MAX as f32 {
+    if period_us > crate::lossy_float!(u32::MAX, f32) {
         return None;
     }
     Some((period_us + 0.5).max(1.0) as u32)
