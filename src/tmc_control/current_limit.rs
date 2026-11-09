@@ -78,8 +78,8 @@ pub fn reserved_limit(limit: PidTorqueFluxLimit) -> PidTorqueFluxLimit {
 #[must_use]
 pub fn operational_limit_register(state: &TmcChannelState) -> u32 {
     use core::sync::atomic::Ordering::Relaxed;
-    let limit = state.load_current_limit(Relaxed);
-    if state.offset_headroom_reserved(Relaxed) {
+    let limit = state.limits.load_current_limit(Relaxed);
+    if state.limits.offset_headroom_reserved(Relaxed) {
         reserved_limit(limit).register_value()
     } else {
         limit.register_value()
@@ -164,12 +164,14 @@ mod tests {
     fn operational_limit_register_follows_the_reservation_flag() {
         use core::sync::atomic::Ordering::Relaxed;
         let state = TmcChannelState::new();
-        state.store_current_limit(PidTorqueFluxLimit::new(2557).unwrap(), Relaxed);
+        state
+            .limits
+            .store_current_limit(PidTorqueFluxLimit::new(2557).unwrap(), Relaxed);
 
         assert_eq!(operational_limit_register(&state), 2557);
-        state.set_offset_headroom_reserved(true, Relaxed);
+        state.limits.set_offset_headroom_reserved(true, Relaxed);
         assert_eq!(operational_limit_register(&state), 2557 - 1278);
-        state.set_offset_headroom_reserved(false, Relaxed);
+        state.limits.set_offset_headroom_reserved(false, Relaxed);
         assert_eq!(operational_limit_register(&state), 2557);
     }
 }

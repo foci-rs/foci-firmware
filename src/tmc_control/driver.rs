@@ -1661,7 +1661,9 @@ mod tests {
         engine: crate::commissioning::CommissioningEngine,
     ) -> (Rig, u32) {
         let tmc_state = crate::state::tmc::tmc_channel0();
-        tmc_state.store_current_limit(current_limit(10_000), Relaxed);
+        tmc_state
+            .limits
+            .store_current_limit(current_limit(10_000), Relaxed);
         let mut rig = ready_rig(spi);
         rig.driver.runtime.set_commission_engine(engine);
         rig.driver
@@ -1673,7 +1675,9 @@ mod tests {
     fn assert_released(rig: &Rig) {
         assert!(!rig.driver.runtime.offset_headroom_engaged());
         assert!(
-            !crate::state::tmc::tmc_channel0().offset_headroom_reserved(Relaxed),
+            !crate::state::tmc::tmc_channel0()
+                .limits
+                .offset_headroom_reserved(Relaxed),
             "the reservation flag clears once the committed limit is written"
         );
     }
@@ -1816,7 +1820,9 @@ mod tests {
                 "restore={restore}: the tick keeps retrying the release"
             );
             assert!(
-                crate::state::tmc::tmc_channel0().offset_headroom_reserved(Relaxed),
+                crate::state::tmc::tmc_channel0()
+                    .limits
+                    .offset_headroom_reserved(Relaxed),
                 "restore={restore}: operational writers stay at the reserved limit"
             );
         }
@@ -1832,7 +1838,7 @@ mod tests {
         let held_limit = crate::tmc_control::current_limit::reserved_limit(limit).register_value();
         let stale_offset = 4_000u32 << 16;
         for restore in [false, true] {
-            tmc_state.store_current_limit(limit, Relaxed);
+            tmc_state.limits.store_current_limit(limit, Relaxed);
             let mut rig = ready_rig(RuntimeMockSpi::default().echo_writes());
             rig.driver
                 .runtime
@@ -1859,7 +1865,7 @@ mod tests {
             );
             rig.driver.runtime.reset_runtime_state();
             TmcControlRuntime::reset_channel_state(tmc_state, stepper_state);
-            tmc_state.store_current_limit(limit, Relaxed);
+            tmc_state.limits.store_current_limit(limit, Relaxed);
             let class = if restore {
                 rig.driver.runtime.set_commission_engine(
                     crate::commissioning::CommissioningEngine::new_commission(

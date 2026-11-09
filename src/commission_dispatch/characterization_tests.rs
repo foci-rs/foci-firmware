@@ -20,7 +20,7 @@ async fn seed_motor_sentinel(backend: &mut MockBackend) {
     tmc_state()
         .motor_sentinel
         .store(TEST_MOTOR_SENTINEL, core::sync::atomic::Ordering::Relaxed);
-    tmc_state().store_current_limit(
+    tmc_state().limits.store_current_limit(
         foci_tmc4671::current_limit::PidTorqueFluxLimit::new(u32::from(TEST_RUN_CURRENT_LIMIT))
             .unwrap(),
         core::sync::atomic::Ordering::Relaxed,

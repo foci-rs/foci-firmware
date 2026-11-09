@@ -75,7 +75,9 @@ fn headroom_runtime_not_enabled() -> TmcControlRuntime {
         .motion_scale
         .configure(stepper_channel0(), 1_000, 3_200)
         .expect("valid motion scale");
-    tmc_channel0().store_current_limit(current_limit(2_816), Relaxed);
+    tmc_channel0()
+        .limits
+        .store_current_limit(current_limit(2_816), Relaxed);
     let mut runtime = fresh_runtime();
     runtime.set_calibrated_for_test(true);
     runtime.hold_offset_headroom_for_test(tmc_channel0(), 0x0400_0000);
@@ -401,7 +403,10 @@ async fn commission_is_refused_when_the_offset_headroom_release_fails() {
 #[fixture_test]
 async fn commission_is_refused_when_no_current_limit_is_configured() {
     let board = RecordingBoard::fall_through();
-    assert_eq!(board.tmc_state().load_current_limit(Relaxed).raw(), 0);
+    assert_eq!(
+        board.tmc_state().limits.load_current_limit(Relaxed).raw(),
+        0
+    );
     tmc_channel0()
         .commissioning
         .commission_in_flight
@@ -432,6 +437,7 @@ async fn commission_second_pi_check_refuses_with_the_selftest_chip_reset_payload
     let board = RecordingBoard::fall_through();
     board
         .tmc_state()
+        .limits
         .store_current_limit(current_limit(2_816), Relaxed);
     tmc_channel0()
         .commissioning

@@ -589,7 +589,9 @@ where
             ..
         } => {
             let ready = diagnostic_ready(runtime, readiness);
-            let limit = tmc_state.load_current_limit(core::sync::atomic::Ordering::Relaxed);
+            let limit = tmc_state
+                .limits
+                .load_current_limit(core::sync::atomic::Ordering::Relaxed);
             let mut report = empty_current_torque_sample_report(
                 oid,
                 TorqueSampleKind::PositionTorqueOffset,

@@ -487,6 +487,7 @@ where
 {
     fn current_limit(&self) -> PidTorqueFluxLimit {
         self.tmc_state
+            .limits
             .load_current_limit(core::sync::atomic::Ordering::Relaxed)
     }
 

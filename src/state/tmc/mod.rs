@@ -4,7 +4,6 @@ use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, Ordering};
 
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
-use foci_tmc4671::current_limit::PidTorqueFluxLimit;
 use foci_tmc4671::pid::{PidGainOutOfRange, PidIGain, PidPGain};
 
 use crate::pid::{InnerLoopGains, OuterLoopGains};
@@ -12,6 +11,7 @@ use crate::trace::control_state::ControlStateRecord;
 
 use commissioning::CommissioningState;
 use homing::HomingState;
+use limits::LimitsState;
 use motion_scale::MotionScaleState;
 
 /// Maximum number of board-local TMC4671 channels supported by shared firmware.
@@ -55,30 +55,16 @@ pub const CONNECT_TIME_QUEUE_SLOTS_PER_CHANNEL: usize = 1;
 
 pub mod commissioning;
 pub mod homing;
+pub mod limits;
 pub mod motion_scale;
 mod optional;
 
 pub use commissioning::AdcVmOffsetSnapshot;
 pub use optional::{AtomicOptionalFilterHz, AtomicOptionalInvert};
 
-/// Sentinel above the `0..=0x7fff` limit domain meaning no run limit is pending.
-const NO_PENDING_RUN_LIMIT: u16 = u16::MAX;
-
-fn decode_pending_run_limit(raw: u16) -> Option<PidTorqueFluxLimit> {
-    if raw == NO_PENDING_RUN_LIMIT {
-        return None;
-    }
-    Some(
-        PidTorqueFluxLimit::new(u32::from(raw))
-            .expect("pending run limit storage accepts only validated values"),
-    )
-}
-
 /// Runtime state for one board-local TMC4671 channel.
 pub struct TmcChannelState {
-    current_limit_value: AtomicU16,
-    offset_headroom_reserved: AtomicBool,
-    pending_run_limit: AtomicU16,
+    pub limits: LimitsState,
     pub motor_armed: AtomicBool,
     /// Mirrors the physical enable-pin GPIO level; written only by the
     /// `CommissionMotorControl::set_enable_pin` impl on `SharedCommissioningBackend`.
@@ -190,9 +176,7 @@ impl TmcChannelState {
     /// Create a channel state with firmware defaults.
     pub const fn new() -> Self {
         Self {
-            current_limit_value: AtomicU16::new(PidTorqueFluxLimit::ZERO.raw()),
-            offset_headroom_reserved: AtomicBool::new(false),
-            pending_run_limit: AtomicU16::new(NO_PENDING_RUN_LIMIT),
+            limits: LimitsState::new(),
             motor_armed: AtomicBool::new(false),
             enable_pin_asserted: AtomicBool::new(false),
             motor_sentinel: AtomicU32::new(0),
@@ -262,9 +246,7 @@ impl TmcChannelState {
         use core::sync::atomic::Ordering::Relaxed;
 
         self.motion_scale.reset();
-        self.store_current_limit(PidTorqueFluxLimit::ZERO, Relaxed);
-        self.offset_headroom_reserved.store(false, Relaxed);
-        self.pending_run_limit.store(NO_PENDING_RUN_LIMIT, Relaxed);
+        self.limits.reset();
         self.motor_armed.store(false, Relaxed);
         self.motor_sentinel.store(0, Relaxed);
         self.safe_state_incomplete.store(false, Relaxed);
@@ -318,53 +300,6 @@ impl TmcChannelState {
         self.store_outer_gains(crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS, Relaxed);
         self.clear_velocity_clamp_latch();
         self.homing.reset();
-    }
-
-    /// Load the validated torque/flux current limit.
-    pub fn load_current_limit(&self, ordering: Ordering) -> PidTorqueFluxLimit {
-        let raw = u32::from(self.current_limit_value.load(ordering));
-        PidTorqueFluxLimit::new(raw)
-            .expect("private current-limit storage accepts only validated values")
-    }
-
-    /// Publish a validated torque/flux current limit.
-    pub fn store_current_limit(&self, limit: PidTorqueFluxLimit, ordering: Ordering) {
-        self.current_limit_value.store(limit.raw(), ordering);
-    }
-
-    /// Return whether the offset-headroom reservation is applied to the operational limit.
-    pub fn offset_headroom_reserved(&self, ordering: Ordering) -> bool {
-        self.offset_headroom_reserved.load(ordering)
-    }
-
-    /// Set or clear the offset-headroom reservation.
-    pub fn set_offset_headroom_reserved(&self, reserved: bool, ordering: Ordering) {
-        self.offset_headroom_reserved.store(reserved, ordering);
-    }
-
-    /// Record a run limit to be applied at the next opportunity, replacing any earlier one.
-    pub fn store_pending_run_limit(&self, limit: PidTorqueFluxLimit) {
-        self.pending_run_limit.store(limit.raw(), Ordering::Release);
-    }
-
-    /// Return whether a run limit is pending.
-    pub fn has_pending_run_limit(&self) -> bool {
-        self.peek_pending_run_limit().is_some()
-    }
-
-    /// Return the pending run limit without taking it.
-    pub fn peek_pending_run_limit(&self) -> Option<PidTorqueFluxLimit> {
-        decode_pending_run_limit(self.pending_run_limit.load(Ordering::Acquire))
-    }
-
-    /// Clear the pending run limit if it is still `limit`, leaving a newer request in place.
-    pub fn retire_pending_run_limit(&self, limit: PidTorqueFluxLimit) {
-        let _ = self.pending_run_limit.compare_exchange(
-            limit.raw(),
-            NO_PENDING_RUN_LIMIT,
-            Ordering::AcqRel,
-            Ordering::Acquire,
-        );
     }
 
     /// Return whether startup established the fixed PI representation.
@@ -616,26 +551,32 @@ mod tests {
         let limit0 = PidTorqueFluxLimit::new(0x1111).unwrap();
         let limit1 = PidTorqueFluxLimit::new(0x2222).unwrap();
 
-        channel0.store_current_limit(limit0, Relaxed);
-        channel1.store_current_limit(limit1, Relaxed);
+        channel0.limits.store_current_limit(limit0, Relaxed);
+        channel1.limits.store_current_limit(limit1, Relaxed);
 
-        assert_eq!(channel0.load_current_limit(Relaxed), limit0);
-        assert_eq!(channel1.load_current_limit(Relaxed), limit1);
+        assert_eq!(channel0.limits.load_current_limit(Relaxed), limit0);
+        assert_eq!(channel1.limits.load_current_limit(Relaxed), limit1);
 
-        channel0.store_current_limit(PidTorqueFluxLimit::ZERO, Relaxed);
-        channel1.store_current_limit(PidTorqueFluxLimit::ZERO, Relaxed);
+        channel0
+            .limits
+            .store_current_limit(PidTorqueFluxLimit::ZERO, Relaxed);
+        channel1
+            .limits
+            .store_current_limit(PidTorqueFluxLimit::ZERO, Relaxed);
     }
 
     #[test]
     fn reset_clears_reservation_and_pending_limit() {
         let state = TmcChannelState::new();
-        state.set_offset_headroom_reserved(true, Relaxed);
-        state.store_pending_run_limit(PidTorqueFluxLimit::new(600).unwrap());
+        state.limits.set_offset_headroom_reserved(true, Relaxed);
+        state
+            .limits
+            .store_pending_run_limit(PidTorqueFluxLimit::new(600).unwrap());
 
         state.reset();
 
-        assert!(!state.offset_headroom_reserved(Relaxed));
-        assert_eq!(state.peek_pending_run_limit(), None);
+        assert!(!state.limits.offset_headroom_reserved(Relaxed));
+        assert_eq!(state.limits.peek_pending_run_limit(), None);
     }
 
     #[test]
@@ -836,12 +777,17 @@ mod reset_tests {
     use crate::state::stepper::StepperChannelState;
     use crate::trace::control_state::AppliedRequest;
     use core::sync::atomic::Ordering::Relaxed;
+    use foci_tmc4671::current_limit::PidTorqueFluxLimit;
 
     /// Writes a value different from the default to every field `reset()` restores.
     fn dirty(state: &TmcChannelState) {
-        state.store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Relaxed);
-        state.set_offset_headroom_reserved(true, Relaxed);
-        state.store_pending_run_limit(PidTorqueFluxLimit::new(600).unwrap());
+        state
+            .limits
+            .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Relaxed);
+        state.limits.set_offset_headroom_reserved(true, Relaxed);
+        state
+            .limits
+            .store_pending_run_limit(PidTorqueFluxLimit::new(600).unwrap());
         state.motor_armed.store(true, Relaxed);
         state.motor_sentinel.store(0x0002_0032, Relaxed);
         state.safe_state_incomplete.store(true, Relaxed);
@@ -930,15 +876,18 @@ mod reset_tests {
         std::vec![
             (
                 "current_limit_value",
-                u32::from(state.current_limit_value.load(Relaxed))
+                u32::from(state.limits.load_current_limit(Relaxed).raw())
             ),
             (
                 "offset_headroom_reserved",
-                u32::from(state.offset_headroom_reserved.load(Relaxed))
+                u32::from(state.limits.offset_headroom_reserved(Relaxed))
             ),
             (
                 "pending_run_limit",
-                u32::from(state.pending_run_limit.load(Relaxed))
+                state
+                    .limits
+                    .peek_pending_run_limit()
+                    .map_or(u32::from(u16::MAX), |limit| u32::from(limit.raw()))
             ),
             ("motor_armed", u32::from(state.motor_armed.load(Relaxed))),
             ("motor_sentinel", state.motor_sentinel.load(Relaxed)),

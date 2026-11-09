@@ -660,6 +660,7 @@ where
     }
     let current_limit = board
         .tmc_state()
+        .limits
         .load_current_limit(core::sync::atomic::Ordering::Relaxed);
     if current_limit.raw() == 0 {
         board
@@ -1762,6 +1763,7 @@ mod tests {
         let mut board = RecordingBoard::skip_tick_tail();
         board
             .tmc_state()
+            .limits
             .store_current_limit(current_limit(2_816), Relaxed);
         board.tmc_state().clear_pi_representation_established();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
@@ -1801,6 +1803,7 @@ mod tests {
         let mut board = RecordingBoard::skip_tick_tail();
         board
             .tmc_state()
+            .limits
             .store_current_limit(current_limit(2_816), Relaxed);
         board
             .tmc_state()
@@ -2084,7 +2087,9 @@ mod tests {
             .motion_scale
             .configure(stepper_channel0(), 1_000, 3_200)
             .expect("valid motion scale");
-        tmc_channel0().store_current_limit(current_limit(2_816), Relaxed);
+        tmc_channel0()
+            .limits
+            .store_current_limit(current_limit(2_816), Relaxed);
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         runtime.set_motor_enabled_for_test(true);
         runtime.set_calibrated_for_test(true);
@@ -2189,7 +2194,9 @@ mod tests {
     }
 
     fn held_auto_calibrate_runtime() -> TmcControlRuntime {
-        tmc_channel0().store_current_limit(current_limit(2_816), Relaxed);
+        tmc_channel0()
+            .limits
+            .store_current_limit(current_limit(2_816), Relaxed);
         set_auto_calibrate_on_enable_allowed(0, true);
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         runtime.hold_offset_headroom_for_test(tmc_channel0(), 0x0400_0000);

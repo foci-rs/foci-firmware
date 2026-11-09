@@ -175,7 +175,7 @@ fn stored_torque_filter_and_failing_write(backend: &mut MockBackend) {
 }
 
 fn zero_current_limit(backend: &mut MockBackend) {
-    backend.tmc_state.store_current_limit(
+    backend.tmc_state.limits.store_current_limit(
         foci_tmc4671::current_limit::PidTorqueFluxLimit::ZERO,
         core::sync::atomic::Ordering::Relaxed,
     );

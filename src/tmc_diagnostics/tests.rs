@@ -1667,10 +1667,12 @@ fn position_offset_post_settle_host_liveness_expiry_reports_dedicated_status() {
 const OFFSET_SAMPLE_LIMIT: u32 = 1_000;
 
 fn store_channel0_limit(raw: u32) {
-    crate::state::tmc::tmc_channel0().store_current_limit(
-        foci_tmc4671::current_limit::PidTorqueFluxLimit::new(raw).expect("valid limit"),
-        core::sync::atomic::Ordering::Relaxed,
-    );
+    crate::state::tmc::tmc_channel0()
+        .limits
+        .store_current_limit(
+            foci_tmc4671::current_limit::PidTorqueFluxLimit::new(raw).expect("valid limit"),
+            core::sync::atomic::Ordering::Relaxed,
+        );
 }
 
 fn offset_sample_spi() -> DiagnosticMockSpi {
@@ -1956,6 +1958,7 @@ async fn offset_diagnostic_never_restores_the_limit_after_a_failed_offset_clear(
     assert!(runtime.offset_headroom_engaged());
     assert!(
         crate::state::tmc::tmc_channel0()
+            .limits
             .offset_headroom_reserved(core::sync::atomic::Ordering::Relaxed)
     );
 
@@ -1976,6 +1979,7 @@ async fn offset_diagnostic_never_restores_the_limit_after_a_failed_offset_clear(
     assert!(!runtime.offset_headroom_engaged());
     assert!(
         !crate::state::tmc::tmc_channel0()
+            .limits
             .offset_headroom_reserved(core::sync::atomic::Ordering::Relaxed)
     );
     crate::tmc_control::test_spi::assert_limit_plus_offset_within(&spi.writes, OFFSET_SAMPLE_LIMIT);

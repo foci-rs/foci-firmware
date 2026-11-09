@@ -324,7 +324,7 @@ impl ArmMotorElectricalStep {
                 None
             }
             Self::WriteCurrentLimit => {
-                let run_limit = state.tmc.load_current_limit(Relaxed);
+                let run_limit = state.tmc.limits.load_current_limit(Relaxed);
                 if run_limit.raw() == 0 {
                     defmt::error!("arm_motor_electrical: no run current configured");
                     return Some(Err(CommissionError::InvalidCurrentLimit));
@@ -434,6 +434,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -467,6 +468,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         tmc_state()
             .config_apply_pending
@@ -510,6 +512,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -551,6 +554,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -587,6 +591,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         tmc_state()
             .config_apply_pending
@@ -700,7 +705,7 @@ mod tests {
         );
         backend.read_override = None;
 
-        tmc_state().store_current_limit(
+        tmc_state().limits.store_current_limit(
             foci_tmc4671::current_limit::PidTorqueFluxLimit::new(0x1234).unwrap(),
             Ordering::Relaxed,
         );
@@ -716,7 +721,7 @@ mod tests {
         tmc_state()
             .safe_state_incomplete
             .store(false, Ordering::Relaxed);
-        tmc_state().store_current_limit(
+        tmc_state().limits.store_current_limit(
             foci_tmc4671::current_limit::PidTorqueFluxLimit::ZERO,
             Ordering::Relaxed,
         );
@@ -749,6 +754,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -836,7 +842,9 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
         let run_limit = PidTorqueFluxLimit::new(0x1234).unwrap();
-        tmc_state().store_current_limit(run_limit, core::sync::atomic::Ordering::Relaxed);
+        tmc_state()
+            .limits
+            .store_current_limit(run_limit, core::sync::atomic::Ordering::Relaxed);
         let _ = backend
             .write_register(
                 foci_tmc4671::registers::MOTOR_TYPE_N_POLE_PAIRS,
@@ -883,11 +891,13 @@ mod tests {
         tmc_state()
             .motor_sentinel
             .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
-        tmc_state().store_current_limit(
+        tmc_state().limits.store_current_limit(
             crate::commission_dispatch::test_support::current_limit(2557),
             core::sync::atomic::Ordering::Relaxed,
         );
-        tmc_state().set_offset_headroom_reserved(reserved, core::sync::atomic::Ordering::Relaxed);
+        tmc_state()
+            .limits
+            .set_offset_headroom_reserved(reserved, core::sync::atomic::Ordering::Relaxed);
         let _ = backend
             .write_register(
                 foci_tmc4671::registers::MOTOR_TYPE_N_POLE_PAIRS,
@@ -931,7 +941,9 @@ mod tests {
         use foci_tmc4671::current_limit::PidTorqueFluxLimit;
         let mut backend = MockBackend::new();
         tmc_state().motor_sentinel.store(0x0002_0032, Relaxed);
-        tmc_state().store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Relaxed);
+        tmc_state()
+            .limits
+            .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Relaxed);
         let _ = backend
             .write_register(
                 foci_tmc4671::registers::MOTOR_TYPE_N_POLE_PAIRS,
@@ -960,7 +972,7 @@ mod tests {
         tmc_state()
             .motor_sentinel
             .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
-        tmc_state().store_current_limit(
+        tmc_state().limits.store_current_limit(
             PidTorqueFluxLimit::ZERO,
             core::sync::atomic::Ordering::Relaxed,
         );
@@ -1001,7 +1013,7 @@ mod tests {
         tmc_state()
             .motor_sentinel
             .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
-        tmc_state().store_current_limit(
+        tmc_state().limits.store_current_limit(
             PidTorqueFluxLimit::new(0x1234).unwrap(),
             core::sync::atomic::Ordering::Relaxed,
         );
@@ -1193,6 +1205,7 @@ mod tests {
         state.tmc.motor_sentinel.store(0x0002_0032, Relaxed);
         state
             .tmc
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Relaxed);
         let _ = backend
             .write_register(
@@ -1290,6 +1303,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -1387,6 +1401,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -1602,6 +1617,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -1639,6 +1655,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -1682,6 +1699,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -1725,6 +1743,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -1772,6 +1791,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -1815,6 +1835,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -1865,6 +1886,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -1916,6 +1938,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -1958,6 +1981,7 @@ mod tests {
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
+            .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         let _ = backend
             .write_register(
@@ -2112,7 +2136,7 @@ mod tests {
         let stale_offset = 400u32 << 16;
         let tmc = crate::state::tmc::tmc_channel0();
         let stepper = crate::state::stepper::stepper_channel0();
-        tmc.store_current_limit(limit, Relaxed);
+        tmc.limits.store_current_limit(limit, Relaxed);
         let mut runtime = crate::tmc_control::TmcControlRuntime::new_for_channel(0);
         runtime.hold_offset_headroom_for_test(tmc, stale_offset);
         let mut backend = MockBackend::new();
@@ -2134,7 +2158,7 @@ mod tests {
         let flushed_at = backend.spi_log.len();
         runtime.reset_runtime_state();
         crate::tmc_control::TmcControlRuntime::reset_channel_state(tmc, stepper);
-        tmc.store_current_limit(limit, Relaxed);
+        tmc.limits.store_current_limit(limit, Relaxed);
         tmc.motor_sentinel.store(0x0002_0032, Relaxed);
         let _ = backend
             .write_register(MOTOR_TYPE_N_POLE_PAIRS, 0x0002_0032)

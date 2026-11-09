@@ -348,7 +348,7 @@ fn shared_dispatch_set_current_writes_current_limit_and_updates_state() {
             std::vec![(PID_TORQUE_FLUX_LIMITS.addr(), expected_limit)]
         );
         assert_eq!(
-            u32::from(tmc_state.load_current_limit(Relaxed).raw()),
+            u32::from(tmc_state.limits.load_current_limit(Relaxed).raw()),
             expected_limit
         );
     });
@@ -832,7 +832,8 @@ fn scheduled_dispatch_preserves_accepted_commission_reply_and_actions() {
         tmc.reset();
         stepper.reset();
         tmc.mark_pi_representation_established();
-        tmc.store_current_limit(current_limit(0x10), Ordering::Relaxed);
+        tmc.limits
+            .store_current_limit(current_limit(0x10), Ordering::Relaxed);
         tmc.motor_sentinel.store(MOTOR_SENTINEL, Ordering::Relaxed);
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
@@ -948,14 +949,16 @@ fn config_reset_runtime_state_clears_owned_flags_and_defaults() {
 fn reset_runtime_state_releases_the_offset_headroom_reservation() {
     let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.blocking_lock();
     let tmc_state = crate::state::tmc::tmc_channel0();
-    tmc_state.store_current_limit(current_limit(2_557), Relaxed);
+    tmc_state
+        .limits
+        .store_current_limit(current_limit(2_557), Relaxed);
     let mut runtime = TmcControlRuntime::new_for_channel(0);
     runtime.hold_offset_headroom_for_test(tmc_state, 0x0400_0000);
-    assert!(tmc_state.offset_headroom_reserved(Relaxed));
+    assert!(tmc_state.limits.offset_headroom_reserved(Relaxed));
 
     runtime.reset_runtime_state();
 
-    assert!(!tmc_state.offset_headroom_reserved(Relaxed));
+    assert!(!tmc_state.limits.offset_headroom_reserved(Relaxed));
     assert!(!runtime.offset_headroom_engaged());
     assert_eq!(
         crate::tmc_control::current_limit::operational_limit_register(tmc_state),
@@ -968,13 +971,13 @@ fn config_reset_channel_state_restores_known_defaults() {
     let tmc = crate::state::tmc::TmcChannelState::new();
     let stepper = crate::state::stepper::StepperChannelState::new();
 
-    tmc.store_current_limit(current_limit(99), Relaxed);
+    tmc.limits.store_current_limit(current_limit(99), Relaxed);
     tmc.velocity_limit_cfg.store(123, Relaxed);
     stepper.position.store(44, Relaxed);
 
     TmcControlRuntime::reset_channel_state(&tmc, &stepper);
 
-    assert_eq!(tmc.load_current_limit(Relaxed).raw(), 0);
+    assert_eq!(tmc.limits.load_current_limit(Relaxed).raw(), 0);
     assert_eq!(tmc.velocity_limit_cfg.load(Relaxed), 500_000);
     assert_eq!(stepper.position.load(Relaxed), 0);
 }
@@ -997,7 +1000,7 @@ fn queue_flush_without_signal_does_not_mutate_state() {
 
     runtime.set_calibrated_for_test(true);
     runtime.set_motor_enabled_for_test(true);
-    tmc.store_current_limit(current_limit(88), Relaxed);
+    tmc.limits.store_current_limit(current_limit(88), Relaxed);
     stepper.position.store(55, Relaxed);
 
     let actions = runtime.poll_queue_flush(&signals, &tmc, &stepper);
@@ -1006,7 +1009,7 @@ fn queue_flush_without_signal_does_not_mutate_state() {
     assert!(!queue_flush.load(Relaxed));
     assert!(runtime.is_calibrated());
     assert!(runtime.is_motor_enabled());
-    assert_eq!(tmc.load_current_limit(Relaxed).raw(), 88);
+    assert_eq!(tmc.limits.load_current_limit(Relaxed).raw(), 88);
     assert_eq!(stepper.position.load(Relaxed), 55);
     assert!(fault_active.load(Relaxed));
 }
@@ -1030,7 +1033,7 @@ fn queue_flush_signal_resets_runtime_and_channel_state() {
 
     runtime.set_calibrated_for_test(true);
     runtime.set_motor_enabled_for_test(true);
-    tmc.store_current_limit(current_limit(88), Relaxed);
+    tmc.limits.store_current_limit(current_limit(88), Relaxed);
     stepper.position.store(55, Relaxed);
     queue_flush.store(true, Relaxed);
 
@@ -1039,7 +1042,7 @@ fn queue_flush_signal_resets_runtime_and_channel_state() {
     assert!(!queue_flush.load(Relaxed));
     assert!(!runtime.is_calibrated());
     assert!(!runtime.is_motor_enabled());
-    assert_eq!(tmc.load_current_limit(Relaxed).raw(), 0);
+    assert_eq!(tmc.limits.load_current_limit(Relaxed).raw(), 0);
     assert_eq!(stepper.position.load(Relaxed), 0);
     assert!(!fault_active.load(Relaxed));
     assert_single_stop_now(&actions);
@@ -1326,9 +1329,13 @@ fn post_homing_restore_limit_writes(reserved: bool) -> std::vec::Vec<u32> {
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         tmc_state.store_outer_gains(crate::pid::test_outer_gains(7, 9, 1152, 0), Relaxed);
-        tmc_state.store_current_limit(current_limit(2557), Relaxed);
+        tmc_state
+            .limits
+            .store_current_limit(current_limit(2557), Relaxed);
         tmc_state.homing.homing_clamp_active.store(true, Relaxed);
-        tmc_state.set_offset_headroom_reserved(reserved, Relaxed);
+        tmc_state
+            .limits
+            .set_offset_headroom_reserved(reserved, Relaxed);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
         let result = runtime
@@ -1409,7 +1416,9 @@ fn homing_state(runtime: &mut TmcControlRuntime) -> crate::state::tmc::TmcChanne
     tmc_state.homing.stall_ceiling_units.store(100, Relaxed);
     tmc_state.homing.stall_margin_units.store(99, Relaxed);
     tmc_state.homing.stall_persistence.store(2, Relaxed);
-    tmc_state.store_current_limit(homing_limit_for(2300), Relaxed);
+    tmc_state
+        .limits
+        .store_current_limit(homing_limit_for(2300), Relaxed);
     tmc_state
         .motion_scale
         .configure(
@@ -1517,7 +1526,7 @@ fn homing_prepare_clamps_torque_limit_and_arms_detector() {
         assert!(!tmc_state.homing.stall_latched.load(Relaxed));
         assert!(runtime.stall_detector_armed_for_test());
         assert_eq!(
-            tmc_state.load_current_limit(Relaxed).raw(),
+            tmc_state.limits.load_current_limit(Relaxed).raw(),
             homing_limit_for(2300).raw(),
             "clamp must not overwrite the stored run current"
         );
@@ -2011,7 +2020,10 @@ fn homing_restore_writes_run_current_and_publishes_result() {
             .await;
 
         assert_eq!(result, HomingMaintenanceResult::ReadyToAdvance);
-        let run_limit = tmc_state.load_current_limit(Relaxed).register_value();
+        let run_limit = tmc_state
+            .limits
+            .load_current_limit(Relaxed)
+            .register_value();
         assert_eq!(
             tmc.into_inner().writes.last(),
             Some(&(PID_TORQUE_FLUX_LIMITS.addr(), run_limit))
@@ -2253,7 +2265,9 @@ fn shutdown_quiesce_clears_torque_flux_offset_activity() {
         tmc_state
             .accel_feedforward_decel_gain_permille
             .store(1_000, Relaxed);
-        tmc_state.store_current_limit(current_limit(10_000), Relaxed);
+        tmc_state
+            .limits
+            .store_current_limit(current_limit(10_000), Relaxed);
         stepper_state.interval.store(2_800, Relaxed);
         stepper_state.interval_add.store(-10, Relaxed);
         let mut active_tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
@@ -2844,7 +2858,9 @@ fn feedforward_tick_retries_failed_torque_flux_offset_clear() {
         tmc_state
             .accel_feedforward_decel_gain_permille
             .store(1_000, Relaxed);
-        tmc_state.store_current_limit(current_limit(10_000), Relaxed);
+        tmc_state
+            .limits
+            .store_current_limit(current_limit(10_000), Relaxed);
         stepper_state.interval.store(2_800, Relaxed);
         stepper_state.interval_add.store(-10, Relaxed);
         let mut active_tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
@@ -3094,7 +3110,9 @@ fn feedforward_tick_skips_unchanged_torque_flux_offset_write() {
         tmc_state
             .accel_feedforward_decel_gain_permille
             .store(1_000, Relaxed);
-        tmc_state.store_current_limit(current_limit(10_000), Relaxed);
+        tmc_state
+            .limits
+            .store_current_limit(current_limit(10_000), Relaxed);
         stepper_state.interval.store(2_800, Relaxed);
         stepper_state.interval_add.store(-10, Relaxed);
         let mut first_tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
@@ -3159,7 +3177,9 @@ fn feedforward_tick_retries_torque_flux_offset_after_a_failed_change() {
         tmc_state
             .accel_feedforward_decel_gain_permille
             .store(200, Relaxed);
-        tmc_state.store_current_limit(current_limit(10_000), Relaxed);
+        tmc_state
+            .limits
+            .store_current_limit(current_limit(10_000), Relaxed);
         stepper_state.interval.store(2_800, Relaxed);
         stepper_state.interval_add.store(-10, Relaxed);
         let mut first_tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
@@ -3242,7 +3262,9 @@ fn feedforward_fast_tick_skips_torque_flux_offset_slow_work() {
         tmc_state
             .accel_feedforward_decel_gain_permille
             .store(1_000, Relaxed);
-        tmc_state.store_current_limit(current_limit(10_000), Relaxed);
+        tmc_state
+            .limits
+            .store_current_limit(current_limit(10_000), Relaxed);
         stepper_state.interval.store(2_800, Relaxed);
         stepper_state.interval_add.store(-10, Relaxed);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
@@ -4033,7 +4055,9 @@ async fn last_accel_offset_written(limit_raw: u32, interval_add: i32) -> Option<
     tmc_state
         .accel_feedforward_decel_gain_permille
         .store(1_000, Relaxed);
-    tmc_state.store_current_limit(current_limit(limit_raw), Relaxed);
+    tmc_state
+        .limits
+        .store_current_limit(current_limit(limit_raw), Relaxed);
     stepper_state.interval.store(2_800, Relaxed);
     stepper_state.interval_add.store(interval_add, Relaxed);
     let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
@@ -4104,7 +4128,9 @@ impl ReservationRig {
         tmc_state
             .accel_feedforward_decel_gain_permille
             .store(1_000, Relaxed);
-        tmc_state.store_current_limit(current_limit(limit_raw), Relaxed);
+        tmc_state
+            .limits
+            .store_current_limit(current_limit(limit_raw), Relaxed);
         stepper_state.interval.store(2_800, Relaxed);
         stepper_state.interval_add.store(-90, Relaxed);
         Self {
@@ -4122,9 +4148,12 @@ impl ReservationRig {
         let committed_at_write = self.committed_at_write.clone();
         let tmc_state = self.tmc_state;
         spi.observe_writes(move |_, _| {
-            committed_at_write
-                .borrow_mut()
-                .push(tmc_state.load_current_limit(Relaxed).register_value());
+            committed_at_write.borrow_mut().push(
+                tmc_state
+                    .limits
+                    .load_current_limit(Relaxed)
+                    .register_value(),
+            );
         })
     }
 
@@ -4212,7 +4241,10 @@ impl ReservationRig {
     }
 
     fn committed(&self) -> u32 {
-        self.tmc_state.load_current_limit(Relaxed).register_value()
+        self.tmc_state
+            .limits
+            .load_current_limit(Relaxed)
+            .register_value()
     }
 
     fn phase(&self) -> crate::tmc_control::state::OffsetHeadroomPhase {
@@ -4278,7 +4310,7 @@ fn engage_lowers_the_limit_before_any_nonzero_offset() {
             .position(is_nonzero_offset)
             .expect("a held reservation applies the accel offset");
         assert!(first_limit < first_nonzero, "{:?}", rig.log);
-        assert!(rig.tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
         assert_limit_plus_offset_within(&rig.log, 1_000);
     });
 }
@@ -4294,7 +4326,7 @@ fn engage_limit_write_failure_keeps_the_offset_zero() {
         }
 
         assert!(!rig.log.iter().any(is_nonzero_offset), "{:?}", rig.log);
-        assert!(rig.tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
 
         rig.tick().await.unwrap();
 
@@ -4350,7 +4382,10 @@ fn disengage_clears_the_offset_before_restoring_the_limit() {
                 ],
                 "{name}"
             );
-            assert!(!rig.tmc_state.offset_headroom_reserved(Relaxed), "{name}");
+            assert!(
+                !rig.tmc_state.limits.offset_headroom_reserved(Relaxed),
+                "{name}"
+            );
             assert_limit_plus_offset_within(&rig.log, 1_000);
         });
     }
@@ -4376,7 +4411,7 @@ fn disengage_offset_write_failure_never_raises_the_limit() {
             "{:?}",
             rig.log
         );
-        assert!(rig.tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
 
         rig.tick().await.unwrap();
 
@@ -4396,7 +4431,7 @@ fn disengage_limit_write_failure_is_retried() {
 
         let failing = RuntimeMockSpi::default().fail_writes_to(PID_TORQUE_FLUX_LIMITS.addr());
         assert_eq!(rig.tick_on(failing, false, false).await, Err(()));
-        assert!(rig.tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
         assert!(rig.runtime.offset_headroom_engaged());
 
         let retry_start = rig.log.len();
@@ -4406,7 +4441,7 @@ fn disengage_limit_write_failure_is_retried() {
             limit_offset_writes(&rig.log[retry_start..]),
             std::vec![(PID_TORQUE_FLUX_LIMITS.addr(), 1_000)]
         );
-        assert!(!rig.tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(!rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
         assert!(!rig.runtime.offset_headroom_engaged());
         assert_limit_plus_offset_within(&rig.log, 1_000);
     });
@@ -4434,7 +4469,7 @@ fn back_emf_only_mode_never_touches_the_limit() {
             "{:?}",
             rig.log
         );
-        assert!(!rig.tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(!rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
         assert_limit_plus_offset_within(&rig.log, 1_000);
     });
 }
@@ -4450,7 +4485,7 @@ fn decel_gain_alone_reserves() {
 
         rig.tick().await.unwrap();
 
-        assert!(rig.tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
         assert!(rig.log.contains(&(
             PID_TORQUE_FLUX_LIMITS.addr(),
             ReservationRig::reserved_for(1_000)
@@ -4493,7 +4528,9 @@ fn downward_current_change_from_a_full_reservation_stays_within_bounds() {
         );
         let change_start = rig.log.len();
 
-        rig.tmc_state.store_pending_run_limit(current_limit(600));
+        rig.tmc_state
+            .limits
+            .store_pending_run_limit(current_limit(600));
         rig.tick().await.unwrap();
 
         let change = limit_offset_writes(&rig.log[change_start..]);
@@ -4566,7 +4603,7 @@ fn homing_snapshot_releases_before_the_clamp() {
                 (PID_TORQUE_FLUX_LIMITS.addr(), clamp),
             ]
         );
-        assert!(!rig.tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(!rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
         assert_limit_plus_offset_within(&rig.log, run_limit);
     });
 }
@@ -4628,7 +4665,7 @@ fn no_engagement_while_homing_clamp_is_active() {
             rig.log
         );
         assert!(!rig.log.iter().any(is_nonzero_offset), "{:?}", rig.log);
-        assert!(!rig.tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(!rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
 
         rig.tmc_state
             .homing
@@ -4696,7 +4733,7 @@ fn set_current_arriving_during_a_transition_write_is_neither_lost_nor_unsafe() {
         let engage_race = RuntimeMockSpi::default().race_pending_config_on_write(
             PID_TORQUE_FLUX_LIMITS.addr(),
             move || {
-                tmc_state.store_pending_run_limit(current_limit(600));
+                tmc_state.limits.store_pending_run_limit(current_limit(600));
             },
         );
         rig.tick_on(engage_race, false, false).await.unwrap();
@@ -4711,7 +4748,7 @@ fn set_current_arriving_during_a_transition_write_is_neither_lost_nor_unsafe() {
         let release_race = RuntimeMockSpi::default().race_pending_config_on_write(
             PID_TORQUE_FLUX_LIMITS.addr(),
             move || {
-                tmc_state.store_pending_run_limit(current_limit(800));
+                tmc_state.limits.store_pending_run_limit(current_limit(800));
             },
         );
         let _ = rig.tick_on(release_race, false, false).await;
@@ -4720,8 +4757,8 @@ fn set_current_arriving_during_a_transition_write_is_neither_lost_nor_unsafe() {
         }
 
         assert_eq!(rig.committed(), 800);
-        assert!(!rig.tmc_state.offset_headroom_reserved(Relaxed));
-        assert_eq!(rig.tmc_state.peek_pending_run_limit(), None);
+        assert!(!rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
+        assert_eq!(rig.tmc_state.limits.peek_pending_run_limit(), None);
         let second_write = position_of(&rig.log, (PID_TORQUE_FLUX_LIMITS.addr(), 800));
         for write in [first_write, second_write] {
             let last_offset = rig.log[..write]
@@ -4780,7 +4817,7 @@ fn requested_release_completes_from_a_held_reservation() {
                 (PID_TORQUE_FLUX_LIMITS.addr(), 1_000)
             ]
         );
-        assert!(!rig.tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(!rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
         assert_eq!(
             rig.phase(),
             crate::tmc_control::state::OffsetHeadroomPhase::Released
@@ -4803,19 +4840,21 @@ fn held_rig(limit_raw: u32) -> ReservationRig {
 fn downward_pending_limit_is_committed_only_once_the_chip_holds_it() {
     pollster::block_on(async {
         let mut rig = held_rig(1_000);
-        rig.tmc_state.store_pending_run_limit(current_limit(300));
+        rig.tmc_state
+            .limits
+            .store_pending_run_limit(current_limit(300));
 
         let failing = RuntimeMockSpi::default().fail_writes_to(PID_TORQUE_FLUX_LIMITS.addr());
         assert_eq!(rig.tick_on(failing, false, false).await, Err(()));
 
         assert_eq!(rig.committed(), 1_000);
-        assert!(rig.tmc_state.has_pending_run_limit());
+        assert!(rig.tmc_state.limits.has_pending_run_limit());
 
         rig.tick().await.unwrap();
 
         assert_eq!(rig.committed(), 300);
         assert_eq!(applied_pair(&rig.log, 1_000), (300, 0));
-        assert!(!rig.tmc_state.has_pending_run_limit());
+        assert!(!rig.tmc_state.limits.has_pending_run_limit());
         rig.assert_observed_invariant();
     });
 }
@@ -4825,7 +4864,9 @@ fn upward_pending_limit_is_committed_before_it_is_written() {
     pollster::block_on(async {
         let mut rig = held_rig(1_000);
         let held_len = rig.log.len();
-        rig.tmc_state.store_pending_run_limit(current_limit(1_200));
+        rig.tmc_state
+            .limits
+            .store_pending_run_limit(current_limit(1_200));
 
         rig.tick().await.unwrap();
 
@@ -4852,7 +4893,7 @@ fn pending_limit_arriving_during_the_release_write_waits_for_the_next_tick() {
         let race = RuntimeMockSpi::default().race_pending_config_on_write(
             PID_TORQUE_FLUX_LIMITS.addr(),
             move || {
-                tmc_state.store_pending_run_limit(current_limit(300));
+                tmc_state.limits.store_pending_run_limit(current_limit(300));
             },
         );
 
@@ -4863,13 +4904,13 @@ fn pending_limit_arriving_during_the_release_write_waits_for_the_next_tick() {
             rig.phase(),
             crate::tmc_control::state::OffsetHeadroomPhase::Releasing
         );
-        assert!(rig.tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
 
         rig.tick().await.unwrap();
 
         assert_eq!(rig.committed(), 300);
         assert_eq!(applied_pair(&rig.log, 1_000), (300, 0));
-        assert!(!rig.tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(!rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
         rig.assert_observed_invariant();
     });
 }
@@ -4878,18 +4919,20 @@ fn pending_limit_arriving_during_the_release_write_waits_for_the_next_tick() {
 fn failed_pending_limit_write_keeps_the_request() {
     pollster::block_on(async {
         let mut rig = held_rig(1_000);
-        rig.tmc_state.store_pending_run_limit(current_limit(1_200));
+        rig.tmc_state
+            .limits
+            .store_pending_run_limit(current_limit(1_200));
 
         let failing = RuntimeMockSpi::default().fail_writes_to(PID_TORQUE_FLUX_LIMITS.addr());
         assert_eq!(rig.tick_on(failing, false, false).await, Err(()));
 
-        assert!(rig.tmc_state.has_pending_run_limit());
+        assert!(rig.tmc_state.limits.has_pending_run_limit());
 
         rig.tick().await.unwrap();
 
         assert_eq!(rig.committed(), 1_200);
         assert_eq!(applied_pair(&rig.log, 1_000), (1_200, 0));
-        assert!(!rig.tmc_state.has_pending_run_limit());
+        assert!(!rig.tmc_state.limits.has_pending_run_limit());
         rig.assert_observed_invariant();
     });
 }
@@ -4944,6 +4987,7 @@ fn drained_set_current_while_held_converges(run_ma: u32) {
         );
         assert_eq!(
             rig.tmc_state
+                .limits
                 .peek_pending_run_limit()
                 .map(foci_tmc4671::current_limit::PidTorqueFluxLimit::register_value),
             Some(requested)
@@ -4971,8 +5015,8 @@ fn drained_set_current_while_held_converges(run_ma: u32) {
             assert_eq!(committed_at_write, requested);
         }
         assert_eq!(rig.committed(), requested);
-        assert!(!rig.tmc_state.has_pending_run_limit());
-        assert!(!rig.tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(!rig.tmc_state.limits.has_pending_run_limit());
+        assert!(!rig.tmc_state.limits.offset_headroom_reserved(Relaxed));
         rig.assert_observed_invariant();
     });
 }
@@ -5011,7 +5055,9 @@ fn set_current_while_held_keeps_the_committed_limit_until_the_release_commits_it
 fn release_with_an_unknown_offset_writes_only_the_offset_zero() {
     pollster::block_on(async {
         let tmc_state = crate::state::tmc::TmcChannelState::new();
-        tmc_state.store_current_limit(current_limit(1_000), Relaxed);
+        tmc_state
+            .limits
+            .store_current_limit(current_limit(1_000), Relaxed);
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
@@ -5030,7 +5076,7 @@ fn release_with_an_unknown_offset_writes_only_the_offset_zero() {
             "an unknown offset is cleared once and the limit is left to its owner"
         );
         assert!(!runtime.offset_headroom_engaged());
-        assert!(!tmc_state.offset_headroom_reserved(Relaxed));
+        assert!(!tmc_state.limits.offset_headroom_reserved(Relaxed));
     });
 }
 

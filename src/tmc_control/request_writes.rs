@@ -58,8 +58,8 @@ where
         SetCurrentError::InvalidLimit(error)
     })?;
     let register_value = limit.register_value();
-    if tmc_state.offset_headroom_reserved(Relaxed) {
-        tmc_state.store_pending_run_limit(limit);
+    if tmc_state.limits.offset_headroom_reserved(Relaxed) {
+        tmc_state.limits.store_pending_run_limit(limit);
         defmt::info!(
             "TMC4671 current: {}mA RMS -> {} counts (peak), deferred: offset headroom reserved",
             run_ma,
@@ -68,7 +68,7 @@ where
         return Ok(());
     }
     if tmc_state.homing.homing_clamp_active.load(Relaxed) {
-        tmc_state.store_current_limit(limit, Relaxed);
+        tmc_state.limits.store_current_limit(limit, Relaxed);
         defmt::info!(
             "TMC4671 current: {}mA RMS -> {} counts (peak), deferred: homing clamp active",
             run_ma,
@@ -84,7 +84,7 @@ where
         defmt::error!("TMC4671 SPI write failed: PID_TORQUE_FLUX_LIMITS");
         return Err(SetCurrentError::Spi);
     }
-    tmc_state.store_current_limit(limit, Relaxed);
+    tmc_state.limits.store_current_limit(limit, Relaxed);
     defmt::info!(
         "TMC4671 current: {}mA RMS -> {} counts (peak)",
         run_ma,
@@ -264,7 +264,7 @@ mod tests {
     async fn apply_set_current_writes_single_current_limit_register() {
         use foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS;
 
-        tmc_state().store_current_limit(
+        tmc_state().limits.store_current_limit(
             foci_tmc4671::current_limit::PidTorqueFluxLimit::ZERO,
             Ordering::Relaxed,
         );
@@ -276,7 +276,10 @@ mod tests {
             .expect("current write should succeed");
 
         assert_eq!(
-            tmc_state().load_current_limit(Ordering::Relaxed).raw(),
+            tmc_state()
+                .limits
+                .load_current_limit(Ordering::Relaxed)
+                .raw(),
             0x072c
         );
         let raw_spi = tmc.into_inner();
@@ -286,7 +289,7 @@ mod tests {
             [PID_TORQUE_FLUX_LIMITS.addr() | 0x80, 0x00, 0x00, 0x07, 0x2c]
         );
 
-        tmc_state().store_current_limit(
+        tmc_state().limits.store_current_limit(
             foci_tmc4671::current_limit::PidTorqueFluxLimit::ZERO,
             Ordering::Relaxed,
         );
@@ -294,7 +297,7 @@ mod tests {
 
     #[fixture_test]
     async fn apply_set_current_defers_register_write_while_homing_clamp_active() {
-        tmc_state().store_current_limit(
+        tmc_state().limits.store_current_limit(
             foci_tmc4671::current_limit::PidTorqueFluxLimit::ZERO,
             Ordering::Relaxed,
         );
@@ -310,7 +313,10 @@ mod tests {
             .expect("current write should succeed even while deferred");
 
         assert_eq!(
-            tmc_state().load_current_limit(Ordering::Relaxed).raw(),
+            tmc_state()
+                .limits
+                .load_current_limit(Ordering::Relaxed)
+                .raw(),
             0x072c,
             "the run current must still be stored for homing's restore step to pick up"
         );
@@ -323,7 +329,7 @@ mod tests {
             .homing
             .homing_clamp_active
             .store(false, Ordering::Relaxed);
-        tmc_state().store_current_limit(
+        tmc_state().limits.store_current_limit(
             foci_tmc4671::current_limit::PidTorqueFluxLimit::ZERO,
             Ordering::Relaxed,
         );
@@ -332,24 +338,31 @@ mod tests {
     #[fixture_test]
     async fn set_current_while_reserved_defers_without_publishing() {
         let committed = crate::commission_dispatch::test_support::current_limit(2557);
-        tmc_state().store_current_limit(committed, Ordering::Relaxed);
-        tmc_state().set_offset_headroom_reserved(true, Ordering::Relaxed);
+        tmc_state()
+            .limits
+            .store_current_limit(committed, Ordering::Relaxed);
+        tmc_state()
+            .limits
+            .set_offset_headroom_reserved(true, Ordering::Relaxed);
 
         let mut tmc = Tmc4671Spi::new(MockRawSpi::default());
         let result = apply_set_current(&mut tmc, tmc_state(), 1500, 1.155).await;
 
         assert_eq!(result, Ok(()));
         assert!(tmc.into_inner().writes.is_empty());
-        assert_eq!(tmc_state().load_current_limit(Ordering::Relaxed), committed);
         assert_eq!(
-            tmc_state().peek_pending_run_limit(),
+            tmc_state().limits.load_current_limit(Ordering::Relaxed),
+            committed
+        );
+        assert_eq!(
+            tmc_state().limits.peek_pending_run_limit(),
             Some(current_limit_from_run_ma(1500, 1.155).unwrap())
         );
     }
 
     #[fixture_test]
     async fn apply_set_current_rejects_before_write_or_publication() {
-        tmc_state().store_current_limit(
+        tmc_state().limits.store_current_limit(
             crate::commission_dispatch::test_support::current_limit(123),
             Ordering::Relaxed,
         );
@@ -364,10 +377,16 @@ mod tests {
                 crate::tmc_control::current_limit::CurrentLimitConversionError::OutOfRange,
             )),
         );
-        assert_eq!(tmc_state().load_current_limit(Ordering::Relaxed).raw(), 123);
+        assert_eq!(
+            tmc_state()
+                .limits
+                .load_current_limit(Ordering::Relaxed)
+                .raw(),
+            123
+        );
         assert!(tmc.into_inner().writes.is_empty());
 
-        tmc_state().store_current_limit(
+        tmc_state().limits.store_current_limit(
             foci_tmc4671::current_limit::PidTorqueFluxLimit::ZERO,
             Ordering::Relaxed,
         );

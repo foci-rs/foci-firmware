@@ -274,7 +274,9 @@ impl TmcControlRuntime {
         self.torque_flux_offset_was_active = false;
         self.offset_headroom = OffsetHeadroomPhase::Released;
         if let Some(tmc_state) = crate::state::tmc::tmc_channel(self.channel) {
-            tmc_state.set_offset_headroom_reserved(false, Relaxed);
+            tmc_state
+                .limits
+                .set_offset_headroom_reserved(false, Relaxed);
         }
         self.applied_velocity_offset = None;
         self.applied_torque_flux_offset = None;
@@ -411,7 +413,7 @@ impl TmcControlRuntime {
     /// limit, write the committed limit, and clear the flag, retrying each step until it
     /// succeeds.
     pub fn request_offset_headroom_release(&mut self, tmc_state: &TmcChannelState) {
-        tmc_state.set_offset_headroom_reserved(true, Relaxed);
+        tmc_state.limits.set_offset_headroom_reserved(true, Relaxed);
         self.offset_headroom = OffsetHeadroomPhase::Releasing;
     }
 
@@ -431,7 +433,7 @@ impl TmcControlRuntime {
             && !homing_active
             && !refs.tmc.homing.homing_clamp_active.load(Relaxed)
             && !reset
-            && !refs.tmc.has_pending_run_limit()
+            && !refs.tmc.limits.has_pending_run_limit()
     }
 
     async fn advance_offset_headroom<B>(
@@ -447,10 +449,10 @@ impl TmcControlRuntime {
         match (self.offset_headroom, eligible) {
             (Released, false) | (Held, true) => Ok(()),
             (Released | Engaging, true) => {
-                refs.tmc.set_offset_headroom_reserved(true, Relaxed);
+                refs.tmc.limits.set_offset_headroom_reserved(true, Relaxed);
                 self.offset_headroom = Engaging;
                 let reserved = crate::tmc_control::current_limit::reserved_limit(
-                    refs.tmc.load_current_limit(Relaxed),
+                    refs.tmc.limits.load_current_limit(Relaxed),
                 );
                 if tmc_spi
                     .write_register(
@@ -530,11 +532,11 @@ impl TmcControlRuntime {
             self.torque_flux_offset_was_active = false;
             self.clear_accel_trace();
         }
-        let committed = tmc_state.load_current_limit(Relaxed);
-        let pending = tmc_state.peek_pending_run_limit();
+        let committed = tmc_state.limits.load_current_limit(Relaxed);
+        let pending = tmc_state.limits.peek_pending_run_limit();
         let target = pending.unwrap_or(committed);
         if target.raw() > committed.raw() {
-            tmc_state.store_current_limit(target, Relaxed);
+            tmc_state.limits.store_current_limit(target, Relaxed);
         }
         tmc_spi
             .write_register(
@@ -543,14 +545,16 @@ impl TmcControlRuntime {
             )
             .await
             .map_err(|_| ())?;
-        tmc_state.store_current_limit(target, Relaxed);
+        tmc_state.limits.store_current_limit(target, Relaxed);
         if let Some(limit) = pending {
-            tmc_state.retire_pending_run_limit(limit);
+            tmc_state.limits.retire_pending_run_limit(limit);
         }
-        if tmc_state.has_pending_run_limit() {
+        if tmc_state.limits.has_pending_run_limit() {
             return Ok(());
         }
-        tmc_state.set_offset_headroom_reserved(false, Relaxed);
+        tmc_state
+            .limits
+            .set_offset_headroom_reserved(false, Relaxed);
         self.offset_headroom = OffsetHeadroomPhase::Released;
         Ok(())
     }
@@ -1115,7 +1119,7 @@ impl TmcControlRuntime {
             let accel_gain_permille = refs.tmc.accel_feedforward_accel_gain_permille.load(Relaxed);
             let decel_gain_permille = refs.tmc.accel_feedforward_decel_gain_permille.load(Relaxed);
             let torque_limit = u32::from(crate::tmc_control::current_limit::offset_headroom(
-                refs.tmc.load_current_limit(Relaxed),
+                refs.tmc.limits.load_current_limit(Relaxed),
             ));
             let interval = refs.stepper.interval.load(Relaxed);
             let interval_add =
@@ -1328,7 +1332,7 @@ impl TmcControlRuntime {
             defmt::error!("homing: invalid homing current {} mA", homing_ma);
             return HomingMaintenanceResult::FailClosed;
         };
-        if limit.raw() >= refs.tmc.load_current_limit(Relaxed).raw() {
+        if limit.raw() >= refs.tmc.limits.load_current_limit(Relaxed).raw() {
             defmt::error!(
                 "homing: homing current {} mA is not below run current",
                 homing_ma
@@ -1539,7 +1543,7 @@ impl TmcControlRuntime {
         tmc_state: &TmcChannelState,
         offset: u32,
     ) {
-        tmc_state.set_offset_headroom_reserved(true, Relaxed);
+        tmc_state.limits.set_offset_headroom_reserved(true, Relaxed);
         self.offset_headroom = OffsetHeadroomPhase::Held;
         self.torque_flux_offset_was_active = true;
         self.applied_torque_flux_offset = Some(offset);
