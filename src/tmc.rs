@@ -735,12 +735,12 @@ pub fn pack_torque_flux_target(torque: i16, flux: i16) -> u32 {
 
 /// Decode the signed upper 16 bits of a TMC4671 packed register.
 pub fn decode_signed_upper_half(value: u32) -> i16 {
-    ((value >> 16) & 0xffff) as u16 as i16
+    (((value >> 16) & 0xffff) as u16).cast_signed()
 }
 
 /// Decode the signed lower 16 bits of a TMC4671 packed register.
 pub fn decode_signed_lower_half(value: u32) -> i16 {
-    (value & 0xffff) as u16 as i16
+    ((value & 0xffff) as u16).cast_signed()
 }
 
 /// Build a `Write` request (dev-only).

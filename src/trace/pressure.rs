@@ -130,8 +130,10 @@ impl TracePressureRuntime {
             subsystem_id: SUBSYSTEM_TMC_CONTROL,
             event_id: EVENT_SPI_SAMPLE_DURATION,
             args: [
-                cycles as i32,
-                self.max_spi_sample_cycles.load(Ordering::Relaxed) as i32,
+                cycles.cast_signed(),
+                self.max_spi_sample_cycles
+                    .load(Ordering::Relaxed)
+                    .cast_signed(),
                 0,
                 0,
             ],

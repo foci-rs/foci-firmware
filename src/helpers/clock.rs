@@ -5,7 +5,11 @@
 /// true difference is under half the 32-bit range.
 pub fn elapsed_ticks(now: u32, last: u32) -> u32 {
     let raw_diff = now.wrapping_sub(last);
-    if (raw_diff as i32) < 0 { 0 } else { raw_diff }
+    if raw_diff.cast_signed() < 0 {
+        0
+    } else {
+        raw_diff
+    }
 }
 
 #[cfg(test)]
@@ -30,5 +34,11 @@ mod tests {
     #[test]
     fn elapsed_ticks_handles_a_32_bit_wrap() {
         assert_eq!(elapsed_ticks(50, u32::MAX - 100), 151);
+    }
+
+    #[test]
+    fn elapsed_ticks_treats_half_the_clock_range_as_a_race() {
+        assert_eq!(elapsed_ticks(0x7FFF_FFFF, 0), 0x7FFF_FFFF);
+        assert_eq!(elapsed_ticks(0x8000_0000, 0), 0);
     }
 }

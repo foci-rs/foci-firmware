@@ -130,43 +130,51 @@ where
         PID_ERROR_PID_TORQUE_ERROR_SUM, PID_TORQUE_FLUX_ACTUAL, STATUS_FLAGS,
     };
 
-    report.pidin_target_torque = tmc
+    report.pidin_target_torque = (tmc
         .read_sub_register(INTERIM_PIDIN_TARGET_TORQUE)
         .await
-        .map_err(|_| RunnerFailure::Other)? as i32;
-    report.pidin_target_flux = tmc
+        .map_err(|_| RunnerFailure::Other)?)
+    .cast_signed();
+    report.pidin_target_flux = (tmc
         .read_sub_register(INTERIM_PIDIN_TARGET_FLUX)
         .await
-        .map_err(|_| RunnerFailure::Other)? as i32;
-    report.pidout_target_torque = tmc
+        .map_err(|_| RunnerFailure::Other)?)
+    .cast_signed();
+    report.pidout_target_torque = (tmc
         .read_sub_register(INTERIM_PIDOUT_TARGET_TORQUE)
         .await
-        .map_err(|_| RunnerFailure::Other)? as i32;
-    report.pidout_target_flux = tmc
+        .map_err(|_| RunnerFailure::Other)?)
+    .cast_signed();
+    report.pidout_target_flux = (tmc
         .read_sub_register(INTERIM_PIDOUT_TARGET_FLUX)
         .await
-        .map_err(|_| RunnerFailure::Other)? as i32;
+        .map_err(|_| RunnerFailure::Other)?)
+    .cast_signed();
     let torque_target_actual = tmc
         .read_sub_register(INTERIM_PID_TORQUE_TARGET_TORQUE_ACTUAL)
         .await
         .map_err(|_| RunnerFailure::Other)?;
     report.pid_torque_target_monitor = crate::tmc::decode_signed_upper_half(torque_target_actual);
-    report.torque_error = tmc
+    report.torque_error = (tmc
         .read_sub_register(PID_ERROR_PID_TORQUE_ERROR)
         .await
-        .map_err(|_| RunnerFailure::Other)? as i32;
-    report.flux_error = tmc
+        .map_err(|_| RunnerFailure::Other)?)
+    .cast_signed();
+    report.flux_error = (tmc
         .read_sub_register(PID_ERROR_PID_FLUX_ERROR)
         .await
-        .map_err(|_| RunnerFailure::Other)? as i32;
-    report.torque_error_sum = tmc
+        .map_err(|_| RunnerFailure::Other)?)
+    .cast_signed();
+    report.torque_error_sum = (tmc
         .read_sub_register(PID_ERROR_PID_TORQUE_ERROR_SUM)
         .await
-        .map_err(|_| RunnerFailure::Other)? as i32;
-    report.flux_error_sum = tmc
+        .map_err(|_| RunnerFailure::Other)?)
+    .cast_signed();
+    report.flux_error_sum = (tmc
         .read_sub_register(PID_ERROR_PID_FLUX_ERROR_SUM)
         .await
-        .map_err(|_| RunnerFailure::Other)? as i32;
+        .map_err(|_| RunnerFailure::Other)?)
+    .cast_signed();
     report.status_flags = tmc
         .read_register(STATUS_FLAGS)
         .await
@@ -207,10 +215,11 @@ where
     let (uq, ud) = split_signed_halves(uq_ud_prelimit);
     report.uq_prelimit = uq;
     report.ud_prelimit = ud;
-    report.ff_velocity = tmc
+    report.ff_velocity = (tmc
         .read_sub_register(INTERIM_FF_VELOCITY)
         .await
-        .map_err(|_| RunnerFailure::Other)? as i32;
+        .map_err(|_| RunnerFailure::Other)?)
+    .cast_signed();
     report.ff_torque = tmc
         .read_sub_register(INTERIM_FF_TORQUE)
         .await

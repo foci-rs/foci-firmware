@@ -319,10 +319,10 @@ impl<const CHANNELS: usize> StepperExecutionStats<CHANNELS> {
             counters.first_load_compare.store(compare, Relaxed);
             counters
                 .first_load_lead_ticks
-                .store(scheduled.wrapping_sub(now) as i32, Relaxed);
+                .store(scheduled.wrapping_sub(now).cast_signed(), Relaxed);
             counters
                 .first_load_compare_delay_ticks
-                .store(compare.wrapping_sub(now) as i32, Relaxed);
+                .store(compare.wrapping_sub(now).cast_signed(), Relaxed);
         }
     }
 
@@ -351,7 +351,7 @@ impl<const CHANNELS: usize> StepperExecutionStats<CHANNELS> {
                 counters.first_step_clock.store(clock, Relaxed);
                 counters
                     .first_step_delay_ticks
-                    .store(clock.wrapping_sub(activation_clock) as i32, Relaxed);
+                    .store(clock.wrapping_sub(activation_clock).cast_signed(), Relaxed);
             }
         }
     }

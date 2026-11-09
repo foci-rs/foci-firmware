@@ -248,7 +248,7 @@ fn feedforward_tick_retries_failed_velocity_offset_clear() {
         );
         let active_writes = active_tmc.into_inner().writes;
         assert_eq!(active_writes.len(), 1);
-        let active_offset = active_writes[0].1 as i32;
+        let active_offset = active_writes[0].1.cast_signed();
         assert_ne!(active_offset, 0);
         assert!(runtime.feedforward_was_active());
         assert_eq!(runtime.trace_state().cached_velocity_offset, active_offset);
@@ -359,7 +359,7 @@ fn feedforward_tick_retries_failed_torque_flux_offset_clear() {
         assert_eq!(active_writes.len(), 2);
         assert_eq!(active_writes[0].0, PID_TORQUE_FLUX_LIMITS.addr());
         assert_eq!(active_writes[1].0, PID_TORQUE_FLUX_OFFSET.addr());
-        let active_offset = i32::from(((active_writes[1].1 >> 16) as u16) as i16);
+        let active_offset = i32::from(((active_writes[1].1 >> 16) as u16).cast_signed());
         assert_ne!(active_offset, 0);
         assert!(runtime.torque_flux_offset_was_active_for_test());
         let (active_gain, active_flags) = {

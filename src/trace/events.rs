@@ -30,7 +30,7 @@ pub fn engine_kind_wire_code(kind: EngineKind) -> u8 {
 
 /// Convert an unsigned value into a positive i32 trace argument with saturation.
 pub fn u32_arg(value: u32) -> i32 {
-    value.min(i32::MAX as u32) as i32
+    value.min(i32::MAX as u32).cast_signed()
 }
 
 /// Extend a wrapping 32-bit hardware clock into the u64 trace timestamp domain.

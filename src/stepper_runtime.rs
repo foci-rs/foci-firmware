@@ -20,7 +20,7 @@ pub const fn classify_step_deadline(
     now: u32,
     fatal_lateness_ticks: u32,
 ) -> StepDeadlineStatus {
-    let signed_lateness = now.wrapping_sub(scheduled) as i32;
+    let signed_lateness = now.wrapping_sub(scheduled).cast_signed();
     if signed_lateness <= 0 {
         return StepDeadlineStatus::OnTimeOrEarly;
     }
@@ -41,7 +41,7 @@ pub struct DueStep {
 
 #[inline]
 fn timer_is_before(a: u32, b: u32) -> bool {
-    (a as i32).wrapping_sub(b as i32) < 0
+    a.cast_signed().wrapping_sub(b.cast_signed()) < 0
 }
 
 /// Return the earliest active channel, breaking equal-clock ties by channel index.

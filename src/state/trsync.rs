@@ -43,7 +43,7 @@ pub fn begin_homing_preparation(start_clock: u32) -> bool {
 pub fn step_held_for_homing(step_clock: u32) -> bool {
     use core::sync::atomic::Ordering::Relaxed;
     (HOMING_STATE.load(Relaxed) == 1 || HOMING_REENTER_PENDING.load(Relaxed))
-        && (step_clock.wrapping_sub(HOMING_START_CLOCK.load(Relaxed)) as i32) >= 0
+        && (step_clock.wrapping_sub(HOMING_START_CLOCK.load(Relaxed))).cast_signed() >= 0
 }
 
 /// `TrSync` OID that fired the trigger. 0xFF = no trigger pending.

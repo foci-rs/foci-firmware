@@ -110,7 +110,7 @@ pub fn homing_clamp_due(window: HomingClockWindow, clock_freq: u32) -> bool {
     let opens = window
         .start
         .wrapping_sub(homing_clamp_lead_ticks(clock_freq));
-    (window.now.wrapping_sub(opens) as i32) >= 0
+    window.now.wrapping_sub(opens).cast_signed() >= 0
 }
 
 /// Where the torque/flux limit stands relative to the acceleration-offset headroom reservation.

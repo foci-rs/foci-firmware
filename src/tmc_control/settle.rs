@@ -65,7 +65,7 @@ where
         .await
         .map_err(|_| ())?;
     let deadband = physical_step_width.saturating_mul(HOLD_SETTLE_DEADBAND_COUNTS);
-    let error = (actual as i32).wrapping_sub(target as i32);
+    let error = actual.cast_signed().wrapping_sub(target.cast_signed());
     if error.unsigned_abs() <= deadband {
         tmc.write_register(PID_POSITION_ACTUAL, actual)
             .await

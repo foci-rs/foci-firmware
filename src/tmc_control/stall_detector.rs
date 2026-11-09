@@ -4,7 +4,7 @@
 ///
 /// Both registers are wrapping 32-bit positions; the difference wraps.
 pub fn following_error_units(target: u32, actual: u32) -> u32 {
-    (target.wrapping_sub(actual) as i32).unsigned_abs()
+    target.wrapping_sub(actual).cast_signed().unsigned_abs()
 }
 
 /// Which check latched the detector, for validation telemetry. `None`
@@ -103,7 +103,10 @@ impl StallDetector {
         }
 
         let motion_confirmed = !first_tick
-            && (actual.wrapping_sub(self.prev_actual) as i32).unsigned_abs()
+            && actual
+                .wrapping_sub(self.prev_actual)
+                .cast_signed()
+                .unsigned_abs()
                 >= self.motion_noise_floor_units;
         self.prev_actual = actual;
         let mut baseline_valid = self.motion_warmup_ticks >= MOTION_WARMUP_TICKS;
@@ -113,9 +116,9 @@ impl StallDetector {
                 self.motion_warmup_ticks += 1;
                 baseline_valid = self.motion_warmup_ticks >= MOTION_WARMUP_TICKS;
             }
-            let diff = error_scaled as i64 - self.baseline_scaled as i64;
+            let diff = error_scaled.cast_signed() - self.baseline_scaled.cast_signed();
             let step = diff >> EMA_SHIFT;
-            self.baseline_scaled = (self.baseline_scaled as i64 + step).max(0) as u64;
+            self.baseline_scaled = (self.baseline_scaled.cast_signed() + step).max(0) as u64;
         }
 
         let ceiling_hit = error >= self.ceiling_units;
