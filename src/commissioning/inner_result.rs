@@ -27,3 +27,38 @@ impl EncoderAlignmentEvidence {
         adc_residual_chop7: AdcResidualEvidence::EMPTY,
     };
 }
+
+/// Resistance-identification evidence from the electrical commissioning run.
+#[derive(Debug, Clone, defmt::Format)]
+pub struct ResistanceEvidence {
+    pub selected_count_slope_milli: i32,
+    pub gain_path_count_slope_milli: i32,
+    pub axis0_count_slope_milli: i32,
+    pub axis1_count_slope_milli: i32,
+    pub axis0_intercept_count: i32,
+    pub axis1_intercept_count: i32,
+    pub axis0_rmse_permille: u16,
+    pub axis1_rmse_permille: u16,
+    pub selected_mask_axis0: u16,
+    pub selected_mask_axis1: u16,
+    /// Axis 0 signed-anchor count-slope in milli-units.
+    pub axis0_signed_count_slope_milli: i32,
+    /// Axis 1 signed-anchor count-slope in milli-units.
+    pub axis1_signed_count_slope_milli: i32,
+    /// Axis 0 signed-anchor asymmetry in permille.
+    pub axis0_signed_asymmetry_permille: u16,
+    /// Axis 1 signed-anchor asymmetry in permille.
+    pub axis1_signed_asymmetry_permille: u16,
+    /// Axis 0 signed-anchor thermal-drift in permille.
+    pub axis0_drift_permille: u16,
+    /// Axis 1 signed-anchor thermal-drift in permille.
+    pub axis1_drift_permille: u16,
+    /// OR of all sampled `STATUS_FLAGS` during the resistance run.
+    pub status_flags_or: u32,
+    /// Resistance run warning bitfield (`ResistanceWarningFlags`).
+    pub warning_flags: u32,
+    pub peak_abs_current_count: u16,
+    pub max_abs_steady_mean_current_count: u16,
+    pub current_ceiling_count: u16,
+    pub power_stage_tripped: bool,
+}

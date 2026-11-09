@@ -4,7 +4,7 @@ use crate::commissioning::run_types::{CommissionError, CommissionPhase, Commissi
 
 /// Compatibility re-export for existing `commissioning::types` backend users.
 pub use crate::commissioning::backend::CommissioningBackend;
-pub use crate::commissioning::inner_result::EncoderAlignmentEvidence;
+pub use crate::commissioning::inner_result::{EncoderAlignmentEvidence, ResistanceEvidence};
 
 /// One current-axis validation evidence item for a single sample delay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
@@ -383,37 +383,7 @@ pub struct InnerResult {
     pub timing: [CommissionTimingSummary; 3],
     /// Packed terminal timing status derived from [`Self::timing`].
     pub timing_summary: u32,
-
-    pub resistance_selected_count_slope_milli: i32,
-    pub resistance_gain_path_count_slope_milli: i32,
-    pub resistance_axis0_count_slope_milli: i32,
-    pub resistance_axis1_count_slope_milli: i32,
-    pub resistance_axis0_intercept_count: i32,
-    pub resistance_axis1_intercept_count: i32,
-    pub resistance_axis0_rmse_permille: u16,
-    pub resistance_axis1_rmse_permille: u16,
-    pub resistance_selected_mask_axis0: u16,
-    pub resistance_selected_mask_axis1: u16,
-    /// Axis 0 signed-anchor count-slope in milli-units.
-    pub resistance_axis0_signed_count_slope_milli: i32,
-    /// Axis 1 signed-anchor count-slope in milli-units.
-    pub resistance_axis1_signed_count_slope_milli: i32,
-    /// Axis 0 signed-anchor asymmetry in permille.
-    pub resistance_axis0_signed_asymmetry_permille: u16,
-    /// Axis 1 signed-anchor asymmetry in permille.
-    pub resistance_axis1_signed_asymmetry_permille: u16,
-    /// Axis 0 signed-anchor thermal-drift in permille.
-    pub resistance_axis0_drift_permille: u16,
-    /// Axis 1 signed-anchor thermal-drift in permille.
-    pub resistance_axis1_drift_permille: u16,
-    /// OR of all sampled `STATUS_FLAGS` during the resistance run.
-    pub resistance_status_flags_or: u32,
-    /// Resistance run warning bitfield (`ResistanceWarningFlags`).
-    pub resistance_warning_flags: u32,
-    pub resistance_peak_abs_current_count: u16,
-    pub resistance_max_abs_steady_mean_current_count: u16,
-    pub resistance_current_ceiling_count: u16,
-    pub resistance_power_stage_tripped: bool,
+    pub resistance: ResistanceEvidence,
 
     pub encoder_alignment_count: u32,
     pub encoder_alignment: EncoderAlignmentEvidence,

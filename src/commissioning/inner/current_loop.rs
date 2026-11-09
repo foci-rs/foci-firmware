@@ -15,7 +15,7 @@ use crate::commissioning::transient_buffer::{CaptureDirection, TransientBuffer};
 use crate::commissioning::types::{
     CommissionResult, CommissioningBackend, CurrentValidationAxisEvidence,
     CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, InductanceEvidence,
-    InnerResult, StepResult,
+    InnerResult, ResistanceEvidence, StepResult,
 };
 use crate::permille::Permille;
 use crate::tmc_register_values::{
@@ -2008,42 +2008,44 @@ fn current_validate_finalize(
         inner_warning_flags: data.inner_warning_flags,
         timing: data.timing,
         timing_summary: crate::commissioning::types::pack_commission_timing_summary(data.timing),
-        resistance_selected_count_slope_milli: resistance.selected_r_count_slope_milli,
-        resistance_gain_path_count_slope_milli: data.resistance_gain_path_count_slope_milli,
-        resistance_axis0_count_slope_milli: axis0.r_count_slope_milli,
-        resistance_axis1_count_slope_milli: axis1.r_count_slope_milli,
-        resistance_axis0_intercept_count: axis0.intercept_count,
-        resistance_axis1_intercept_count: axis1.intercept_count,
-        resistance_axis0_rmse_permille: axis0.rmse_permille.raw(),
-        resistance_axis1_rmse_permille: axis1.rmse_permille.raw(),
-        resistance_selected_mask_axis0: axis0.selected_mask,
-        resistance_selected_mask_axis1: axis1.selected_mask,
-        resistance_axis0_signed_count_slope_milli: axis0
-            .signed_anchor
-            .map_or(0, |anchor| anchor.signed_count_slope_milli),
-        resistance_axis1_signed_count_slope_milli: axis1
-            .signed_anchor
-            .map_or(0, |anchor| anchor.signed_count_slope_milli),
-        resistance_axis0_signed_asymmetry_permille: axis0
-            .signed_anchor
-            .map_or(0, |anchor| anchor.asymmetry_permille.raw()),
-        resistance_axis1_signed_asymmetry_permille: axis1
-            .signed_anchor
-            .map_or(0, |anchor| anchor.asymmetry_permille.raw()),
-        resistance_axis0_drift_permille: axis0
-            .signed_anchor
-            .map_or(0, |anchor| anchor.drift_permille.raw()),
-        resistance_axis1_drift_permille: axis1
-            .signed_anchor
-            .map_or(0, |anchor| anchor.drift_permille.raw()),
-        resistance_status_flags_or: resistance.status_flags_or,
-        resistance_warning_flags: resistance.warning_flags.0,
-        resistance_peak_abs_current_count: resistance.current.peak_abs_current_count(),
-        resistance_max_abs_steady_mean_current_count: resistance
-            .current
-            .max_abs_steady_mean_current_count(),
-        resistance_current_ceiling_count: resistance.current.current_ceiling_count(),
-        resistance_power_stage_tripped: resistance.current.power_stage_tripped(),
+        resistance: ResistanceEvidence {
+            selected_count_slope_milli: resistance.selected_r_count_slope_milli,
+            gain_path_count_slope_milli: data.resistance_gain_path_count_slope_milli,
+            axis0_count_slope_milli: axis0.r_count_slope_milli,
+            axis1_count_slope_milli: axis1.r_count_slope_milli,
+            axis0_intercept_count: axis0.intercept_count,
+            axis1_intercept_count: axis1.intercept_count,
+            axis0_rmse_permille: axis0.rmse_permille.raw(),
+            axis1_rmse_permille: axis1.rmse_permille.raw(),
+            selected_mask_axis0: axis0.selected_mask,
+            selected_mask_axis1: axis1.selected_mask,
+            axis0_signed_count_slope_milli: axis0
+                .signed_anchor
+                .map_or(0, |anchor| anchor.signed_count_slope_milli),
+            axis1_signed_count_slope_milli: axis1
+                .signed_anchor
+                .map_or(0, |anchor| anchor.signed_count_slope_milli),
+            axis0_signed_asymmetry_permille: axis0
+                .signed_anchor
+                .map_or(0, |anchor| anchor.asymmetry_permille.raw()),
+            axis1_signed_asymmetry_permille: axis1
+                .signed_anchor
+                .map_or(0, |anchor| anchor.asymmetry_permille.raw()),
+            axis0_drift_permille: axis0
+                .signed_anchor
+                .map_or(0, |anchor| anchor.drift_permille.raw()),
+            axis1_drift_permille: axis1
+                .signed_anchor
+                .map_or(0, |anchor| anchor.drift_permille.raw()),
+            status_flags_or: resistance.status_flags_or,
+            warning_flags: resistance.warning_flags.0,
+            peak_abs_current_count: resistance.current.peak_abs_current_count(),
+            max_abs_steady_mean_current_count: resistance
+                .current
+                .max_abs_steady_mean_current_count(),
+            current_ceiling_count: resistance.current.current_ceiling_count(),
+            power_stage_tripped: resistance.current.power_stage_tripped(),
+        },
         encoder_alignment_count: alignment.map_or(0, |result| result.encoder_count),
         encoder_alignment: alignment.map_or(EncoderAlignmentEvidence::EMPTY, |result| {
             result.encoder_alignment.clone()
@@ -2117,7 +2119,7 @@ fn current_validate_finalize(
                 });
             }
 
-            let resistance_current_ceiling_count = result.resistance_current_ceiling_count;
+            let resistance_current_ceiling_count = result.resistance.current_ceiling_count;
             let i_targets = gain_floor_torque_step_amplitudes(resistance_current_ceiling_count);
             *phase = InnerPhase::GainFloorMeasurement {
                 state: super::gain_floor::GainFloorState::Seat,
@@ -3197,13 +3199,13 @@ pub(in crate::commissioning::inner) mod tests {
                     assert_eq!(result.inner.encoder_alignment.electrical_residual_counts, 3);
                     assert_eq!(result.inner.encoder_alignment.stability_counts, 1);
                     assert_eq!(result.inner.encoder_alignment.counts_per_electrical_rev, 80);
-                    assert_eq!(result.inner.resistance_peak_abs_current_count, 1_440);
+                    assert_eq!(result.inner.resistance.peak_abs_current_count, 1_440);
                     assert_eq!(
-                        result.inner.resistance_max_abs_steady_mean_current_count,
+                        result.inner.resistance.max_abs_steady_mean_current_count,
                         1_280
                     );
-                    assert_eq!(result.inner.resistance_current_ceiling_count, 1_600);
-                    assert!(!result.inner.resistance_power_stage_tripped);
+                    assert_eq!(result.inner.resistance.current_ceiling_count, 1_600);
+                    assert!(!result.inner.resistance.power_stage_tripped);
                     assert_eq!(result.inner.theta_e_us, 100);
                     assert_eq!(result.inner.theta_source, 0);
                 }
