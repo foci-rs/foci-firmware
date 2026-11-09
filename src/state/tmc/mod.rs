@@ -643,6 +643,8 @@ mod reset_tests {
         reason = "one entry per field; splitting would hide which field is missing"
     )]
     fn snapshot(state: &TmcChannelState) -> std::vec::Vec<(&'static str, u32)> {
+        let pending_inner = state.host_config.load_pending_inner_gains(Relaxed).unwrap();
+        let pending_outer = state.host_config.load_pending_outer_gains(Relaxed).unwrap();
         std::vec![
             (
                 "current_limit_value",
@@ -851,91 +853,35 @@ mod reset_tests {
             ),
             (
                 "pending_inner_gain_flux_p",
-                u32::from(
-                    state
-                        .host_config
-                        .load_pending_inner_gains(Relaxed)
-                        .unwrap()
-                        .flux_p
-                        .raw()
-                ),
+                u32::from(pending_inner.flux_p.raw()),
             ),
             (
                 "pending_inner_gain_flux_i",
-                u32::from(
-                    state
-                        .host_config
-                        .load_pending_inner_gains(Relaxed)
-                        .unwrap()
-                        .flux_i
-                        .raw()
-                ),
+                u32::from(pending_inner.flux_i.raw()),
             ),
             (
                 "pending_inner_gain_torque_p",
-                u32::from(
-                    state
-                        .host_config
-                        .load_pending_inner_gains(Relaxed)
-                        .unwrap()
-                        .torque_p
-                        .raw()
-                ),
+                u32::from(pending_inner.torque_p.raw()),
             ),
             (
                 "pending_inner_gain_torque_i",
-                u32::from(
-                    state
-                        .host_config
-                        .load_pending_inner_gains(Relaxed)
-                        .unwrap()
-                        .torque_i
-                        .raw()
-                ),
+                u32::from(pending_inner.torque_i.raw()),
             ),
             (
                 "pending_outer_gain_position_p",
-                u32::from(
-                    state
-                        .host_config
-                        .load_pending_outer_gains(Relaxed)
-                        .unwrap()
-                        .position_p
-                        .raw()
-                ),
+                u32::from(pending_outer.position_p.raw()),
             ),
             (
                 "pending_outer_gain_position_i",
-                u32::from(
-                    state
-                        .host_config
-                        .load_pending_outer_gains(Relaxed)
-                        .unwrap()
-                        .position_i
-                        .raw()
-                ),
+                u32::from(pending_outer.position_i.raw()),
             ),
             (
                 "pending_outer_gain_velocity_p",
-                u32::from(
-                    state
-                        .host_config
-                        .load_pending_outer_gains(Relaxed)
-                        .unwrap()
-                        .velocity_p
-                        .raw()
-                ),
+                u32::from(pending_outer.velocity_p.raw()),
             ),
             (
                 "pending_outer_gain_velocity_i",
-                u32::from(
-                    state
-                        .host_config
-                        .load_pending_outer_gains(Relaxed)
-                        .unwrap()
-                        .velocity_i
-                        .raw()
-                ),
+                u32::from(pending_outer.velocity_i.raw()),
             ),
             (
                 "encoder_reversed",
