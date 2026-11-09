@@ -446,6 +446,7 @@ where
             let _ = self.enable_pin.set_low();
         }
         self.tmc_state
+            .arming
             .enable_pin_asserted
             .store(state, core::sync::atomic::Ordering::Relaxed);
     }
@@ -862,7 +863,10 @@ mod tests {
             .lock()
             .expect("commissioning backend test lock is available");
         reset_hooks();
-        TEST_TMC_STATE.enable_pin_asserted.store(false, Relaxed);
+        TEST_TMC_STATE
+            .arming
+            .enable_pin_asserted
+            .store(false, Relaxed);
 
         let mut tmc = Tmc4671Spi::new(RecordingSpi::default());
         let mut enable_pin = RecordingPin::default();
@@ -875,10 +879,10 @@ mod tests {
             );
 
         backend.set_enable_pin(true);
-        assert!(TEST_TMC_STATE.enable_pin_asserted.load(Relaxed));
+        assert!(TEST_TMC_STATE.arming.enable_pin_asserted.load(Relaxed));
 
         backend.set_enable_pin(false);
-        assert!(!TEST_TMC_STATE.enable_pin_asserted.load(Relaxed));
+        assert!(!TEST_TMC_STATE.arming.enable_pin_asserted.load(Relaxed));
     }
 
     #[fixture_test]

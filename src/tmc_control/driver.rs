@@ -1595,7 +1595,12 @@ mod tests {
         );
         assert_eq!(actions.stepper, StepperPostAction::Stop);
         assert!(!rig.driver.runtime.is_motor_enabled());
-        assert!(!crate::state::tmc::tmc_channel0().motor_armed.load(Relaxed));
+        assert!(
+            !crate::state::tmc::tmc_channel0()
+                .arming
+                .motor_armed
+                .load(Relaxed)
+        );
         assert!(!rig.driver.runtime.is_restore_pending());
         assert!(!rig.driver.runtime.is_commission_active());
         assert_eq!(rig.driver.mode(), ChannelMode::Ready);

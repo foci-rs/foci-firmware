@@ -304,7 +304,7 @@ impl TerminalRestoreMachine {
             commission_result.inner.status,
             crate::commissioning::run_types::CommissionStatus::Failed(_)
         ) {
-            state.tmc.motor_armed.store(false, Relaxed);
+            state.tmc.arming.motor_armed.store(false, Relaxed);
             *state.calibrated = false;
             *state.motor_enabled = false;
             state
@@ -472,7 +472,7 @@ impl TerminalRestoreMachine {
         state: &mut DispatchState<'_>,
     ) -> RestoreStep {
         let mut step = step.unwrap_or_else(|| {
-            state.tmc.motor_armed.store(false, Relaxed);
+            state.tmc.arming.motor_armed.store(false, Relaxed);
             restore::CalibrateGainsRestoreStep::start(*state.stored_gains)
         });
         match step.advance(backend, state.tmc).await {
@@ -858,7 +858,7 @@ async fn poll_disarm_motor<B: CommissioningBackend>(
     state: &mut DispatchState<'_>,
 ) -> bool {
     if step.is_start() {
-        state.tmc.motor_armed.store(false, Relaxed);
+        state.tmc.arming.motor_armed.store(false, Relaxed);
         backend.record_lifecycle(LifecycleFlag::MotorArmed, false);
     }
     let more = step.advance(backend).await;

@@ -22,6 +22,7 @@ pub fn apply_stepper_post_action_state(
         StepperPostAction::Stop => {
             state
                 .tmc
+                .arming
                 .motor_armed
                 .store(false, core::sync::atomic::Ordering::Relaxed);
             StepperTaskDirective::StopCheck
@@ -68,7 +69,10 @@ mod tests {
         let (mut cal, _, mut gains) = fresh_state_locals();
         let mut en = true;
         stepper_state().position.store(123, Ordering::Relaxed);
-        tmc_state().motor_armed.store(false, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_armed
+            .store(false, Ordering::Relaxed);
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
 
         let directive =
@@ -76,8 +80,11 @@ mod tests {
 
         assert_eq!(directive, StepperTaskDirective::ArmCheck);
         assert_eq!(stepper_state().position.load(Ordering::Relaxed), 123);
-        assert!(tmc_state().motor_armed.load(Ordering::Relaxed));
-        tmc_state().motor_armed.store(false, Ordering::Relaxed);
+        assert!(tmc_state().arming.motor_armed.load(Ordering::Relaxed));
+        tmc_state()
+            .arming
+            .motor_armed
+            .store(false, Ordering::Relaxed);
         stepper_state().position.store(0, Ordering::Relaxed);
     }
 
@@ -85,12 +92,15 @@ mod tests {
     fn stepper_post_action_stop_clears_before_stop_check_directive() {
         use core::sync::atomic::Ordering;
         let (mut cal, mut en, mut gains) = fresh_state_locals();
-        tmc_state().motor_armed.store(true, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_armed
+            .store(true, Ordering::Relaxed);
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
 
         let directive = apply_stepper_post_action_state(StepperPostAction::Stop, &mut state);
 
         assert_eq!(directive, StepperTaskDirective::StopCheck);
-        assert!(!tmc_state().motor_armed.load(Ordering::Relaxed));
+        assert!(!tmc_state().arming.motor_armed.load(Ordering::Relaxed));
     }
 }

@@ -893,7 +893,7 @@ fn scheduled_dispatch_preserves_accepted_commission_reply_and_actions() {
         assert!(runtime.is_motor_enabled());
         assert!(runtime.stored_gains().is_some());
         assert!(backend.enable_pin);
-        assert!(!tmc.motor_armed.load(Ordering::Relaxed));
+        assert!(!tmc.arming.motor_armed.load(Ordering::Relaxed));
         assert!(
             !tmc.commissioning
                 .commission_in_flight
@@ -1075,7 +1075,7 @@ fn queue_flush_keeps_the_fault_latch_while_the_status_pin_is_asserted() {
     let mut runtime = TmcControlRuntime::new_for_channel(0);
 
     stepper.position.store(55, Relaxed);
-    tmc.status_pin_asserted.store(true, Relaxed);
+    tmc.arming.status_pin_asserted.store(true, Relaxed);
     queue_flush.store(true, Relaxed);
 
     let actions = runtime.poll_queue_flush(&signals, &tmc, &stepper);
@@ -2584,14 +2584,14 @@ fn diagnostic_trip_clears_runtime_and_step_acceptance_state() {
     stepper.reset();
     runtime.set_calibrated_for_test(true);
     runtime.set_motor_enabled_for_test(true);
-    tmc.motor_armed.store(true, Relaxed);
+    tmc.arming.motor_armed.store(true, Relaxed);
     stepper.timer_active_mirror.store(true, Relaxed);
 
     runtime.contain_diagnostic_trip();
 
     assert!(!runtime.is_motor_enabled());
     assert!(!runtime.is_calibrated());
-    assert!(!tmc.motor_armed.load(Relaxed));
+    assert!(!tmc.arming.motor_armed.load(Relaxed));
     assert!(!stepper.timer_active_mirror.load(Relaxed));
     tmc.reset();
     stepper.reset();
@@ -3512,7 +3512,7 @@ fn armed_runtime_with_restore_started(runtime: &mut TmcControlRuntime, backend: 
 
     let tmc = crate::state::tmc::tmc_channel0();
     tmc.mark_pi_representation_established();
-    tmc.motor_armed.store(true, Relaxed);
+    tmc.arming.motor_armed.store(true, Relaxed);
     tmc.commissioning.commission_in_flight.store(true, Relaxed);
     backend.set_enable_pin(true);
     runtime.set_calibrated_for_test(true);
@@ -3568,7 +3568,7 @@ async fn assert_drain_reaches_safe_state(
         .await;
 
     assert!(!backend.enable_pin, "the motor must be de-energized");
-    assert!(!tmc.motor_armed.load(Relaxed));
+    assert!(!tmc.arming.motor_armed.load(Relaxed));
     assert!(!runtime.is_motor_enabled());
     assert!(!runtime.is_calibrated());
     assert!(!tmc.commissioning.commission_in_flight.load(Relaxed));
@@ -3639,7 +3639,12 @@ fn shutdown_safe_state_drains_a_pending_restore_before_disarming() {
         .await;
 
         assert!(!backend.enable_pin);
-        assert!(!crate::state::tmc::tmc_channel0().motor_armed.load(Relaxed));
+        assert!(
+            !crate::state::tmc::tmc_channel0()
+                .arming
+                .motor_armed
+                .load(Relaxed)
+        );
         assert!(!runtime.is_motor_enabled());
         assert!(!runtime.is_restore_pending());
         assert!(!runtime.is_commission_active());
@@ -3765,7 +3770,7 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
         let tmc = crate::state::tmc::tmc_channel0();
         let stepper = crate::state::stepper::stepper_channel0();
         tmc.mark_pi_representation_established();
-        tmc.motor_armed.store(true, Relaxed);
+        tmc.arming.motor_armed.store(true, Relaxed);
         tmc.commissioning.commission_in_flight.store(true, Relaxed);
         tmc.commissioning.cancel_requested.store(true, Relaxed);
 
@@ -3804,7 +3809,7 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
             !backend.enable_pin,
             "channel 0's motor must be de-energized"
         );
-        assert!(!tmc.motor_armed.load(Relaxed));
+        assert!(!tmc.arming.motor_armed.load(Relaxed));
         assert!(!tmc.commissioning.commission_in_flight.load(Relaxed));
         assert!(
             !tmc.commissioning.cancel_requested.load(Relaxed),
@@ -3816,7 +3821,7 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
         let other_channel = crate::state::tmc::tmc_channel(1)
             .expect("a second channel's static state must exist on this build");
         assert!(
-            !other_channel.motor_armed.load(Relaxed),
+            !other_channel.arming.motor_armed.load(Relaxed),
             "the other channel's motor state must be untouched"
         );
         assert!(

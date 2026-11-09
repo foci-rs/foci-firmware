@@ -831,6 +831,7 @@ where
         Some(crate::motion_scale::MotionScaleRejection::RuntimeEnabled)
     } else if board
         .tmc_state()
+        .arming
         .motor_armed
         .load(core::sync::atomic::Ordering::Relaxed)
     {
@@ -1468,7 +1469,7 @@ mod tests {
                 crate::motion_scale::MotionScaleRejection::RuntimeEnabled
             }
             MotionScaleRevalidationRejection::MotorArmedMirror => {
-                tmc_channel0().motor_armed.store(true, Relaxed);
+                tmc_channel0().arming.motor_armed.store(true, Relaxed);
                 crate::motion_scale::MotionScaleRejection::MotorArmed
             }
             MotionScaleRevalidationRejection::PhysicalQueueNonempty => {

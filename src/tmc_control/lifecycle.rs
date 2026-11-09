@@ -10,7 +10,7 @@ use crate::tmc_register_values::MOTION_POSITION_ADVANCED_PI;
 pub enum LifecycleFlag {
     /// `DispatchState::motor_enabled` (electrical arm/disarm).
     MotorEnabled,
-    /// `TmcChannelState::motor_armed` (step-timer processing arm/disarm).
+    /// `ArmingState::motor_armed` (step-timer processing arm/disarm).
     MotorArmed,
     /// `DispatchState::calibrated`.
     Calibrated,
@@ -76,6 +76,7 @@ pub fn arm_motor_for_steps(state: &mut DispatchState<'_>) {
     );
     state
         .tmc
+        .arming
         .motor_armed
         .store(true, core::sync::atomic::Ordering::Relaxed);
 }
@@ -87,6 +88,7 @@ pub fn arm_motor_for_steps(state: &mut DispatchState<'_>) {
 pub async fn disarm_motor<B: CommissioningBackend>(backend: &mut B, state: &mut DispatchState<'_>) {
     state
         .tmc
+        .arming
         .motor_armed
         .store(false, core::sync::atomic::Ordering::Relaxed);
     backend.record_lifecycle(LifecycleFlag::MotorArmed, false);
@@ -447,12 +449,12 @@ mod tests {
             .expect("sentinel should match");
         arm_motor_for_steps(&mut state);
         assert!(backend.enable_pin);
-        assert!(tmc_state().motor_armed.load(Ordering::Relaxed));
+        assert!(tmc_state().arming.motor_armed.load(Ordering::Relaxed));
         disarm_motor(&mut backend, &mut state).await;
         assert!(!backend.enable_pin);
         assert!(!*state.calibrated);
         assert!(!*state.motor_enabled);
-        assert!(!tmc_state().motor_armed.load(Ordering::Relaxed));
+        assert!(!tmc_state().arming.motor_armed.load(Ordering::Relaxed));
         tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
     }
 
@@ -778,10 +780,13 @@ mod tests {
             .expect("sentinel should match");
         assert!(backend.enable_pin);
         assert!(*state.motor_enabled);
-        assert!(!tmc_state().motor_armed.load(Ordering::Relaxed));
+        assert!(!tmc_state().arming.motor_armed.load(Ordering::Relaxed));
         arm_motor_for_steps(&mut state);
-        assert!(tmc_state().motor_armed.load(Ordering::Relaxed));
-        tmc_state().motor_armed.store(false, Ordering::Relaxed);
+        assert!(tmc_state().arming.motor_armed.load(Ordering::Relaxed));
+        tmc_state()
+            .arming
+            .motor_armed
+            .store(false, Ordering::Relaxed);
         tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
     }
 
@@ -1097,7 +1102,10 @@ mod tests {
             *state.calibrated = true;
             *state.motor_enabled = true;
         }
-        tmc_state().motor_armed.store(true, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_armed
+            .store(true, Ordering::Relaxed);
 
         apply_shutdown_safe_state(
             &mut runtime,
@@ -1107,7 +1115,7 @@ mod tests {
         )
         .await;
 
-        assert!(!tmc_state().motor_armed.load(Ordering::Relaxed));
+        assert!(!tmc_state().arming.motor_armed.load(Ordering::Relaxed));
         assert!(!runtime.is_calibrated());
         assert!(!runtime.is_motor_enabled());
     }
@@ -1128,7 +1136,10 @@ mod tests {
             *state.calibrated = true;
             *state.motor_enabled = true;
         }
-        tmc_state().motor_armed.store(true, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_armed
+            .store(true, Ordering::Relaxed);
 
         pollster::block_on(apply_shutdown_safe_state(
             &mut runtime,
@@ -1141,7 +1152,7 @@ mod tests {
             !backend.enable_pin,
             "safe disarm must de-energize the motor"
         );
-        assert!(!tmc_state().motor_armed.load(Ordering::Relaxed));
+        assert!(!tmc_state().arming.motor_armed.load(Ordering::Relaxed));
         assert!(!runtime.is_commission_active());
     }
 

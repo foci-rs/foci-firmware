@@ -569,6 +569,7 @@ impl CommissionRegisterIo for MockBackend {
         if self.assert_motor_armed_false_on_write {
             assert!(
                 !crate::state::tmc::tmc_channel0()
+                    .arming
                     .motor_armed
                     .load(core::sync::atomic::Ordering::Relaxed),
                 "dispatch SPI write ran while step processing was armed"

@@ -146,6 +146,7 @@ impl DiagnosticPowerStage for MockDiagnosticPowerStage {
     fn trip_power_stage(&mut self) {
         self.trip_calls = self.trip_calls.saturating_add(1);
         self.motor_armed_at_trip = crate::state::tmc::tmc_channel0()
+            .arming
             .motor_armed
             .load(core::sync::atomic::Ordering::Relaxed);
     }
@@ -2535,6 +2536,7 @@ fn resistance_trip_lowers_board_stage_before_clearing_shared_state() {
     channel_state.reset();
     stepper_state.reset();
     channel_state
+        .arming
         .motor_armed
         .store(true, core::sync::atomic::Ordering::Relaxed);
     stepper_state
@@ -2596,6 +2598,7 @@ fn resistance_trip_lowers_board_stage_before_clearing_shared_state() {
     assert!(!runtime.is_calibrated());
     assert!(
         !channel_state
+            .arming
             .motor_armed
             .load(core::sync::atomic::Ordering::Relaxed)
     );

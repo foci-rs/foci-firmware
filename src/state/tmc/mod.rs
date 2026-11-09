@@ -7,6 +7,7 @@ use embassy_sync::signal::Signal;
 
 use crate::trace::control_state::ControlStateRecord;
 
+use arming::ArmingState;
 use commissioning::CommissioningState;
 use feedforward::FeedforwardState;
 use homing::HomingState;
@@ -53,6 +54,7 @@ pub const FILTER_TOUCHED_FLUX: u8 = 1 << 3;
 /// each board asserts at compile time that `TMC_CHANNEL_SIZE` covers this times the channel count.
 pub const CONNECT_TIME_QUEUE_SLOTS_PER_CHANNEL: usize = 1;
 
+pub mod arming;
 pub mod commissioning;
 pub mod feedforward;
 pub mod homing;
@@ -67,10 +69,8 @@ pub use optional::{AtomicOptionalFilterHz, AtomicOptionalInvert};
 /// Runtime state for one board-local TMC4671 channel.
 pub struct TmcChannelState {
     pub limits: LimitsState,
-    pub motor_armed: AtomicBool,
-    /// Mirrors the physical enable-pin GPIO level; written only by the
-    /// `CommissionMotorControl::set_enable_pin` impl on `SharedCommissioningBackend`.
-    pub enable_pin_asserted: AtomicBool,
+    /// Armed flag and pin-level mirrors.
+    pub arming: ArmingState,
     /// Captured at commission time from the `MOTOR_TYPE_N_POLE_PAIRS` write; zero means no
     /// commission yet
     /// (sentinel check inactive). Used by `arm_motor_electrical` to detect silent chip resets.
@@ -100,7 +100,6 @@ pub struct TmcChannelState {
     pi_representation_established: AtomicBool,
     /// Published encoder and planner resolution mirrors.
     pub motion_scale: MotionScaleState,
-    pub status_pin_asserted: AtomicBool,
     /// Host mutators the control tick applied on this channel, queued for their frames. Counts
     /// since boot, so [`TmcChannelState::reset`] leaves it alone.
     pub control_state: ControlStateRecord,
@@ -121,8 +120,7 @@ impl TmcChannelState {
     pub const fn new() -> Self {
         Self {
             limits: LimitsState::new(),
-            motor_armed: AtomicBool::new(false),
-            enable_pin_asserted: AtomicBool::new(false),
+            arming: ArmingState::new(),
             motor_sentinel: AtomicU32::new(0),
             safe_state_incomplete: AtomicBool::new(false),
             safe_state_last_pass_failed: AtomicBool::new(false),
@@ -133,7 +131,6 @@ impl TmcChannelState {
             safe_state_pass_count: AtomicU16::new(0),
             pi_representation_established: AtomicBool::new(false),
             motion_scale: MotionScaleState::new(),
-            status_pin_asserted: AtomicBool::new(false),
             control_state: ControlStateRecord::new(),
             pid_error_sums_clear: AtomicBool::new(false),
             host_config: HostConfigState::new(),
@@ -149,7 +146,7 @@ impl TmcChannelState {
 
         self.motion_scale.reset();
         self.limits.reset();
-        self.motor_armed.store(false, Relaxed);
+        self.arming.reset();
         self.motor_sentinel.store(0, Relaxed);
         self.safe_state_incomplete.store(false, Relaxed);
         self.safe_state_last_pass_failed.store(false, Relaxed);
@@ -159,7 +156,6 @@ impl TmcChannelState {
         self.safe_state_failure_timestamp_ms.store(0, Relaxed);
         self.safe_state_pass_count.store(0, Relaxed);
         self.clear_pi_representation_established();
-        self.status_pin_asserted.store(false, Relaxed);
         self.feedforward.reset();
         self.pid_error_sums_clear.store(false, Relaxed);
         self.host_config.reset();
@@ -371,7 +367,7 @@ mod tests {
         let channel = TmcChannelState::new();
 
         assert!(
-            !channel.motor_armed.load(Relaxed),
+            !channel.arming.motor_armed.load(Relaxed),
             "boot state must leave the motor disarmed"
         );
         assert!(
@@ -391,7 +387,7 @@ mod tests {
     #[test]
     fn reset_recloses_auto_energize_gates() {
         let channel = TmcChannelState::new();
-        channel.motor_armed.store(true, Relaxed);
+        channel.arming.motor_armed.store(true, Relaxed);
         channel
             .commissioning
             .commission_in_flight
@@ -403,7 +399,7 @@ mod tests {
 
         channel.reset();
 
-        assert!(!channel.motor_armed.load(Relaxed));
+        assert!(!channel.arming.motor_armed.load(Relaxed));
         assert!(!channel.commissioning.commission_in_flight.load(Relaxed));
         assert!(
             !channel
@@ -498,7 +494,7 @@ mod tests {
     #[test]
     fn enable_pin_asserted_defaults_false() {
         let ch = TmcChannelState::new();
-        assert!(!ch.enable_pin_asserted.load(Ordering::Relaxed));
+        assert!(!ch.arming.enable_pin_asserted.load(Ordering::Relaxed));
     }
 
     #[test]
@@ -562,7 +558,7 @@ mod reset_tests {
         state
             .limits
             .store_pending_run_limit(PidTorqueFluxLimit::new(600).unwrap());
-        state.motor_armed.store(true, Relaxed);
+        state.arming.motor_armed.store(true, Relaxed);
         state.motor_sentinel.store(0x0002_0032, Relaxed);
         state.safe_state_incomplete.store(true, Relaxed);
         state.safe_state_last_pass_failed.store(true, Relaxed);
@@ -576,7 +572,7 @@ mod reset_tests {
             .motion_scale
             .configure(&StepperChannelState::new(), 1_000, 3_200)
             .unwrap();
-        state.status_pin_asserted.store(true, Relaxed);
+        state.arming.status_pin_asserted.store(true, Relaxed);
         state
             .host_config
             .velocity_filter_hz
@@ -701,7 +697,10 @@ mod reset_tests {
                     .peek_pending_run_limit()
                     .map_or(u32::from(u16::MAX), |limit| u32::from(limit.raw()))
             ),
-            ("motor_armed", u32::from(state.motor_armed.load(Relaxed))),
+            (
+                "motor_armed",
+                u32::from(state.arming.motor_armed.load(Relaxed))
+            ),
             ("motor_sentinel", state.motor_sentinel.load(Relaxed)),
             (
                 "safe_state_incomplete",
@@ -752,7 +751,7 @@ mod reset_tests {
             ),
             (
                 "status_pin_asserted",
-                u32::from(state.status_pin_asserted.load(Relaxed))
+                u32::from(state.arming.status_pin_asserted.load(Relaxed))
             ),
             (
                 "velocity_filter_hz",
@@ -1114,13 +1113,13 @@ mod reset_tests {
     #[test]
     fn reset_preserves_enable_pin_control_state_and_adc_vm_cache() {
         let state = TmcChannelState::new();
-        state.enable_pin_asserted.store(true, Relaxed);
+        state.arming.enable_pin_asserted.store(true, Relaxed);
         state.control_state.record(AppliedRequest::OuterGains);
         state.commissioning.store_adc_vm_offset(33_662, 8);
 
         state.reset();
 
-        assert!(state.enable_pin_asserted.load(Relaxed));
+        assert!(state.arming.enable_pin_asserted.load(Relaxed));
         assert!(state.control_state.is_dirty());
         assert_eq!(
             state.commissioning.adc_vm_offset_snapshot(),

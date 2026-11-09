@@ -18,7 +18,7 @@ use crate::state::tmc::{TMC_DISABLE_SIGNAL, TmcChannelState};
 pub fn fault_interlock_tripped(tmc: &TmcChannelState) -> bool {
     FAULT_ACTIVE.load(Relaxed)
         || TMC_DISABLE_SIGNAL.signaled()
-        || tmc.status_pin_asserted.load(Relaxed)
+        || tmc.arming.status_pin_asserted.load(Relaxed)
 }
 
 /// Clear `STATUS_FLAGS` through a raw SPI driver, refusing when the interlock
@@ -145,7 +145,7 @@ mod tests {
     fn interlock_trips_on_asserted_status_pin() {
         FAULT_ACTIVE.store(false, Relaxed);
         let _ = TMC_DISABLE_SIGNAL.try_take();
-        tmc_state().status_pin_asserted.store(true, Relaxed);
+        tmc_state().arming.status_pin_asserted.store(true, Relaxed);
         assert!(fault_interlock_tripped(tmc_state()));
     }
 }

@@ -506,6 +506,7 @@ impl CommissioningEngine {
                 &mut self.diagnostics,
             );
             self.tmc_state
+                .arming
                 .motor_armed
                 .store(false, core::sync::atomic::Ordering::Relaxed);
             crate::tmc_safe_state::restore_safe_state_via_backend(backend).await;
@@ -1231,7 +1232,10 @@ mod tests {
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
         backend.shutdown_requested = true;
         backend.enable_pin = true;
-        tmc_state().motor_armed.store(true, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_armed
+            .store(true, Ordering::Relaxed);
 
         let result = engine.step(&mut backend).await;
 
@@ -1243,7 +1247,7 @@ mod tests {
         ));
         assert!(!backend.enable_pin, "shutdown abort must lower enable pin");
         assert!(
-            !tmc_state().motor_armed.load(Ordering::Relaxed),
+            !tmc_state().arming.motor_armed.load(Ordering::Relaxed),
             "shutdown abort must gate step processing before reporting failure"
         );
     }

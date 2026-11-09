@@ -688,7 +688,10 @@ async fn calibrate_done_preserves_step_epoch_after_gain_restore() {
     use core::sync::atomic::Ordering;
     let mut backend = MockBackend::new();
     backend.assert_motor_armed_false_on_write = true;
-    tmc_state().motor_armed.store(false, Ordering::Relaxed);
+    tmc_state()
+        .arming
+        .motor_armed
+        .store(false, Ordering::Relaxed);
     seed_motor_sentinel(&mut backend).await;
     let (mut cal, mut en, _) = fresh_state_locals();
     let mut gains = Some(crate::pid::InnerLoopGains {
@@ -712,7 +715,10 @@ async fn calibrate_done_preserves_step_epoch_after_gain_restore() {
         adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
     };
     stepper_state().position.store(42, Ordering::Relaxed);
-    tmc_state().motor_armed.store(true, Ordering::Relaxed);
+    tmc_state()
+        .arming
+        .motor_armed
+        .store(true, Ordering::Relaxed);
 
     let outcome = drive_commission_result(
         StepResult::CalibrateDone(cal_result.clone()),
@@ -726,7 +732,7 @@ async fn calibrate_done_preserves_step_epoch_after_gain_restore() {
     assert!(backend.enable_pin);
     assert!(*state.motor_enabled);
     assert!(*state.calibrated);
-    assert!(!tmc_state().motor_armed.load(Ordering::Relaxed));
+    assert!(!tmc_state().arming.motor_armed.load(Ordering::Relaxed));
     assert_eq!(stepper_state().position.load(Ordering::Relaxed), 42);
 
     match outcome {
@@ -752,7 +758,10 @@ async fn calibrate_done_preserves_step_epoch_after_gain_restore() {
         _ => panic!("expected Terminal"),
     }
 
-    tmc_state().motor_armed.store(false, Ordering::Relaxed);
+    tmc_state()
+        .arming
+        .motor_armed
+        .store(false, Ordering::Relaxed);
     stepper_state().position.store(0, Ordering::Relaxed);
     clear_motor_sentinel();
 }
@@ -761,7 +770,10 @@ async fn calibrate_done_preserves_step_epoch_after_gain_restore() {
 async fn calibrate_arm_reports_a_tripped_interlock_as_fault_interlock() {
     use core::sync::atomic::Ordering;
     let mut backend = MockBackend::new();
-    tmc_state().motor_armed.store(false, Ordering::Relaxed);
+    tmc_state()
+        .arming
+        .motor_armed
+        .store(false, Ordering::Relaxed);
     seed_motor_sentinel(&mut backend).await;
     let (mut cal, mut en, mut gains) = fresh_state_locals();
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
@@ -1060,7 +1072,7 @@ async fn commission_done_finalize_path() {
     );
     assert!(*state.calibrated);
     assert!(backend.enable_pin);
-    assert!(!tmc_state().motor_armed.load(Ordering::Relaxed));
+    assert!(!tmc_state().arming.motor_armed.load(Ordering::Relaxed));
     assert_eq!(stepper_state().position.load(Ordering::Relaxed), 99);
     let writes: heapless::Vec<u8, 32> = backend
         .spi_log
@@ -1091,7 +1103,10 @@ async fn commission_done_finalize_path() {
         }
         _ => panic!("expected CommissionResult"),
     }
-    tmc_state().motor_armed.store(false, Ordering::Relaxed);
+    tmc_state()
+        .arming
+        .motor_armed
+        .store(false, Ordering::Relaxed);
     store_published_controller_cache(&mut state, original);
     stepper_state().position.store(0, Ordering::Relaxed);
     tmc_state().limits.store_current_limit(
@@ -1139,7 +1154,7 @@ async fn commission_done_failed_inner_status_skips_persist_and_arm() {
     assert!(!*state.calibrated);
     assert!(!*state.motor_enabled);
     assert!(!backend.enable_pin);
-    assert!(!tmc_state().motor_armed.load(Ordering::Relaxed));
+    assert!(!tmc_state().arming.motor_armed.load(Ordering::Relaxed));
     assert!(!backend.spi_log.iter().any(|op| {
         matches!(
             op,
@@ -1244,7 +1259,10 @@ async fn commission_done_current_limit_restore_failure_disarms() {
     tmc_state()
         .limits
         .store_current_limit(test_support::current_limit(0x10), Ordering::Relaxed);
-    tmc_state().motor_armed.store(true, Ordering::Relaxed);
+    tmc_state()
+        .arming
+        .motor_armed
+        .store(true, Ordering::Relaxed);
     let mut engine = Some(CommissioningEngine::new_commission(
         6,
         CommissionProfile::Balanced,
@@ -1264,7 +1282,7 @@ async fn commission_done_current_limit_restore_failure_disarms() {
     assert!(!*state.calibrated);
     assert!(!*state.motor_enabled);
     assert!(!backend.enable_pin);
-    assert!(!tmc_state().motor_armed.load(Ordering::Relaxed));
+    assert!(!tmc_state().arming.motor_armed.load(Ordering::Relaxed));
     assert_eq!(
         load_published_controller_cache(&state),
         PREVIOUS_CONTROLLER_CACHE
@@ -1331,7 +1349,7 @@ async fn commission_done_sentinel_failure_preserves_published_cache() {
     assert!(!*state.calibrated);
     assert!(!*state.motor_enabled);
     assert!(!backend.enable_pin);
-    assert!(!tmc_state().motor_armed.load(Ordering::Relaxed));
+    assert!(!tmc_state().arming.motor_armed.load(Ordering::Relaxed));
     match outcome {
         CommissionOutcome::Terminal {
             reply: ReplyPayload::CommissionResult { status, .. },

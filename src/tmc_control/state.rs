@@ -302,7 +302,7 @@ impl TmcControlRuntime {
     ///
     /// Returns an empty list when no flush was requested; otherwise resets runtime-local and
     /// channel-local state and emits `StopNow`. The fault latch is retired only when neither
-    /// `tmc.status_pin_asserted` nor a pending emergency disable reports a fault.
+    /// `tmc.arming.status_pin_asserted` nor a pending emergency disable reports a fault.
     pub fn poll_queue_flush(
         &mut self,
         signals: &TmcControlSignals,
@@ -314,7 +314,8 @@ impl TmcControlRuntime {
             return actions;
         }
 
-        let contained = tmc.status_pin_asserted.load(Relaxed) || signals.disable_signal.signaled();
+        let contained =
+            tmc.arming.status_pin_asserted.load(Relaxed) || signals.disable_signal.signaled();
 
         self.reset_runtime_state();
         Self::reset_channel_state(tmc, stepper);
@@ -953,7 +954,7 @@ impl TmcControlRuntime {
         self.applied_velocity_offset = None;
         self.applied_torque_flux_offset = None;
         if let Some(tmc) = crate::state::tmc::tmc_channel(self.channel) {
-            tmc.motor_armed.store(false, Relaxed);
+            tmc.arming.motor_armed.store(false, Relaxed);
         }
         if let Some(stepper) = crate::state::stepper::stepper_channel(self.channel) {
             stepper.timer_active_mirror.store(false, Relaxed);
