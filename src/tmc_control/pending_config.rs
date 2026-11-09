@@ -221,11 +221,11 @@ where
             ),
             (
                 BiquadFilterTarget::Position,
-                tmc_state.position_filter_hz.load(Relaxed),
+                tmc_state.host_config.position_filter_hz.load(Relaxed),
             ),
             (
                 BiquadFilterTarget::Flux,
-                tmc_state.flux_filter_hz.load(Relaxed),
+                tmc_state.host_config.flux_filter_hz.load(Relaxed),
             ),
         ] {
             if apply_drained_filter_keeping_newer_update(
@@ -292,8 +292,14 @@ mod tests {
                 .host_config
                 .torque_filter_hz
                 .store(Some(0), Relaxed);
-            tmc_state().position_filter_hz.store(Some(0), Relaxed);
-            tmc_state().flux_filter_hz.store(Some(0), Relaxed);
+            tmc_state()
+                .host_config
+                .position_filter_hz
+                .store(Some(0), Relaxed);
+            tmc_state()
+                .host_config
+                .flux_filter_hz
+                .store(Some(0), Relaxed);
             tmc_state()
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_FILTERS, Relaxed);
@@ -335,8 +341,11 @@ mod tests {
                 .host_config
                 .torque_filter_hz
                 .store(None, Relaxed);
-            tmc_state().position_filter_hz.store(None, Relaxed);
-            tmc_state().flux_filter_hz.store(None, Relaxed);
+            tmc_state()
+                .host_config
+                .position_filter_hz
+                .store(None, Relaxed);
+            tmc_state().host_config.flux_filter_hz.store(None, Relaxed);
         });
     }
 
@@ -910,8 +919,14 @@ mod tests {
                 .host_config
                 .torque_filter_hz
                 .store(Some(0), Relaxed);
-            tmc_state().position_filter_hz.store(Some(0), Relaxed);
-            tmc_state().flux_filter_hz.store(Some(0), Relaxed);
+            tmc_state()
+                .host_config
+                .position_filter_hz
+                .store(Some(0), Relaxed);
+            tmc_state()
+                .host_config
+                .flux_filter_hz
+                .store(Some(0), Relaxed);
             tmc_state()
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_FILTERS, Relaxed);
@@ -947,8 +962,11 @@ mod tests {
                 .host_config
                 .torque_filter_hz
                 .store(None, Relaxed);
-            tmc_state().position_filter_hz.store(None, Relaxed);
-            tmc_state().flux_filter_hz.store(None, Relaxed);
+            tmc_state()
+                .host_config
+                .position_filter_hz
+                .store(None, Relaxed);
+            tmc_state().host_config.flux_filter_hz.store(None, Relaxed);
             tmc_state().config_apply_pending.store(0, Relaxed);
         });
     }
@@ -1105,8 +1123,14 @@ mod tests {
         pollster::block_on(async {
             drain_control_state();
             let before = control_state_sequence();
-            tmc_state().flux_filter_hz.store(Some(500), Relaxed);
-            tmc_state().position_filter_hz.store(Some(50), Relaxed);
+            tmc_state()
+                .host_config
+                .flux_filter_hz
+                .store(Some(500), Relaxed);
+            tmc_state()
+                .host_config
+                .position_filter_hz
+                .store(Some(50), Relaxed);
             tmc_state()
                 .host_config
                 .torque_filter_hz

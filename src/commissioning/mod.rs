@@ -77,8 +77,12 @@ impl CalibrateEntryGains {
                 .torque_filter_hz
                 .load(Relaxed)
                 .unwrap_or(current_filter_default_hz),
-            position_filter_hz: tmc_state.position_filter_hz.load_or_zero(Relaxed),
+            position_filter_hz: tmc_state
+                .host_config
+                .position_filter_hz
+                .load_or_zero(Relaxed),
             flux_filter_hz: tmc_state
+                .host_config
                 .flux_filter_hz
                 .load(Relaxed)
                 .unwrap_or(current_filter_default_hz),
@@ -958,8 +962,14 @@ mod tests {
             .host_config
             .torque_filter_hz
             .store(Some(13), Relaxed);
-        tmc_state.position_filter_hz.store(Some(17), Relaxed);
-        tmc_state.flux_filter_hz.store(Some(19), Relaxed);
+        tmc_state
+            .host_config
+            .position_filter_hz
+            .store(Some(17), Relaxed);
+        tmc_state
+            .host_config
+            .flux_filter_hz
+            .store(Some(19), Relaxed);
 
         let inner = crate::pid::InnerLoopGains {
             flux_p: crate::pid::p_gain(711),

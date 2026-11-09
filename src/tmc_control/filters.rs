@@ -91,8 +91,8 @@ fn filter_slot(tmc_state: &TmcChannelState, target: BiquadFilterTarget) -> &Atom
     match target {
         BiquadFilterTarget::Velocity => &tmc_state.host_config.velocity_filter_hz,
         BiquadFilterTarget::Torque => &tmc_state.host_config.torque_filter_hz,
-        BiquadFilterTarget::Position => &tmc_state.position_filter_hz,
-        BiquadFilterTarget::Flux => &tmc_state.flux_filter_hz,
+        BiquadFilterTarget::Position => &tmc_state.host_config.position_filter_hz,
+        BiquadFilterTarget::Flux => &tmc_state.host_config.flux_filter_hz,
     }
 }
 
@@ -194,8 +194,11 @@ pub(crate) async fn apply_stored_filters_via_backend<B: CommissioningBackend>(
                 .velocity_filter_hz
                 .load_or_zero(Relaxed),
             torque_hz: tmc_state.host_config.torque_filter_hz.load_or_zero(Relaxed),
-            position_hz: tmc_state.position_filter_hz.load_or_zero(Relaxed),
-            flux_hz: tmc_state.flux_filter_hz.load_or_zero(Relaxed),
+            position_hz: tmc_state
+                .host_config
+                .position_filter_hz
+                .load_or_zero(Relaxed),
+            flux_hz: tmc_state.host_config.flux_filter_hz.load_or_zero(Relaxed),
         },
         pwm_maxcnt,
     )
@@ -342,8 +345,11 @@ impl FilterCutoffsStep {
                     .velocity_filter_hz
                     .load_or_zero(Relaxed),
                 torque_hz: tmc_state.host_config.torque_filter_hz.load_or_zero(Relaxed),
-                position_hz: tmc_state.position_filter_hz.load_or_zero(Relaxed),
-                flux_hz: tmc_state.flux_filter_hz.load_or_zero(Relaxed),
+                position_hz: tmc_state
+                    .host_config
+                    .position_filter_hz
+                    .load_or_zero(Relaxed),
+                flux_hz: tmc_state.host_config.flux_filter_hz.load_or_zero(Relaxed),
             },
             pwm_maxcnt,
         )
@@ -441,9 +447,13 @@ mod tests {
             .torque_filter_hz
             .store(Some(0), Ordering::Relaxed);
         tmc_state()
+            .host_config
             .position_filter_hz
             .store(Some(0), Ordering::Relaxed);
-        tmc_state().flux_filter_hz.store(Some(0), Ordering::Relaxed);
+        tmc_state()
+            .host_config
+            .flux_filter_hz
+            .store(Some(0), Ordering::Relaxed);
 
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
         apply_stored_filters_via_backend(&mut backend, tmc_state(), 3999)
@@ -479,9 +489,13 @@ mod tests {
             .torque_filter_hz
             .store(Some(0), Ordering::Relaxed);
         tmc_state()
+            .host_config
             .position_filter_hz
             .store(Some(0), Ordering::Relaxed);
-        tmc_state().flux_filter_hz.store(Some(0), Ordering::Relaxed);
+        tmc_state()
+            .host_config
+            .flux_filter_hz
+            .store(Some(0), Ordering::Relaxed);
 
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
         apply_stored_filters_via_backend(&mut backend, tmc_state(), 4095)
@@ -622,9 +636,13 @@ mod tests {
             .torque_filter_hz
             .store(Some(0), Ordering::Relaxed);
         tmc_state()
+            .host_config
             .position_filter_hz
             .store(Some(250), Ordering::Relaxed);
-        tmc_state().flux_filter_hz.store(Some(0), Ordering::Relaxed);
+        tmc_state()
+            .host_config
+            .flux_filter_hz
+            .store(Some(0), Ordering::Relaxed);
 
         let mut flat_backend = crate::commission_dispatch::test_support::MockBackend::new();
         apply_stored_filters_via_backend(&mut flat_backend, tmc_state(), 4095)
@@ -662,9 +680,13 @@ mod tests {
             .torque_filter_hz
             .store(Some(0), Ordering::Relaxed);
         tmc_state()
+            .host_config
             .position_filter_hz
             .store(Some(0), Ordering::Relaxed);
-        tmc_state().flux_filter_hz.store(Some(0), Ordering::Relaxed);
+        tmc_state()
+            .host_config
+            .flux_filter_hz
+            .store(Some(0), Ordering::Relaxed);
 
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
         let mut step = FilterCutoffsStep::from_stored(tmc_state(), 4095);
@@ -702,9 +724,13 @@ mod tests {
             .torque_filter_hz
             .store(Some(0), Ordering::Relaxed);
         tmc_state()
+            .host_config
             .position_filter_hz
             .store(Some(0), Ordering::Relaxed);
-        tmc_state().flux_filter_hz.store(Some(0), Ordering::Relaxed);
+        tmc_state()
+            .host_config
+            .flux_filter_hz
+            .store(Some(0), Ordering::Relaxed);
 
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
         let mut step = FilterCutoffsStep::from_stored(tmc_state(), 0);

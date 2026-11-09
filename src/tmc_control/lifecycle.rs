@@ -2077,8 +2077,14 @@ mod tests {
             .host_config
             .torque_filter_hz
             .store(Some(300), Relaxed);
-        tmc_state.position_filter_hz.store(Some(400), Relaxed);
-        tmc_state.flux_filter_hz.store(Some(500), Relaxed);
+        tmc_state
+            .host_config
+            .position_filter_hz
+            .store(Some(400), Relaxed);
+        tmc_state
+            .host_config
+            .flux_filter_hz
+            .store(Some(500), Relaxed);
         tmc_state.mark_pi_representation_established();
 
         let mut stored_inner_gains = None;

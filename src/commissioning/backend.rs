@@ -528,6 +528,7 @@ where
 
     fn configured_flux_filter_hz(&self) -> Option<u16> {
         self.tmc_state
+            .host_config
             .flux_filter_hz
             .load(core::sync::atomic::Ordering::Relaxed)
     }

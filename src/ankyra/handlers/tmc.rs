@@ -234,6 +234,7 @@ pub fn tmc_set_position_filter(ctx: &mut dyn TmcWriteHost, oid: u8, filter_hz: u
         return;
     };
     state
+        .host_config
         .position_filter_hz
         .store(Some(filter_hz), Ordering::Relaxed);
     state.host_config.filters_touched.fetch_or(
@@ -252,6 +253,7 @@ pub fn tmc_set_flux_filter(ctx: &mut dyn TmcWriteHost, oid: u8, filter_hz: u16) 
         return;
     };
     state
+        .host_config
         .flux_filter_hz
         .store(Some(filter_hz), Ordering::Relaxed);
     state

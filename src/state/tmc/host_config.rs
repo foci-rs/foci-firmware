@@ -23,6 +23,8 @@ pub struct HostConfigState {
     velocity_i_value: AtomicU16,
     pub velocity_filter_hz: AtomicOptionalFilterHz,
     pub torque_filter_hz: AtomicOptionalFilterHz,
+    pub position_filter_hz: AtomicOptionalFilterHz,
+    pub flux_filter_hz: AtomicOptionalFilterHz,
     /// `FILTER_TOUCHED_*` bits for the filters a host request changed since the last applied
     /// `PENDING_FILTERS` drain; the drain records one application per bit.
     pub filters_touched: AtomicU8,
@@ -54,6 +56,8 @@ impl HostConfigState {
             ),
             velocity_filter_hz: AtomicOptionalFilterHz::new(None),
             torque_filter_hz: AtomicOptionalFilterHz::new(None),
+            position_filter_hz: AtomicOptionalFilterHz::new(None),
+            flux_filter_hz: AtomicOptionalFilterHz::new(None),
             filters_touched: AtomicU8::new(0),
         }
     }
@@ -73,6 +77,8 @@ impl HostConfigState {
         self.store_outer_gains(crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS, Relaxed);
         self.velocity_filter_hz.store(None, Relaxed);
         self.torque_filter_hz.store(None, Relaxed);
+        self.position_filter_hz.store(None, Relaxed);
+        self.flux_filter_hz.store(None, Relaxed);
         self.filters_touched.store(0, Relaxed);
     }
 
