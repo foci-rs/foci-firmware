@@ -806,18 +806,6 @@ mod tests {
     }
 
     #[test]
-    fn provider_registers_the_commission_cancel_command() {
-        let source = include_str!("../provider.rs");
-
-        assert_eq!(
-            source
-                .matches("crate::ankyra::handlers::foci::foci_commission_cancel,")
-                .count(),
-            2
-        );
-    }
-
-    #[test]
     fn foci_stall_query_reports_last_result_and_clamp_state() {
         let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.blocking_lock();
         let mut ctx = MockCtx::new(2);

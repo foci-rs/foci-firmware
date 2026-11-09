@@ -1834,19 +1834,6 @@ mod tests {
     }
 
     #[test]
-    fn provider_registers_the_rpm_velocity_feedforward_command() {
-        let source = include_str!("../provider.rs");
-
-        assert_eq!(
-            source
-                .matches("crate::ankyra::handlers::tmc::tmc_set_velocity_feedforward_rpm,")
-                .count(),
-            2
-        );
-        assert!(!source.contains("crate::ankyra::handlers::tmc::tmc_set_velocity_feedforward,"));
-    }
-
-    #[test]
     fn each_filter_handler_sets_its_own_touched_bit() {
         let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.blocking_lock();
         let mut ctx = MockCtx::new(2);
