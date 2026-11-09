@@ -197,24 +197,24 @@ fn advance_homing_state_after_channels_waits_for_all_channels() {
     let homing_reenter = core::sync::atomic::AtomicBool::new(false);
     let homing = TmcControlHomingRefs::new(&homing_state, &homing_triggered, &homing_reenter);
 
-    TmcControlRuntime::advance_homing_state_after_channels(homing, 1, false);
+    TmcControlRuntime::advance_homing_state_after_channels_ref(&homing, 1, false);
     assert_eq!(homing_state.load(Relaxed), 1);
 
     let homing = TmcControlHomingRefs::new(&homing_state, &homing_triggered, &homing_reenter);
-    TmcControlRuntime::advance_homing_state_after_channels(homing, 1, true);
+    TmcControlRuntime::advance_homing_state_after_channels_ref(&homing, 1, true);
     assert_eq!(homing_state.load(Relaxed), 2);
 
     let homing = TmcControlHomingRefs::new(&homing_state, &homing_triggered, &homing_reenter);
-    TmcControlRuntime::advance_homing_state_after_channels(homing, 2, true);
+    TmcControlRuntime::advance_homing_state_after_channels_ref(&homing, 2, true);
     assert_eq!(homing_state.load(Relaxed), 2);
 
     homing_triggered.store(0, Relaxed);
     let homing = TmcControlHomingRefs::new(&homing_state, &homing_triggered, &homing_reenter);
-    TmcControlRuntime::advance_homing_state_after_channels(homing, 2, true);
+    TmcControlRuntime::advance_homing_state_after_channels_ref(&homing, 2, true);
     assert_eq!(homing_state.load(Relaxed), 3);
 
     let homing = TmcControlHomingRefs::new(&homing_state, &homing_triggered, &homing_reenter);
-    TmcControlRuntime::advance_homing_state_after_channels(homing, 3, true);
+    TmcControlRuntime::advance_homing_state_after_channels_ref(&homing, 3, true);
     assert_eq!(homing_state.load(Relaxed), 0);
 }
 
@@ -227,7 +227,7 @@ fn advance_homing_state_does_not_regress_a_move_the_host_already_ended() {
     let homing_reenter = core::sync::atomic::AtomicBool::new(false);
 
     let homing = TmcControlHomingRefs::new(&homing_state, &homing_triggered, &homing_reenter);
-    TmcControlRuntime::advance_homing_state_after_channels(homing, 1, true);
+    TmcControlRuntime::advance_homing_state_after_channels_ref(&homing, 1, true);
     assert_eq!(
         homing_state.load(Relaxed),
         3,
@@ -237,7 +237,7 @@ fn advance_homing_state_does_not_regress_a_move_the_host_already_ended() {
     // Same for a stale state-2 snapshot whose trigger latch is still set.
     homing_triggered.store(5, Relaxed);
     let homing = TmcControlHomingRefs::new(&homing_state, &homing_triggered, &homing_reenter);
-    TmcControlRuntime::advance_homing_state_after_channels(homing, 2, true);
+    TmcControlRuntime::advance_homing_state_after_channels_ref(&homing, 2, true);
     assert_eq!(homing_state.load(Relaxed), 3);
 }
 
@@ -248,7 +248,7 @@ fn advance_homing_state_re_enters_preparation_after_a_restore_with_a_queued_pass
     let homing_reenter = core::sync::atomic::AtomicBool::new(true);
 
     let homing = TmcControlHomingRefs::new(&homing_state, &homing_triggered, &homing_reenter);
-    TmcControlRuntime::advance_homing_state_after_channels(homing, 3, false);
+    TmcControlRuntime::advance_homing_state_after_channels_ref(&homing, 3, false);
     assert_eq!(
         homing_state.load(Relaxed),
         3,
@@ -257,7 +257,7 @@ fn advance_homing_state_re_enters_preparation_after_a_restore_with_a_queued_pass
     assert!(homing_reenter.load(Relaxed));
 
     let homing = TmcControlHomingRefs::new(&homing_state, &homing_triggered, &homing_reenter);
-    TmcControlRuntime::advance_homing_state_after_channels(homing, 3, true);
+    TmcControlRuntime::advance_homing_state_after_channels_ref(&homing, 3, true);
     assert_eq!(
         homing_state.load(Relaxed),
         1,
@@ -273,7 +273,7 @@ fn restore_leaves_state_3_before_consuming_the_re_entry_flag() {
     let homing_reenter = core::sync::atomic::AtomicBool::new(false);
 
     let homing = TmcControlHomingRefs::new(&homing_state, &homing_triggered, &homing_reenter);
-    TmcControlRuntime::advance_homing_state_after_channels(homing, 3, true);
+    TmcControlRuntime::advance_homing_state_after_channels_ref(&homing, 3, true);
     assert_eq!(homing_state.load(Relaxed), 0);
 
     let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.blocking_lock();
@@ -289,7 +289,7 @@ fn restore_leaves_state_3_before_consuming_the_re_entry_flag() {
     homing_state.store(3, Relaxed);
     homing_reenter.store(true, Relaxed);
     let homing = TmcControlHomingRefs::new(&homing_state, &homing_triggered, &homing_reenter);
-    TmcControlRuntime::advance_homing_state_after_channels(homing, 3, true);
+    TmcControlRuntime::advance_homing_state_after_channels_ref(&homing, 3, true);
     assert_eq!(
         homing_state.load(Relaxed),
         1,
@@ -300,7 +300,7 @@ fn restore_leaves_state_3_before_consuming_the_re_entry_flag() {
     homing_state.store(0, Relaxed);
     homing_reenter.store(true, Relaxed);
     let homing = TmcControlHomingRefs::new(&homing_state, &homing_triggered, &homing_reenter);
-    TmcControlRuntime::advance_homing_state_after_channels(homing, 3, true);
+    TmcControlRuntime::advance_homing_state_after_channels_ref(&homing, 3, true);
     assert_eq!(
         homing_state.load(Relaxed),
         0,

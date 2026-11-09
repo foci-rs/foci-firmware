@@ -191,16 +191,6 @@ fn metadata_push_source_label(
 }
 
 /// Build a schema-1 metadata payload from board-supplied values.
-///
-/// Takes the inputs by value. Prefer [`build_metadata_payload_ref`].
-#[doc(hidden)]
-pub fn build_metadata_payload(
-    inputs: TraceMetadataInputs<'_>,
-) -> Result<heapless::Vec<u8, METADATA_PAYLOAD_MAX>, TraceMetadataError> {
-    build_metadata_payload_ref(&inputs)
-}
-
-/// Build a schema-1 metadata payload from board-supplied values.
 pub fn build_metadata_payload_ref(
     inputs: &TraceMetadataInputs<'_>,
 ) -> Result<heapless::Vec<u8, METADATA_PAYLOAD_MAX>, TraceMetadataError> {
@@ -637,7 +627,7 @@ mod tests {
     fn metadata_builder_matches_schema_one_wire_order() {
         let sources = canonical_sources(2).expect("two-channel source layout fits");
 
-        let payload = build_metadata_payload(TraceMetadataInputs {
+        let payload = build_metadata_payload_ref(&TraceMetadataInputs {
             skipped_sample_counter_count: 3,
             clock_freq: 260_000_000,
             critical_hz: 1000,
@@ -669,7 +659,7 @@ mod tests {
             label: "board",
         };
 
-        let payload = build_metadata_payload(TraceMetadataInputs {
+        let payload = build_metadata_payload_ref(&TraceMetadataInputs {
             skipped_sample_counter_count: 0,
             clock_freq: 1,
             critical_hz: 0,
@@ -695,7 +685,7 @@ mod tests {
         let sources = [BOARD_SOURCE; 17];
 
         assert_eq!(
-            build_metadata_payload(TraceMetadataInputs {
+            build_metadata_payload_ref(&TraceMetadataInputs {
                 skipped_sample_counter_count: 0,
                 clock_freq: 1,
                 critical_hz: 0,
@@ -725,7 +715,7 @@ mod tests {
         assert!(overlong_label.len() > METADATA_STRING_MAX);
 
         assert_eq!(
-            build_metadata_payload(TraceMetadataInputs {
+            build_metadata_payload_ref(&TraceMetadataInputs {
                 skipped_sample_counter_count: 0,
                 clock_freq: 1,
                 critical_hz: 0,

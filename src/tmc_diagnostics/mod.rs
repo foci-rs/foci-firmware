@@ -23,7 +23,7 @@ pub use current_step::run_current_step_request;
 #[cfg(feature = "diagnostics")]
 pub use helpers::pack_voltage_ext;
 #[cfg(feature = "diagnostics")]
-pub use replies::{DiagnosticReplySink, emit_diagnostic_report, emit_diagnostic_report_ref};
+pub use replies::{DiagnosticReplySink, emit_diagnostic_report_ref};
 pub use reports::{
     CURRENT_STEP_STATUS_HOST_LIVENESS, CURRENT_STEP_STATUS_NOT_READY, CURRENT_STEP_STATUS_SPI,
     ClosedLoopActivationReport, CommissionTimingReport, CurrentLoopFiltersReport,

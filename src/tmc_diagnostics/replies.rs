@@ -64,22 +64,6 @@ pub trait DiagnosticReplySink {
 /// `channel` is the channel of the `TmcRequest` the report answers. One
 /// report sequence value is drawn for the whole report and shared by every
 /// fragment and its terminal reply.
-///
-/// Takes the report by value. Prefer [`emit_diagnostic_report_ref`].
-#[doc(hidden)]
-pub fn emit_diagnostic_report<S: DiagnosticReplySink>(
-    sink: &mut S,
-    channel: u8,
-    report: DiagnosticReport,
-) {
-    emit_diagnostic_report_ref(sink, channel, &report);
-}
-
-/// Emit active diagnostic replies for a completed diagnostic report.
-///
-/// `channel` is the channel of the `TmcRequest` the report answers. One
-/// report sequence value is drawn for the whole report and shared by every
-/// fragment and its terminal reply.
 pub fn emit_diagnostic_report_ref<S: DiagnosticReplySink>(
     sink: &mut S,
     channel: u8,
@@ -411,10 +395,10 @@ mod tests {
         crate::state::report_seq::reset_report_seq();
         let mut sink = RecordingSink::default();
 
-        emit_diagnostic_report(
+        emit_diagnostic_report_ref(
             &mut sink,
             0,
-            DiagnosticReport::CurrentStep {
+            &DiagnosticReport::CurrentStep {
                 reply: CurrentStepReply::Scalar(CurrentStepAxis::Torque),
                 report: current_step_report(),
             },
@@ -438,10 +422,10 @@ mod tests {
             crate::state::report_seq::reset_report_seq();
             let mut sink = RecordingSink::default();
 
-            emit_diagnostic_report(
+            emit_diagnostic_report_ref(
                 &mut sink,
                 0,
-                DiagnosticReport::CurrentStep {
+                &DiagnosticReport::CurrentStep {
                     reply: CurrentStepReply::Scalar(axis),
                     report: current_step_report(),
                 },
@@ -465,10 +449,10 @@ mod tests {
         crate::state::report_seq::reset_report_seq();
         let mut sink = RecordingSink::default();
 
-        emit_diagnostic_report(
+        emit_diagnostic_report_ref(
             &mut sink,
             0,
-            DiagnosticReport::CurrentStep {
+            &DiagnosticReport::CurrentStep {
                 reply: CurrentStepReply::Vector,
                 report: current_step_report(),
             },
@@ -491,10 +475,10 @@ mod tests {
         crate::state::report_seq::reset_report_seq();
         let mut sink = RecordingSink::default();
 
-        emit_diagnostic_report(
+        emit_diagnostic_report_ref(
             &mut sink,
             0,
-            DiagnosticReport::CurrentTorqueSample(torque_report()),
+            &DiagnosticReport::CurrentTorqueSample(torque_report()),
         );
 
         assert_eq!(
@@ -529,10 +513,10 @@ mod tests {
 
         let _ = crate::state::report_seq::next_report_seq(0);
 
-        emit_diagnostic_report(
+        emit_diagnostic_report_ref(
             &mut sink,
             0,
-            DiagnosticReport::CurrentTorqueSample(torque_report()),
+            &DiagnosticReport::CurrentTorqueSample(torque_report()),
         );
 
         let seqs: std::vec::Vec<u8> = sink
@@ -563,7 +547,11 @@ mod tests {
                 ..torque_report()
             };
 
-            emit_diagnostic_report(&mut sink, 0, DiagnosticReport::CurrentTorqueSample(report));
+            emit_diagnostic_report_ref(
+                &mut sink,
+                0,
+                &DiagnosticReport::CurrentTorqueSample(report),
+            );
 
             assert!(matches!(
                 sink.events.as_slice(),
@@ -577,10 +565,10 @@ mod tests {
         crate::state::report_seq::reset_report_seq();
         let mut sink = RecordingSink::default();
 
-        emit_diagnostic_report(
+        emit_diagnostic_report_ref(
             &mut sink,
             0,
-            DiagnosticReport::VoltageStep(voltage_report()),
+            &DiagnosticReport::VoltageStep(voltage_report()),
         );
 
         assert_eq!(
@@ -604,7 +592,7 @@ mod tests {
             ..voltage_report()
         };
 
-        emit_diagnostic_report(&mut sink, 0, DiagnosticReport::VoltageStep(report));
+        emit_diagnostic_report_ref(&mut sink, 0, &DiagnosticReport::VoltageStep(report));
 
         assert_eq!(
             sink.events,
@@ -639,7 +627,7 @@ mod tests {
                 ..voltage_report()
             };
 
-            emit_diagnostic_report(&mut sink, 0, DiagnosticReport::VoltageStep(report));
+            emit_diagnostic_report_ref(&mut sink, 0, &DiagnosticReport::VoltageStep(report));
 
             assert!(matches!(
                 sink.events.as_slice(),
@@ -653,26 +641,26 @@ mod tests {
         crate::state::report_seq::reset_report_seq();
         let mut sink = RecordingSink::default();
 
-        emit_diagnostic_report(
+        emit_diagnostic_report_ref(
             &mut sink,
             0,
-            DiagnosticReport::CurrentStep {
+            &DiagnosticReport::CurrentStep {
                 reply: CurrentStepReply::Vector,
                 report: current_step_report(),
             },
         );
-        emit_diagnostic_report(
+        emit_diagnostic_report_ref(
             &mut sink,
             0,
-            DiagnosticReport::CurrentStep {
+            &DiagnosticReport::CurrentStep {
                 reply: CurrentStepReply::Vector,
                 report: current_step_report(),
             },
         );
-        emit_diagnostic_report(
+        emit_diagnostic_report_ref(
             &mut sink,
             1,
-            DiagnosticReport::CurrentStep {
+            &DiagnosticReport::CurrentStep {
                 reply: CurrentStepReply::Vector,
                 report: current_step_report(),
             },
@@ -747,10 +735,10 @@ mod tests {
         crate::state::report_seq::reset_report_seq();
         let mut sink = RecordingSink::default();
 
-        emit_diagnostic_report(
+        emit_diagnostic_report_ref(
             &mut sink,
             0,
-            DiagnosticReport::ResistanceTest {
+            &DiagnosticReport::ResistanceTest {
                 profile: resistance_profile_report(),
                 run: resistance_run_report(0),
                 axes: Some([resistance_axis_report(0), resistance_axis_report(1)]),
@@ -792,10 +780,10 @@ mod tests {
         crate::state::report_seq::reset_report_seq();
         let mut sink = RecordingSink::default();
 
-        emit_diagnostic_report(
+        emit_diagnostic_report_ref(
             &mut sink,
             0,
-            DiagnosticReport::ResistanceTest {
+            &DiagnosticReport::ResistanceTest {
                 profile: resistance_profile_report(),
                 run: resistance_run_report(19),
                 axes: None,

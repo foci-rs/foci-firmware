@@ -1414,19 +1414,6 @@ impl TmcControlRuntime {
     }
 
     /// Advance the global homing state after every channel observed a snapshot.
-    ///
-    /// Takes the homing references by value. Prefer
-    /// [`Self::advance_homing_state_after_channels_ref`].
-    #[doc(hidden)]
-    pub fn advance_homing_state_after_channels(
-        homing: TmcControlHomingRefs<'_>,
-        snapshot: u8,
-        all_channels_ready: bool,
-    ) {
-        Self::advance_homing_state_after_channels_ref(&homing, snapshot, all_channels_ready);
-    }
-
-    /// Advance the global homing state after every channel observed a snapshot.
     pub fn advance_homing_state_after_channels_ref(
         homing: &TmcControlHomingRefs<'_>,
         snapshot: u8,

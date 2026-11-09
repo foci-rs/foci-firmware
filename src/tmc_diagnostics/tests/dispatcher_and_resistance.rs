@@ -259,7 +259,7 @@ async fn resistance_test_request_dispatches_to_shared_runner() {
     };
 
     let mut sink = RecordingDiagnosticSink::default();
-    emit_diagnostic_report(&mut sink, 0, report);
+    emit_diagnostic_report_ref(&mut sink, 0, &report);
 
     assert!(
         sink.events
