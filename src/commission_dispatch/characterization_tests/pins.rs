@@ -168,6 +168,7 @@ fn corrupt_outer_gain_storage(backend: &mut MockBackend) {
 fn stored_torque_filter(backend: &mut MockBackend) {
     backend
         .tmc_state
+        .host_config
         .torque_filter_hz
         .store(Some(4_000), core::sync::atomic::Ordering::Relaxed);
 }

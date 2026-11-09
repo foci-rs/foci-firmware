@@ -108,13 +108,8 @@ pub struct TmcChannelState {
     /// shutdown).
     pub config_apply_pending: AtomicU8,
     pub status_pin_asserted: AtomicBool,
-    pub velocity_filter_hz: AtomicOptionalFilterHz,
-    pub torque_filter_hz: AtomicOptionalFilterHz,
     pub position_filter_hz: AtomicOptionalFilterHz,
     pub flux_filter_hz: AtomicOptionalFilterHz,
-    /// `FILTER_TOUCHED_*` bits for the filters a host request changed since the last applied
-    /// `PENDING_FILTERS` drain; the drain records one application per bit.
-    pub filters_touched: AtomicU8,
     /// Host mutators the control tick applied on this channel, queued for their frames. Counts
     /// since boot, so [`TmcChannelState::reset`] leaves it alone.
     pub control_state: ControlStateRecord,
@@ -155,11 +150,8 @@ impl TmcChannelState {
             motion_scale: MotionScaleState::new(),
             config_apply_pending: AtomicU8::new(0),
             status_pin_asserted: AtomicBool::new(false),
-            velocity_filter_hz: AtomicOptionalFilterHz::new(None),
-            torque_filter_hz: AtomicOptionalFilterHz::new(None),
             position_filter_hz: AtomicOptionalFilterHz::new(None),
             flux_filter_hz: AtomicOptionalFilterHz::new(None),
-            filters_touched: AtomicU8::new(0),
             control_state: ControlStateRecord::new(),
             pid_error_sums_clear: AtomicBool::new(false),
             velocity_limit_cfg: AtomicU32::new(500_000),
@@ -190,11 +182,8 @@ impl TmcChannelState {
         self.safe_state_pass_count.store(0, Relaxed);
         self.clear_pi_representation_established();
         self.status_pin_asserted.store(false, Relaxed);
-        self.velocity_filter_hz.store(None, Relaxed);
-        self.torque_filter_hz.store(None, Relaxed);
         self.position_filter_hz.store(None, Relaxed);
         self.flux_filter_hz.store(None, Relaxed);
-        self.filters_touched.store(0, Relaxed);
         self.feedforward.reset();
         self.pid_error_sums_clear.store(false, Relaxed);
         self.velocity_limit_cfg.store(500_000, Relaxed);
@@ -457,15 +446,18 @@ mod tests {
     #[test]
     fn reset_clears_optional_filter_values() {
         let channel = TmcChannelState::new();
-        channel.velocity_filter_hz.store(Some(100), Relaxed);
-        channel.torque_filter_hz.store(Some(0), Relaxed);
+        channel
+            .host_config
+            .velocity_filter_hz
+            .store(Some(100), Relaxed);
+        channel.host_config.torque_filter_hz.store(Some(0), Relaxed);
         channel.position_filter_hz.store(Some(200), Relaxed);
         channel.flux_filter_hz.store(Some(300), Relaxed);
 
         channel.reset();
 
-        assert_eq!(channel.velocity_filter_hz.load(Relaxed), None);
-        assert_eq!(channel.torque_filter_hz.load(Relaxed), None);
+        assert_eq!(channel.host_config.velocity_filter_hz.load(Relaxed), None);
+        assert_eq!(channel.host_config.torque_filter_hz.load(Relaxed), None);
         assert_eq!(channel.position_filter_hz.load(Relaxed), None);
         assert_eq!(channel.flux_filter_hz.load(Relaxed), None);
     }
@@ -609,11 +601,17 @@ mod reset_tests {
             .configure(&StepperChannelState::new(), 1_000, 3_200)
             .unwrap();
         state.status_pin_asserted.store(true, Relaxed);
-        state.velocity_filter_hz.store(Some(100), Relaxed);
-        state.torque_filter_hz.store(Some(0), Relaxed);
+        state
+            .host_config
+            .velocity_filter_hz
+            .store(Some(100), Relaxed);
+        state.host_config.torque_filter_hz.store(Some(0), Relaxed);
         state.position_filter_hz.store(Some(200), Relaxed);
         state.flux_filter_hz.store(Some(300), Relaxed);
-        state.filters_touched.store(FILTER_TOUCHED_FLUX, Relaxed);
+        state
+            .host_config
+            .filters_touched
+            .store(FILTER_TOUCHED_FLUX, Relaxed);
         state.feedforward.velocity_feedforward.store(true, Relaxed);
         state
             .feedforward
@@ -773,9 +771,12 @@ mod reset_tests {
             ),
             (
                 "velocity_filter_hz",
-                state.velocity_filter_hz.raw.load(Relaxed)
+                state.host_config.velocity_filter_hz.raw.load(Relaxed)
             ),
-            ("torque_filter_hz", state.torque_filter_hz.raw.load(Relaxed)),
+            (
+                "torque_filter_hz",
+                state.host_config.torque_filter_hz.raw.load(Relaxed)
+            ),
             (
                 "position_filter_hz",
                 state.position_filter_hz.raw.load(Relaxed)
@@ -783,7 +784,7 @@ mod reset_tests {
             ("flux_filter_hz", state.flux_filter_hz.raw.load(Relaxed)),
             (
                 "filters_touched",
-                u32::from(state.filters_touched.load(Relaxed))
+                u32::from(state.host_config.filters_touched.load(Relaxed))
             ),
             (
                 "velocity_feedforward",

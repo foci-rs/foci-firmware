@@ -521,6 +521,7 @@ where
 
     fn configured_torque_filter_hz(&self) -> Option<u16> {
         self.tmc_state
+            .host_config
             .torque_filter_hz
             .load(core::sync::atomic::Ordering::Relaxed)
     }

@@ -89,8 +89,8 @@ pub(crate) fn cutoff_ceiling_hz(target: BiquadFilterTarget) -> u16 {
 
 fn filter_slot(tmc_state: &TmcChannelState, target: BiquadFilterTarget) -> &AtomicOptionalFilterHz {
     match target {
-        BiquadFilterTarget::Velocity => &tmc_state.velocity_filter_hz,
-        BiquadFilterTarget::Torque => &tmc_state.torque_filter_hz,
+        BiquadFilterTarget::Velocity => &tmc_state.host_config.velocity_filter_hz,
+        BiquadFilterTarget::Torque => &tmc_state.host_config.torque_filter_hz,
         BiquadFilterTarget::Position => &tmc_state.position_filter_hz,
         BiquadFilterTarget::Flux => &tmc_state.flux_filter_hz,
     }
@@ -189,8 +189,11 @@ pub(crate) async fn apply_stored_filters_via_backend<B: CommissioningBackend>(
     apply_backend_filter_cutoffs(
         backend,
         BackendFilterCutoffs {
-            velocity_hz: tmc_state.velocity_filter_hz.load_or_zero(Relaxed),
-            torque_hz: tmc_state.torque_filter_hz.load_or_zero(Relaxed),
+            velocity_hz: tmc_state
+                .host_config
+                .velocity_filter_hz
+                .load_or_zero(Relaxed),
+            torque_hz: tmc_state.host_config.torque_filter_hz.load_or_zero(Relaxed),
             position_hz: tmc_state.position_filter_hz.load_or_zero(Relaxed),
             flux_hz: tmc_state.flux_filter_hz.load_or_zero(Relaxed),
         },
@@ -334,8 +337,11 @@ impl FilterCutoffsStep {
 
         Self::start(
             BackendFilterCutoffs {
-                velocity_hz: tmc_state.velocity_filter_hz.load_or_zero(Relaxed),
-                torque_hz: tmc_state.torque_filter_hz.load_or_zero(Relaxed),
+                velocity_hz: tmc_state
+                    .host_config
+                    .velocity_filter_hz
+                    .load_or_zero(Relaxed),
+                torque_hz: tmc_state.host_config.torque_filter_hz.load_or_zero(Relaxed),
                 position_hz: tmc_state.position_filter_hz.load_or_zero(Relaxed),
                 flux_hz: tmc_state.flux_filter_hz.load_or_zero(Relaxed),
             },
@@ -415,7 +421,10 @@ mod tests {
             "a 10 kHz torque cutoff must be accepted -- it is within the current-filter ceiling"
         );
 
-        tmc_state().torque_filter_hz.store(None, Ordering::Relaxed);
+        tmc_state()
+            .host_config
+            .torque_filter_hz
+            .store(None, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -424,9 +433,11 @@ mod tests {
         use core::sync::atomic::Ordering;
         use foci_tmc4671::registers::CONFIG_BIQUAD_V_ENABLE;
         tmc_state()
+            .host_config
             .velocity_filter_hz
             .store(Some(2000), Ordering::Relaxed);
         tmc_state()
+            .host_config
             .torque_filter_hz
             .store(Some(0), Ordering::Relaxed);
         tmc_state()
@@ -449,6 +460,7 @@ mod tests {
         );
 
         tmc_state()
+            .host_config
             .velocity_filter_hz
             .store(None, Ordering::Relaxed);
     }
@@ -459,9 +471,11 @@ mod tests {
         use core::sync::atomic::Ordering;
         use foci_tmc4671::registers::*;
         tmc_state()
+            .host_config
             .velocity_filter_hz
             .store(Some(100), Ordering::Relaxed);
         tmc_state()
+            .host_config
             .torque_filter_hz
             .store(Some(0), Ordering::Relaxed);
         tmc_state()
@@ -513,6 +527,7 @@ mod tests {
         );
 
         tmc_state()
+            .host_config
             .velocity_filter_hz
             .store(None, Ordering::Relaxed);
     }
@@ -599,9 +614,11 @@ mod tests {
     async fn filter_cutoffs_step_matches_flat_apply_stored_filters() {
         use core::sync::atomic::Ordering;
         tmc_state()
+            .host_config
             .velocity_filter_hz
             .store(Some(100), Ordering::Relaxed);
         tmc_state()
+            .host_config
             .torque_filter_hz
             .store(Some(0), Ordering::Relaxed);
         tmc_state()
@@ -637,9 +654,11 @@ mod tests {
     async fn filter_cutoffs_step_advances_one_write_per_call() {
         use core::sync::atomic::Ordering;
         tmc_state()
+            .host_config
             .velocity_filter_hz
             .store(Some(100), Ordering::Relaxed);
         tmc_state()
+            .host_config
             .torque_filter_hz
             .store(Some(0), Ordering::Relaxed);
         tmc_state()
@@ -675,9 +694,11 @@ mod tests {
     async fn filter_cutoffs_step_skips_filter_with_no_valid_coefficients() {
         use core::sync::atomic::Ordering;
         tmc_state()
+            .host_config
             .velocity_filter_hz
             .store(Some(100), Ordering::Relaxed);
         tmc_state()
+            .host_config
             .torque_filter_hz
             .store(Some(0), Ordering::Relaxed);
         tmc_state()

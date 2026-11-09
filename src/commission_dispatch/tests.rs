@@ -52,8 +52,8 @@ fn load_published_controller_cache(state: &DispatchState<'_>) -> PublishedContro
         velocity_p: outer.velocity_p.raw(),
         velocity_i: outer.velocity_i.raw(),
         velocity_limit: state.tmc.velocity_limit_cfg.load(Relaxed),
-        velocity_filter_hz: state.tmc.velocity_filter_hz.load(Relaxed),
-        torque_filter_hz: state.tmc.torque_filter_hz.load(Relaxed),
+        velocity_filter_hz: state.tmc.host_config.velocity_filter_hz.load(Relaxed),
+        torque_filter_hz: state.tmc.host_config.torque_filter_hz.load(Relaxed),
         position_filter_hz: state.tmc.position_filter_hz.load(Relaxed),
         flux_filter_hz: state.tmc.flux_filter_hz.load(Relaxed),
     }
@@ -81,10 +81,12 @@ fn store_published_controller_cache(
         .store(cache.velocity_limit, Relaxed);
     state
         .tmc
+        .host_config
         .velocity_filter_hz
         .store(cache.velocity_filter_hz, Relaxed);
     state
         .tmc
+        .host_config
         .torque_filter_hz
         .store(cache.torque_filter_hz, Relaxed);
     state

@@ -196,9 +196,10 @@ pub fn tmc_set_velocity_filter(ctx: &mut dyn TmcWriteHost, oid: u8, filter_hz: u
         return;
     };
     state
+        .host_config
         .velocity_filter_hz
         .store(Some(filter_hz), Ordering::Relaxed);
-    state.filters_touched.fetch_or(
+    state.host_config.filters_touched.fetch_or(
         crate::state::tmc::FILTER_TOUCHED_VELOCITY,
         Ordering::Relaxed,
     );
@@ -214,9 +215,11 @@ pub fn tmc_set_torque_filter(ctx: &mut dyn TmcWriteHost, oid: u8, filter_hz: u16
         return;
     };
     state
+        .host_config
         .torque_filter_hz
         .store(Some(filter_hz), Ordering::Relaxed);
     state
+        .host_config
         .filters_touched
         .fetch_or(crate::state::tmc::FILTER_TOUCHED_TORQUE, Ordering::Relaxed);
     state
@@ -233,7 +236,7 @@ pub fn tmc_set_position_filter(ctx: &mut dyn TmcWriteHost, oid: u8, filter_hz: u
     state
         .position_filter_hz
         .store(Some(filter_hz), Ordering::Relaxed);
-    state.filters_touched.fetch_or(
+    state.host_config.filters_touched.fetch_or(
         crate::state::tmc::FILTER_TOUCHED_POSITION,
         Ordering::Relaxed,
     );
@@ -252,6 +255,7 @@ pub fn tmc_set_flux_filter(ctx: &mut dyn TmcWriteHost, oid: u8, filter_hz: u16) 
         .flux_filter_hz
         .store(Some(filter_hz), Ordering::Relaxed);
     state
+        .host_config
         .filters_touched
         .fetch_or(crate::state::tmc::FILTER_TOUCHED_FLUX, Ordering::Relaxed);
     state
@@ -1176,12 +1180,18 @@ mod tests {
         let mut sender = ();
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
-        tmc_state.velocity_filter_hz.store(None, Relaxed);
+        tmc_state
+            .host_config
+            .velocity_filter_hz
+            .store(None, Relaxed);
         tmc_state.config_apply_pending.store(0, Relaxed);
 
         tmc_set_velocity_filter(&mut ctx, &mut sender, 10, 200);
 
-        assert_eq!(tmc_state.velocity_filter_hz.load(Relaxed), Some(200));
+        assert_eq!(
+            tmc_state.host_config.velocity_filter_hz.load(Relaxed),
+            Some(200)
+        );
         assert_ne!(
             tmc_state.config_apply_pending.load(Relaxed) & crate::state::tmc::PENDING_FILTERS,
             0
@@ -1224,11 +1234,17 @@ mod tests {
         let mut sender = ();
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
-        tmc_state.velocity_filter_hz.store(None, Relaxed);
+        tmc_state
+            .host_config
+            .velocity_filter_hz
+            .store(None, Relaxed);
 
         tmc_set_velocity_filter(&mut ctx, &mut sender, 10, 200);
 
-        assert_eq!(tmc_state.velocity_filter_hz.load(Relaxed), Some(200));
+        assert_eq!(
+            tmc_state.host_config.velocity_filter_hz.load(Relaxed),
+            Some(200)
+        );
         assert_eq!(ctx.last_shutdown, None);
     }
 
@@ -1779,7 +1795,7 @@ mod tests {
         tmc_set_torque_filter(&mut ctx, &mut sender, 10, 2_000);
         tmc_set_flux_filter(&mut ctx, &mut sender, 10, 2_000);
 
-        assert_eq!(tmc_state.filters_touched.load(Relaxed), 0b1010);
+        assert_eq!(tmc_state.host_config.filters_touched.load(Relaxed), 0b1010);
         assert_ne!(
             tmc_state.config_apply_pending.load(Relaxed) & crate::state::tmc::PENDING_FILTERS,
             0
@@ -1797,7 +1813,10 @@ mod tests {
         let mut sender = ();
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
-        tmc_state.velocity_filter_hz.store(None, Relaxed);
+        tmc_state
+            .host_config
+            .velocity_filter_hz
+            .store(None, Relaxed);
         tmc_state.config_apply_pending.store(0, Relaxed);
 
         tmc_set_velocity_filter(&mut ctx, &mut sender, 10, 200);

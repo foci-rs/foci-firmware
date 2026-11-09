@@ -1,9 +1,10 @@
 //! Host-requested configuration state for one TMC4671 channel.
 
-use core::sync::atomic::{AtomicU16, Ordering};
+use core::sync::atomic::{AtomicU8, AtomicU16, Ordering};
 
 use foci_tmc4671::pid::{PidGainOutOfRange, PidIGain, PidPGain};
 
+use super::optional::AtomicOptionalFilterHz;
 use crate::pid::{InnerLoopGains, OuterLoopGains};
 
 /// Retained outer-loop gains and gains recorded for the TMC task to apply.
@@ -20,6 +21,11 @@ pub struct HostConfigState {
     position_i_value: AtomicU16,
     velocity_p_value: AtomicU16,
     velocity_i_value: AtomicU16,
+    pub velocity_filter_hz: AtomicOptionalFilterHz,
+    pub torque_filter_hz: AtomicOptionalFilterHz,
+    /// `FILTER_TOUCHED_*` bits for the filters a host request changed since the last applied
+    /// `PENDING_FILTERS` drain; the drain records one application per bit.
+    pub filters_touched: AtomicU8,
 }
 
 impl HostConfigState {
@@ -46,6 +52,9 @@ impl HostConfigState {
             velocity_i_value: AtomicU16::new(
                 crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS.velocity_i.raw(),
             ),
+            velocity_filter_hz: AtomicOptionalFilterHz::new(None),
+            torque_filter_hz: AtomicOptionalFilterHz::new(None),
+            filters_touched: AtomicU8::new(0),
         }
     }
 
@@ -62,6 +71,9 @@ impl HostConfigState {
         self.pending_outer_gain_velocity_p.store(0, Relaxed);
         self.pending_outer_gain_velocity_i.store(0, Relaxed);
         self.store_outer_gains(crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS, Relaxed);
+        self.velocity_filter_hz.store(None, Relaxed);
+        self.torque_filter_hz.store(None, Relaxed);
+        self.filters_touched.store(0, Relaxed);
     }
 
     /// Load and validate the retained outer-loop gains.

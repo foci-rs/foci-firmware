@@ -209,15 +209,15 @@ where
 
     if (pending & PENDING_FILTERS) != 0 {
         claim(tmc_state, PENDING_FILTERS);
-        let claimed = tmc_state.filters_touched.swap(0, AcqRel);
+        let claimed = tmc_state.host_config.filters_touched.swap(0, AcqRel);
         for (target, loaded) in [
             (
                 BiquadFilterTarget::Velocity,
-                tmc_state.velocity_filter_hz.load(Relaxed),
+                tmc_state.host_config.velocity_filter_hz.load(Relaxed),
             ),
             (
                 BiquadFilterTarget::Torque,
-                tmc_state.torque_filter_hz.load(Relaxed),
+                tmc_state.host_config.torque_filter_hz.load(Relaxed),
             ),
             (
                 BiquadFilterTarget::Position,
@@ -238,7 +238,10 @@ where
             .await
             .is_err()
             {
-                tmc_state.filters_touched.fetch_or(claimed, Relaxed);
+                tmc_state
+                    .host_config
+                    .filters_touched
+                    .fetch_or(claimed, Relaxed);
                 release(tmc_state, PENDING_FILTERS);
                 return Err(PendingConfigItem::Filters);
             }
@@ -281,8 +284,14 @@ mod tests {
 
         pollster::block_on(async {
             use foci_tmc4671::registers::PIDOUT_UQ_UD_LIMITS;
-            tmc_state().velocity_filter_hz.store(Some(100), Relaxed);
-            tmc_state().torque_filter_hz.store(Some(0), Relaxed);
+            tmc_state()
+                .host_config
+                .velocity_filter_hz
+                .store(Some(100), Relaxed);
+            tmc_state()
+                .host_config
+                .torque_filter_hz
+                .store(Some(0), Relaxed);
             tmc_state().position_filter_hz.store(Some(0), Relaxed);
             tmc_state().flux_filter_hz.store(Some(0), Relaxed);
             tmc_state()
@@ -318,8 +327,14 @@ mod tests {
                  when only PENDING_FILTERS bit is set"
             );
 
-            tmc_state().velocity_filter_hz.store(None, Relaxed);
-            tmc_state().torque_filter_hz.store(None, Relaxed);
+            tmc_state()
+                .host_config
+                .velocity_filter_hz
+                .store(None, Relaxed);
+            tmc_state()
+                .host_config
+                .torque_filter_hz
+                .store(None, Relaxed);
             tmc_state().position_filter_hz.store(None, Relaxed);
             tmc_state().flux_filter_hz.store(None, Relaxed);
         });
@@ -887,8 +902,14 @@ mod tests {
         use foci_tmc4671::registers::CONFIG_BIQUAD_V_A_1;
 
         pollster::block_on(async {
-            tmc_state().velocity_filter_hz.store(Some(100), Relaxed);
-            tmc_state().torque_filter_hz.store(Some(0), Relaxed);
+            tmc_state()
+                .host_config
+                .velocity_filter_hz
+                .store(Some(100), Relaxed);
+            tmc_state()
+                .host_config
+                .torque_filter_hz
+                .store(Some(0), Relaxed);
             tmc_state().position_filter_hz.store(Some(0), Relaxed);
             tmc_state().flux_filter_hz.store(Some(0), Relaxed);
             tmc_state()
@@ -918,8 +939,14 @@ mod tests {
                 "a failed filter write must name the filters item"
             );
 
-            tmc_state().velocity_filter_hz.store(None, Relaxed);
-            tmc_state().torque_filter_hz.store(None, Relaxed);
+            tmc_state()
+                .host_config
+                .velocity_filter_hz
+                .store(None, Relaxed);
+            tmc_state()
+                .host_config
+                .torque_filter_hz
+                .store(None, Relaxed);
             tmc_state().position_filter_hz.store(None, Relaxed);
             tmc_state().flux_filter_hz.store(None, Relaxed);
             tmc_state().config_apply_pending.store(0, Relaxed);
@@ -1061,7 +1088,10 @@ mod tests {
     fn set_filter_bits(touched: u8) {
         use core::sync::atomic::Ordering::Relaxed;
 
-        tmc_state().filters_touched.store(touched, Relaxed);
+        tmc_state()
+            .host_config
+            .filters_touched
+            .store(touched, Relaxed);
         tmc_state()
             .config_apply_pending
             .store(crate::state::tmc::PENDING_FILTERS, Relaxed);
@@ -1077,8 +1107,14 @@ mod tests {
             let before = control_state_sequence();
             tmc_state().flux_filter_hz.store(Some(500), Relaxed);
             tmc_state().position_filter_hz.store(Some(50), Relaxed);
-            tmc_state().torque_filter_hz.store(Some(2_000), Relaxed);
-            tmc_state().velocity_filter_hz.store(Some(100), Relaxed);
+            tmc_state()
+                .host_config
+                .torque_filter_hz
+                .store(Some(2_000), Relaxed);
+            tmc_state()
+                .host_config
+                .velocity_filter_hz
+                .store(Some(100), Relaxed);
             set_filter_bits(0b1111);
 
             let (result, _) = drain_with(Default::default()).await;
@@ -1094,7 +1130,7 @@ mod tests {
                 ],
                 "one entry per filter, velocity first and flux last"
             );
-            assert_eq!(tmc_state().filters_touched.load(Relaxed), 0);
+            assert_eq!(tmc_state().host_config.filters_touched.load(Relaxed), 0);
         });
     }
 
@@ -1107,7 +1143,10 @@ mod tests {
         pollster::block_on(async {
             drain_control_state();
             let before = control_state_sequence();
-            tmc_state().torque_filter_hz.store(Some(2_000), Relaxed);
+            tmc_state()
+                .host_config
+                .torque_filter_hz
+                .store(Some(2_000), Relaxed);
             set_filter_bits(0b0010);
 
             let (result, _) = drain_with(
@@ -1117,7 +1156,10 @@ mod tests {
             .await;
 
             assert_eq!(result, Err(PendingConfigItem::Filters));
-            assert_eq!(tmc_state().filters_touched.load(Relaxed), 0b0010);
+            assert_eq!(
+                tmc_state().host_config.filters_touched.load(Relaxed),
+                0b0010
+            );
             assert_eq!(control_state_sequence(), before);
             assert_eq!(drain_control_state(), []);
 
@@ -1128,7 +1170,7 @@ mod tests {
                 applied_kinds_and_sequences(),
                 [(AppliedRequest::TorqueFilter, before + 1)]
             );
-            assert_eq!(tmc_state().filters_touched.load(Relaxed), 0);
+            assert_eq!(tmc_state().host_config.filters_touched.load(Relaxed), 0);
         });
     }
 
@@ -1140,7 +1182,10 @@ mod tests {
         pollster::block_on(async {
             drain_control_state();
             let before = control_state_sequence();
-            tmc_state().velocity_filter_hz.store(Some(100), Relaxed);
+            tmc_state()
+                .host_config
+                .velocity_filter_hz
+                .store(Some(100), Relaxed);
             set_filter_bits(0b0001);
 
             let raced = std::rc::Rc::new(core::cell::Cell::new(false));
@@ -1148,8 +1193,14 @@ mod tests {
             let spi = crate::tmc_control::test_spi::RuntimeMockSpi::default()
                 .race_pending_config_on_write(CONFIG_BIQUAD_V_A_1.data.addr(), move || {
                     if !flag.replace(true) {
-                        tmc_state().velocity_filter_hz.store(Some(200), Relaxed);
-                        tmc_state().filters_touched.fetch_or(0b0001, Release);
+                        tmc_state()
+                            .host_config
+                            .velocity_filter_hz
+                            .store(Some(200), Relaxed);
+                        tmc_state()
+                            .host_config
+                            .filters_touched
+                            .fetch_or(0b0001, Release);
                         tmc_state()
                             .config_apply_pending
                             .fetch_or(crate::state::tmc::PENDING_FILTERS, Release);
@@ -1160,12 +1211,18 @@ mod tests {
 
             assert_eq!(result, Ok(()));
             assert!(raced.get(), "the race must have fired");
-            assert_eq!(tmc_state().velocity_filter_hz.load(Relaxed), Some(200));
+            assert_eq!(
+                tmc_state().host_config.velocity_filter_hz.load(Relaxed),
+                Some(200)
+            );
             assert_eq!(
                 applied_kinds_and_sequences(),
                 [(AppliedRequest::VelocityFilter, before + 1)]
             );
-            assert_eq!(tmc_state().filters_touched.load(Relaxed), 0b0001);
+            assert_eq!(
+                tmc_state().host_config.filters_touched.load(Relaxed),
+                0b0001
+            );
             assert_ne!(
                 tmc_state().config_apply_pending.load(Relaxed) & crate::state::tmc::PENDING_FILTERS,
                 0
@@ -1178,7 +1235,7 @@ mod tests {
                 applied_kinds_and_sequences(),
                 [(AppliedRequest::VelocityFilter, before + 2)]
             );
-            assert_eq!(tmc_state().filters_touched.load(Relaxed), 0);
+            assert_eq!(tmc_state().host_config.filters_touched.load(Relaxed), 0);
             assert_eq!(
                 tmc_state().config_apply_pending.load(Relaxed) & crate::state::tmc::PENDING_FILTERS,
                 0
@@ -1198,7 +1255,10 @@ mod tests {
                 })
                 .expect("the second drain writes the velocity filter");
             assert_eq!(spi.writes[velocity_a_1 + 1].1, newer.a_1 as u32);
-            assert_eq!(tmc_state().velocity_filter_hz.load(Relaxed), Some(200));
+            assert_eq!(
+                tmc_state().host_config.velocity_filter_hz.load(Relaxed),
+                Some(200)
+            );
         });
     }
 
