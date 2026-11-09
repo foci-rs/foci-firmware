@@ -1180,7 +1180,7 @@ mod tests {
         ) -> Result<(), MotionScaleMapperInstallError> {
             self.mapper_install_calls = self.mapper_install_calls.saturating_add(1);
             self.installed_mapper = Some(mapper);
-            self.configured_during_mapper_install = tmc_channel0().motion_scale_configured();
+            self.configured_during_mapper_install = tmc_channel0().motion_scale.configured();
             self.mapper_install_result
         }
 
@@ -1427,12 +1427,12 @@ mod tests {
         let tmc_state = tmc_channel0();
         let stepper_state = stepper_channel0();
         MotionScaleSnapshot {
-            configured: tmc_state.motion_scale_configured(),
-            encoder_ppr: tmc_state.encoder_ppr(),
-            encoder_counts_per_rev: tmc_state.encoder_counts_per_rev(),
+            configured: tmc_state.motion_scale.configured(),
+            encoder_ppr: tmc_state.motion_scale.encoder_ppr(),
+            encoder_counts_per_rev: tmc_state.motion_scale.encoder_counts_per_rev(),
             planner_steps_per_rev: stepper_state.planner_steps_per_rev(tmc_state),
-            tmc_grid: tmc_state.tmc_grid(),
-            physical_step_width: tmc_state.physical_step_width(),
+            tmc_grid: tmc_state.motion_scale.tmc_grid(),
+            physical_step_width: tmc_state.motion_scale.physical_step_width(),
         }
     }
 
@@ -1451,7 +1451,8 @@ mod tests {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut board = RecordingBoard::fall_through();
         tmc_channel0()
-            .configure_motion_scale(stepper_channel0(), 1000, 3200)
+            .motion_scale
+            .configure(stepper_channel0(), 1000, 3200)
             .unwrap();
         let before = motion_scale_snapshot();
         let mut encoder_ppr = 2000;
@@ -1539,15 +1540,15 @@ mod tests {
         assert_eq!(spi.write_attempts, expected_attempts);
         assert_eq!(spi.writes, expected_completed_writes);
         assert_eq!(motion_scale_snapshot(), before);
-        assert!(!tmc_channel0().motion_scale_configured());
-        assert_eq!(tmc_channel0().encoder_ppr(), None);
-        assert_eq!(tmc_channel0().encoder_counts_per_rev(), None);
+        assert!(!tmc_channel0().motion_scale.configured());
+        assert_eq!(tmc_channel0().motion_scale.encoder_ppr(), None);
+        assert_eq!(tmc_channel0().motion_scale.encoder_counts_per_rev(), None);
         assert_eq!(
             stepper_channel0().planner_steps_per_rev(tmc_channel0()),
             None
         );
-        assert_eq!(tmc_channel0().tmc_grid(), None);
-        assert_eq!(tmc_channel0().physical_step_width(), None);
+        assert_eq!(tmc_channel0().motion_scale.tmc_grid(), None);
+        assert_eq!(tmc_channel0().motion_scale.physical_step_width(), None);
         assert_eq!(
             outcome.shutdown,
             Some(ShutdownReason::RequestValidationFailed)
@@ -1893,7 +1894,7 @@ mod tests {
         assert_eq!(outcome.tail, TmcControlRequestTail::FallThrough);
         assert!(outcome.should_refresh_velocity_scale);
         assert_eq!(outcome.shutdown, None);
-        assert!(tmc_channel0().motion_scale_configured());
+        assert!(tmc_channel0().motion_scale.configured());
         assert_eq!(board.mapper_install_calls, 1);
         let mapper = board.installed_mapper.unwrap();
         assert_eq!(mapper.planner_steps_per_rev(), 3200);
@@ -1936,7 +1937,7 @@ mod tests {
         );
         assert_eq!(board.mapper_install_calls, 1);
         assert!(!board.configured_during_mapper_install);
-        assert!(!tmc_channel0().motion_scale_configured());
+        assert!(!tmc_channel0().motion_scale.configured());
         assert_eq!(
             board.motion_scale_rejections,
             std::vec![(
@@ -2080,7 +2081,8 @@ mod tests {
     #[cfg(any(feature = "diagnostics", feature = "dev"))]
     fn held_headroom_runtime() -> (TmcControlRuntime, u32) {
         tmc_channel0()
-            .configure_motion_scale(stepper_channel0(), 1_000, 3_200)
+            .motion_scale
+            .configure(stepper_channel0(), 1_000, 3_200)
             .expect("valid motion scale");
         tmc_channel0().store_current_limit(current_limit(2_816), Relaxed);
         let mut runtime = TmcControlRuntime::new_for_channel(0);

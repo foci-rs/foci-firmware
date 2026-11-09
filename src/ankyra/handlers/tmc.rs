@@ -1477,11 +1477,11 @@ mod tests {
         let mut sender = ();
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
-        let before_configured = tmc_state.motion_scale_configured();
+        let before_configured = tmc_state.motion_scale.configured();
 
         tmc_set_motion_scale(&mut ctx, &mut sender, 10, 1, 1000, 3200);
 
-        assert_eq!(tmc_state.motion_scale_configured(), before_configured);
+        assert_eq!(tmc_state.motion_scale.configured(), before_configured);
         let req = ctx.last_request.borrow().clone().unwrap();
         assert_eq!(req.channel, 1);
         assert!(matches!(
@@ -1503,7 +1503,7 @@ mod tests {
         let mut sender = ();
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
-        let before_configured = tmc_state.motion_scale_configured();
+        let before_configured = tmc_state.motion_scale.configured();
 
         for (encoder_ppr, planner_steps_per_rev, expected) in [
             (
@@ -1536,7 +1536,7 @@ mod tests {
                 planner_steps_per_rev,
             );
             assert!(ctx.last_request.borrow().is_none());
-            assert_eq!(tmc_state.motion_scale_configured(), before_configured);
+            assert_eq!(tmc_state.motion_scale.configured(), before_configured);
             assert_eq!(ctx.motion_scale_rejections.last(), Some(&expected));
         }
 
@@ -1573,7 +1573,7 @@ mod tests {
         ctx.timer_inactive = true;
         ctx.accept_request = false;
         tmc_set_motion_scale(&mut ctx, &mut sender, 10, 1, 1000, 3200);
-        assert_eq!(tmc_state.motion_scale_configured(), before_configured);
+        assert_eq!(tmc_state.motion_scale.configured(), before_configured);
         assert_eq!(
             ctx.motion_scale_rejections.last(),
             Some(&crate::motion_scale::MotionScaleRejection::RequestQueueFull)
@@ -1587,12 +1587,12 @@ mod tests {
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
         let stepper_state = crate::state::stepper::stepper_channel(1).unwrap();
-        let before_configured = tmc_state.motion_scale_configured();
-        let before_encoder_ppr = tmc_state.encoder_ppr();
-        let before_encoder_counts_per_rev = tmc_state.encoder_counts_per_rev();
+        let before_configured = tmc_state.motion_scale.configured();
+        let before_encoder_ppr = tmc_state.motion_scale.encoder_ppr();
+        let before_encoder_counts_per_rev = tmc_state.motion_scale.encoder_counts_per_rev();
         let before_planner_steps_per_rev = stepper_state.planner_steps_per_rev(tmc_state);
-        let before_tmc_grid = tmc_state.tmc_grid();
-        let before_physical_step_width = tmc_state.physical_step_width();
+        let before_tmc_grid = tmc_state.motion_scale.tmc_grid();
+        let before_physical_step_width = tmc_state.motion_scale.physical_step_width();
         ctx.accept_request = false;
 
         tmc_set_motion_scale(&mut ctx, &mut sender, 10, 1, 1000, 3200);
@@ -1602,18 +1602,21 @@ mod tests {
             ctx.last_shutdown,
             Some(ShutdownReason::TmcSetMotionScaleLostQueueFull)
         );
-        assert_eq!(tmc_state.motion_scale_configured(), before_configured);
-        assert_eq!(tmc_state.encoder_ppr(), before_encoder_ppr);
+        assert_eq!(tmc_state.motion_scale.configured(), before_configured);
+        assert_eq!(tmc_state.motion_scale.encoder_ppr(), before_encoder_ppr);
         assert_eq!(
-            tmc_state.encoder_counts_per_rev(),
+            tmc_state.motion_scale.encoder_counts_per_rev(),
             before_encoder_counts_per_rev
         );
         assert_eq!(
             stepper_state.planner_steps_per_rev(tmc_state),
             before_planner_steps_per_rev
         );
-        assert_eq!(tmc_state.tmc_grid(), before_tmc_grid);
-        assert_eq!(tmc_state.physical_step_width(), before_physical_step_width);
+        assert_eq!(tmc_state.motion_scale.tmc_grid(), before_tmc_grid);
+        assert_eq!(
+            tmc_state.motion_scale.physical_step_width(),
+            before_physical_step_width
+        );
     }
 
     #[test]

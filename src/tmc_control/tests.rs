@@ -97,7 +97,8 @@ fn refresh_velocity_scale_caches_exact_planner_scale() {
     tmc_state.reset();
     stepper_state.reset();
     let scale = tmc_state
-        .configure_motion_scale(stepper_state, 1000, 3200)
+        .motion_scale
+        .configure(stepper_state, 1000, 3200)
         .unwrap();
 
     refresh_velocity_scale_from_state(&mut runtime, tmc_state, 84_000_000, 25_000);
@@ -391,9 +392,9 @@ fn apply_motion_scale_writes_encoder_then_physical_width_and_publishes_state() {
             spi.write_attempts,
             std::vec![(ABN_DECODER_PPR.addr(), 4000), (STEP_WIDTH.addr(), 16)]
         );
-        assert_eq!(tmc_state.encoder_counts_per_rev(), Some(4000));
+        assert_eq!(tmc_state.motion_scale.encoder_counts_per_rev(), Some(4000));
         assert_eq!(stepper_state.planner_steps_per_rev(&tmc_state), Some(3200));
-        assert_eq!(tmc_state.physical_step_width(), Some(16));
+        assert_eq!(tmc_state.motion_scale.physical_step_width(), Some(16));
     });
 }
 
@@ -419,8 +420,8 @@ fn apply_motion_scale_spi_failures_leave_scale_unconfigured() {
                 .await,
                 Err(expected)
             );
-            assert!(!tmc_state.motion_scale_configured());
-            assert_eq!(tmc_state.physical_step_width(), None);
+            assert!(!tmc_state.motion_scale.configured());
+            assert_eq!(tmc_state.motion_scale.physical_step_width(), None);
         }
     });
 }
@@ -1132,7 +1133,8 @@ fn pid_error_settle_tick_waits_for_inactive_timer_then_clears() {
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         runtime.set_motor_enabled_for_test(true);
         tmc_state
-            .configure_motion_scale(&stepper_state, 1_000, 3_200)
+            .motion_scale
+            .configure(&stepper_state, 1_000, 3_200)
             .expect("motion scale should configure");
         tmc_state.pid_error_sums_clear.store(true, Relaxed);
         stepper_state.timer_active_mirror.store(true, Relaxed);
@@ -1409,7 +1411,8 @@ fn homing_state(runtime: &mut TmcControlRuntime) -> crate::state::tmc::TmcChanne
     tmc_state.homing.stall_persistence.store(2, Relaxed);
     tmc_state.store_current_limit(homing_limit_for(2300), Relaxed);
     tmc_state
-        .configure_motion_scale(
+        .motion_scale
+        .configure(
             &crate::state::stepper::StepperChannelState::new(),
             1_000,
             3_200,
@@ -1463,7 +1466,7 @@ fn homing_prepare_fails_closed_without_a_motion_scale() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let tmc_state = homing_state(&mut runtime);
         let stepper_state = crate::state::stepper::StepperChannelState::new();
-        tmc_state.clear_motion_scale(&stepper_state);
+        tmc_state.motion_scale.clear(&stepper_state);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
         let result = runtime
@@ -4531,7 +4534,8 @@ fn configure_homing(rig: &mut ReservationRig) {
     tmc_state.homing.stall_margin_units.store(99, Relaxed);
     tmc_state.homing.stall_persistence.store(2, Relaxed);
     tmc_state
-        .configure_motion_scale(
+        .motion_scale
+        .configure(
             &crate::state::stepper::StepperChannelState::new(),
             1_000,
             3_200,

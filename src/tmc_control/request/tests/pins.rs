@@ -72,7 +72,8 @@ fn enabled_runtime() -> TmcControlRuntime {
 /// compile in every feature configuration.
 fn headroom_runtime_not_enabled() -> TmcControlRuntime {
     tmc_channel0()
-        .configure_motion_scale(stepper_channel0(), 1_000, 3_200)
+        .motion_scale
+        .configure(stepper_channel0(), 1_000, 3_200)
         .expect("valid motion scale");
     tmc_channel0().store_current_limit(current_limit(2_816), Relaxed);
     let mut runtime = fresh_runtime();

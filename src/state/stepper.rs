@@ -62,7 +62,7 @@ impl StepperChannelState {
         &self,
         tmc_state: &crate::state::tmc::TmcChannelState,
     ) -> Option<u32> {
-        tmc_state.motion_scale_configured().then(|| {
+        tmc_state.motion_scale.configured().then(|| {
             self.planner_steps_per_rev
                 .load(core::sync::atomic::Ordering::Relaxed)
         })

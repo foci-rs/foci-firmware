@@ -70,15 +70,15 @@ where
         FnOnce(foci_klipper::pulse_mapper::PulseMapperConfig) -> Result<(), InstallError>,
 {
     write_motion_scale(tmc, scale).await.inspect_err(|_| {
-        tmc_state.clear_motion_scale(stepper_state);
+        tmc_state.motion_scale.clear(stepper_state);
     })?;
     let mapper = foci_klipper::pulse_mapper::PulseMapperConfig::new(scale.planner_steps_per_rev())
         .expect("validated motion scale must contain a valid mapper");
     if install_mapper(mapper).is_err() {
-        tmc_state.clear_motion_scale(stepper_state);
+        tmc_state.motion_scale.clear(stepper_state);
         return Err(crate::motion_scale::MotionScaleRejection::MapperInstallFailed);
     }
-    let configured = tmc_state.configure_motion_scale(
+    let configured = tmc_state.motion_scale.configure(
         stepper_state,
         scale.encoder_ppr(),
         scale.planner_steps_per_rev(),

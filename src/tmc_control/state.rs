@@ -1317,7 +1317,7 @@ impl TmcControlRuntime {
             defmt::error!("homing: channel not armed for steps, refusing clamp");
             return HomingMaintenanceResult::FailClosed;
         }
-        let Some(encoder_counts_per_rev) = refs.tmc.encoder_counts_per_rev() else {
+        let Some(encoder_counts_per_rev) = refs.tmc.motion_scale.encoder_counts_per_rev() else {
             defmt::error!("homing: no motion scale published, refusing clamp");
             return HomingMaintenanceResult::FailClosed;
         };

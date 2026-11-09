@@ -531,11 +531,12 @@ where
     }
 
     fn configured_physical_step_width(&self) -> Option<u32> {
-        self.tmc_state.physical_step_width()
+        self.tmc_state.motion_scale.physical_step_width()
     }
 
     fn mechanical_encoder_quadrature_counts_per_rev(&self) -> u32 {
         self.tmc_state
+            .motion_scale
             .encoder_ppr
             .load(core::sync::atomic::Ordering::Relaxed)
             .saturating_mul(4)

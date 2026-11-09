@@ -12,6 +12,7 @@ use crate::trace::control_state::ControlStateRecord;
 
 use commissioning::CommissioningState;
 use homing::HomingState;
+use motion_scale::MotionScaleState;
 
 /// Maximum number of board-local TMC4671 channels supported by shared firmware.
 pub const MAX_TMC_CHANNELS: usize = 2;
@@ -54,6 +55,7 @@ pub const CONNECT_TIME_QUEUE_SLOTS_PER_CHANNEL: usize = 1;
 
 pub mod commissioning;
 pub mod homing;
+pub mod motion_scale;
 mod optional;
 
 pub use commissioning::AdcVmOffsetSnapshot;
@@ -108,11 +110,8 @@ pub struct TmcChannelState {
     /// [`TmcChannelState::reset`].
     pub safe_state_pass_count: AtomicU16,
     pi_representation_established: AtomicBool,
-    pub encoder_ppr: AtomicU32,
-    encoder_counts_per_rev: AtomicU32,
-    tmc_grid: AtomicU32,
-    step_width: AtomicU32,
-    motion_scale_configured: AtomicBool,
+    /// Published encoder and planner resolution mirrors.
+    pub motion_scale: MotionScaleState,
     /// Bitmask of `PENDING_*` configuration items the TMC task must apply on its next control tick.
     ///
     /// Config-time setters record state here instead of enqueueing requests, keeping the
@@ -205,11 +204,7 @@ impl TmcChannelState {
             safe_state_failure_timestamp_ms: AtomicU32::new(0),
             safe_state_pass_count: AtomicU16::new(0),
             pi_representation_established: AtomicBool::new(false),
-            encoder_ppr: AtomicU32::new(0),
-            encoder_counts_per_rev: AtomicU32::new(0),
-            tmc_grid: AtomicU32::new(0),
-            step_width: AtomicU32::new(0),
-            motion_scale_configured: AtomicBool::new(false),
+            motion_scale: MotionScaleState::new(),
             config_apply_pending: AtomicU8::new(0),
             status_pin_asserted: AtomicBool::new(false),
             velocity_filter_hz: AtomicOptionalFilterHz::new(None),
@@ -266,7 +261,7 @@ impl TmcChannelState {
     pub fn reset(&self) {
         use core::sync::atomic::Ordering::Relaxed;
 
-        self.motion_scale_configured.store(false, Ordering::Release);
+        self.motion_scale.reset();
         self.store_current_limit(PidTorqueFluxLimit::ZERO, Relaxed);
         self.offset_headroom_reserved.store(false, Relaxed);
         self.pending_run_limit.store(NO_PENDING_RUN_LIMIT, Relaxed);
@@ -280,10 +275,6 @@ impl TmcChannelState {
         self.safe_state_failure_timestamp_ms.store(0, Relaxed);
         self.safe_state_pass_count.store(0, Relaxed);
         self.clear_pi_representation_established();
-        self.encoder_ppr.store(0, Relaxed);
-        self.encoder_counts_per_rev.store(0, Relaxed);
-        self.tmc_grid.store(0, Relaxed);
-        self.step_width.store(0, Relaxed);
         self.status_pin_asserted.store(false, Relaxed);
         self.velocity_filter_hz.store(None, Relaxed);
         self.torque_filter_hz.store(None, Relaxed);
@@ -471,75 +462,6 @@ impl TmcChannelState {
         self.position_p_value.store(raw, Ordering::Relaxed);
     }
 
-    /// Validates and publishes a complete motion scale to its channel mirrors.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`crate::motion_scale::MotionScaleError`] without changing any mirror when encoder
-    /// or
-    /// planner resolution is invalid.
-    pub fn configure_motion_scale(
-        &self,
-        stepper_state: &crate::state::stepper::StepperChannelState,
-        encoder_ppr: u32,
-        planner_steps_per_rev: u32,
-    ) -> Result<crate::motion_scale::MotionScale, crate::motion_scale::MotionScaleError> {
-        let scale = crate::motion_scale::MotionScale::new(encoder_ppr, planner_steps_per_rev)?;
-
-        self.motion_scale_configured.store(false, Ordering::Release);
-        self.encoder_ppr
-            .store(scale.encoder_ppr(), Ordering::Relaxed);
-        self.encoder_counts_per_rev
-            .store(scale.encoder_counts_per_rev(), Ordering::Relaxed);
-        stepper_state.store_planner_steps_per_rev(scale.planner_steps_per_rev());
-        self.tmc_grid.store(scale.tmc_grid(), Ordering::Relaxed);
-        self.step_width
-            .store(scale.physical_step_width(), Ordering::Relaxed);
-        self.motion_scale_configured.store(true, Ordering::Release);
-        Ok(scale)
-    }
-
-    pub(crate) fn clear_motion_scale(
-        &self,
-        stepper_state: &crate::state::stepper::StepperChannelState,
-    ) {
-        self.motion_scale_configured.store(false, Ordering::Release);
-        self.encoder_ppr.store(0, Ordering::Relaxed);
-        self.encoder_counts_per_rev.store(0, Ordering::Relaxed);
-        stepper_state.store_planner_steps_per_rev(0);
-        self.tmc_grid.store(0, Ordering::Relaxed);
-        self.step_width.store(0, Ordering::Relaxed);
-    }
-
-    /// Returns whether a complete motion scale has been published.
-    pub fn motion_scale_configured(&self) -> bool {
-        self.motion_scale_configured.load(Ordering::Acquire)
-    }
-
-    /// Returns configured encoder pulses per mechanical revolution.
-    pub fn encoder_ppr(&self) -> Option<u32> {
-        self.motion_scale_configured()
-            .then(|| self.encoder_ppr.load(Ordering::Relaxed))
-    }
-
-    /// Returns configured quadrature encoder counts per mechanical revolution.
-    pub fn encoder_counts_per_rev(&self) -> Option<u32> {
-        self.motion_scale_configured()
-            .then(|| self.encoder_counts_per_rev.load(Ordering::Relaxed))
-    }
-
-    /// Returns configured physical TMC pulses per mechanical revolution.
-    pub fn tmc_grid(&self) -> Option<u32> {
-        self.motion_scale_configured()
-            .then(|| self.tmc_grid.load(Ordering::Relaxed))
-    }
-
-    /// Returns configured TMC4671 position units per physical pulse.
-    pub fn physical_step_width(&self) -> Option<u32> {
-        self.motion_scale_configured()
-            .then(|| self.step_width.load(Ordering::Relaxed))
-    }
-
     /// Latch the velocity feedforward clamp flag and saturating-increment
     /// its engagement counter.
     pub fn record_velocity_clamp_engagement(&self) {
@@ -577,60 +499,6 @@ impl TmcChannelState {
     /// since the last `reset()`.
     pub fn velocity_clamp_count(&self) -> u32 {
         self.velocity_ff_clamp_count.load(Ordering::Relaxed)
-    }
-}
-
-#[cfg(test)]
-mod motion_scale_tests {
-    use super::*;
-    use crate::state::stepper::StepperChannelState;
-
-    #[test]
-    fn motion_scale_configuration_publishes_named_mirrors() {
-        let tmc = TmcChannelState::new();
-        let stepper = StepperChannelState::new();
-
-        let scale = tmc.configure_motion_scale(&stepper, 1_000, 3_200).unwrap();
-
-        assert!(tmc.motion_scale_configured());
-        assert_eq!(tmc.encoder_ppr(), Some(1_000));
-        assert_eq!(tmc.encoder_counts_per_rev(), Some(4_000));
-        assert_eq!(stepper.planner_steps_per_rev(&tmc), Some(3_200));
-        assert_eq!(tmc.tmc_grid(), Some(4_096));
-        assert_eq!(tmc.physical_step_width(), Some(16));
-        assert_eq!(scale.physical_step_width(), 16);
-    }
-
-    #[test]
-    fn invalid_motion_scale_does_not_partially_update_mirrors() {
-        let tmc = TmcChannelState::new();
-        let stepper = StepperChannelState::new();
-        tmc.configure_motion_scale(&stepper, 1_000, 3_200).unwrap();
-
-        assert!(
-            tmc.configure_motion_scale(&stepper, u32::MAX, 4_000)
-                .is_err()
-        );
-
-        assert_eq!(tmc.encoder_ppr(), Some(1_000));
-        assert_eq!(tmc.encoder_counts_per_rev(), Some(4_000));
-        assert_eq!(stepper.planner_steps_per_rev(&tmc), Some(3_200));
-        assert_eq!(tmc.physical_step_width(), Some(16));
-    }
-
-    #[test]
-    fn reset_unpublishes_motion_scale_before_clearing_mirrors() {
-        let tmc = TmcChannelState::new();
-        let stepper = StepperChannelState::new();
-        tmc.configure_motion_scale(&stepper, 1_000, 3_200).unwrap();
-
-        tmc.reset();
-        stepper.reset();
-
-        assert!(!tmc.motion_scale_configured());
-        assert_eq!(tmc.encoder_counts_per_rev(), None);
-        assert_eq!(stepper.planner_steps_per_rev(&tmc), None);
-        assert_eq!(tmc.physical_step_width(), None);
     }
 }
 
@@ -678,7 +546,7 @@ mod tests {
 
     #[test]
     fn tmc_channel_state_size_is_pinned() {
-        assert_eq!(size_of::<TmcChannelState>(), 320);
+        assert_eq!(size_of::<TmcChannelState>(), 324);
     }
 
     #[test]
@@ -985,7 +853,8 @@ mod reset_tests {
         state.safe_state_pass_count.store(9, Relaxed);
         state.mark_pi_representation_established();
         state
-            .configure_motion_scale(&StepperChannelState::new(), 1_000, 3_200)
+            .motion_scale
+            .configure(&StepperChannelState::new(), 1_000, 3_200)
             .unwrap();
         state.status_pin_asserted.store(true, Relaxed);
         state.velocity_filter_hz.store(Some(100), Relaxed);
@@ -1105,16 +974,16 @@ mod reset_tests {
                 "pi_representation_established",
                 u32::from(state.pi_representation_established.load(Relaxed)),
             ),
-            ("encoder_ppr", state.encoder_ppr.load(Relaxed)),
+            ("encoder_ppr", state.motion_scale.encoder_ppr.load(Relaxed)),
             (
                 "encoder_counts_per_rev",
-                state.encoder_counts_per_rev.load(Relaxed)
+                state.motion_scale.encoder_counts_per_rev.load(Relaxed)
             ),
-            ("tmc_grid", state.tmc_grid.load(Relaxed)),
-            ("step_width", state.step_width.load(Relaxed)),
+            ("tmc_grid", state.motion_scale.tmc_grid.load(Relaxed)),
+            ("step_width", state.motion_scale.step_width.load(Relaxed)),
             (
                 "motion_scale_configured",
-                u32::from(state.motion_scale_configured.load(Relaxed))
+                u32::from(state.motion_scale.configured.load(Relaxed))
             ),
             (
                 "config_apply_pending",

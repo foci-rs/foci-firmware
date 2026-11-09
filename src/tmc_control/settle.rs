@@ -55,7 +55,7 @@ where
 {
     use foci_tmc4671::registers::{PID_POSITION_ACTUAL, PID_POSITION_TARGET};
 
-    let physical_step_width = tmc_state.physical_step_width().ok_or(())?;
+    let physical_step_width = tmc_state.motion_scale.physical_step_width().ok_or(())?;
     let target = tmc
         .read_register(PID_POSITION_TARGET)
         .await
@@ -135,7 +135,8 @@ mod tests {
         use foci_tmc4671::registers::PID_POSITION_ACTUAL;
 
         tmc_state()
-            .configure_motion_scale(crate::state::stepper::stepper_channel0(), 1_000, 3_200)
+            .motion_scale
+            .configure(crate::state::stepper::stepper_channel0(), 1_000, 3_200)
             .expect("motion scale should configure");
         let mut raw_spi = MockRawSpi::default();
         raw_spi.reads.push_back(0x0000_bb80);
@@ -154,12 +155,16 @@ mod tests {
             "expected PID_POSITION_ACTUAL to be rewritten with the observed actual"
         );
 
-        tmc_state().clear_motion_scale(crate::state::stepper::stepper_channel0());
+        tmc_state()
+            .motion_scale
+            .clear(crate::state::stepper::stepper_channel0());
     }
 
     #[fixture_test]
     async fn settle_hold_rejects_missing_motion_scale() {
-        tmc_state().clear_motion_scale(crate::state::stepper::stepper_channel0());
+        tmc_state()
+            .motion_scale
+            .clear(crate::state::stepper::stepper_channel0());
         let mut tmc = Tmc4671Spi::new(MockRawSpi::default());
 
         let result = settle_hold_and_clear_pid_errors(&mut tmc, tmc_state()).await;
@@ -177,7 +182,8 @@ mod tests {
         use foci_tmc4671::registers::STATUS_FLAGS;
 
         tmc_state()
-            .configure_motion_scale(crate::state::stepper::stepper_channel0(), 1_000, 3_200)
+            .motion_scale
+            .configure(crate::state::stepper::stepper_channel0(), 1_000, 3_200)
             .expect("motion scale should configure");
         let mut raw_spi = MockRawSpi::default();
         raw_spi.reads.push_back(0x0000_bb80);
@@ -197,6 +203,8 @@ mod tests {
                 .any(|write| write.first() == Some(&(STATUS_FLAGS.addr() | 0x80))),
             "STATUS_FLAGS must not be written while the interlock is tripped"
         );
-        tmc_state().clear_motion_scale(crate::state::stepper::stepper_channel0());
+        tmc_state()
+            .motion_scale
+            .clear(crate::state::stepper::stepper_channel0());
     }
 }

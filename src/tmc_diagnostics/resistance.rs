@@ -108,8 +108,13 @@ where
     }
 
     fn encoder_counts_per_rev(&self) -> u32 {
-        crate::state::tmc::tmc_channel(self.ctx.runtime.channel())
-            .map_or(0, |state| state.encoder_ppr.load(Relaxed).saturating_mul(4))
+        crate::state::tmc::tmc_channel(self.ctx.runtime.channel()).map_or(0, |state| {
+            state
+                .motion_scale
+                .encoder_ppr
+                .load(Relaxed)
+                .saturating_mul(4)
+        })
     }
 
     fn feedback_config(&self) -> crate::config::FeedbackConfig {

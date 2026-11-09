@@ -54,7 +54,7 @@ pub fn foci_calibrate(ctx: &mut dyn FociRuntimeHost, oid: u8) {
     let Some((channel, state)) = foci_tmc_state_or_shutdown(ctx, oid) else {
         return;
     };
-    if state.physical_step_width().is_none() {
+    if state.motion_scale.physical_step_width().is_none() {
         defmt::error!(
             "foci_calibrate rejected: STEP_WIDTH not configured (call tmc_set_motion_scale first)"
         );
