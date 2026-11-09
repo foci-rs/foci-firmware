@@ -31,7 +31,9 @@ impl EncoderAlignmentEvidence {
     };
 }
 
-/// Resistance-identification evidence from the electrical commissioning run.
+/// Resistance-run fit results per axis (slopes, intercepts, RMSE, signed-anchor checks) and
+/// power-stage limits, copied from the run that selects `r_count_milli` and reported in the
+/// resistance replies.
 #[derive(Debug, Clone, defmt::Format)]
 pub struct ResistanceEvidence {
     pub selected_count_slope_milli: i32,
@@ -91,7 +93,8 @@ pub struct CurrentHoldEvidence {
     pub actionable_status_count: u8,
 }
 
-/// Closed-loop entry fast stability evidence.
+/// Result of the stability check run on closed-loop entry, reported in the closed-loop activation
+/// reply. Holds the not-run status and zeros until that check executes.
 #[derive(Debug, Clone, defmt::Format)]
 pub struct ClosedLoopActivationEvidence {
     /// Closed-loop entry fast stability status (`CLOSED_LOOP_ACTIVATION_STATUS_*`).
@@ -103,7 +106,8 @@ pub struct ClosedLoopActivationEvidence {
     pub runaway: u8,
 }
 
-/// Current-loop validation evidence: step amplitudes, limits, and per-delay samples.
+/// Step-response validation of the synthesised current-loop gains, reported in the
+/// current-validation replies. Samples and counts stay empty for axes the validation did not run.
 #[derive(Debug, Clone, defmt::Format)]
 pub struct CurrentValidationEvidence {
     /// Bitmask of `CURRENT_VALIDATION_AXIS_*` axes that passed validation.
@@ -145,7 +149,8 @@ pub struct CandidateGains {
     pub attempt: u8,
 }
 
-/// Inductance-identification evidence: loop timing terms, inductance, warnings and capture timing.
+/// Results of the inductance run that sized the gain synthesis (loop delay terms, bandwidth,
+/// timing), reported in the inductance and timing replies.
 #[derive(Debug, Clone, defmt::Format)]
 pub struct InductanceIdentificationEvidence {
     pub lambda_us: u32,
