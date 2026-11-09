@@ -336,7 +336,7 @@ impl ChannelDriver {
     }
 
     fn take_reset(&mut self, tmc_state: &TmcChannelState, fast: bool) -> bool {
-        let latched = tmc_state.feedforward_reset.swap(false, Relaxed);
+        let latched = tmc_state.feedforward.feedforward_reset.swap(false, Relaxed);
         if latched {
             if fast {
                 self.reset_for_maintenance = true;
@@ -1166,6 +1166,7 @@ mod tests {
     async fn reset_latch_reaches_maintenance_after_a_fast_unit_consumed_it() {
         let tmc_state = crate::state::tmc::tmc_channel0();
         tmc_state
+            .feedforward
             .feedforward_reset
             .store(true, core::sync::atomic::Ordering::Relaxed);
         let mut rig = ready_rig(RuntimeMockSpi::default().echo_writes());
@@ -1173,6 +1174,7 @@ mod tests {
         let _ = rig.drive(UnitClass::Fast).await;
         assert!(
             !tmc_state
+                .feedforward
                 .feedforward_reset
                 .load(core::sync::atomic::Ordering::Relaxed)
         );
@@ -1188,6 +1190,7 @@ mod tests {
     async fn reset_latch_reaches_fast_after_a_maintenance_unit_consumed_it() {
         let tmc_state = crate::state::tmc::tmc_channel0();
         tmc_state
+            .feedforward
             .feedforward_reset
             .store(true, core::sync::atomic::Ordering::Relaxed);
         let mut rig = ready_rig(RuntimeMockSpi::default().echo_writes());
@@ -1195,6 +1198,7 @@ mod tests {
         let _ = rig.drive(UnitClass::Maintenance).await;
         assert!(
             !tmc_state
+                .feedforward
                 .feedforward_reset
                 .load(core::sync::atomic::Ordering::Relaxed)
         );
@@ -1435,8 +1439,14 @@ mod tests {
     fn clear_feedforward_atomics() {
         let tmc_state = crate::state::tmc::tmc_channel0();
         let stepper_state = crate::state::stepper::stepper_channel0();
-        tmc_state.velocity_feedforward.store(false, Relaxed);
-        tmc_state.accel_feedforward.store(false, Relaxed);
+        tmc_state
+            .feedforward
+            .velocity_feedforward
+            .store(false, Relaxed);
+        tmc_state
+            .feedforward
+            .accel_feedforward
+            .store(false, Relaxed);
         stepper_state.interval.store(0, Relaxed);
         stepper_state.interval_add.store(0, Relaxed);
     }
@@ -1454,7 +1464,12 @@ mod tests {
         let tail = &rig.spi().writes[writes_before..];
         assert!(tail.contains(&(PID_VELOCITY_OFFSET.addr(), 0)));
         assert!(!rig.driver.runtime.feedforward_restoration_pending());
-        assert!(tmc_state.feedforward_surfaces_idle.load(Relaxed));
+        assert!(
+            tmc_state
+                .feedforward
+                .feedforward_surfaces_idle
+                .load(Relaxed)
+        );
 
         let writes_after = rig.spi().writes.len();
         let _ = rig.drive(UnitClass::Commission).await;
@@ -1505,7 +1520,12 @@ mod tests {
         let tail = &rig.spi().writes[writes_before..];
         assert!(tail.contains(&(PID_VELOCITY_OFFSET.addr(), 0)));
         assert!(!rig.driver.runtime.feedforward_restoration_pending());
-        assert!(tmc_state.feedforward_surfaces_idle.load(Relaxed));
+        assert!(
+            tmc_state
+                .feedforward
+                .feedforward_surfaces_idle
+                .load(Relaxed)
+        );
         assert!(
             rig.driver.runtime.is_restore_pending(),
             "machine not polled yet"
@@ -1577,6 +1597,7 @@ mod tests {
         assert_eq!(rig.driver.mode(), ChannelMode::Ready);
         assert!(
             !crate::state::tmc::tmc_channel0()
+                .feedforward
                 .feedforward_surfaces_idle
                 .load(Relaxed)
         );
@@ -1588,7 +1609,10 @@ mod tests {
         let mut rig = commissioning_rig();
         let tmc_state = crate::state::tmc::tmc_channel0();
         let stepper_state = crate::state::stepper::stepper_channel0();
-        tmc_state.velocity_feedforward.store(true, Relaxed);
+        tmc_state
+            .feedforward
+            .velocity_feedforward
+            .store(true, Relaxed);
         stepper_state.interval.store(2_800, Relaxed);
 
         let _ = rig.drive(UnitClass::Commission).await;

@@ -10,6 +10,7 @@ use crate::pid::{InnerLoopGains, OuterLoopGains};
 use crate::trace::control_state::ControlStateRecord;
 
 use commissioning::CommissioningState;
+use feedforward::FeedforwardState;
 use homing::HomingState;
 use limits::LimitsState;
 use motion_scale::MotionScaleState;
@@ -54,6 +55,7 @@ pub const FILTER_TOUCHED_FLUX: u8 = 1 << 3;
 pub const CONNECT_TIME_QUEUE_SLOTS_PER_CHANNEL: usize = 1;
 
 pub mod commissioning;
+pub mod feedforward;
 pub mod homing;
 pub mod limits;
 pub mod motion_scale;
@@ -113,34 +115,9 @@ pub struct TmcChannelState {
     /// `FILTER_TOUCHED_*` bits for the filters a host request changed since the last applied
     /// `PENDING_FILTERS` drain; the drain records one application per bit.
     pub filters_touched: AtomicU8,
-    pub velocity_feedforward: AtomicBool,
-    /// Runtime gain in permille applied to the RPM-domain velocity feedforward
-    /// offset (1000 = unity).
-    pub velocity_feedforward_gain_permille: AtomicU16,
-    /// Acceleration feedforward enable. While it is on and either gain is non-zero, the limit
-    /// register is held at `L - floor(L / 2)` and the torque offset is capped at `floor(L / 2)`,
-    /// where `L` is the committed run-current limit, so the target limit plus the offset never
-    /// exceeds `L`. Run-current changes are deferred until the reservation is released.
-    pub accel_feedforward: AtomicBool,
-    /// Runtime gain in permille while step intervals shrink.
-    pub accel_feedforward_accel_gain_permille: AtomicU16,
-    /// Runtime gain in permille while step intervals grow.
-    pub accel_feedforward_decel_gain_permille: AtomicU16,
-    /// Host-requested velocity feedforward enable, applied on the control tick.
-    pub pending_velocity_feedforward: AtomicBool,
-    /// Host-requested velocity feedforward gain in permille, applied on the control tick.
-    pub pending_velocity_feedforward_gain_permille: AtomicU16,
-    /// Host-requested acceleration feedforward enable, applied on the control tick.
-    pub pending_accel_feedforward: AtomicBool,
-    /// Host-requested acceleration-phase gain in permille, applied on the control tick.
-    pub pending_accel_feedforward_accel_gain_permille: AtomicU16,
-    /// Host-requested deceleration-phase gain in permille, applied on the control tick.
-    pub pending_accel_feedforward_decel_gain_permille: AtomicU16,
     /// Host mutators the control tick applied on this channel, queued for their frames. Counts
     /// since boot, so [`TmcChannelState::reset`] leaves it alone.
     pub control_state: ControlStateRecord,
-    /// One-tick feedforward reset request after direction changes.
-    pub feedforward_reset: AtomicBool,
     /// PID error-sum clear request after motion drains.
     pub pid_error_sums_clear: AtomicBool,
     pub velocity_limit_cfg: AtomicU32,
@@ -157,15 +134,12 @@ pub struct TmcChannelState {
     pending_outer_gain_position_i: AtomicU16,
     pending_outer_gain_velocity_p: AtomicU16,
     pending_outer_gain_velocity_i: AtomicU16,
-    /// Written by the control tick every pass: true when no feedforward surface is left applied on
-    /// the chip.
-    pub feedforward_surfaces_idle: AtomicBool,
     position_p_value: AtomicU16,
     position_i_value: AtomicU16,
     velocity_p_value: AtomicU16,
     velocity_i_value: AtomicU16,
-    velocity_ff_clamp_latched: AtomicBool,
-    velocity_ff_clamp_count: AtomicU32,
+    /// Velocity and acceleration feedforward settings, clamp latch and tick mirrors.
+    pub feedforward: FeedforwardState,
     /// Commissioning-run flags and cached `ADC_VM` offset.
     pub commissioning: CommissioningState,
     /// Homing clamp and stall-detector configuration and results.
@@ -196,18 +170,7 @@ impl TmcChannelState {
             position_filter_hz: AtomicOptionalFilterHz::new(None),
             flux_filter_hz: AtomicOptionalFilterHz::new(None),
             filters_touched: AtomicU8::new(0),
-            velocity_feedforward: AtomicBool::new(false),
-            velocity_feedforward_gain_permille: AtomicU16::new(1_000),
-            accel_feedforward: AtomicBool::new(false),
-            accel_feedforward_accel_gain_permille: AtomicU16::new(1000),
-            accel_feedforward_decel_gain_permille: AtomicU16::new(1000),
-            pending_velocity_feedforward: AtomicBool::new(false),
-            pending_velocity_feedforward_gain_permille: AtomicU16::new(1_000),
-            pending_accel_feedforward: AtomicBool::new(false),
-            pending_accel_feedforward_accel_gain_permille: AtomicU16::new(1000),
-            pending_accel_feedforward_decel_gain_permille: AtomicU16::new(1000),
             control_state: ControlStateRecord::new(),
-            feedforward_reset: AtomicBool::new(false),
             pid_error_sums_clear: AtomicBool::new(false),
             velocity_limit_cfg: AtomicU32::new(500_000),
             voltage_limit_cfg: AtomicU32::new(DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT),
@@ -221,7 +184,6 @@ impl TmcChannelState {
             pending_outer_gain_position_i: AtomicU16::new(0),
             pending_outer_gain_velocity_p: AtomicU16::new(0),
             pending_outer_gain_velocity_i: AtomicU16::new(0),
-            feedforward_surfaces_idle: AtomicBool::new(false),
             position_p_value: AtomicU16::new(
                 crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS.position_p.raw(),
             ),
@@ -234,8 +196,7 @@ impl TmcChannelState {
             velocity_i_value: AtomicU16::new(
                 crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS.velocity_i.raw(),
             ),
-            velocity_ff_clamp_latched: AtomicBool::new(false),
-            velocity_ff_clamp_count: AtomicU32::new(0),
+            feedforward: FeedforwardState::new(),
             commissioning: CommissioningState::new(),
             homing: HomingState::new(),
         }
@@ -263,23 +224,7 @@ impl TmcChannelState {
         self.position_filter_hz.store(None, Relaxed);
         self.flux_filter_hz.store(None, Relaxed);
         self.filters_touched.store(0, Relaxed);
-        self.velocity_feedforward.store(false, Relaxed);
-        self.velocity_feedforward_gain_permille
-            .store(1_000, Relaxed);
-        self.accel_feedforward.store(false, Relaxed);
-        self.accel_feedforward_accel_gain_permille
-            .store(1000, Relaxed);
-        self.accel_feedforward_decel_gain_permille
-            .store(1000, Relaxed);
-        self.pending_velocity_feedforward.store(false, Relaxed);
-        self.pending_velocity_feedforward_gain_permille
-            .store(1_000, Relaxed);
-        self.pending_accel_feedforward.store(false, Relaxed);
-        self.pending_accel_feedforward_accel_gain_permille
-            .store(1000, Relaxed);
-        self.pending_accel_feedforward_decel_gain_permille
-            .store(1000, Relaxed);
-        self.feedforward_reset.store(false, Relaxed);
+        self.feedforward.reset();
         self.pid_error_sums_clear.store(false, Relaxed);
         self.velocity_limit_cfg.store(500_000, Relaxed);
         self.voltage_limit_cfg
@@ -296,9 +241,7 @@ impl TmcChannelState {
         self.pending_outer_gain_velocity_i.store(0, Relaxed);
         self.config_apply_pending.store(0, Relaxed);
         self.commissioning.reset();
-        self.feedforward_surfaces_idle.store(false, Relaxed);
         self.store_outer_gains(crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS, Relaxed);
-        self.clear_velocity_clamp_latch();
         self.homing.reset();
     }
 
@@ -396,45 +339,6 @@ impl TmcChannelState {
     pub(crate) fn corrupt_outer_gain_for_test(&self, raw: u16) {
         self.position_p_value.store(raw, Ordering::Relaxed);
     }
-
-    /// Latch the velocity feedforward clamp flag and saturating-increment
-    /// its engagement counter.
-    pub fn record_velocity_clamp_engagement(&self) {
-        self.velocity_ff_clamp_latched
-            .store(true, Ordering::Relaxed);
-
-        let mut current = self.velocity_ff_clamp_count.load(Ordering::Relaxed);
-        while current < u32::MAX {
-            match self.velocity_ff_clamp_count.compare_exchange_weak(
-                current,
-                current + 1,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
-                Ok(_) => break,
-                Err(next) => current = next,
-            }
-        }
-    }
-
-    /// Clear the latched velocity feedforward clamp flag and its counter.
-    pub fn clear_velocity_clamp_latch(&self) {
-        self.velocity_ff_clamp_latched
-            .store(false, Ordering::Relaxed);
-        self.velocity_ff_clamp_count.store(0, Ordering::Relaxed);
-    }
-
-    /// Return whether the velocity feedforward clamp has engaged since the
-    /// last `reset()`.
-    pub fn velocity_clamp_latched(&self) -> bool {
-        self.velocity_ff_clamp_latched.load(Ordering::Relaxed)
-    }
-
-    /// Return the saturating count of velocity feedforward clamp engagements
-    /// since the last `reset()`.
-    pub fn velocity_clamp_count(&self) -> u32 {
-        self.velocity_ff_clamp_count.load(Ordering::Relaxed)
-    }
 }
 
 impl Default for TmcChannelState {
@@ -481,7 +385,7 @@ mod tests {
 
     #[test]
     fn tmc_channel_state_size_is_pinned() {
-        assert_eq!(size_of::<TmcChannelState>(), 324);
+        assert_eq!(size_of::<TmcChannelState>(), 328);
     }
 
     #[test]
@@ -714,14 +618,14 @@ mod tests {
     #[test]
     fn clamp_latch_records_and_clears() {
         let state = TmcChannelState::new();
-        assert!(!state.velocity_clamp_latched());
-        state.record_velocity_clamp_engagement();
-        state.record_velocity_clamp_engagement();
-        assert!(state.velocity_clamp_latched());
-        assert_eq!(state.velocity_clamp_count(), 2);
-        state.clear_velocity_clamp_latch();
-        assert!(!state.velocity_clamp_latched());
-        assert_eq!(state.velocity_clamp_count(), 0);
+        assert!(!state.feedforward.velocity_clamp_latched());
+        state.feedforward.record_velocity_clamp_engagement();
+        state.feedforward.record_velocity_clamp_engagement();
+        assert!(state.feedforward.velocity_clamp_latched());
+        assert_eq!(state.feedforward.velocity_clamp_count(), 2);
+        state.feedforward.clear_velocity_clamp_latch();
+        assert!(!state.feedforward.velocity_clamp_latched());
+        assert_eq!(state.feedforward.velocity_clamp_count(), 0);
     }
 
     #[test]
@@ -761,12 +665,15 @@ mod tests {
     #[test]
     fn reset_clears_the_feedforward_idle_mirror() {
         let channel = TmcChannelState::new();
-        assert!(!channel.feedforward_surfaces_idle.load(Relaxed));
+        assert!(!channel.feedforward.feedforward_surfaces_idle.load(Relaxed));
 
-        channel.feedforward_surfaces_idle.store(true, Relaxed);
+        channel
+            .feedforward
+            .feedforward_surfaces_idle
+            .store(true, Relaxed);
         channel.reset();
 
-        assert!(!channel.feedforward_surfaces_idle.load(Relaxed));
+        assert!(!channel.feedforward.feedforward_surfaces_idle.load(Relaxed));
     }
 }
 
@@ -808,27 +715,41 @@ mod reset_tests {
         state.position_filter_hz.store(Some(200), Relaxed);
         state.flux_filter_hz.store(Some(300), Relaxed);
         state.filters_touched.store(FILTER_TOUCHED_FLUX, Relaxed);
-        state.velocity_feedforward.store(true, Relaxed);
-        state.velocity_feedforward_gain_permille.store(750, Relaxed);
-        state.accel_feedforward.store(true, Relaxed);
+        state.feedforward.velocity_feedforward.store(true, Relaxed);
         state
+            .feedforward
+            .velocity_feedforward_gain_permille
+            .store(750, Relaxed);
+        state.feedforward.accel_feedforward.store(true, Relaxed);
+        state
+            .feedforward
             .accel_feedforward_accel_gain_permille
             .store(600, Relaxed);
         state
+            .feedforward
             .accel_feedforward_decel_gain_permille
             .store(500, Relaxed);
-        state.pending_velocity_feedforward.store(true, Relaxed);
         state
+            .feedforward
+            .pending_velocity_feedforward
+            .store(true, Relaxed);
+        state
+            .feedforward
             .pending_velocity_feedforward_gain_permille
             .store(400, Relaxed);
-        state.pending_accel_feedforward.store(true, Relaxed);
         state
+            .feedforward
+            .pending_accel_feedforward
+            .store(true, Relaxed);
+        state
+            .feedforward
             .pending_accel_feedforward_accel_gain_permille
             .store(300, Relaxed);
         state
+            .feedforward
             .pending_accel_feedforward_decel_gain_permille
             .store(200, Relaxed);
-        state.feedforward_reset.store(true, Relaxed);
+        state.feedforward.feedforward_reset.store(true, Relaxed);
         state.pid_error_sums_clear.store(true, Relaxed);
         state.velocity_limit_cfg.store(123_456, Relaxed);
         state.voltage_limit_cfg.store(12_345, Relaxed);
@@ -843,13 +764,16 @@ mod reset_tests {
             .commission_in_flight
             .store(true, Relaxed);
         state.commissioning.cancel_requested.store(true, Relaxed);
-        state.feedforward_surfaces_idle.store(true, Relaxed);
+        state
+            .feedforward
+            .feedforward_surfaces_idle
+            .store(true, Relaxed);
         state
             .commissioning
             .auto_calibrate_on_enable_allowed
             .store(true, Relaxed);
         state.store_outer_gains(test_outer_gains(31, 32, 33, 34), Relaxed);
-        state.record_velocity_clamp_engagement();
+        state.feedforward.record_velocity_clamp_engagement();
         state.homing.homing_current_ma.store(800, Relaxed);
         state.homing.stall_ceiling_units.store(65_536, Relaxed);
         state.homing.stall_margin_units.store(4_096, Relaxed);
@@ -958,44 +882,61 @@ mod reset_tests {
             ),
             (
                 "velocity_feedforward",
-                u32::from(state.velocity_feedforward.load(Relaxed))
+                u32::from(state.feedforward.velocity_feedforward.load(Relaxed))
             ),
             (
                 "velocity_feedforward_gain_permille",
-                u32::from(state.velocity_feedforward_gain_permille.load(Relaxed)),
+                u32::from(
+                    state
+                        .feedforward
+                        .velocity_feedforward_gain_permille
+                        .load(Relaxed)
+                ),
             ),
             (
                 "accel_feedforward",
-                u32::from(state.accel_feedforward.load(Relaxed))
+                u32::from(state.feedforward.accel_feedforward.load(Relaxed))
             ),
             (
                 "accel_feedforward_accel_gain_permille",
-                u32::from(state.accel_feedforward_accel_gain_permille.load(Relaxed)),
+                u32::from(
+                    state
+                        .feedforward
+                        .accel_feedforward_accel_gain_permille
+                        .load(Relaxed)
+                ),
             ),
             (
                 "accel_feedforward_decel_gain_permille",
-                u32::from(state.accel_feedforward_decel_gain_permille.load(Relaxed)),
+                u32::from(
+                    state
+                        .feedforward
+                        .accel_feedforward_decel_gain_permille
+                        .load(Relaxed)
+                ),
             ),
             (
                 "pending_velocity_feedforward",
-                u32::from(state.pending_velocity_feedforward.load(Relaxed)),
+                u32::from(state.feedforward.pending_velocity_feedforward.load(Relaxed)),
             ),
             (
                 "pending_velocity_feedforward_gain_permille",
                 u32::from(
                     state
+                        .feedforward
                         .pending_velocity_feedforward_gain_permille
                         .load(Relaxed)
                 ),
             ),
             (
                 "pending_accel_feedforward",
-                u32::from(state.pending_accel_feedforward.load(Relaxed)),
+                u32::from(state.feedforward.pending_accel_feedforward.load(Relaxed)),
             ),
             (
                 "pending_accel_feedforward_accel_gain_permille",
                 u32::from(
                     state
+                        .feedforward
                         .pending_accel_feedforward_accel_gain_permille
                         .load(Relaxed)
                 ),
@@ -1004,13 +945,14 @@ mod reset_tests {
                 "pending_accel_feedforward_decel_gain_permille",
                 u32::from(
                     state
+                        .feedforward
                         .pending_accel_feedforward_decel_gain_permille
                         .load(Relaxed)
                 ),
             ),
             (
                 "feedforward_reset",
-                u32::from(state.feedforward_reset.load(Relaxed))
+                u32::from(state.feedforward.feedforward_reset.load(Relaxed))
             ),
             (
                 "pid_error_sums_clear",
@@ -1069,7 +1011,7 @@ mod reset_tests {
             ),
             (
                 "feedforward_surfaces_idle",
-                u32::from(state.feedforward_surfaces_idle.load(Relaxed)),
+                u32::from(state.feedforward.feedforward_surfaces_idle.load(Relaxed)),
             ),
             (
                 "auto_calibrate_on_enable_allowed",
@@ -1098,11 +1040,11 @@ mod reset_tests {
             ),
             (
                 "velocity_ff_clamp_latched",
-                u32::from(state.velocity_ff_clamp_latched.load(Relaxed)),
+                u32::from(state.feedforward.velocity_clamp_latched()),
             ),
             (
                 "velocity_ff_clamp_count",
-                state.velocity_ff_clamp_count.load(Relaxed)
+                state.feedforward.velocity_clamp_count()
             ),
             (
                 "homing_current_ma",

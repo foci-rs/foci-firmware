@@ -866,7 +866,7 @@ async fn poll_disarm_motor<B: CommissioningBackend>(
                 failed_writes
             );
         }
-        state.tmc.clear_velocity_clamp_latch();
+        state.tmc.feedforward.clear_velocity_clamp_latch();
         *state.calibrated = false;
         *state.motor_enabled = false;
         backend.record_lifecycle(LifecycleFlag::MotorEnabled, false);

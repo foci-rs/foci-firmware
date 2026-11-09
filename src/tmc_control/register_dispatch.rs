@@ -214,8 +214,8 @@ where
                 send_dump_value(env.sender, oid, synthetic_addr, value);
             }
             let clamp_values = crate::dump::clamp_dump_values(
-                tmc_state.velocity_clamp_latched(),
-                tmc_state.velocity_clamp_count(),
+                tmc_state.feedforward.velocity_clamp_latched(),
+                tmc_state.feedforward.velocity_clamp_count(),
             );
             for &(addr, value) in &clamp_values {
                 env.delay.delay_ms(1).await;

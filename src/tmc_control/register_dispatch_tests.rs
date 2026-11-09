@@ -149,7 +149,10 @@ fn dump_interleaves_a_yield_before_every_reply_and_sends_the_values_read() {
     let outcome = run(0, dump(oid), distinct_reads(), &SingleTmcChannel);
 
     let state = tmc_channel(0).expect("channel 0 state exists");
-    let clamp = clamp_dump_values(state.velocity_clamp_latched(), state.velocity_clamp_count());
+    let clamp = clamp_dump_values(
+        state.feedforward.velocity_clamp_latched(),
+        state.feedforward.velocity_clamp_count(),
+    );
     let mut expected = std::vec::Vec::new();
     for (index, &addr) in DUMP_REGISTERS.iter().enumerate() {
         expected.push(Event::Delay(1));

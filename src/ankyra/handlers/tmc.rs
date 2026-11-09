@@ -307,9 +307,11 @@ pub fn tmc_set_velocity_feedforward_rpm(
         return;
     };
     state
+        .feedforward
         .pending_velocity_feedforward
         .store(enable != 0, Ordering::Relaxed);
     state
+        .feedforward
         .pending_velocity_feedforward_gain_permille
         .store(gain_permille, Ordering::Relaxed);
     state.config_apply_pending.fetch_or(
@@ -336,12 +338,15 @@ pub fn tmc_set_accel_feedforward(
         return;
     };
     state
+        .feedforward
         .pending_accel_feedforward
         .store(enable != 0, Ordering::Relaxed);
     state
+        .feedforward
         .pending_accel_feedforward_accel_gain_permille
         .store(accel_gain_permille, Ordering::Relaxed);
     state
+        .feedforward
         .pending_accel_feedforward_decel_gain_permille
         .store(decel_gain_permille, Ordering::Relaxed);
     state.config_apply_pending.fetch_or(
@@ -1642,9 +1647,15 @@ mod tests {
 
         tmc_set_velocity_feedforward_rpm(&mut ctx, &mut sender, 10, 1, 1_300);
 
-        assert!(tmc_state.pending_velocity_feedforward.load(Relaxed));
+        assert!(
+            tmc_state
+                .feedforward
+                .pending_velocity_feedforward
+                .load(Relaxed)
+        );
         assert_eq!(
             tmc_state
+                .feedforward
                 .pending_velocity_feedforward_gain_permille
                 .load(Relaxed),
             1_300
@@ -1654,9 +1665,12 @@ mod tests {
                 & crate::state::tmc::PENDING_VELOCITY_FEEDFORWARD,
             0
         );
-        assert!(!tmc_state.velocity_feedforward.load(Relaxed));
+        assert!(!tmc_state.feedforward.velocity_feedforward.load(Relaxed));
         assert_eq!(
-            tmc_state.velocity_feedforward_gain_permille.load(Relaxed),
+            tmc_state
+                .feedforward
+                .velocity_feedforward_gain_permille
+                .load(Relaxed),
             1_000,
             "the live gain changes only when the control tick applies it"
         );
@@ -1675,15 +1689,22 @@ mod tests {
 
         tmc_set_accel_feedforward(&mut ctx, &mut sender, 10, 1, 700, 300);
 
-        assert!(tmc_state.pending_accel_feedforward.load(Relaxed));
+        assert!(
+            tmc_state
+                .feedforward
+                .pending_accel_feedforward
+                .load(Relaxed)
+        );
         assert_eq!(
             tmc_state
+                .feedforward
                 .pending_accel_feedforward_accel_gain_permille
                 .load(Relaxed),
             700
         );
         assert_eq!(
             tmc_state
+                .feedforward
                 .pending_accel_feedforward_decel_gain_permille
                 .load(Relaxed),
             300
@@ -1693,15 +1714,17 @@ mod tests {
                 & crate::state::tmc::PENDING_ACCEL_FEEDFORWARD,
             0
         );
-        assert!(!tmc_state.accel_feedforward.load(Relaxed));
+        assert!(!tmc_state.feedforward.accel_feedforward.load(Relaxed));
         assert_eq!(
             tmc_state
+                .feedforward
                 .accel_feedforward_accel_gain_permille
                 .load(Relaxed),
             1_000
         );
         assert_eq!(
             tmc_state
+                .feedforward
                 .accel_feedforward_decel_gain_permille
                 .load(Relaxed),
             1_000

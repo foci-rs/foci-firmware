@@ -581,11 +581,13 @@ where
     fn velocity_feedforward_gain_permille(&self) -> u32 {
         let channel = self.tmc_state;
         if channel
+            .feedforward
             .velocity_feedforward
             .load(core::sync::atomic::Ordering::Relaxed)
         {
             u32::from(
                 channel
+                    .feedforward
                     .velocity_feedforward_gain_permille
                     .load(core::sync::atomic::Ordering::Relaxed),
             )

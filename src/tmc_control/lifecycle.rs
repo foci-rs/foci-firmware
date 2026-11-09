@@ -91,7 +91,7 @@ pub async fn disarm_motor<B: CommissioningBackend>(backend: &mut B, state: &mut 
         .store(false, core::sync::atomic::Ordering::Relaxed);
     backend.record_lifecycle(LifecycleFlag::MotorArmed, false);
     crate::tmc_safe_state::restore_safe_state_via_backend(backend).await;
-    state.tmc.clear_velocity_clamp_latch();
+    state.tmc.feedforward.clear_velocity_clamp_latch();
     *state.calibrated = false;
     *state.motor_enabled = false;
     backend.record_lifecycle(LifecycleFlag::MotorEnabled, false);
@@ -733,13 +733,13 @@ mod tests {
         let mut backend = MockBackend::new();
         let (mut cal, mut en, mut gains) = fresh_state_locals();
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
-        tmc_state().record_velocity_clamp_engagement();
-        assert!(tmc_state().velocity_clamp_latched());
+        tmc_state().feedforward.record_velocity_clamp_engagement();
+        assert!(tmc_state().feedforward.velocity_clamp_latched());
 
         disarm_motor(&mut backend, &mut state).await;
 
-        assert!(!tmc_state().velocity_clamp_latched());
-        assert_eq!(tmc_state().velocity_clamp_count(), 0);
+        assert!(!tmc_state().feedforward.velocity_clamp_latched());
+        assert_eq!(tmc_state().feedforward.velocity_clamp_count(), 0);
     }
 
     #[fixture_test]

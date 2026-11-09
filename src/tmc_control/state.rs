@@ -425,9 +425,19 @@ impl TmcControlRuntime {
     ) -> bool {
         self.motor_enabled
             && self.planner_velocity_scale.is_some()
-            && refs.tmc.accel_feedforward.load(Relaxed)
-            && (refs.tmc.accel_feedforward_accel_gain_permille.load(Relaxed) != 0
-                || refs.tmc.accel_feedforward_decel_gain_permille.load(Relaxed) != 0)
+            && refs.tmc.feedforward.accel_feedforward.load(Relaxed)
+            && (refs
+                .tmc
+                .feedforward
+                .accel_feedforward_accel_gain_permille
+                .load(Relaxed)
+                != 0
+                || refs
+                    .tmc
+                    .feedforward
+                    .accel_feedforward_decel_gain_permille
+                    .load(Relaxed)
+                    != 0)
             && self.commission_engine.is_none()
             && self.restore_machine.is_none()
             && !homing_active
@@ -568,6 +578,7 @@ impl TmcControlRuntime {
 
     pub(super) fn publish_feedforward_surfaces_idle(&self, refs: TmcControlStateRefs<'_>) {
         refs.tmc
+            .feedforward
             .feedforward_surfaces_idle
             .store(!self.feedforward_restoration_pending(), Relaxed);
     }
@@ -1048,11 +1059,11 @@ impl TmcControlRuntime {
     {
         let ff_active = self.motor_enabled
             && self.planner_rpm_scale.is_some()
-            && refs.tmc.velocity_feedforward.load(Relaxed)
+            && refs.tmc.feedforward.velocity_feedforward.load(Relaxed)
             && self.planner_paths_allowed();
         let accel_ff_active = self.motor_enabled
             && self.planner_velocity_scale.is_some()
-            && refs.tmc.accel_feedforward.load(Relaxed)
+            && refs.tmc.feedforward.accel_feedforward.load(Relaxed)
             && self.planner_paths_allowed();
 
         if ff_active {
@@ -1062,7 +1073,11 @@ impl TmcControlRuntime {
                 .planner_rpm_scale
                 .expect("active feedforward has planner rpm scale");
             let base_offset = if !homing_active && !reset {
-                let gain_permille = refs.tmc.velocity_feedforward_gain_permille.load(Relaxed);
+                let gain_permille = refs
+                    .tmc
+                    .feedforward
+                    .velocity_feedforward_gain_permille
+                    .load(Relaxed);
                 crate::tmc::compute_planner_velocity_offset_rpm(
                     rpm_scale,
                     interval,
@@ -1080,7 +1095,7 @@ impl TmcControlRuntime {
                 crate::tmc::VELOCITY_FF_CLAMP_K,
             );
             if clamp_engaged {
-                refs.tmc.record_velocity_clamp_engagement();
+                refs.tmc.feedforward.record_velocity_clamp_engagement();
             }
             let desired = offset as u32;
 
@@ -1116,8 +1131,16 @@ impl TmcControlRuntime {
         let offset_allowed = self.offset_headroom == OffsetHeadroomPhase::Held;
 
         if accel_ff_active {
-            let accel_gain_permille = refs.tmc.accel_feedforward_accel_gain_permille.load(Relaxed);
-            let decel_gain_permille = refs.tmc.accel_feedforward_decel_gain_permille.load(Relaxed);
+            let accel_gain_permille = refs
+                .tmc
+                .feedforward
+                .accel_feedforward_accel_gain_permille
+                .load(Relaxed);
+            let decel_gain_permille = refs
+                .tmc
+                .feedforward
+                .accel_feedforward_decel_gain_permille
+                .load(Relaxed);
             let torque_limit = u32::from(crate::tmc_control::current_limit::offset_headroom(
                 refs.tmc.limits.load_current_limit(Relaxed),
             ));

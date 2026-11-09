@@ -448,7 +448,7 @@ fn shared_dispatch_set_encoder_dir_writes_mode_and_marks_reset() {
             std::vec![(ABN_DECODER_MODE.addr(), 1 << 12)]
         );
         assert!(tmc_state.commissioning.encoder_reversed.load(Relaxed));
-        assert!(tmc_state.feedforward_reset.load(Relaxed));
+        assert!(tmc_state.feedforward.feedforward_reset.load(Relaxed));
     });
 }
 
@@ -2258,11 +2258,13 @@ fn shutdown_quiesce_clears_torque_flux_offset_activity() {
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
         let refs = TmcControlStateRefs::new(&tmc_state, &stepper_state);
-        tmc_state.accel_feedforward.store(true, Relaxed);
+        tmc_state.feedforward.accel_feedforward.store(true, Relaxed);
         tmc_state
+            .feedforward
             .accel_feedforward_accel_gain_permille
             .store(1_000, Relaxed);
         tmc_state
+            .feedforward
             .accel_feedforward_decel_gain_permille
             .store(1_000, Relaxed);
         tmc_state
@@ -2285,7 +2287,10 @@ fn shutdown_quiesce_clears_torque_flux_offset_activity() {
         );
 
         assert_single_stop_now(&runtime.prepare_shutdown_quiesce());
-        tmc_state.accel_feedforward.store(false, Relaxed);
+        tmc_state
+            .feedforward
+            .accel_feedforward
+            .store(false, Relaxed);
         let mut inactive_tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
         assert_eq!(
@@ -2576,8 +2581,12 @@ fn feedforward_tick_writes_velocity_offset_and_marks_active() {
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
-        tmc_state.velocity_feedforward.store(true, Relaxed);
         tmc_state
+            .feedforward
+            .velocity_feedforward
+            .store(true, Relaxed);
+        tmc_state
+            .feedforward
             .velocity_feedforward_gain_permille
             .store(1_000, Relaxed);
         stepper_state.interval.store(2_800, Relaxed);
@@ -2608,7 +2617,7 @@ fn feedforward_tick_writes_velocity_offset_and_marks_active() {
             std::vec![(PID_VELOCITY_OFFSET.addr(), expected)]
         );
         assert!(runtime.feedforward_was_active());
-        assert!(!tmc_state.velocity_clamp_latched());
+        assert!(!tmc_state.feedforward.velocity_clamp_latched());
     });
 }
 
@@ -2622,8 +2631,12 @@ fn feedforward_tick_stays_suppressed_while_commissioning() {
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
-        tmc_state.velocity_feedforward.store(true, Relaxed);
         tmc_state
+            .feedforward
+            .velocity_feedforward
+            .store(true, Relaxed);
+        tmc_state
+            .feedforward
             .velocity_feedforward_gain_permille
             .store(1_000, Relaxed);
         stepper_state.interval.store(2_800, Relaxed);
@@ -2645,7 +2658,12 @@ fn feedforward_tick_stays_suppressed_while_commissioning() {
 
         assert!(tmc.into_inner().writes.is_empty());
         assert!(!runtime.feedforward_was_active());
-        assert!(tmc_state.feedforward_surfaces_idle.load(Relaxed));
+        assert!(
+            tmc_state
+                .feedforward
+                .feedforward_surfaces_idle
+                .load(Relaxed)
+        );
     });
 }
 
@@ -2658,8 +2676,12 @@ fn feedforward_tick_clamps_velocity_offset_to_command_multiple_and_latches() {
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
-        tmc_state.velocity_feedforward.store(true, Relaxed);
         tmc_state
+            .feedforward
+            .velocity_feedforward
+            .store(true, Relaxed);
+        tmc_state
+            .feedforward
             .velocity_feedforward_gain_permille
             .store(60_000, Relaxed);
         stepper_state.interval.store(8_400_000, Relaxed);
@@ -2691,8 +2713,8 @@ fn feedforward_tick_clamps_velocity_offset_to_command_multiple_and_latches() {
             tmc.into_inner().writes,
             std::vec![(PID_VELOCITY_OFFSET.addr(), expected as u32)]
         );
-        assert!(tmc_state.velocity_clamp_latched());
-        assert_eq!(tmc_state.velocity_clamp_count(), 1);
+        assert!(tmc_state.feedforward.velocity_clamp_latched());
+        assert_eq!(tmc_state.feedforward.velocity_clamp_count(), 1);
     });
 }
 
@@ -2755,8 +2777,12 @@ fn feedforward_tick_retries_failed_velocity_offset_clear() {
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
-        tmc_state.velocity_feedforward.store(true, Relaxed);
         tmc_state
+            .feedforward
+            .velocity_feedforward
+            .store(true, Relaxed);
+        tmc_state
+            .feedforward
             .velocity_feedforward_gain_permille
             .store(1_000, Relaxed);
         stepper_state.interval.store(2_800, Relaxed);
@@ -2784,7 +2810,10 @@ fn feedforward_tick_retries_failed_velocity_offset_clear() {
         assert!(runtime.feedforward_was_active());
         assert_eq!(runtime.trace_state().cached_velocity_offset, active_offset);
 
-        tmc_state.velocity_feedforward.store(false, Relaxed);
+        tmc_state
+            .feedforward
+            .velocity_feedforward
+            .store(false, Relaxed);
         let mut failed_tmc =
             Tmc4671Spi::new(RuntimeMockSpi::default().fail_writes_to(PID_VELOCITY_OFFSET.addr()));
 
@@ -2851,11 +2880,13 @@ fn feedforward_tick_retries_failed_torque_flux_offset_clear() {
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
-        tmc_state.accel_feedforward.store(true, Relaxed);
+        tmc_state.feedforward.accel_feedforward.store(true, Relaxed);
         tmc_state
+            .feedforward
             .accel_feedforward_accel_gain_permille
             .store(1_000, Relaxed);
         tmc_state
+            .feedforward
             .accel_feedforward_decel_gain_permille
             .store(1_000, Relaxed);
         tmc_state
@@ -2893,7 +2924,10 @@ fn feedforward_tick_retries_failed_torque_flux_offset_clear() {
             (trace.cached_accel_gain_permille, trace.cached_accel_flags)
         };
 
-        tmc_state.accel_feedforward.store(false, Relaxed);
+        tmc_state
+            .feedforward
+            .accel_feedforward
+            .store(false, Relaxed);
         let mut failed_tmc = Tmc4671Spi::new(
             RuntimeMockSpi::default().fail_writes_to(PID_TORQUE_FLUX_OFFSET.addr()),
         );
@@ -2978,8 +3012,12 @@ fn feedforward_tick_skips_unchanged_velocity_offset_write() {
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
-        tmc_state.velocity_feedforward.store(true, Relaxed);
         tmc_state
+            .feedforward
+            .velocity_feedforward
+            .store(true, Relaxed);
+        tmc_state
+            .feedforward
             .velocity_feedforward_gain_permille
             .store(1_000, Relaxed);
         stepper_state.interval.store(2_800, Relaxed);
@@ -3031,8 +3069,12 @@ fn feedforward_tick_retries_velocity_offset_after_a_failed_change() {
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
-        tmc_state.velocity_feedforward.store(true, Relaxed);
         tmc_state
+            .feedforward
+            .velocity_feedforward
+            .store(true, Relaxed);
+        tmc_state
+            .feedforward
             .velocity_feedforward_gain_permille
             .store(1_000, Relaxed);
         stepper_state.interval.store(2_800, Relaxed);
@@ -3103,11 +3145,13 @@ fn feedforward_tick_skips_unchanged_torque_flux_offset_write() {
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
-        tmc_state.accel_feedforward.store(true, Relaxed);
+        tmc_state.feedforward.accel_feedforward.store(true, Relaxed);
         tmc_state
+            .feedforward
             .accel_feedforward_accel_gain_permille
             .store(1_000, Relaxed);
         tmc_state
+            .feedforward
             .accel_feedforward_decel_gain_permille
             .store(1_000, Relaxed);
         tmc_state
@@ -3170,11 +3214,13 @@ fn feedforward_tick_retries_torque_flux_offset_after_a_failed_change() {
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
-        tmc_state.accel_feedforward.store(true, Relaxed);
+        tmc_state.feedforward.accel_feedforward.store(true, Relaxed);
         tmc_state
+            .feedforward
             .accel_feedforward_accel_gain_permille
             .store(1_000, Relaxed);
         tmc_state
+            .feedforward
             .accel_feedforward_decel_gain_permille
             .store(200, Relaxed);
         tmc_state
@@ -3255,11 +3301,13 @@ fn feedforward_fast_tick_skips_torque_flux_offset_slow_work() {
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let config = commissioning_runtime_config();
-        tmc_state.accel_feedforward.store(true, Relaxed);
+        tmc_state.feedforward.accel_feedforward.store(true, Relaxed);
         tmc_state
+            .feedforward
             .accel_feedforward_accel_gain_permille
             .store(1_000, Relaxed);
         tmc_state
+            .feedforward
             .accel_feedforward_decel_gain_permille
             .store(1_000, Relaxed);
         tmc_state
@@ -3310,17 +3358,17 @@ fn command_velocity_reference_can_use_single_consumed_reset_latch() {
     let stepper = crate::state::stepper::StepperChannelState::new();
     runtime.set_motor_enabled_for_test(true);
     runtime.set_planner_velocity_scale_for_test(84_000_000);
-    tmc.feedforward_reset.store(true, Relaxed);
+    tmc.feedforward.feedforward_reset.store(true, Relaxed);
     stepper.interval.store(2_800, Relaxed);
     stepper.direction.store(false, Relaxed);
 
-    let reset = tmc.feedforward_reset.swap(false, Relaxed);
+    let reset = tmc.feedforward.feedforward_reset.swap(false, Relaxed);
     let reference =
         runtime.command_velocity_reference(TmcControlStateRefs::new(&tmc, &stepper), false, reset);
 
     assert!(reset);
     assert_eq!(reference, 0);
-    assert!(!tmc.feedforward_reset.load(Relaxed));
+    assert!(!tmc.feedforward.feedforward_reset.load(Relaxed));
 }
 
 #[test]
@@ -4048,11 +4096,13 @@ async fn last_accel_offset_written(limit_raw: u32, interval_add: i32) -> Option<
     let tmc_state = crate::state::tmc::TmcChannelState::new();
     let stepper_state = crate::state::stepper::StepperChannelState::new();
     let config = commissioning_runtime_config();
-    tmc_state.accel_feedforward.store(true, Relaxed);
+    tmc_state.feedforward.accel_feedforward.store(true, Relaxed);
     tmc_state
+        .feedforward
         .accel_feedforward_accel_gain_permille
         .store(1_000, Relaxed);
     tmc_state
+        .feedforward
         .accel_feedforward_decel_gain_permille
         .store(1_000, Relaxed);
     tmc_state
@@ -4121,11 +4171,13 @@ impl ReservationRig {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         runtime.set_motor_enabled_for_test(true);
         runtime.set_planner_velocity_scale_for_test(84_000_000);
-        tmc_state.accel_feedforward.store(true, Relaxed);
+        tmc_state.feedforward.accel_feedforward.store(true, Relaxed);
         tmc_state
+            .feedforward
             .accel_feedforward_accel_gain_permille
             .store(1_000, Relaxed);
         tmc_state
+            .feedforward
             .accel_feedforward_decel_gain_permille
             .store(1_000, Relaxed);
         tmc_state
@@ -4345,15 +4397,20 @@ fn disengage_clears_the_offset_before_restoring_the_limit() {
     let triggers: [(&str, Trigger); 4] = [
         ("gains to zero", |rig| {
             rig.tmc_state
+                .feedforward
                 .accel_feedforward_accel_gain_permille
                 .store(0, Relaxed);
             rig.tmc_state
+                .feedforward
                 .accel_feedforward_decel_gain_permille
                 .store(0, Relaxed);
             false
         }),
         ("flag off", |rig| {
-            rig.tmc_state.accel_feedforward.store(false, Relaxed);
+            rig.tmc_state
+                .feedforward
+                .accel_feedforward
+                .store(false, Relaxed);
             false
         }),
         ("motor disabled", |rig| {
@@ -4396,7 +4453,10 @@ fn disengage_offset_write_failure_never_raises_the_limit() {
     pollster::block_on(async {
         let mut rig = ReservationRig::eligible(1_000);
         rig.tick().await.unwrap();
-        rig.tmc_state.accel_feedforward.store(false, Relaxed);
+        rig.tmc_state
+            .feedforward
+            .accel_feedforward
+            .store(false, Relaxed);
 
         for _ in 0..3 {
             let failing = RuntimeMockSpi::default().fail_writes_to(PID_TORQUE_FLUX_OFFSET.addr());
@@ -4427,7 +4487,10 @@ fn disengage_limit_write_failure_is_retried() {
     pollster::block_on(async {
         let mut rig = ReservationRig::eligible(1_000);
         rig.tick().await.unwrap();
-        rig.tmc_state.accel_feedforward.store(false, Relaxed);
+        rig.tmc_state
+            .feedforward
+            .accel_feedforward
+            .store(false, Relaxed);
 
         let failing = RuntimeMockSpi::default().fail_writes_to(PID_TORQUE_FLUX_LIMITS.addr());
         assert_eq!(rig.tick_on(failing, false, false).await, Err(()));
@@ -4452,9 +4515,11 @@ fn back_emf_only_mode_never_touches_the_limit() {
     pollster::block_on(async {
         let mut rig = ReservationRig::eligible(1_000);
         rig.tmc_state
+            .feedforward
             .accel_feedforward_accel_gain_permille
             .store(0, Relaxed);
         rig.tmc_state
+            .feedforward
             .accel_feedforward_decel_gain_permille
             .store(0, Relaxed);
 
@@ -4479,6 +4544,7 @@ fn decel_gain_alone_reserves() {
     pollster::block_on(async {
         let mut rig = ReservationRig::eligible(1_000);
         rig.tmc_state
+            .feedforward
             .accel_feedforward_accel_gain_permille
             .store(0, Relaxed);
         rig.stepper_state.interval_add.store(90, Relaxed);
@@ -4744,7 +4810,10 @@ fn set_current_arriving_during_a_transition_write_is_neither_lost_nor_unsafe() {
         rig.tick().await.unwrap();
         assert!(rig.runtime.offset_headroom_engaged());
 
-        rig.tmc_state.accel_feedforward.store(false, Relaxed);
+        rig.tmc_state
+            .feedforward
+            .accel_feedforward
+            .store(false, Relaxed);
         let release_race = RuntimeMockSpi::default().race_pending_config_on_write(
             PID_TORQUE_FLUX_LIMITS.addr(),
             move || {
@@ -4889,7 +4958,10 @@ fn pending_limit_arriving_during_the_release_write_waits_for_the_next_tick() {
     pollster::block_on(async {
         let mut rig = held_rig(1_000);
         let tmc_state = rig.tmc_state;
-        rig.tmc_state.accel_feedforward.store(false, Relaxed);
+        rig.tmc_state
+            .feedforward
+            .accel_feedforward
+            .store(false, Relaxed);
         let race = RuntimeMockSpi::default().race_pending_config_on_write(
             PID_TORQUE_FLUX_LIMITS.addr(),
             move || {

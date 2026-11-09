@@ -198,6 +198,7 @@ where
         .encoder_reversed
         .store(invert, core::sync::atomic::Ordering::Relaxed);
     tmc_state
+        .feedforward
         .feedforward_reset
         .store(true, core::sync::atomic::Ordering::Relaxed);
     defmt::info!(

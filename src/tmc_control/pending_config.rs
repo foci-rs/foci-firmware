@@ -173,14 +173,11 @@ where
 
     if (pending & PENDING_VELOCITY_FEEDFORWARD) != 0 {
         claim(tmc_state, PENDING_VELOCITY_FEEDFORWARD);
-        tmc_state.velocity_feedforward.store(
-            tmc_state.pending_velocity_feedforward.load(Relaxed),
-            Relaxed,
-        );
-        tmc_state.velocity_feedforward_gain_permille.store(
-            tmc_state
-                .pending_velocity_feedforward_gain_permille
-                .load(Relaxed),
+        let ff = &tmc_state.feedforward;
+        ff.velocity_feedforward
+            .store(ff.pending_velocity_feedforward.load(Relaxed), Relaxed);
+        ff.velocity_feedforward_gain_permille.store(
+            ff.pending_velocity_feedforward_gain_permille.load(Relaxed),
             Relaxed,
         );
         tmc_state
@@ -191,18 +188,16 @@ where
 
     if (pending & PENDING_ACCEL_FEEDFORWARD) != 0 {
         claim(tmc_state, PENDING_ACCEL_FEEDFORWARD);
-        tmc_state
-            .accel_feedforward
-            .store(tmc_state.pending_accel_feedforward.load(Relaxed), Relaxed);
-        tmc_state.accel_feedforward_accel_gain_permille.store(
-            tmc_state
-                .pending_accel_feedforward_accel_gain_permille
+        let ff = &tmc_state.feedforward;
+        ff.accel_feedforward
+            .store(ff.pending_accel_feedforward.load(Relaxed), Relaxed);
+        ff.accel_feedforward_accel_gain_permille.store(
+            ff.pending_accel_feedforward_accel_gain_permille
                 .load(Relaxed),
             Relaxed,
         );
-        tmc_state.accel_feedforward_decel_gain_permille.store(
-            tmc_state
-                .pending_accel_feedforward_decel_gain_permille
+        ff.accel_feedforward_decel_gain_permille.store(
+            ff.pending_accel_feedforward_decel_gain_permille
                 .load(Relaxed),
             Relaxed,
         );
@@ -973,9 +968,11 @@ mod tests {
             drain_control_state();
             let before = control_state_sequence();
             tmc_state()
+                .feedforward
                 .pending_velocity_feedforward
                 .store(true, Relaxed);
             tmc_state()
+                .feedforward
                 .pending_velocity_feedforward_gain_permille
                 .store(1_300, Relaxed);
             tmc_state()
@@ -985,9 +982,12 @@ mod tests {
             let (result, _) = drain_with(Default::default()).await;
 
             assert_eq!(result, Ok(()));
-            assert!(tmc_state().velocity_feedforward.load(Relaxed));
+            assert!(tmc_state().feedforward.velocity_feedforward.load(Relaxed));
             assert_eq!(
-                tmc_state().velocity_feedforward_gain_permille.load(Relaxed),
+                tmc_state()
+                    .feedforward
+                    .velocity_feedforward_gain_permille
+                    .load(Relaxed),
                 1_300
             );
             assert_eq!(
@@ -1006,11 +1006,16 @@ mod tests {
         pollster::block_on(async {
             drain_control_state();
             let before = control_state_sequence();
-            tmc_state().pending_accel_feedforward.store(true, Relaxed);
             tmc_state()
+                .feedforward
+                .pending_accel_feedforward
+                .store(true, Relaxed);
+            tmc_state()
+                .feedforward
                 .pending_accel_feedforward_accel_gain_permille
                 .store(700, Relaxed);
             tmc_state()
+                .feedforward
                 .pending_accel_feedforward_decel_gain_permille
                 .store(300, Relaxed);
             tmc_state()
@@ -1020,15 +1025,17 @@ mod tests {
             let (result, _) = drain_with(Default::default()).await;
 
             assert_eq!(result, Ok(()));
-            assert!(tmc_state().accel_feedforward.load(Relaxed));
+            assert!(tmc_state().feedforward.accel_feedforward.load(Relaxed));
             assert_eq!(
                 tmc_state()
+                    .feedforward
                     .accel_feedforward_accel_gain_permille
                     .load(Relaxed),
                 700
             );
             assert_eq!(
                 tmc_state()
+                    .feedforward
                     .accel_feedforward_decel_gain_permille
                     .load(Relaxed),
                 300
