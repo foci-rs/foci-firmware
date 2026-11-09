@@ -1037,7 +1037,7 @@ impl InductanceReject {
 }
 
 fn finish_inductance_evidence(
-    input: InductanceCaptureFinish<'_>,
+    input: &InductanceCaptureFinish<'_>,
 ) -> Result<InductanceEvidence, InductanceReject> {
     let InductanceCaptureFinish {
         data,
@@ -1052,7 +1052,7 @@ fn finish_inductance_evidence(
         first_half,
         second_half,
         saliency_accumulator,
-    } = input;
+    } = *input;
 
     if phi_delta_counts != INDUCTANCE_AC_TARGET_PHI_DELTA_COUNTS
         || sample_count < INDUCTANCE_MIN_AC_SAMPLE_COUNT
@@ -1982,7 +1982,7 @@ fn electrical_id_evaluate<B: CommissioningBackend>(
     let encoder_after = *encoder_after;
     let completed_elapsed_us = *completed_elapsed_us;
     let timing = *timing;
-    let evidence = finish_inductance_evidence(InductanceCaptureFinish {
+    let evidence = finish_inductance_evidence(&InductanceCaptureFinish {
         data,
         encoder_domain: capture.encoder_domain,
         encoder_start: capture.encoder_start,
@@ -3938,7 +3938,7 @@ pub(in crate::commissioning::inner) mod tests {
             }
         }
 
-        let evidence = finish_inductance_evidence(InductanceCaptureFinish {
+        let evidence = finish_inductance_evidence(&InductanceCaptureFinish {
             data: &representative_data(),
             encoder_domain: EncoderDomain::new(4000).unwrap(),
             encoder_start: 10,
@@ -3979,7 +3979,7 @@ pub(in crate::commissioning::inner) mod tests {
 
         let expected_x_average = expected_frame_x_quad(accumulator);
 
-        let evidence = finish_inductance_evidence(InductanceCaptureFinish {
+        let evidence = finish_inductance_evidence(&InductanceCaptureFinish {
             data: &representative_data(),
             encoder_domain: EncoderDomain::new(4000).unwrap(),
             encoder_start: 10,
@@ -4036,7 +4036,7 @@ pub(in crate::commissioning::inner) mod tests {
 
         let expected_x_average = expected_frame_x_quad(accumulator);
 
-        let evidence = finish_inductance_evidence(InductanceCaptureFinish {
+        let evidence = finish_inductance_evidence(&InductanceCaptureFinish {
             data: &representative_data(),
             encoder_domain: EncoderDomain::new(4000).unwrap(),
             encoder_start: 10,
@@ -4103,7 +4103,7 @@ pub(in crate::commissioning::inner) mod tests {
             }
         }
 
-        let Err(rejection) = finish_inductance_evidence(InductanceCaptureFinish {
+        let Err(rejection) = finish_inductance_evidence(&InductanceCaptureFinish {
             data: &representative_data(),
             encoder_domain: EncoderDomain::new(4000).unwrap(),
             encoder_start: 10,

@@ -818,7 +818,7 @@ mod tests {
 
     fn assert_terminal_trace(
         mut engine: CommissioningEngine,
-        result: StepResult,
+        result: &StepResult,
         engine_kind: EngineKind,
         phase_id: CommissionPhase,
         terminal_status_code: u8,
@@ -827,7 +827,7 @@ mod tests {
     ) {
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
         engine.emit_trace_start(&mut backend);
-        engine.emit_trace_after_step(&mut backend, &result);
+        engine.emit_trace_after_step(&mut backend, result);
 
         let events = &backend.trace_events;
         assert_eq!(events.len(), 4);
@@ -1007,7 +1007,7 @@ mod tests {
                 crate::commissioning::run_types::CommissionProfile::Balanced,
             )
             .build(),
-            StepResult::CommissionDone(sample_commission_result(
+            &StepResult::CommissionDone(sample_commission_result(
                 crate::commissioning::run_types::CommissionStatus::Accepted,
             )),
             EngineKind::Commission,
@@ -1018,7 +1018,7 @@ mod tests {
         );
         assert_terminal_trace(
             CommissioningEngine::test_calibrate(0).build(),
-            StepResult::CalibrateDone(sample_adc_cal_result()),
+            &StepResult::CalibrateDone(sample_adc_cal_result()),
             EngineKind::Calibrate,
             crate::commissioning::run_types::CommissionPhase::AdcCalibrate,
             0,
@@ -1027,7 +1027,7 @@ mod tests {
         );
         assert_terminal_trace(
             CommissioningEngine::test_selftest(0).build(),
-            StepResult::SelftestDone,
+            &StepResult::SelftestDone,
             EngineKind::Selftest,
             crate::commissioning::run_types::CommissionPhase::AdcCalibrate,
             0,
@@ -1108,7 +1108,7 @@ mod tests {
                 crate::commissioning::run_types::CommissionProfile::Balanced,
             )
             .build(),
-            StepResult::CommissionDone(sample_commission_result(
+            &StepResult::CommissionDone(sample_commission_result(
                 crate::commissioning::run_types::CommissionStatus::AcceptedWithWarnings,
             )),
             EngineKind::Commission,

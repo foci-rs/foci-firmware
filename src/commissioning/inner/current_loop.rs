@@ -931,7 +931,7 @@ struct DirectionalSampleStep {
 fn advance_after_directional_sample(
     data: &mut CurrentValidateData,
     validate_state: &mut CurrentValidateState,
-    step: DirectionalSampleStep,
+    step: &DirectionalSampleStep,
     directional: AxisDirectionalEvidence,
     feedback_config: crate::config::FeedbackConfig,
 ) -> Result<(), CommissionError> {
@@ -940,7 +940,7 @@ fn advance_after_directional_sample(
         sample_index,
         sample_delay_ms,
         direction,
-    } = step;
+    } = *step;
     match direction {
         CaptureDirection::Forward => {
             data.pending_positive_sample = Some(directional);
@@ -1782,7 +1782,7 @@ fn current_validate_axis_sample_settle<B: CommissioningBackend>(
     if let Err(err) = advance_after_directional_sample(
         data,
         validate_state,
-        DirectionalSampleStep {
+        &DirectionalSampleStep {
             axis,
             sample_index,
             sample_delay_ms,

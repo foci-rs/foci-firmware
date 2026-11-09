@@ -77,8 +77,8 @@ struct CurrentStepRequest {
 /// Decode the two current-step request kinds into one shape.
 ///
 /// The scalar form reports its target on the requested axis and drives the other axis at zero.
-fn decode_current_step_request(kind: TmcRequestKind) -> CurrentStepRequest {
-    match kind {
+fn decode_current_step_request(kind: &TmcRequestKind) -> CurrentStepRequest {
+    match *kind {
         TmcRequestKind::CurrentStepTest {
             oid,
             axis,
@@ -345,7 +345,7 @@ where
                 duration_ms,
                 voltage_limit,
                 reply,
-            } = decode_current_step_request(current_step_kind);
+            } = decode_current_step_request(&current_step_kind);
             let mut report = empty_current_step_report(
                 oid,
                 0,

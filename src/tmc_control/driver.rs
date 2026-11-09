@@ -614,7 +614,7 @@ impl ChannelDriver {
                     next: CommissionNext::PollNow,
                 };
             }
-            poll => match self.runtime.classify_commission_poll(poll) {
+            poll => match self.runtime.classify_commission_poll(&poll) {
                 Some(action) => action,
                 None => return UnitOutcome::Idle,
             },

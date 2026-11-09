@@ -651,10 +651,10 @@ impl TmcControlRuntime {
     #[must_use]
     pub fn classify_commission_poll(
         &self,
-        poll: CommissionPoll,
+        poll: &CommissionPoll,
     ) -> Option<ScheduledCommissionTickAction> {
         self.commission_engine.as_ref()?;
-        match poll {
+        match *poll {
             CommissionPoll::ReadyNow { event } => {
                 Some(ScheduledCommissionTickAction::ReadyNow { event })
             }

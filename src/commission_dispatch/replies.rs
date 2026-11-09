@@ -74,7 +74,7 @@ pub fn emit_terminal_reply<S: CommissionReplySink>(
             status,
             diagnostics,
         } => {
-            emit_commission_diagnostics(sink, oid, diagnostics);
+            emit_commission_diagnostics(sink, oid, &diagnostics);
             sink.foci_commission_phase(oid, phase, status);
         }
         ReplyPayload::CalibrateResult {
@@ -83,7 +83,7 @@ pub fn emit_terminal_reply<S: CommissionReplySink>(
             result,
             diagnostics,
         } => {
-            emit_commission_diagnostics(sink, oid, diagnostics);
+            emit_commission_diagnostics(sink, oid, &diagnostics);
             sink.foci_calibrate_result(oid, status, &result);
         }
         ReplyPayload::CommissionResult {
@@ -118,7 +118,7 @@ pub fn emit_terminal_reply<S: CommissionReplySink>(
             diagnostics,
             done_status,
         } => {
-            emit_commission_diagnostics(sink, oid, diagnostics);
+            emit_commission_diagnostics(sink, oid, &diagnostics);
             for (stage, value) in results.iter() {
                 sink.foci_selftest_result(oid, stage, value);
             }
@@ -156,7 +156,7 @@ pub fn emit_phase_reply<S: CommissionReplySink>(sink: &mut S, oid: u8, phase_id:
 fn emit_commission_diagnostics<S: CommissionReplySink>(
     sink: &mut S,
     oid: u8,
-    diagnostics: CommissionDiagnostics,
+    diagnostics: &CommissionDiagnostics,
 ) {
     for priority in [true, false] {
         for event in diagnostics.iter() {

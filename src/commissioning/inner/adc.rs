@@ -67,8 +67,8 @@ struct ResidualSums {
 fn residual_evidence(
     stage: AdcResidualStage,
     count: u16,
-    registers: ResidualRegisters,
-    sums: ResidualSums,
+    registers: &ResidualRegisters,
+    sums: &ResidualSums,
 ) -> AdcResidualEvidence {
     AdcResidualEvidence {
         stage: residual_stage_code(stage),
@@ -491,13 +491,13 @@ async fn adc_calibrate_residual_sample<B: CommissioningBackend>(
     let evidence = residual_evidence(
         *stage,
         *count,
-        ResidualRegisters {
+        &ResidualRegisters {
             pwm_sv_chop: *pwm_sv_chop,
             pwm_bbm: *pwm_bbm,
             adc_i0_scale_offset: *adc_i0_scale_offset,
             adc_i1_scale_offset: *adc_i1_scale_offset,
         },
-        ResidualSums {
+        &ResidualSums {
             adc_iux: *adc_iux_sum,
             adc_iwy: *adc_iwy_sum,
             pid_flux: *pid_flux_sum,

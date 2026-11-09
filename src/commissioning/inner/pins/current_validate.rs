@@ -96,7 +96,7 @@ fn seed(
     backend: &mut MockBackend,
     profile: Profile,
     axis: crate::commissioning::inner::current_loop::CurrentValidationAxis,
-    shape: SampleShape,
+    shape: &SampleShape,
 ) {
     use crate::commissioning::inner::current_loop::CurrentValidationAxis::{Flux, Torque};
     let sign: i32 = if shape.forward { 1 } else { -1 };
@@ -198,7 +198,7 @@ fn seed_for_next_poll(backend: &mut MockBackend, phase: &InnerPhase, profile: Pr
         backend,
         profile,
         axis,
-        SampleShape {
+        &SampleShape {
             forward: matches!(direction, CaptureDirection::Forward),
             sample_delay_ms,
             amplitude,
@@ -489,7 +489,7 @@ fn a_half_turn_during_the_sample_stops_the_drive_and_waits_for_the_motion_settle
             &mut backend,
             PASS,
             crate::commissioning::inner::current_loop::CurrentValidationAxis::Flux,
-            SampleShape {
+            &SampleShape {
                 forward: true,
                 sample_delay_ms: 0,
                 amplitude: 224,

@@ -151,7 +151,7 @@ fn scheduled_classification_is_synchronous_for_at_action() {
     runtime.set_commission_engine(CommissioningEngine::test_selftest(7).tmc(tmc).build());
 
     let action = runtime
-        .classify_commission_poll(crate::commissioning::schedule::CommissionPoll::At {
+        .classify_commission_poll(&crate::commissioning::schedule::CommissionPoll::At {
             timestamp_us: 43_000,
             event: None,
         })
@@ -203,7 +203,7 @@ fn scheduled_classification_preserves_phase_event_context_without_delay() {
     ));
 
     let action = runtime
-        .classify_commission_poll(poll)
+        .classify_commission_poll(&poll)
         .expect("engine should be active");
 
     assert!(matches!(
