@@ -16,7 +16,7 @@ use crate::commissioning::types::{
     CandidateGains, ClosedLoopActivationEvidence, CommissionResult, CommissioningBackend,
     CurrentHoldEvidence, CurrentValidationAxisEvidence, CurrentValidationEvidence,
     CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, InductanceEvidence,
-    InnerResult, ResistanceEvidence, StepResult,
+    InductanceIdentificationEvidence, InnerResult, ResistanceEvidence, StepResult,
 };
 use crate::permille::Permille;
 use crate::tmc_register_values::{
@@ -2003,14 +2003,18 @@ fn current_validate_finalize(
             torque_i: data.candidate_gains.torque_i.raw(),
             attempt: data.candidate_attempt,
         },
-        lambda_us: data.gains.lambda_us,
-        theta_e_us: data.model.theta_e_us,
-        theta_source: data.model.theta_source,
-        bandwidth_hz: data.gains.effective_bandwidth_hz,
-        inductance: data.inductance,
-        inner_warning_flags: data.inner_warning_flags,
-        timing: data.timing,
-        timing_summary: crate::commissioning::types::pack_commission_timing_summary(data.timing),
+        inductance_run: InductanceIdentificationEvidence {
+            lambda_us: data.gains.lambda_us,
+            theta_e_us: data.model.theta_e_us,
+            theta_source: data.model.theta_source,
+            bandwidth_hz: data.gains.effective_bandwidth_hz,
+            inductance: data.inductance,
+            inner_warning_flags: data.inner_warning_flags,
+            timing: data.timing,
+            timing_summary: crate::commissioning::types::pack_commission_timing_summary(
+                data.timing,
+            ),
+        },
         resistance: ResistanceEvidence {
             selected_count_slope_milli: resistance.selected_r_count_slope_milli,
             gain_path_count_slope_milli: data.resistance_gain_path_count_slope_milli,
@@ -3211,8 +3215,8 @@ pub(in crate::commissioning::inner) mod tests {
                     );
                     assert_eq!(result.inner.resistance.current_ceiling_count, 1_600);
                     assert!(!result.inner.resistance.power_stage_tripped);
-                    assert_eq!(result.inner.theta_e_us, 100);
-                    assert_eq!(result.inner.theta_source, 0);
+                    assert_eq!(result.inner.inductance_run.theta_e_us, 100);
+                    assert_eq!(result.inner.inductance_run.theta_source, 0);
                 }
                 other => panic!("expected failed CommissionDone, got {other:?}"),
             }

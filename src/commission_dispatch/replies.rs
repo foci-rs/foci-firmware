@@ -107,7 +107,7 @@ pub fn emit_terminal_reply<S: CommissionReplySink>(
             sink.foci_resistance_run(commission_resistance_run_report(oid, inner));
             emit_inductance_evidence(sink, oid, inner);
             emit_current_loop_evidence(sink, oid, status, &result);
-            for (method, summary) in inner.timing.iter().copied().enumerate() {
+            for (method, summary) in inner.inductance_run.timing.iter().copied().enumerate() {
                 sink.foci_commission_timing(commission_timing_report(oid, method as u8, summary));
             }
             sink.foci_commission_done(commission_done_reply(oid, status, &result));
@@ -242,7 +242,7 @@ fn commission_resistance_axis_report(
 }
 
 fn emit_inductance_evidence<S: CommissionReplySink>(sink: &mut S, oid: u8, inner: &InnerResult) {
-    let evidence = inner.inductance;
+    let evidence = inner.inductance_run.inductance;
     if evidence.run.source == INDUCTANCE_SOURCE_NONE || evidence.run.sample_count == 0 {
         return;
     }
@@ -446,15 +446,15 @@ fn commission_done_reply(oid: u8, status: u8, result: &CommissionResult) -> Foci
         flux_i: inner.flux_i,
         torque_p: inner.torque_p,
         torque_i: inner.torque_i,
-        lambda_us: inner.lambda_us,
-        theta_e_us: inner.theta_e_us,
-        theta_source: inner.theta_source,
-        bandwidth_hz: u16::try_from(inner.bandwidth_hz).unwrap_or(u16::MAX),
+        lambda_us: inner.inductance_run.lambda_us,
+        theta_e_us: inner.inductance_run.theta_e_us,
+        theta_source: inner.inductance_run.theta_source,
+        bandwidth_hz: u16::try_from(inner.inductance_run.bandwidth_hz).unwrap_or(u16::MAX),
         velocity_p: result.velocity_p,
         velocity_i: result.velocity_i,
         position_p: result.position_p,
-        inner_warning_flags: inner.inner_warning_flags,
-        timing_summary: inner.timing_summary,
+        inner_warning_flags: inner.inductance_run.inner_warning_flags,
+        timing_summary: inner.inductance_run.timing_summary,
     }
 }
 
@@ -991,14 +991,16 @@ mod tests {
                     torque_i: 18,
                     attempt: 0,
                 },
-                lambda_us: 19,
-                theta_e_us: 20,
-                theta_source: 0,
-                bandwidth_hz: 22,
-                inductance: InductanceEvidence::test_fixture(),
-                inner_warning_flags: 26,
-                timing: [crate::commissioning::types::CommissionTimingSummary::NOT_RUN; 3],
-                timing_summary: 0,
+                inductance_run: crate::commissioning::types::InductanceIdentificationEvidence {
+                    lambda_us: 19,
+                    theta_e_us: 20,
+                    theta_source: 0,
+                    bandwidth_hz: 22,
+                    inductance: InductanceEvidence::test_fixture(),
+                    inner_warning_flags: 26,
+                    timing: [crate::commissioning::types::CommissionTimingSummary::NOT_RUN; 3],
+                    timing_summary: 0,
+                },
                 resistance: crate::commissioning::types::ResistanceEvidence {
                     selected_count_slope_milli: 1050,
                     gain_path_count_slope_milli: 16,
@@ -1264,7 +1266,7 @@ mod tests {
     #[test]
     fn commission_done_reply_carries_the_gains_firmware_publishes() {
         let mut result = commission_result();
-        result.inner.bandwidth_hz = u32::from(u16::MAX) + 1;
+        result.inner.inductance_run.bandwidth_hz = u32::from(u16::MAX) + 1;
 
         let reply = commission_done_reply(6, 7, &result);
 
@@ -1441,7 +1443,8 @@ mod tests {
     fn commission_result_emits_inductance_evidence_before_terminal_result() {
         let mut sink = RecordingSink::default();
         let mut result = commission_result();
-        result.inner.inductance = crate::commissioning::types::InductanceEvidence::test_fixture();
+        result.inner.inductance_run.inductance =
+            crate::commissioning::types::InductanceEvidence::test_fixture();
 
         emit_terminal_reply(
             &mut sink,
@@ -1488,7 +1491,7 @@ mod tests {
     fn commission_result_skips_empty_inductance_evidence() {
         let mut sink = RecordingSink::default();
         let mut result = commission_result();
-        result.inner.inductance = InductanceEvidence::EMPTY;
+        result.inner.inductance_run.inductance = InductanceEvidence::EMPTY;
 
         emit_terminal_reply(
             &mut sink,

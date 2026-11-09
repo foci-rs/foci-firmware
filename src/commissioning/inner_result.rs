@@ -1,7 +1,8 @@
 //! Per-phase evidence groups held by [`InnerResult`](crate::commissioning::types::InnerResult).
 
 use crate::commissioning::types::{
-    AdcResidualEvidence, CurrentValidationAxisEvidence, CurrentValidationSettledSampleEvidence,
+    AdcResidualEvidence, CommissionTimingSummary, CurrentValidationAxisEvidence,
+    CurrentValidationSettledSampleEvidence, InductanceEvidence,
 };
 
 /// Encoder-alignment evidence with the ADC residual blocks sampled around it.
@@ -142,4 +143,20 @@ pub struct CandidateGains {
     pub torque_p: u16,
     pub torque_i: u16,
     pub attempt: u8,
+}
+
+/// Inductance-identification evidence: loop timing terms, inductance, warnings and capture timing.
+#[derive(Debug, Clone, defmt::Format)]
+pub struct InductanceIdentificationEvidence {
+    pub lambda_us: u32,
+    pub theta_e_us: u32,
+    /// Source of `theta_e_us`: 0 = the accepted inductance run's phase-delay estimate, 1 = board-
+    /// configured fallback.
+    pub theta_source: u8,
+    pub bandwidth_hz: u32,
+    pub inductance: InductanceEvidence,
+    pub inner_warning_flags: u8,
+    pub timing: [CommissionTimingSummary; 3],
+    /// Packed terminal timing status derived from [`Self::timing`].
+    pub timing_summary: u32,
 }

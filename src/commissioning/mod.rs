@@ -651,11 +651,11 @@ mod tests {
         assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 936);
         assert_eq!(
             size_of::<inner::InnerPhase>(),
-            3_392,
+            3_408,
             "the gain-floor capture buffer must stay inside the existing variant slack"
         );
-        assert_eq!(size_of::<CommissioningEngine>(), 4_928);
-        assert!(size_of::<CommissioningEngine>() <= 4_928);
+        assert_eq!(size_of::<CommissioningEngine>(), 4_944);
+        assert!(size_of::<CommissioningEngine>() <= 4_944);
         assert!(size_of::<CommissioningEngine>() <= 6_144);
         assert!(size_of::<capture_timing::CaptureTiming>() <= 64);
         assert!(size_of::<capture_timing::CaptureTimingEvidence>() <= 32);
@@ -667,15 +667,15 @@ mod tests {
             size_of::<crate::commissioning::transient_buffer::DelayTimestampOffsets>(),
             514
         );
-        assert_eq!(engine_step, 4_352);
-        assert!(engine_step <= 4_352);
-        assert_eq!(step_inner, 4_304);
-        assert!(step_inner <= 4_304);
+        assert_eq!(engine_step, 4_368);
+        assert!(engine_step <= 4_368);
+        assert_eq!(step_inner, 4_320);
+        assert!(step_inner <= 4_320);
         assert_eq!(electrical_id, 656);
         assert!(electrical_id <= 656);
         assert!(electrical_id <= 720);
-        assert_eq!(scheduled_step, 4_432);
-        assert!(scheduled_step <= 4_432);
+        assert_eq!(scheduled_step, 4_448);
+        assert!(scheduled_step <= 4_448);
     }
 
     fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {
@@ -706,14 +706,16 @@ mod tests {
                 torque_i: 20,
                 attempt: 0,
             },
-            lambda_us: 100,
-            theta_e_us: 50,
-            theta_source: 0,
-            bandwidth_hz: 1000,
-            inductance: crate::commissioning::types::InductanceEvidence::EMPTY,
-            inner_warning_flags: 0,
-            timing: [crate::commissioning::types::CommissionTimingSummary::NOT_RUN; 3],
-            timing_summary: 0,
+            inductance_run: crate::commissioning::types::InductanceIdentificationEvidence {
+                lambda_us: 100,
+                theta_e_us: 50,
+                theta_source: 0,
+                bandwidth_hz: 1000,
+                inductance: crate::commissioning::types::InductanceEvidence::EMPTY,
+                inner_warning_flags: 0,
+                timing: [crate::commissioning::types::CommissionTimingSummary::NOT_RUN; 3],
+                timing_summary: 0,
+            },
             resistance: crate::commissioning::types::ResistanceEvidence {
                 selected_count_slope_milli: 1706,
                 gain_path_count_slope_milli: 1706,

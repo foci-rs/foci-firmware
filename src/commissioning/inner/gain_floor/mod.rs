@@ -465,14 +465,16 @@ mod tests {
                 torque_i: 20,
                 attempt: 0,
             },
-            lambda_us: 100,
-            theta_e_us: 50,
-            theta_source: 0,
-            bandwidth_hz: 600,
-            inductance: InductanceEvidence::EMPTY,
-            inner_warning_flags: 0,
-            timing: [CommissionTimingSummary::NOT_RUN; 3],
-            timing_summary: 0,
+            inductance_run: crate::commissioning::types::InductanceIdentificationEvidence {
+                lambda_us: 100,
+                theta_e_us: 50,
+                theta_source: 0,
+                bandwidth_hz: 600,
+                inductance: InductanceEvidence::EMPTY,
+                inner_warning_flags: 0,
+                timing: [CommissionTimingSummary::NOT_RUN; 3],
+                timing_summary: 0,
+            },
             resistance: crate::commissioning::types::ResistanceEvidence {
                 selected_count_slope_milli: 1706,
                 gain_path_count_slope_milli: 1706,
@@ -831,7 +833,7 @@ mod tests {
                     ..
                 } = &mut phase
                 {
-                    result.bandwidth_hz = bandwidth_hz as u32;
+                    result.inductance_run.bandwidth_hz = bandwidth_hz as u32;
                 }
                 let mut backend = MockBackend::new();
                 backend.advance_elapsed_on_delay = true;

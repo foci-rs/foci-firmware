@@ -6,7 +6,7 @@ use crate::commissioning::run_types::{CommissionError, CommissionPhase, Commissi
 pub use crate::commissioning::backend::CommissioningBackend;
 pub use crate::commissioning::inner_result::{
     CandidateGains, ClosedLoopActivationEvidence, CurrentHoldEvidence, CurrentValidationEvidence,
-    EncoderAlignmentEvidence, ResistanceEvidence,
+    EncoderAlignmentEvidence, InductanceIdentificationEvidence, ResistanceEvidence,
 };
 
 /// One current-axis validation evidence item for a single sample delay.
@@ -362,17 +362,7 @@ pub struct InnerResult {
     /// Computed torque I gain (raw Q4.12).
     pub torque_i: u16,
     pub candidate: CandidateGains,
-    pub lambda_us: u32,
-    pub theta_e_us: u32,
-    /// Source of `theta_e_us`: 0 = the accepted inductance run's phase-delay estimate, 1 = board-
-    /// configured fallback.
-    pub theta_source: u8,
-    pub bandwidth_hz: u32,
-    pub inductance: InductanceEvidence,
-    pub inner_warning_flags: u8,
-    pub timing: [CommissionTimingSummary; 3],
-    /// Packed terminal timing status derived from [`Self::timing`].
-    pub timing_summary: u32,
+    pub inductance_run: InductanceIdentificationEvidence,
     pub resistance: ResistanceEvidence,
 
     pub encoder_alignment_count: u32,

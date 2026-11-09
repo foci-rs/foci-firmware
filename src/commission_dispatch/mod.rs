@@ -162,7 +162,7 @@ fn zero_commission_result() -> CommissionResult {
         CandidateGains, ClosedLoopActivationEvidence, CommissionTimingSummary, CurrentHoldEvidence,
         CurrentValidationAxisEvidence, CurrentValidationEvidence,
         CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, InductanceEvidence,
-        InnerResult, ResistanceEvidence,
+        InductanceIdentificationEvidence, InnerResult, ResistanceEvidence,
     };
 
     let inner = InnerResult {
@@ -188,14 +188,16 @@ fn zero_commission_result() -> CommissionResult {
             torque_i: 0,
             attempt: 0,
         },
-        lambda_us: 0,
-        theta_e_us: 0,
-        theta_source: 0,
-        bandwidth_hz: 0,
-        inductance: InductanceEvidence::EMPTY,
-        inner_warning_flags: 0,
-        timing: [CommissionTimingSummary::NOT_RUN; 3],
-        timing_summary: 0,
+        inductance_run: InductanceIdentificationEvidence {
+            lambda_us: 0,
+            theta_e_us: 0,
+            theta_source: 0,
+            bandwidth_hz: 0,
+            inductance: InductanceEvidence::EMPTY,
+            inner_warning_flags: 0,
+            timing: [CommissionTimingSummary::NOT_RUN; 3],
+            timing_summary: 0,
+        },
         resistance: ResistanceEvidence {
             selected_count_slope_milli: 0,
             gain_path_count_slope_milli: 0,
