@@ -23,9 +23,13 @@ pub struct HostConfigState {
     position_i_value: AtomicU16,
     velocity_p_value: AtomicU16,
     velocity_i_value: AtomicU16,
+    /// Host-requested velocity biquad cutoff in Hz.
     pub velocity_filter_hz: AtomicOptionalFilterHz,
+    /// Host-requested torque biquad cutoff in Hz.
     pub torque_filter_hz: AtomicOptionalFilterHz,
+    /// Host-requested position biquad cutoff in Hz.
     pub position_filter_hz: AtomicOptionalFilterHz,
+    /// Host-requested flux biquad cutoff in Hz.
     pub flux_filter_hz: AtomicOptionalFilterHz,
     /// `FILTER_TOUCHED_*` bits for the filters a host request changed since the last applied
     /// `PENDING_FILTERS` drain; the drain records one application per bit.
@@ -36,7 +40,9 @@ pub struct HostConfigState {
     /// connect-time burst off the bounded TMC request channel (a dropped `#[klipper_command]` is
     /// an MCU shutdown).
     pub config_apply_pending: AtomicU8,
+    /// PID velocity limit that caps the position PID output; set by `tmc_set_velocity_limit`.
     pub velocity_limit_cfg: AtomicU32,
+    /// Operational `PIDOUT_UQ_UD_LIMITS` value, recorded once the live diagnostic write succeeds.
     pub voltage_limit_cfg: AtomicU32,
     /// Requested RMS run current in milliamps, applied on the control tick.
     pub run_current_ma_cfg: AtomicU32,

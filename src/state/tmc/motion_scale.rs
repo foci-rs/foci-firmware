@@ -4,6 +4,7 @@ use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 /// Encoder and planner resolution mirrors, published together under `configured`.
 pub struct MotionScaleState {
+    /// Encoder pulses per mechanical revolution; prefer `encoder_ppr()`, which honors `configured`.
     pub encoder_ppr: AtomicU32,
     encoder_counts_per_rev: AtomicU32,
     tmc_grid: AtomicU32,

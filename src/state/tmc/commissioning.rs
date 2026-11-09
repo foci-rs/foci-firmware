@@ -7,6 +7,7 @@ use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, Ordering};
 pub struct AdcVmOffsetSnapshot {
     /// Averaged raw `ADC_VM` count captured in mode 5 (`VDD/2`).
     pub offset_raw: u16,
+    /// Number of mode-5 samples averaged into `offset_raw`.
     pub sample_count: u8,
 }
 
@@ -14,7 +15,9 @@ pub struct AdcVmOffsetSnapshot {
 pub struct CommissioningState {
     adc_vm_offset_raw: AtomicU16,
     adc_vm_offset_sample_count: AtomicU8,
+    /// Encoder direction last written to `ABN_DECODER_MODE`.
     pub encoder_reversed: AtomicBool,
+    /// Set while a commissioning run is in progress on this channel.
     pub commission_in_flight: AtomicBool,
     /// Operator-requested cancel of this channel's in-flight commissioning run. Set by
     /// `foci_commission_cancel` (P2); reset to `false` at every run start so a stale write cannot

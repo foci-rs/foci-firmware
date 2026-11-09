@@ -15,10 +15,15 @@ pub struct HomingState {
     /// Consecutive control ticks over threshold before either check's latch
     /// sets.
     pub stall_persistence: AtomicU8,
+    /// Set when the host configures a stall-detection endstop pin for this channel.
     pub stall_endstop_configured: AtomicBool,
+    /// Set while a stall detector check has latched during the active homing move.
     pub stall_latched: AtomicBool,
+    /// Set while the homing current clamp is applied on the chip.
     pub homing_clamp_active: AtomicBool,
+    /// Whether the stall detector had latched when the most recent homing mode finished.
     pub stall_result_latched: AtomicBool,
+    /// Peak position error of the most recent completed homing mode, in TMC position units.
     pub stall_peak_error_units: AtomicU32,
     /// Detector tick at which the most recent latch set, 0 if none.
     pub stall_trigger_tick: AtomicU32,

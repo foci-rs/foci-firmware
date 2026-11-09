@@ -4,10 +4,12 @@ use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, Ordering};
 
 /// Armed flag, pin levels and the safe-state restore bookkeeping.
 pub struct ArmingState {
+    /// Whether the motor is armed; the step ISR returns early while it is clear.
     pub motor_armed: AtomicBool,
     /// Mirrors the physical enable-pin GPIO level; written only by the
     /// `CommissionMotorControl::set_enable_pin` impl on `SharedCommissioningBackend`.
     pub enable_pin_asserted: AtomicBool,
+    /// Mirrors the physical TMC4671 status-pin level; written by the board task each control pass.
     pub status_pin_asserted: AtomicBool,
     /// Captured at commission time from the `MOTOR_TYPE_N_POLE_PAIRS` write; zero means no
     /// commission yet (sentinel check inactive). Used by `arm_motor_electrical` to detect silent
@@ -22,6 +24,7 @@ pub struct ArmingState {
     /// `arm_motor_electrical` refuses to arm while set. Cleared by the next failure-free restore
     /// pass.
     pub safe_state_last_pass_failed: AtomicBool,
+    /// Number of verified writes that failed in the most recent restore pass.
     pub safe_state_failed_writes: AtomicU8,
     /// Address of the first write that failed in the most recent restore pass; `0xFF` means none.
     pub safe_state_first_failed_register: AtomicU8,

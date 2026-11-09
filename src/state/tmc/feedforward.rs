@@ -4,6 +4,7 @@ use core::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, Ordering};
 
 /// Runtime and host-requested feedforward settings, the clamp latch and the control-tick mirrors.
 pub struct FeedforwardState {
+    /// Runtime velocity feedforward enable.
     pub velocity_feedforward: AtomicBool,
     /// Runtime gain in permille applied to the RPM-domain velocity feedforward
     /// offset (1000 = unity).
