@@ -8,7 +8,8 @@ use super::DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT;
 use super::optional::{AtomicOptionalFilterHz, AtomicOptionalInvert};
 use crate::pid::{InnerLoopGains, OuterLoopGains};
 
-/// Retained outer-loop gains and gains recorded for the TMC task to apply.
+/// Host-requested gains, filter cutoffs and configured limits for the TMC task to apply, plus the
+/// pending-apply and touched-filter bitmasks that tell it what changed.
 pub struct HostConfigState {
     pending_inner_gain_flux_p: AtomicU16,
     pending_inner_gain_flux_i: AtomicU16,
@@ -32,9 +33,8 @@ pub struct HostConfigState {
     /// Bitmask of `PENDING_*` configuration items the TMC task must apply on its next control tick.
     ///
     /// Config-time setters record state here instead of enqueueing requests, keeping the
-    /// connect-time
-    /// burst off the bounded TMC request channel (a dropped `#[klipper_command]` is an MCU
-    /// shutdown).
+    /// connect-time burst off the bounded TMC request channel (a dropped `#[klipper_command]` is
+    /// an MCU shutdown).
     pub config_apply_pending: AtomicU8,
     pub velocity_limit_cfg: AtomicU32,
     pub voltage_limit_cfg: AtomicU32,

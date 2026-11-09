@@ -847,8 +847,8 @@ impl TmcControlRuntime {
 
     /// Cancel this channel's in-flight commissioning run on operator request.
     ///
-    /// Returns `None` when `tmc.cancel_requested` was not set or nothing needs cancelling
-    /// (the flag is consumed either way). The caller must emit the returned reply.
+    /// Returns `None` when `tmc.commissioning.cancel_requested` was not set or nothing needs
+    /// cancelling (the flag is consumed either way). The caller must emit the returned reply.
     pub async fn drive_operator_cancel<B>(
         &mut self,
         backend: &mut B,

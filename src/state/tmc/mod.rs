@@ -68,6 +68,7 @@ pub use optional::{AtomicOptionalFilterHz, AtomicOptionalInvert};
 
 /// Runtime state for one board-local TMC4671 channel.
 pub struct TmcChannelState {
+    /// Operational current limit, headroom reservation and deferred run limit.
     pub limits: LimitsState,
     /// Armed flag and pin-level mirrors.
     pub arming: ArmingState,
@@ -113,6 +114,8 @@ impl TmcChannelState {
     /// - Guards clear after the values they guard: `host_config` (which holds
     ///   `config_apply_pending` and `filters_touched`) runs after `feedforward`, so no pending bit
     ///   is cleared before the pending values it selects.
+    /// - `limits` runs before `arming` only because that was the existing relative order; no ISR
+    ///   reads it.
     /// - `pid_error_sums_clear` goes last.
     pub fn reset(&self) {
         use core::sync::atomic::Ordering::Relaxed;

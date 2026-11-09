@@ -43,8 +43,7 @@ impl MotionScaleState {
     /// # Errors
     ///
     /// Returns [`crate::motion_scale::MotionScaleError`] without changing any mirror when encoder
-    /// or
-    /// planner resolution is invalid.
+    /// or planner resolution is invalid.
     pub fn configure(
         &self,
         stepper_state: &crate::state::stepper::StepperChannelState,

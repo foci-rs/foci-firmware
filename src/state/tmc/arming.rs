@@ -10,8 +10,8 @@ pub struct ArmingState {
     pub enable_pin_asserted: AtomicBool,
     pub status_pin_asserted: AtomicBool,
     /// Captured at commission time from the `MOTOR_TYPE_N_POLE_PAIRS` write; zero means no
-    /// commission yet
-    /// (sentinel check inactive). Used by `arm_motor_electrical` to detect silent chip resets.
+    /// commission yet (sentinel check inactive). Used by `arm_motor_electrical` to detect silent
+    /// chip resets.
     pub motor_sentinel: AtomicU32,
     /// Set by every `restore_safe_state_via_backend` pass, clean or not; cleared only by
     /// `arm_motor_electrical` after the sentinel and PI-representation readbacks succeed, or by
@@ -26,14 +26,14 @@ pub struct ArmingState {
     /// Address of the first write that failed in the most recent restore pass; `0xFF` means none.
     pub safe_state_first_failed_register: AtomicU8,
     /// Logical sub-register selector (4=torque, 5=flux, 6=velocity, 7=position) when the first
-    /// failure
-    /// was a PID error-sum clear, since all four share one physical selector; `0xFF` otherwise.
+    /// failure was a PID error-sum clear, since all four share one physical selector; `0xFF`
+    /// otherwise.
     pub safe_state_first_failed_sub_addr: AtomicU8,
     /// Board-monotonic ms timestamp of the most recent restore pass; diagnostic only, wraps every
     /// ~49 days.
     pub safe_state_failure_timestamp_ms: AtomicU32,
     /// Completed restore passes, clean or not; saturating, cleared only by
-    /// [`TmcChannelState::reset`].
+    /// [`crate::state::tmc::TmcChannelState::reset`].
     pub safe_state_pass_count: AtomicU16,
     pi_representation_established: AtomicBool,
 }
