@@ -398,23 +398,23 @@ fn commission_current_loop_filters_report(
 fn commission_current_loop_hold_report(oid: u8, inner: &InnerResult) -> CurrentLoopHoldReport {
     CurrentLoopHoldReport {
         oid,
-        hold_status: inner.current_hold_status,
-        warning_flags: inner.current_hold_warning_flags,
-        elapsed_us: inner.current_hold_elapsed_us,
-        requested_sample_period_us: inner.current_hold_requested_sample_period_us,
-        sample_count: inner.current_hold_sample_count,
-        position_span_count: inner.current_hold_position_span_count,
-        position_drift_count: inner.current_hold_position_drift_count,
-        torque_mean_count: inner.current_hold_torque_mean_count,
-        torque_rms_count: inner.current_hold_torque_rms_count,
-        torque_peak_to_peak_count: inner.current_hold_torque_peak_to_peak_count,
-        torque_crossing_count: inner.current_hold_torque_crossing_count,
-        flux_mean_count: inner.current_hold_flux_mean_count,
-        flux_rms_count: inner.current_hold_flux_rms_count,
-        flux_peak_to_peak_count: inner.current_hold_flux_peak_to_peak_count,
-        flux_crossing_count: inner.current_hold_flux_crossing_count,
-        status_flags_or: inner.current_hold_status_flags_or,
-        actionable_status_count: inner.current_hold_actionable_status_count,
+        hold_status: inner.hold.status,
+        warning_flags: inner.hold.warning_flags,
+        elapsed_us: inner.hold.elapsed_us,
+        requested_sample_period_us: inner.hold.requested_sample_period_us,
+        sample_count: inner.hold.sample_count,
+        position_span_count: inner.hold.position_span_count,
+        position_drift_count: inner.hold.position_drift_count,
+        torque_mean_count: inner.hold.torque_mean_count,
+        torque_rms_count: inner.hold.torque_rms_count,
+        torque_peak_to_peak_count: inner.hold.torque_peak_to_peak_count,
+        torque_crossing_count: inner.hold.torque_crossing_count,
+        flux_mean_count: inner.hold.flux_mean_count,
+        flux_rms_count: inner.hold.flux_rms_count,
+        flux_peak_to_peak_count: inner.hold.flux_peak_to_peak_count,
+        flux_crossing_count: inner.hold.flux_crossing_count,
+        status_flags_or: inner.hold.status_flags_or,
+        actionable_status_count: inner.hold.actionable_status_count,
     }
 }
 
@@ -1046,24 +1046,26 @@ mod tests {
                 closed_loop_activation_drift_count: 0,
                 closed_loop_activation_threshold_count: 0,
                 closed_loop_activation_runaway: 0,
-                current_hold_status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
-                current_hold_warning_flags: 0,
-                current_hold_elapsed_us: 0,
-                current_hold_requested_sample_period_us:
-                    crate::commissioning::analysis::HOLD_GATE_SAMPLE_PERIOD_US as u16,
-                current_hold_sample_count: 0,
-                current_hold_position_span_count: 0,
-                current_hold_position_drift_count: 0,
-                current_hold_torque_mean_count: 0,
-                current_hold_torque_rms_count: 0,
-                current_hold_torque_peak_to_peak_count: 0,
-                current_hold_torque_crossing_count: 0,
-                current_hold_flux_mean_count: 0,
-                current_hold_flux_rms_count: 0,
-                current_hold_flux_peak_to_peak_count: 0,
-                current_hold_flux_crossing_count: 0,
-                current_hold_status_flags_or: 0,
-                current_hold_actionable_status_count: 0,
+                hold: crate::commissioning::types::CurrentHoldEvidence {
+                    status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
+                    warning_flags: 0,
+                    elapsed_us: 0,
+                    requested_sample_period_us:
+                        crate::commissioning::analysis::HOLD_GATE_SAMPLE_PERIOD_US as u16,
+                    sample_count: 0,
+                    position_span_count: 0,
+                    position_drift_count: 0,
+                    torque_mean_count: 0,
+                    torque_rms_count: 0,
+                    torque_peak_to_peak_count: 0,
+                    torque_crossing_count: 0,
+                    flux_mean_count: 0,
+                    flux_rms_count: 0,
+                    flux_peak_to_peak_count: 0,
+                    flux_crossing_count: 0,
+                    status_flags_or: 0,
+                    actionable_status_count: 0,
+                },
                 current_validation_step_amplitude: 128,
                 current_validation_flux_step_amplitude: 128,
                 current_validation_torque_step_amplitude: 128,
@@ -1358,10 +1360,10 @@ mod tests {
     fn current_loop_hold_emits_before_current_loop_run() {
         let mut sink = RecordingSink::default();
         let mut result = commission_result();
-        result.inner.current_hold_status = crate::commissioning::analysis::HOLD_GATE_STATUS_PASS;
-        result.inner.current_hold_sample_count = 250;
-        result.inner.current_hold_torque_rms_count = 12;
-        result.inner.current_hold_flux_rms_count = 9;
+        result.inner.hold.status = crate::commissioning::analysis::HOLD_GATE_STATUS_PASS;
+        result.inner.hold.sample_count = 250;
+        result.inner.hold.torque_rms_count = 12;
+        result.inner.hold.flux_rms_count = 9;
 
         emit_terminal_reply(
             &mut sink,

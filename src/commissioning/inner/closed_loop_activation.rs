@@ -136,23 +136,23 @@ fn saturating_u16(value: u32) -> u16 {
 }
 
 fn copy_hold_metrics(inner: &mut InnerResult, metrics: HoldGateMetrics) {
-    inner.current_hold_status = metrics.status;
-    inner.current_hold_warning_flags = metrics.warning_flags;
-    inner.current_hold_elapsed_us = metrics.elapsed_us;
-    inner.current_hold_requested_sample_period_us = metrics.requested_sample_period_us;
-    inner.current_hold_sample_count = saturating_u8(metrics.sample_count);
-    inner.current_hold_position_span_count = saturating_u16(metrics.position_span_count);
-    inner.current_hold_position_drift_count = saturating_u16(metrics.position_drift_count);
-    inner.current_hold_torque_mean_count = metrics.torque_mean_count;
-    inner.current_hold_torque_rms_count = metrics.torque_rms_count;
-    inner.current_hold_torque_peak_to_peak_count = metrics.torque_peak_to_peak_count;
-    inner.current_hold_torque_crossing_count = saturating_u8(metrics.torque_crossing_count);
-    inner.current_hold_flux_mean_count = metrics.flux_mean_count;
-    inner.current_hold_flux_rms_count = metrics.flux_rms_count;
-    inner.current_hold_flux_peak_to_peak_count = metrics.flux_peak_to_peak_count;
-    inner.current_hold_flux_crossing_count = saturating_u8(metrics.flux_crossing_count);
-    inner.current_hold_status_flags_or = metrics.status_flags_or;
-    inner.current_hold_actionable_status_count = saturating_u8(metrics.actionable_status_count);
+    inner.hold.status = metrics.status;
+    inner.hold.warning_flags = metrics.warning_flags;
+    inner.hold.elapsed_us = metrics.elapsed_us;
+    inner.hold.requested_sample_period_us = metrics.requested_sample_period_us;
+    inner.hold.sample_count = saturating_u8(metrics.sample_count);
+    inner.hold.position_span_count = saturating_u16(metrics.position_span_count);
+    inner.hold.position_drift_count = saturating_u16(metrics.position_drift_count);
+    inner.hold.torque_mean_count = metrics.torque_mean_count;
+    inner.hold.torque_rms_count = metrics.torque_rms_count;
+    inner.hold.torque_peak_to_peak_count = metrics.torque_peak_to_peak_count;
+    inner.hold.torque_crossing_count = saturating_u8(metrics.torque_crossing_count);
+    inner.hold.flux_mean_count = metrics.flux_mean_count;
+    inner.hold.flux_rms_count = metrics.flux_rms_count;
+    inner.hold.flux_peak_to_peak_count = metrics.flux_peak_to_peak_count;
+    inner.hold.flux_crossing_count = saturating_u8(metrics.flux_crossing_count);
+    inner.hold.status_flags_or = metrics.status_flags_or;
+    inner.hold.actionable_status_count = saturating_u8(metrics.actionable_status_count);
 }
 
 #[derive(Clone, Copy)]
@@ -1415,24 +1415,26 @@ pub(in crate::commissioning::inner) mod tests {
             closed_loop_activation_drift_count: 0,
             closed_loop_activation_threshold_count: 0,
             closed_loop_activation_runaway: 0,
-            current_hold_status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
-            current_hold_warning_flags: 0,
-            current_hold_elapsed_us: 0,
-            current_hold_requested_sample_period_us:
-                crate::commissioning::analysis::HOLD_GATE_SAMPLE_PERIOD_US as u16,
-            current_hold_sample_count: 0,
-            current_hold_position_span_count: 0,
-            current_hold_position_drift_count: 0,
-            current_hold_torque_mean_count: 0,
-            current_hold_torque_rms_count: 0,
-            current_hold_torque_peak_to_peak_count: 0,
-            current_hold_torque_crossing_count: 0,
-            current_hold_flux_mean_count: 0,
-            current_hold_flux_rms_count: 0,
-            current_hold_flux_peak_to_peak_count: 0,
-            current_hold_flux_crossing_count: 0,
-            current_hold_status_flags_or: 0,
-            current_hold_actionable_status_count: 0,
+            hold: crate::commissioning::types::CurrentHoldEvidence {
+                status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
+                warning_flags: 0,
+                elapsed_us: 0,
+                requested_sample_period_us:
+                    crate::commissioning::analysis::HOLD_GATE_SAMPLE_PERIOD_US as u16,
+                sample_count: 0,
+                position_span_count: 0,
+                position_drift_count: 0,
+                torque_mean_count: 0,
+                torque_rms_count: 0,
+                torque_peak_to_peak_count: 0,
+                torque_crossing_count: 0,
+                flux_mean_count: 0,
+                flux_rms_count: 0,
+                flux_peak_to_peak_count: 0,
+                flux_crossing_count: 0,
+                status_flags_or: 0,
+                actionable_status_count: 0,
+            },
             current_validation_step_amplitude: 128,
             current_validation_flux_step_amplitude: 128,
             current_validation_torque_step_amplitude: 128,
@@ -2667,9 +2669,9 @@ pub(in crate::commissioning::inner) mod tests {
                 result.inner.current_loop_failure_reason,
                 crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE
             );
-            assert_eq!(result.inner.current_hold_status, HOLD_GATE_STATUS_PASS);
+            assert_eq!(result.inner.hold.status, HOLD_GATE_STATUS_PASS);
             assert_eq!(
-                result.inner.current_hold_warning_flags,
+                result.inner.hold.warning_flags,
                 crate::commissioning::analysis::HOLD_GATE_WARNING_POSITION_SPAN
             );
             assert!(backend.enable_pin);
@@ -2730,15 +2732,12 @@ pub(in crate::commissioning::inner) mod tests {
                 result.inner.current_validation_axes,
                 CURRENT_VALIDATION_AXIS_TORQUE
             );
-            assert_eq!(result.inner.current_hold_status, HOLD_GATE_STATUS_PASS);
-            assert_eq!(result.inner.current_hold_sample_count, 2);
-            assert_eq!(
-                result.inner.current_hold_elapsed_us,
-                HOLD_GATE_SAMPLE_PERIOD_US
-            );
-            assert_eq!(result.inner.current_hold_position_span_count, 2);
-            assert_eq!(result.inner.current_hold_torque_mean_count, 22);
-            assert_eq!(result.inner.current_hold_flux_mean_count, -3);
+            assert_eq!(result.inner.hold.status, HOLD_GATE_STATUS_PASS);
+            assert_eq!(result.inner.hold.sample_count, 2);
+            assert_eq!(result.inner.hold.elapsed_us, HOLD_GATE_SAMPLE_PERIOD_US);
+            assert_eq!(result.inner.hold.position_span_count, 2);
+            assert_eq!(result.inner.hold.torque_mean_count, 22);
+            assert_eq!(result.inner.hold.flux_mean_count, -3);
         });
     }
 
@@ -2795,13 +2794,13 @@ pub(in crate::commissioning::inner) mod tests {
                 result.inner.current_loop_failure_reason,
                 crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE
             );
-            assert_eq!(result.inner.current_hold_status, HOLD_GATE_STATUS_PASS);
+            assert_eq!(result.inner.hold.status, HOLD_GATE_STATUS_PASS);
             assert_eq!(
-                result.inner.current_hold_warning_flags,
+                result.inner.hold.warning_flags,
                 crate::commissioning::analysis::HOLD_GATE_WARNING_POSITION_SPAN
             );
-            assert_eq!(result.inner.current_hold_sample_count, 2);
-            assert_eq!(result.inner.current_hold_position_span_count, 17);
+            assert_eq!(result.inner.hold.sample_count, 2);
+            assert_eq!(result.inner.hold.position_span_count, 17);
             assert!(backend.enable_pin);
         });
     }
@@ -3002,9 +3001,9 @@ pub(in crate::commissioning::inner) mod tests {
                 panic!("expected accepted CommissionDone with hold evidence");
             };
             assert_eq!(result.inner.status, CommissionStatus::Accepted);
-            assert_eq!(result.inner.current_hold_status, HOLD_GATE_STATUS_PASS);
+            assert_eq!(result.inner.hold.status, HOLD_GATE_STATUS_PASS);
             assert_eq!(
-                result.inner.current_hold_warning_flags,
+                result.inner.hold.warning_flags,
                 HOLD_GATE_WARNING_SAMPLE_OVERRUN
             );
             assert!(

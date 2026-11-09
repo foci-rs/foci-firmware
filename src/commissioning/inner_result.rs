@@ -62,3 +62,28 @@ pub struct ResistanceEvidence {
     pub current_ceiling_count: u16,
     pub power_stage_tripped: bool,
 }
+
+/// Sustained-hold gate evidence captured before closed-loop entry.
+#[derive(Debug, Clone, defmt::Format)]
+pub struct CurrentHoldEvidence {
+    /// Sustained-hold gate status (`HOLD_GATE_STATUS_*`).
+    pub status: u8,
+    /// Sustained-hold warning bitfield (`HOLD_GATE_WARNING_*`).
+    pub warning_flags: u16,
+    pub elapsed_us: u32,
+    pub requested_sample_period_us: u16,
+    pub sample_count: u8,
+    pub position_span_count: u16,
+    pub position_drift_count: u16,
+    pub torque_mean_count: i16,
+    pub torque_rms_count: u16,
+    pub torque_peak_to_peak_count: u16,
+    pub torque_crossing_count: u8,
+    pub flux_mean_count: i16,
+    pub flux_rms_count: u16,
+    pub flux_peak_to_peak_count: u16,
+    pub flux_crossing_count: u8,
+    /// OR of all sampled TMC4671 `STATUS_FLAGS`.
+    pub status_flags_or: u32,
+    pub actionable_status_count: u8,
+}

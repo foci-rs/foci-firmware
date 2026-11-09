@@ -4,7 +4,9 @@ use crate::commissioning::run_types::{CommissionError, CommissionPhase, Commissi
 
 /// Compatibility re-export for existing `commissioning::types` backend users.
 pub use crate::commissioning::backend::CommissioningBackend;
-pub use crate::commissioning::inner_result::{EncoderAlignmentEvidence, ResistanceEvidence};
+pub use crate::commissioning::inner_result::{
+    CurrentHoldEvidence, EncoderAlignmentEvidence, ResistanceEvidence,
+};
 
 /// One current-axis validation evidence item for a single sample delay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
@@ -410,26 +412,7 @@ pub struct InnerResult {
     pub closed_loop_activation_drift_count: u16,
     pub closed_loop_activation_threshold_count: u16,
     pub closed_loop_activation_runaway: u8,
-    /// Sustained-hold gate status (`HOLD_GATE_STATUS_*`).
-    pub current_hold_status: u8,
-    /// Sustained-hold warning bitfield (`HOLD_GATE_WARNING_*`).
-    pub current_hold_warning_flags: u16,
-    pub current_hold_elapsed_us: u32,
-    pub current_hold_requested_sample_period_us: u16,
-    pub current_hold_sample_count: u8,
-    pub current_hold_position_span_count: u16,
-    pub current_hold_position_drift_count: u16,
-    pub current_hold_torque_mean_count: i16,
-    pub current_hold_torque_rms_count: u16,
-    pub current_hold_torque_peak_to_peak_count: u16,
-    pub current_hold_torque_crossing_count: u8,
-    pub current_hold_flux_mean_count: i16,
-    pub current_hold_flux_rms_count: u16,
-    pub current_hold_flux_peak_to_peak_count: u16,
-    pub current_hold_flux_crossing_count: u8,
-    /// OR of all sampled TMC4671 `STATUS_FLAGS`.
-    pub current_hold_status_flags_or: u32,
-    pub current_hold_actionable_status_count: u8,
+    pub hold: CurrentHoldEvidence,
     pub current_validation_step_amplitude: u16,
     pub current_validation_flux_step_amplitude: u16,
     pub current_validation_torque_step_amplitude: u16,

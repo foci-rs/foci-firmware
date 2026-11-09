@@ -667,15 +667,15 @@ mod tests {
             size_of::<crate::commissioning::transient_buffer::DelayTimestampOffsets>(),
             514
         );
-        assert_eq!(engine_step, 4_320);
-        assert!(engine_step <= 4_320);
-        assert_eq!(step_inner, 4_272);
-        assert!(step_inner <= 4_272);
+        assert_eq!(engine_step, 4_336);
+        assert!(engine_step <= 4_336);
+        assert_eq!(step_inner, 4_288);
+        assert!(step_inner <= 4_288);
         assert_eq!(electrical_id, 656);
         assert!(electrical_id <= 656);
         assert!(electrical_id <= 720);
-        assert_eq!(scheduled_step, 4_400);
-        assert!(scheduled_step <= 4_400);
+        assert_eq!(scheduled_step, 4_416);
+        assert!(scheduled_step <= 4_416);
     }
 
     fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {
@@ -755,24 +755,26 @@ mod tests {
             closed_loop_activation_drift_count: 0,
             closed_loop_activation_threshold_count: 0,
             closed_loop_activation_runaway: 0,
-            current_hold_status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
-            current_hold_warning_flags: 0,
-            current_hold_elapsed_us: 0,
-            current_hold_requested_sample_period_us:
-                crate::commissioning::analysis::HOLD_GATE_SAMPLE_PERIOD_US as u16,
-            current_hold_sample_count: 0,
-            current_hold_position_span_count: 0,
-            current_hold_position_drift_count: 0,
-            current_hold_torque_mean_count: 0,
-            current_hold_torque_rms_count: 0,
-            current_hold_torque_peak_to_peak_count: 0,
-            current_hold_torque_crossing_count: 0,
-            current_hold_flux_mean_count: 0,
-            current_hold_flux_rms_count: 0,
-            current_hold_flux_peak_to_peak_count: 0,
-            current_hold_flux_crossing_count: 0,
-            current_hold_status_flags_or: 0,
-            current_hold_actionable_status_count: 0,
+            hold: crate::commissioning::types::CurrentHoldEvidence {
+                status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
+                warning_flags: 0,
+                elapsed_us: 0,
+                requested_sample_period_us:
+                    crate::commissioning::analysis::HOLD_GATE_SAMPLE_PERIOD_US as u16,
+                sample_count: 0,
+                position_span_count: 0,
+                position_drift_count: 0,
+                torque_mean_count: 0,
+                torque_rms_count: 0,
+                torque_peak_to_peak_count: 0,
+                torque_crossing_count: 0,
+                flux_mean_count: 0,
+                flux_rms_count: 0,
+                flux_peak_to_peak_count: 0,
+                flux_crossing_count: 0,
+                status_flags_or: 0,
+                actionable_status_count: 0,
+            },
             current_validation_step_amplitude: 128,
             current_validation_flux_step_amplitude: 128,
             current_validation_torque_step_amplitude: 128,
