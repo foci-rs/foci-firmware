@@ -698,16 +698,16 @@ mod reset_tests {
                 "pi_representation_established",
                 u32::from(state.arming.pi_representation_established()),
             ),
-            ("encoder_ppr", state.motion_scale.encoder_ppr.load(Relaxed)),
+            ("encoder_ppr", state.motion_scale.raw_mirrors()[0]),
             (
                 "encoder_counts_per_rev",
-                state.motion_scale.encoder_counts_per_rev.load(Relaxed)
+                state.motion_scale.raw_mirrors()[1]
             ),
-            ("tmc_grid", state.motion_scale.tmc_grid.load(Relaxed)),
-            ("step_width", state.motion_scale.step_width.load(Relaxed)),
+            ("tmc_grid", state.motion_scale.raw_mirrors()[2]),
+            ("step_width", state.motion_scale.raw_mirrors()[3]),
             (
                 "motion_scale_configured",
-                u32::from(state.motion_scale.configured.load(Relaxed))
+                u32::from(state.motion_scale.configured())
             ),
             (
                 "config_apply_pending",
@@ -719,19 +719,35 @@ mod reset_tests {
             ),
             (
                 "velocity_filter_hz",
-                state.host_config.velocity_filter_hz.raw.load(Relaxed)
+                state
+                    .host_config
+                    .velocity_filter_hz
+                    .load(Relaxed)
+                    .map_or(u32::MAX, u32::from)
             ),
             (
                 "torque_filter_hz",
-                state.host_config.torque_filter_hz.raw.load(Relaxed)
+                state
+                    .host_config
+                    .torque_filter_hz
+                    .load(Relaxed)
+                    .map_or(u32::MAX, u32::from)
             ),
             (
                 "position_filter_hz",
-                state.host_config.position_filter_hz.raw.load(Relaxed)
+                state
+                    .host_config
+                    .position_filter_hz
+                    .load(Relaxed)
+                    .map_or(u32::MAX, u32::from)
             ),
             (
                 "flux_filter_hz",
-                state.host_config.flux_filter_hz.raw.load(Relaxed)
+                state
+                    .host_config
+                    .flux_filter_hz
+                    .load(Relaxed)
+                    .map_or(u32::MAX, u32::from)
             ),
             (
                 "filters_touched",
@@ -829,7 +845,11 @@ mod reset_tests {
             ),
             (
                 "encoder_invert_cfg",
-                u32::from(state.host_config.encoder_invert_cfg.raw.load(Relaxed))
+                state
+                    .host_config
+                    .encoder_invert_cfg
+                    .load(Relaxed)
+                    .map_or(u32::from(u8::MAX), u32::from)
             ),
             (
                 "pending_inner_gain_flux_p",

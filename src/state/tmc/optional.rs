@@ -6,7 +6,7 @@ const OPTIONAL_FILTER_HZ_UNSET: u32 = u32::MAX;
 /// explicitly disabled the filter, and `Some(hz)` means the host supplied a
 /// concrete cutoff.
 pub struct AtomicOptionalFilterHz {
-    pub(super) raw: AtomicU32,
+    raw: AtomicU32,
 }
 
 impl AtomicOptionalFilterHz {
@@ -73,7 +73,7 @@ const OPTIONAL_INVERT_UNSET: u8 = u8::MAX;
 /// that case, since there is no safe direction to pick blind. `Some(false)`
 /// and `Some(true)` are both real, host-supplied configurations.
 pub struct AtomicOptionalInvert {
-    pub(super) raw: AtomicU8,
+    raw: AtomicU8,
 }
 
 impl AtomicOptionalInvert {

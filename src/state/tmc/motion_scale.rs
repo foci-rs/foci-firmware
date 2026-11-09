@@ -8,10 +8,10 @@ use core::sync::atomic::{
 /// Encoder and planner resolution mirrors, published together under `configured`.
 pub struct MotionScaleState {
     pub encoder_ppr: AtomicU32,
-    pub(super) encoder_counts_per_rev: AtomicU32,
-    pub(super) tmc_grid: AtomicU32,
-    pub(super) step_width: AtomicU32,
-    pub(super) configured: AtomicBool,
+    encoder_counts_per_rev: AtomicU32,
+    tmc_grid: AtomicU32,
+    step_width: AtomicU32,
+    configured: AtomicBool,
 }
 
 impl MotionScaleState {
@@ -72,6 +72,17 @@ impl MotionScaleState {
         stepper_state.store_planner_steps_per_rev(0);
         self.tmc_grid.store(0, Ordering::Relaxed);
         self.step_width.store(0, Ordering::Relaxed);
+    }
+
+    /// Loads the raw mirrors, ignoring `configured`, so tests can see whether a reset cleared them.
+    #[cfg(test)]
+    pub(super) fn raw_mirrors(&self) -> [u32; 4] {
+        [
+            self.encoder_ppr.load(Ordering::Relaxed),
+            self.encoder_counts_per_rev.load(Ordering::Relaxed),
+            self.tmc_grid.load(Ordering::Relaxed),
+            self.step_width.load(Ordering::Relaxed),
+        ]
     }
 
     /// Returns whether a complete motion scale has been published.
