@@ -6,7 +6,7 @@ pub mod capture_timing;
 pub(crate) mod encoder_domain;
 pub mod helpers;
 pub mod inner;
-pub mod inner_result;
+pub(crate) mod inner_result;
 pub mod run_types;
 pub mod schedule;
 pub mod transient_buffer;
@@ -647,12 +647,13 @@ mod tests {
         let mut runtime = crate::tmc_control::TmcControlRuntime::new_for_channel(0);
         let scheduled_step = size_of_val(&runtime.step_commissioning_scheduled(&mut backend));
 
+        // These sizes include tail padding from the nested evidence groups in `InnerResult`.
         assert_eq!(size_of::<TraceRunState>(), 12);
         assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 936);
         assert_eq!(
             size_of::<inner::InnerPhase>(),
             3_408,
-            "the gain-floor capture buffer must stay inside the existing variant slack"
+            "InnerPhase size changed; the evidence groups in InnerResult add tail padding"
         );
         assert_eq!(size_of::<CommissioningEngine>(), 4_944);
         assert!(size_of::<CommissioningEngine>() <= 4_944);

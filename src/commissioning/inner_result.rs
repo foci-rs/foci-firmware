@@ -6,7 +6,7 @@ use crate::commissioning::types::{
 };
 
 /// Encoder-alignment evidence with the ADC residual blocks sampled around it.
-#[derive(Debug, Clone, defmt::Format)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
 pub struct EncoderAlignmentEvidence {
     /// Folded residual of the aligned encoder count modulo one electrical revolution.
     pub electrical_residual_counts: u16,

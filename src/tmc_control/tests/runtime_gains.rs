@@ -13,6 +13,7 @@ fn runtime_starts_disarmed_and_uncalibrated() {
 
 #[test]
 fn channel_runtime_size_stays_bounded() {
+    // Includes tail padding from the nested evidence groups in `InnerResult`.
     assert_eq!(core::mem::size_of::<TmcControlRuntime>(), 6_448);
 }
 

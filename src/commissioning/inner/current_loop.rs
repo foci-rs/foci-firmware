@@ -2056,7 +2056,7 @@ fn current_validate_finalize(
         },
         encoder_alignment_count: alignment.map_or(0, |result| result.encoder_count),
         encoder_alignment: alignment.map_or(EncoderAlignmentEvidence::EMPTY, |result| {
-            result.encoder_alignment.clone()
+            result.encoder_alignment
         }),
         gains: GainsVerdict {
             gains_source: data.current_loop_evidence.gains_source,
