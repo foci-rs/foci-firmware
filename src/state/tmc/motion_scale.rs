@@ -1,9 +1,6 @@
 //! Published motion-scale mirrors for one TMC4671 channel.
 
-use core::sync::atomic::{
-    AtomicBool, AtomicU32,
-    Ordering::{self, Relaxed},
-};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 /// Encoder and planner resolution mirrors, published together under `configured`.
 pub struct MotionScaleState {
@@ -32,10 +29,10 @@ impl MotionScaleState {
     /// still see the scale as configured.
     pub fn reset(&self) {
         self.configured.store(false, Ordering::Release);
-        self.encoder_ppr.store(0, Relaxed);
-        self.encoder_counts_per_rev.store(0, Relaxed);
-        self.tmc_grid.store(0, Relaxed);
-        self.step_width.store(0, Relaxed);
+        self.encoder_ppr.store(0, Ordering::Relaxed);
+        self.encoder_counts_per_rev.store(0, Ordering::Relaxed);
+        self.tmc_grid.store(0, Ordering::Relaxed);
+        self.step_width.store(0, Ordering::Relaxed);
     }
 
     /// Validates and publishes a complete motion scale to its channel mirrors.

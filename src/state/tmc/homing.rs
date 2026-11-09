@@ -1,6 +1,6 @@
 //! Homing clamp and stall-detector state for one TMC4671 channel.
 
-use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering::Relaxed};
+use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
 /// Homing-move current clamp, stall-detector configuration and latched stall results.
 pub struct HomingState {
@@ -52,18 +52,20 @@ impl HomingState {
 
     /// Restore every field to its default.
     pub fn reset(&self) {
-        self.homing_current_ma.store(0, Relaxed);
-        self.stall_ceiling_units.store(0, Relaxed);
-        self.stall_margin_units.store(0, Relaxed);
-        self.stall_persistence.store(0, Relaxed);
-        self.stall_endstop_configured.store(false, Relaxed);
-        self.stall_latched.store(false, Relaxed);
-        self.homing_clamp_active.store(false, Relaxed);
-        self.stall_result_latched.store(false, Relaxed);
-        self.stall_peak_error_units.store(0, Relaxed);
-        self.stall_trigger_tick.store(0, Relaxed);
-        self.stall_trigger_path.store(0, Relaxed);
-        self.stall_peak_margin_delta_units.store(0, Relaxed);
+        self.homing_current_ma.store(0, Ordering::Relaxed);
+        self.stall_ceiling_units.store(0, Ordering::Relaxed);
+        self.stall_margin_units.store(0, Ordering::Relaxed);
+        self.stall_persistence.store(0, Ordering::Relaxed);
+        self.stall_endstop_configured
+            .store(false, Ordering::Relaxed);
+        self.stall_latched.store(false, Ordering::Relaxed);
+        self.homing_clamp_active.store(false, Ordering::Relaxed);
+        self.stall_result_latched.store(false, Ordering::Relaxed);
+        self.stall_peak_error_units.store(0, Ordering::Relaxed);
+        self.stall_trigger_tick.store(0, Ordering::Relaxed);
+        self.stall_trigger_path.store(0, Ordering::Relaxed);
+        self.stall_peak_margin_delta_units
+            .store(0, Ordering::Relaxed);
     }
 }
 

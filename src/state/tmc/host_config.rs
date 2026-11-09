@@ -83,28 +83,33 @@ impl HostConfigState {
 
     /// Restore the defaults set by [`HostConfigState::new`].
     pub fn reset(&self) {
-        use core::sync::atomic::Ordering::Relaxed;
-
-        self.pending_inner_gain_flux_p.store(0, Relaxed);
-        self.pending_inner_gain_flux_i.store(0, Relaxed);
-        self.pending_inner_gain_torque_p.store(0, Relaxed);
-        self.pending_inner_gain_torque_i.store(0, Relaxed);
-        self.pending_outer_gain_position_p.store(0, Relaxed);
-        self.pending_outer_gain_position_i.store(0, Relaxed);
-        self.pending_outer_gain_velocity_p.store(0, Relaxed);
-        self.pending_outer_gain_velocity_i.store(0, Relaxed);
-        self.store_outer_gains(crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS, Relaxed);
-        self.velocity_filter_hz.store(None, Relaxed);
-        self.torque_filter_hz.store(None, Relaxed);
-        self.position_filter_hz.store(None, Relaxed);
-        self.flux_filter_hz.store(None, Relaxed);
-        self.filters_touched.store(0, Relaxed);
-        self.velocity_limit_cfg.store(500_000, Relaxed);
+        self.pending_inner_gain_flux_p.store(0, Ordering::Relaxed);
+        self.pending_inner_gain_flux_i.store(0, Ordering::Relaxed);
+        self.pending_inner_gain_torque_p.store(0, Ordering::Relaxed);
+        self.pending_inner_gain_torque_i.store(0, Ordering::Relaxed);
+        self.pending_outer_gain_position_p
+            .store(0, Ordering::Relaxed);
+        self.pending_outer_gain_position_i
+            .store(0, Ordering::Relaxed);
+        self.pending_outer_gain_velocity_p
+            .store(0, Ordering::Relaxed);
+        self.pending_outer_gain_velocity_i
+            .store(0, Ordering::Relaxed);
+        self.store_outer_gains(
+            crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS,
+            Ordering::Relaxed,
+        );
+        self.velocity_filter_hz.store(None, Ordering::Relaxed);
+        self.torque_filter_hz.store(None, Ordering::Relaxed);
+        self.position_filter_hz.store(None, Ordering::Relaxed);
+        self.flux_filter_hz.store(None, Ordering::Relaxed);
+        self.filters_touched.store(0, Ordering::Relaxed);
+        self.velocity_limit_cfg.store(500_000, Ordering::Relaxed);
         self.voltage_limit_cfg
-            .store(DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT, Relaxed);
-        self.run_current_ma_cfg.store(0, Relaxed);
-        self.encoder_invert_cfg.store(None, Relaxed);
-        self.config_apply_pending.store(0, Relaxed);
+            .store(DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT, Ordering::Relaxed);
+        self.run_current_ma_cfg.store(0, Ordering::Relaxed);
+        self.encoder_invert_cfg.store(None, Ordering::Relaxed);
+        self.config_apply_pending.store(0, Ordering::Relaxed);
     }
 
     /// Load and validate the retained outer-loop gains.

@@ -1,6 +1,6 @@
 //! TMC4671 protocol state shared across priorities.
 
-use core::sync::atomic::AtomicBool;
+use core::sync::atomic::{AtomicBool, Ordering};
 
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
@@ -118,8 +118,6 @@ impl TmcChannelState {
     ///   reads it.
     /// - `pid_error_sums_clear` goes last.
     pub fn reset(&self) {
-        use core::sync::atomic::Ordering::Relaxed;
-
         self.motion_scale.reset();
         self.limits.reset();
         self.arming.reset();
@@ -127,7 +125,7 @@ impl TmcChannelState {
         self.host_config.reset();
         self.commissioning.reset();
         self.homing.reset();
-        self.pid_error_sums_clear.store(false, Relaxed);
+        self.pid_error_sums_clear.store(false, Ordering::Relaxed);
     }
 }
 

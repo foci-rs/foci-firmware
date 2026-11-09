@@ -59,26 +59,27 @@ impl FeedforwardState {
 
     /// Restore the defaults set by [`FeedforwardState::new`].
     pub fn reset(&self) {
-        use core::sync::atomic::Ordering::Relaxed;
-
-        self.velocity_feedforward.store(false, Relaxed);
+        self.velocity_feedforward.store(false, Ordering::Relaxed);
         self.velocity_feedforward_gain_permille
-            .store(1_000, Relaxed);
-        self.accel_feedforward.store(false, Relaxed);
+            .store(1_000, Ordering::Relaxed);
+        self.accel_feedforward.store(false, Ordering::Relaxed);
         self.accel_feedforward_accel_gain_permille
-            .store(1000, Relaxed);
+            .store(1000, Ordering::Relaxed);
         self.accel_feedforward_decel_gain_permille
-            .store(1000, Relaxed);
-        self.pending_velocity_feedforward.store(false, Relaxed);
+            .store(1000, Ordering::Relaxed);
+        self.pending_velocity_feedforward
+            .store(false, Ordering::Relaxed);
         self.pending_velocity_feedforward_gain_permille
-            .store(1_000, Relaxed);
-        self.pending_accel_feedforward.store(false, Relaxed);
+            .store(1_000, Ordering::Relaxed);
+        self.pending_accel_feedforward
+            .store(false, Ordering::Relaxed);
         self.pending_accel_feedforward_accel_gain_permille
-            .store(1000, Relaxed);
+            .store(1000, Ordering::Relaxed);
         self.pending_accel_feedforward_decel_gain_permille
-            .store(1000, Relaxed);
-        self.feedforward_reset.store(false, Relaxed);
-        self.feedforward_surfaces_idle.store(false, Relaxed);
+            .store(1000, Ordering::Relaxed);
+        self.feedforward_reset.store(false, Ordering::Relaxed);
+        self.feedforward_surfaces_idle
+            .store(false, Ordering::Relaxed);
         self.clear_velocity_clamp_latch();
     }
 

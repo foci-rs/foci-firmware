@@ -1,6 +1,6 @@
 //! Commissioning-run flags and the cached `ADC_VM` offset for one TMC4671 channel.
 
-use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, Ordering::Relaxed};
+use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, Ordering};
 
 /// Cached `ADC_VM` mode-5 offset evidence for one TMC channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
@@ -39,26 +39,28 @@ impl CommissioningState {
 
     /// Restore the run flags to their defaults; the `ADC_VM` offset cache is left untouched.
     pub fn reset(&self) {
-        self.encoder_reversed.store(false, Relaxed);
-        self.commission_in_flight.store(false, Relaxed);
-        self.cancel_requested.store(false, Relaxed);
-        self.auto_calibrate_on_enable_allowed.store(false, Relaxed);
+        self.encoder_reversed.store(false, Ordering::Relaxed);
+        self.commission_in_flight.store(false, Ordering::Relaxed);
+        self.cancel_requested.store(false, Ordering::Relaxed);
+        self.auto_calibrate_on_enable_allowed
+            .store(false, Ordering::Relaxed);
     }
 
     /// Store the `ADC_VM` mode-5 startup offset captured for this channel.
     pub fn store_adc_vm_offset(&self, offset_raw: u16, sample_count: u8) {
-        self.adc_vm_offset_raw.store(offset_raw, Relaxed);
-        self.adc_vm_offset_sample_count.store(sample_count, Relaxed);
+        self.adc_vm_offset_raw.store(offset_raw, Ordering::Relaxed);
+        self.adc_vm_offset_sample_count
+            .store(sample_count, Ordering::Relaxed);
     }
 
     /// Return the cached `ADC_VM` startup offset when one has been captured.
     pub fn adc_vm_offset_snapshot(&self) -> Option<AdcVmOffsetSnapshot> {
-        let sample_count = self.adc_vm_offset_sample_count.load(Relaxed);
+        let sample_count = self.adc_vm_offset_sample_count.load(Ordering::Relaxed);
         if sample_count == 0 {
             return None;
         }
         Some(AdcVmOffsetSnapshot {
-            offset_raw: self.adc_vm_offset_raw.load(Relaxed),
+            offset_raw: self.adc_vm_offset_raw.load(Ordering::Relaxed),
             sample_count,
         })
     }
