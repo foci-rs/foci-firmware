@@ -688,7 +688,10 @@ impl TerminalRestoreMachine {
                     torque_i: foci_tmc4671::pid::PidIGain::new(inner.torque_i)
                         .expect("commissioned torque I must be valid"),
                 });
-                state.tmc.store_outer_gains(outer_gains, Relaxed);
+                state
+                    .tmc
+                    .host_config
+                    .store_outer_gains(outer_gains, Relaxed);
                 state
                     .tmc
                     .velocity_limit_cfg

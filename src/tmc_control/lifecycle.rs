@@ -2051,7 +2051,7 @@ mod tests {
         );
         tmc_state.run_current_ma_cfg.store(1500, Relaxed);
         tmc_state.encoder_invert_cfg.store(Some(false), Relaxed);
-        tmc_state.store_pending_inner_gains(
+        tmc_state.host_config.store_pending_inner_gains(
             crate::pid::InnerLoopGains {
                 flux_p: foci_tmc4671::pid::PidPGain::new(100).unwrap(),
                 flux_i: foci_tmc4671::pid::PidIGain::new(100).unwrap(),
@@ -2060,7 +2060,7 @@ mod tests {
             },
             Relaxed,
         );
-        tmc_state.store_pending_outer_gains(
+        tmc_state.host_config.store_pending_outer_gains(
             crate::pid::OuterLoopGains {
                 velocity_p: foci_tmc4671::pid::PidPGain::new(100).unwrap(),
                 velocity_i: foci_tmc4671::pid::PidIGain::new(100).unwrap(),

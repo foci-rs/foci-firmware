@@ -136,7 +136,7 @@ where
 
     if (pending & PENDING_INNER_GAINS) != 0 {
         claim(tmc_state, PENDING_INNER_GAINS);
-        let Ok(gains) = tmc_state.load_pending_inner_gains(Relaxed) else {
+        let Ok(gains) = tmc_state.host_config.load_pending_inner_gains(Relaxed) else {
             release(tmc_state, PENDING_INNER_GAINS);
             return Err(PendingConfigItem::InnerGains);
         };
@@ -157,7 +157,7 @@ where
 
     if (pending & PENDING_OUTER_GAINS) != 0 {
         claim(tmc_state, PENDING_OUTER_GAINS);
-        let Ok(gains) = tmc_state.load_pending_outer_gains(Relaxed) else {
+        let Ok(gains) = tmc_state.host_config.load_pending_outer_gains(Relaxed) else {
             release(tmc_state, PENDING_OUTER_GAINS);
             return Err(PendingConfigItem::OuterGains);
         };
@@ -544,7 +544,9 @@ mod tests {
                 torque_p: crate::pid::p_gain(13),
                 torque_i: crate::pid::i_gain(14),
             };
-            tmc_state().store_pending_inner_gains(gains, Relaxed);
+            tmc_state()
+                .host_config
+                .store_pending_inner_gains(gains, Relaxed);
             tmc_state()
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_INNER_GAINS, Relaxed);
@@ -602,7 +604,9 @@ mod tests {
                 torque_p: crate::pid::p_gain(13),
                 torque_i: crate::pid::i_gain(14),
             };
-            tmc_state().store_pending_inner_gains(requested, Relaxed);
+            tmc_state()
+                .host_config
+                .store_pending_inner_gains(requested, Relaxed);
             tmc_state()
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_INNER_GAINS, Relaxed);
@@ -657,7 +661,9 @@ mod tests {
                 velocity_p: crate::pid::p_gain(13),
                 velocity_i: crate::pid::i_gain(14),
             };
-            tmc_state().store_pending_outer_gains(gains, Relaxed);
+            tmc_state()
+                .host_config
+                .store_pending_outer_gains(gains, Relaxed);
             tmc_state()
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_OUTER_GAINS, Relaxed);
@@ -681,7 +687,7 @@ mod tests {
             let spi = tmc.into_inner();
             assert!(spi.attempted_write_to(PID_VELOCITY_P_VELOCITY_I));
             assert!(spi.attempted_write_to(PID_POSITION_P_POSITION_I));
-            assert_eq!(tmc_state().load_outer_gains(Relaxed), Ok(gains));
+            assert_eq!(tmc_state().host_config.load_outer_gains(Relaxed), Ok(gains));
             assert_eq!(
                 tmc_state().config_apply_pending.load(Relaxed)
                     & crate::state::tmc::PENDING_OUTER_GAINS,
@@ -716,8 +722,10 @@ mod tests {
                 velocity_p: crate::pid::p_gain(13),
                 velocity_i: crate::pid::i_gain(14),
             };
-            tmc_state().store_outer_gains(previous, Relaxed);
-            tmc_state().store_pending_outer_gains(requested, Relaxed);
+            tmc_state().host_config.store_outer_gains(previous, Relaxed);
+            tmc_state()
+                .host_config
+                .store_pending_outer_gains(requested, Relaxed);
             tmc_state()
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_OUTER_GAINS, Relaxed);
@@ -744,7 +752,7 @@ mod tests {
                 "a failed outer-gain write must name the outer-gains item"
             );
             assert_eq!(
-                tmc_state().load_outer_gains(Relaxed),
+                tmc_state().host_config.load_outer_gains(Relaxed),
                 Ok(previous),
                 "load_outer_gains must stay untouched after a failed apply"
             );
@@ -757,7 +765,9 @@ mod tests {
 
             tmc_state().clear_pi_representation_established();
             tmc_state().config_apply_pending.store(0, Relaxed);
-            tmc_state().store_outer_gains(crate::pid::DEFAULT_OUTER_GAINS, Relaxed);
+            tmc_state()
+                .host_config
+                .store_outer_gains(crate::pid::DEFAULT_OUTER_GAINS, Relaxed);
         });
     }
 

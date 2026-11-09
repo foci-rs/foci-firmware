@@ -159,7 +159,10 @@ fn pi_read_mismatch(backend: &mut MockBackend) {
 }
 
 fn corrupt_outer_gain_storage(backend: &mut MockBackend) {
-    backend.tmc_state.corrupt_outer_gain_for_test(0x8000);
+    backend
+        .tmc_state
+        .host_config
+        .corrupt_outer_gain_for_test(0x8000);
 }
 
 fn stored_torque_filter(backend: &mut MockBackend) {

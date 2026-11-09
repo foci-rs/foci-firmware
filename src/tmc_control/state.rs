@@ -1241,7 +1241,7 @@ impl TmcControlRuntime {
                 if self.offset_headroom_engaged() {
                     return self.retry_homing_state_1();
                 }
-                let Ok(gains) = refs.tmc.load_outer_gains(Relaxed) else {
+                let Ok(gains) = refs.tmc.host_config.load_outer_gains(Relaxed) else {
                     return self.retry_homing_state_1();
                 };
                 let reg = PidGainPair::new(gains.position_p, PidIGain::ZERO).register_value();
@@ -1277,7 +1277,7 @@ impl TmcControlRuntime {
                 HomingMaintenanceResult::ReadyToAdvance
             }
             3 => {
-                let Ok(gains) = refs.tmc.load_outer_gains(Relaxed) else {
+                let Ok(gains) = refs.tmc.host_config.load_outer_gains(Relaxed) else {
                     return HomingMaintenanceResult::RetryCurrentState;
                 };
                 let reg = PidGainPair::new(gains.position_p, gains.position_i).register_value();

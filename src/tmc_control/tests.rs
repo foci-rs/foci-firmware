@@ -195,7 +195,7 @@ fn apply_live_outer_gains_publishes_only_after_both_writes_succeed() {
 
         for (fail_velocity, fail_position, expected_first_ok, expected_second_ok) in cases {
             let tmc_state = crate::state::tmc::TmcChannelState::new();
-            tmc_state.store_outer_gains(previous, Relaxed);
+            tmc_state.host_config.store_outer_gains(previous, Relaxed);
             tmc_state.mark_pi_representation_established();
             let mut spi = RuntimeMockSpi::default()
                 .with_read(foci_tmc4671::registers::ADVANCED_PI_REPRESENT_P_Q8_8_I_Q4_12);
@@ -209,7 +209,7 @@ fn apply_live_outer_gains_publishes_only_after_both_writes_succeed() {
 
             let status = apply_live_outer_gains(&tmc_state, &mut tmc, requested).await;
             let spi = tmc.into_inner();
-            let published = tmc_state.load_outer_gains(Relaxed).unwrap();
+            let published = tmc_state.host_config.load_outer_gains(Relaxed).unwrap();
 
             assert_eq!(status.first_write_ok, expected_first_ok);
             assert_eq!(status.second_write_ok, expected_second_ok);
@@ -1207,7 +1207,9 @@ fn homing_channel_tick_suppresses_position_i_without_global_advance() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
-        tmc_state.store_outer_gains(crate::pid::test_outer_gains(123, 0, 1152, 0), Relaxed);
+        tmc_state
+            .host_config
+            .store_outer_gains(crate::pid::test_outer_gains(123, 0, 1152, 0), Relaxed);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
         let result = runtime
@@ -1234,7 +1236,9 @@ fn homing_channel_tick_preserves_openffboard_ungated_suppression() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
-        tmc_state.store_outer_gains(crate::pid::test_outer_gains(77, 0, 1152, 0), Relaxed);
+        tmc_state
+            .host_config
+            .store_outer_gains(crate::pid::test_outer_gains(77, 0, 1152, 0), Relaxed);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
         let result = runtime
@@ -1261,7 +1265,9 @@ fn homing_channel_tick_restores_position_i_and_clears_integrator() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
-        tmc_state.store_outer_gains(crate::pid::test_outer_gains(12, 34, 1152, 0), Relaxed);
+        tmc_state
+            .host_config
+            .store_outer_gains(crate::pid::test_outer_gains(12, 34, 1152, 0), Relaxed);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
         let result = runtime
@@ -1295,7 +1301,9 @@ fn homing_channel_tick_preserves_openffboard_ungated_restore() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
-        tmc_state.store_outer_gains(crate::pid::test_outer_gains(7, 9, 1152, 0), Relaxed);
+        tmc_state
+            .host_config
+            .store_outer_gains(crate::pid::test_outer_gains(7, 9, 1152, 0), Relaxed);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
         let result = runtime
@@ -1328,7 +1336,9 @@ fn post_homing_restore_limit_writes(reserved: bool) -> std::vec::Vec<u32> {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let tmc_state = crate::state::tmc::TmcChannelState::new();
         let stepper_state = crate::state::stepper::StepperChannelState::new();
-        tmc_state.store_outer_gains(crate::pid::test_outer_gains(7, 9, 1152, 0), Relaxed);
+        tmc_state
+            .host_config
+            .store_outer_gains(crate::pid::test_outer_gains(7, 9, 1152, 0), Relaxed);
         tmc_state
             .limits
             .store_current_limit(current_limit(2557), Relaxed);
@@ -1377,7 +1387,7 @@ fn homing_state_1_outer_gain_failure_retries_twice_then_fails_closed() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let tmc_state = crate::state::tmc::TmcChannelState::new();
-        tmc_state.corrupt_outer_gain_for_test(0x8000);
+        tmc_state.host_config.corrupt_outer_gain_for_test(0x8000);
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let refs = TmcControlStateRefs::new(&tmc_state, &stepper_state);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
@@ -1411,7 +1421,9 @@ fn homing_limit_for(run_ma: u32) -> foci_tmc4671::current_limit::PidTorqueFluxLi
 
 fn homing_state(runtime: &mut TmcControlRuntime) -> crate::state::tmc::TmcChannelState {
     let tmc_state = crate::state::tmc::TmcChannelState::new();
-    tmc_state.store_outer_gains(crate::pid::test_outer_gains(123, 0, 1152, 0), Relaxed);
+    tmc_state
+        .host_config
+        .store_outer_gains(crate::pid::test_outer_gains(123, 0, 1152, 0), Relaxed);
     tmc_state.homing.homing_current_ma.store(700, Relaxed);
     tmc_state.homing.stall_ceiling_units.store(100, Relaxed);
     tmc_state.homing.stall_margin_units.store(99, Relaxed);
@@ -1812,17 +1824,19 @@ fn homing_state_1_mixed_failure_causes_share_one_retry_budget() {
         let tmc_state = homing_state(&mut runtime);
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let refs = TmcControlStateRefs::new(&tmc_state, &stepper_state);
-        tmc_state.corrupt_outer_gain_for_test(0x8000);
+        tmc_state.host_config.corrupt_outer_gain_for_test(0x8000);
         let mut outer_gain_failure = Tmc4671Spi::new(RuntimeMockSpi::default());
         let first = homing_tick(&mut runtime, &mut outer_gain_failure, refs, 1).await;
 
-        tmc_state.store_outer_gains(crate::pid::test_outer_gains(123, 0, 1152, 0), Relaxed);
+        tmc_state
+            .host_config
+            .store_outer_gains(crate::pid::test_outer_gains(123, 0, 1152, 0), Relaxed);
         let mut clamp_write_failure = Tmc4671Spi::new(
             RuntimeMockSpi::default().fail_writes_to(PID_TORQUE_FLUX_LIMITS.addr()),
         );
         let second = homing_tick(&mut runtime, &mut clamp_write_failure, refs, 1).await;
 
-        tmc_state.corrupt_outer_gain_for_test(0x8000);
+        tmc_state.host_config.corrupt_outer_gain_for_test(0x8000);
         let third = homing_tick(&mut runtime, &mut outer_gain_failure, refs, 1).await;
 
         assert_eq!(first, HomingMaintenanceResult::RetryCurrentState);
@@ -1839,7 +1853,7 @@ fn homing_state_1_success_resets_its_retry_budget() {
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let refs = TmcControlStateRefs::new(&tmc_state, &stepper_state);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
-        tmc_state.corrupt_outer_gain_for_test(0x8000);
+        tmc_state.host_config.corrupt_outer_gain_for_test(0x8000);
 
         for _ in 0..2 {
             assert_eq!(
@@ -1848,13 +1862,15 @@ fn homing_state_1_success_resets_its_retry_budget() {
             );
         }
 
-        tmc_state.store_outer_gains(crate::pid::test_outer_gains(123, 0, 1152, 0), Relaxed);
+        tmc_state
+            .host_config
+            .store_outer_gains(crate::pid::test_outer_gains(123, 0, 1152, 0), Relaxed);
         assert_eq!(
             homing_tick(&mut runtime, &mut tmc, refs, 1).await,
             HomingMaintenanceResult::ReadyToAdvance
         );
 
-        tmc_state.corrupt_outer_gain_for_test(0x8000);
+        tmc_state.host_config.corrupt_outer_gain_for_test(0x8000);
         assert_eq!(
             three_homing_state_1_attempts(&mut runtime, &mut tmc, refs).await,
             expected_exhausted_homing_state_1_budget()
@@ -4631,7 +4647,9 @@ fn downward_current_change_from_a_full_reservation_stays_within_bounds() {
 
 fn configure_homing(rig: &mut ReservationRig) {
     let tmc_state = rig.tmc_state;
-    tmc_state.store_outer_gains(crate::pid::test_outer_gains(123, 0, 1152, 0), Relaxed);
+    tmc_state
+        .host_config
+        .store_outer_gains(crate::pid::test_outer_gains(123, 0, 1152, 0), Relaxed);
     tmc_state.homing.homing_current_ma.store(700, Relaxed);
     tmc_state.homing.stall_ceiling_units.store(100, Relaxed);
     tmc_state.homing.stall_margin_units.store(99, Relaxed);

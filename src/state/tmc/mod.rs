@@ -4,14 +4,13 @@ use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, Ordering};
 
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
-use foci_tmc4671::pid::{PidGainOutOfRange, PidIGain, PidPGain};
 
-use crate::pid::{InnerLoopGains, OuterLoopGains};
 use crate::trace::control_state::ControlStateRecord;
 
 use commissioning::CommissioningState;
 use feedforward::FeedforwardState;
 use homing::HomingState;
+use host_config::HostConfigState;
 use limits::LimitsState;
 use motion_scale::MotionScaleState;
 
@@ -57,6 +56,7 @@ pub const CONNECT_TIME_QUEUE_SLOTS_PER_CHANNEL: usize = 1;
 pub mod commissioning;
 pub mod feedforward;
 pub mod homing;
+pub mod host_config;
 pub mod limits;
 pub mod motion_scale;
 mod optional;
@@ -126,18 +126,8 @@ pub struct TmcChannelState {
     pub run_current_ma_cfg: AtomicU32,
     /// Requested encoder-direction invert flag, applied on the control tick.
     pub encoder_invert_cfg: AtomicOptionalInvert,
-    pending_inner_gain_flux_p: AtomicU16,
-    pending_inner_gain_flux_i: AtomicU16,
-    pending_inner_gain_torque_p: AtomicU16,
-    pending_inner_gain_torque_i: AtomicU16,
-    pending_outer_gain_position_p: AtomicU16,
-    pending_outer_gain_position_i: AtomicU16,
-    pending_outer_gain_velocity_p: AtomicU16,
-    pending_outer_gain_velocity_i: AtomicU16,
-    position_p_value: AtomicU16,
-    position_i_value: AtomicU16,
-    velocity_p_value: AtomicU16,
-    velocity_i_value: AtomicU16,
+    /// Retained outer-loop gains and gains recorded for the TMC task to apply.
+    pub host_config: HostConfigState,
     /// Velocity and acceleration feedforward settings, clamp latch and tick mirrors.
     pub feedforward: FeedforwardState,
     /// Commissioning-run flags and cached `ADC_VM` offset.
@@ -176,26 +166,7 @@ impl TmcChannelState {
             voltage_limit_cfg: AtomicU32::new(DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT),
             run_current_ma_cfg: AtomicU32::new(0),
             encoder_invert_cfg: AtomicOptionalInvert::new(None),
-            pending_inner_gain_flux_p: AtomicU16::new(0),
-            pending_inner_gain_flux_i: AtomicU16::new(0),
-            pending_inner_gain_torque_p: AtomicU16::new(0),
-            pending_inner_gain_torque_i: AtomicU16::new(0),
-            pending_outer_gain_position_p: AtomicU16::new(0),
-            pending_outer_gain_position_i: AtomicU16::new(0),
-            pending_outer_gain_velocity_p: AtomicU16::new(0),
-            pending_outer_gain_velocity_i: AtomicU16::new(0),
-            position_p_value: AtomicU16::new(
-                crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS.position_p.raw(),
-            ),
-            position_i_value: AtomicU16::new(
-                crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS.position_i.raw(),
-            ),
-            velocity_p_value: AtomicU16::new(
-                crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS.velocity_p.raw(),
-            ),
-            velocity_i_value: AtomicU16::new(
-                crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS.velocity_i.raw(),
-            ),
+            host_config: HostConfigState::new(),
             feedforward: FeedforwardState::new(),
             commissioning: CommissioningState::new(),
             homing: HomingState::new(),
@@ -231,17 +202,9 @@ impl TmcChannelState {
             .store(DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT, Relaxed);
         self.run_current_ma_cfg.store(0, Relaxed);
         self.encoder_invert_cfg.store(None, Relaxed);
-        self.pending_inner_gain_flux_p.store(0, Relaxed);
-        self.pending_inner_gain_flux_i.store(0, Relaxed);
-        self.pending_inner_gain_torque_p.store(0, Relaxed);
-        self.pending_inner_gain_torque_i.store(0, Relaxed);
-        self.pending_outer_gain_position_p.store(0, Relaxed);
-        self.pending_outer_gain_position_i.store(0, Relaxed);
-        self.pending_outer_gain_velocity_p.store(0, Relaxed);
-        self.pending_outer_gain_velocity_i.store(0, Relaxed);
+        self.host_config.reset();
         self.config_apply_pending.store(0, Relaxed);
         self.commissioning.reset();
-        self.store_outer_gains(crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS, Relaxed);
         self.homing.reset();
     }
 
@@ -258,86 +221,6 @@ impl TmcChannelState {
     pub(crate) fn mark_pi_representation_established(&self) {
         self.pi_representation_established
             .store(true, Ordering::Release);
-    }
-
-    /// Load and validate the retained outer-loop gains.
-    pub fn load_outer_gains(
-        &self,
-        ordering: Ordering,
-    ) -> Result<OuterLoopGains, PidGainOutOfRange> {
-        Ok(OuterLoopGains {
-            position_p: PidPGain::new(self.position_p_value.load(ordering))?,
-            position_i: PidIGain::new(self.position_i_value.load(ordering))?,
-            velocity_p: PidPGain::new(self.velocity_p_value.load(ordering))?,
-            velocity_i: PidIGain::new(self.velocity_i_value.load(ordering))?,
-        })
-    }
-
-    /// Publish one complete validated outer-loop gain set.
-    pub fn store_outer_gains(&self, gains: OuterLoopGains, ordering: Ordering) {
-        self.position_p_value
-            .store(gains.position_p.raw(), ordering);
-        self.position_i_value
-            .store(gains.position_i.raw(), ordering);
-        self.velocity_p_value
-            .store(gains.velocity_p.raw(), ordering);
-        self.velocity_i_value
-            .store(gains.velocity_i.raw(), ordering);
-    }
-
-    /// Record requested inner-loop gains for the TMC task to apply.
-    pub fn store_pending_inner_gains(&self, gains: InnerLoopGains, ordering: Ordering) {
-        self.pending_inner_gain_flux_p
-            .store(gains.flux_p.raw(), ordering);
-        self.pending_inner_gain_flux_i
-            .store(gains.flux_i.raw(), ordering);
-        self.pending_inner_gain_torque_p
-            .store(gains.torque_p.raw(), ordering);
-        self.pending_inner_gain_torque_i
-            .store(gains.torque_i.raw(), ordering);
-    }
-
-    /// Load and validate the recorded pending inner-loop gains.
-    pub fn load_pending_inner_gains(
-        &self,
-        ordering: Ordering,
-    ) -> Result<InnerLoopGains, PidGainOutOfRange> {
-        Ok(InnerLoopGains {
-            flux_p: PidPGain::new(self.pending_inner_gain_flux_p.load(ordering))?,
-            flux_i: PidIGain::new(self.pending_inner_gain_flux_i.load(ordering))?,
-            torque_p: PidPGain::new(self.pending_inner_gain_torque_p.load(ordering))?,
-            torque_i: PidIGain::new(self.pending_inner_gain_torque_i.load(ordering))?,
-        })
-    }
-
-    /// Record requested outer-loop gains for the TMC task to apply.
-    pub fn store_pending_outer_gains(&self, gains: OuterLoopGains, ordering: Ordering) {
-        self.pending_outer_gain_position_p
-            .store(gains.position_p.raw(), ordering);
-        self.pending_outer_gain_position_i
-            .store(gains.position_i.raw(), ordering);
-        self.pending_outer_gain_velocity_p
-            .store(gains.velocity_p.raw(), ordering);
-        self.pending_outer_gain_velocity_i
-            .store(gains.velocity_i.raw(), ordering);
-    }
-
-    /// Load and validate the recorded pending outer-loop gains.
-    pub fn load_pending_outer_gains(
-        &self,
-        ordering: Ordering,
-    ) -> Result<OuterLoopGains, PidGainOutOfRange> {
-        Ok(OuterLoopGains {
-            position_p: PidPGain::new(self.pending_outer_gain_position_p.load(ordering))?,
-            position_i: PidIGain::new(self.pending_outer_gain_position_i.load(ordering))?,
-            velocity_p: PidPGain::new(self.pending_outer_gain_velocity_p.load(ordering))?,
-            velocity_i: PidIGain::new(self.pending_outer_gain_velocity_i.load(ordering))?,
-        })
-    }
-
-    #[cfg(test)]
-    pub(crate) fn corrupt_outer_gain_for_test(&self, raw: u16) {
-        self.position_p_value.store(raw, Ordering::Relaxed);
     }
 }
 
@@ -425,7 +308,7 @@ mod tests {
         let state = TmcChannelState::new();
 
         assert_eq!(
-            state.load_outer_gains(Relaxed),
+            state.host_config.load_outer_gains(Relaxed),
             Ok(crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS)
         );
     }
@@ -435,17 +318,17 @@ mod tests {
         let state = TmcChannelState::new();
         let gains = crate::pid::test_outer_gains(0x7fff, 1, 2, 0x7fff);
 
-        state.store_outer_gains(gains, Relaxed);
+        state.host_config.store_outer_gains(gains, Relaxed);
 
-        assert_eq!(state.load_outer_gains(Relaxed), Ok(gains));
+        assert_eq!(state.host_config.load_outer_gains(Relaxed), Ok(gains));
     }
 
     #[test]
     fn outer_gain_load_rejects_corrupt_raw_storage() {
         let state = TmcChannelState::new();
-        state.corrupt_outer_gain_for_test(0x8000);
+        state.host_config.corrupt_outer_gain_for_test(0x8000);
 
-        assert!(state.load_outer_gains(Relaxed).is_err());
+        assert!(state.host_config.load_outer_gains(Relaxed).is_err());
     }
 
     #[fixture_test]
@@ -592,8 +475,12 @@ mod tests {
         let channel = TmcChannelState::new();
         channel.run_current_ma_cfg.store(1_500, Relaxed);
         channel.encoder_invert_cfg.store(Some(true), Relaxed);
-        channel.pending_inner_gain_flux_p.store(100, Relaxed);
-        channel.pending_outer_gain_velocity_i.store(200, Relaxed);
+        channel
+            .host_config
+            .store_pending_inner_gains(crate::pid::test_inner_gains(100, 1, 2, 3), Relaxed);
+        channel
+            .host_config
+            .store_pending_outer_gains(crate::pid::test_outer_gains(4, 5, 6, 200), Relaxed);
         channel.config_apply_pending.store(
             PENDING_CURRENT
                 | PENDING_ENCODER_DIR
@@ -611,8 +498,20 @@ mod tests {
             "a bit surviving the reset that wiped its recorded value points \
              the drain at a value the host never sent"
         );
-        assert_eq!(channel.pending_inner_gain_flux_p.load(Relaxed), 0);
-        assert_eq!(channel.pending_outer_gain_velocity_i.load(Relaxed), 0);
+        assert_eq!(
+            channel
+                .host_config
+                .load_pending_inner_gains(Relaxed)
+                .map(|gains| gains.flux_p.raw()),
+            Ok(0)
+        );
+        assert_eq!(
+            channel
+                .host_config
+                .load_pending_outer_gains(Relaxed)
+                .map(|gains| gains.velocity_i.raw()),
+            Ok(0)
+        );
     }
 
     #[test]
@@ -755,8 +654,12 @@ mod reset_tests {
         state.voltage_limit_cfg.store(12_345, Relaxed);
         state.run_current_ma_cfg.store(1_500, Relaxed);
         state.encoder_invert_cfg.store(Some(true), Relaxed);
-        state.store_pending_inner_gains(test_inner_gains(11, 12, 13, 14), Relaxed);
-        state.store_pending_outer_gains(test_outer_gains(21, 22, 23, 24), Relaxed);
+        state
+            .host_config
+            .store_pending_inner_gains(test_inner_gains(11, 12, 13, 14), Relaxed);
+        state
+            .host_config
+            .store_pending_outer_gains(test_outer_gains(21, 22, 23, 24), Relaxed);
         state.config_apply_pending.store(PENDING_CURRENT, Relaxed);
         state.commissioning.encoder_reversed.store(true, Relaxed);
         state
@@ -772,7 +675,9 @@ mod reset_tests {
             .commissioning
             .auto_calibrate_on_enable_allowed
             .store(true, Relaxed);
-        state.store_outer_gains(test_outer_gains(31, 32, 33, 34), Relaxed);
+        state
+            .host_config
+            .store_outer_gains(test_outer_gains(31, 32, 33, 34), Relaxed);
         state.feedforward.record_velocity_clamp_engagement();
         state.homing.homing_current_ma.store(800, Relaxed);
         state.homing.stall_ceiling_units.store(65_536, Relaxed);
@@ -967,35 +872,91 @@ mod reset_tests {
             ),
             (
                 "pending_inner_gain_flux_p",
-                u32::from(state.pending_inner_gain_flux_p.load(Relaxed)),
+                u32::from(
+                    state
+                        .host_config
+                        .load_pending_inner_gains(Relaxed)
+                        .unwrap()
+                        .flux_p
+                        .raw()
+                ),
             ),
             (
                 "pending_inner_gain_flux_i",
-                u32::from(state.pending_inner_gain_flux_i.load(Relaxed)),
+                u32::from(
+                    state
+                        .host_config
+                        .load_pending_inner_gains(Relaxed)
+                        .unwrap()
+                        .flux_i
+                        .raw()
+                ),
             ),
             (
                 "pending_inner_gain_torque_p",
-                u32::from(state.pending_inner_gain_torque_p.load(Relaxed)),
+                u32::from(
+                    state
+                        .host_config
+                        .load_pending_inner_gains(Relaxed)
+                        .unwrap()
+                        .torque_p
+                        .raw()
+                ),
             ),
             (
                 "pending_inner_gain_torque_i",
-                u32::from(state.pending_inner_gain_torque_i.load(Relaxed)),
+                u32::from(
+                    state
+                        .host_config
+                        .load_pending_inner_gains(Relaxed)
+                        .unwrap()
+                        .torque_i
+                        .raw()
+                ),
             ),
             (
                 "pending_outer_gain_position_p",
-                u32::from(state.pending_outer_gain_position_p.load(Relaxed)),
+                u32::from(
+                    state
+                        .host_config
+                        .load_pending_outer_gains(Relaxed)
+                        .unwrap()
+                        .position_p
+                        .raw()
+                ),
             ),
             (
                 "pending_outer_gain_position_i",
-                u32::from(state.pending_outer_gain_position_i.load(Relaxed)),
+                u32::from(
+                    state
+                        .host_config
+                        .load_pending_outer_gains(Relaxed)
+                        .unwrap()
+                        .position_i
+                        .raw()
+                ),
             ),
             (
                 "pending_outer_gain_velocity_p",
-                u32::from(state.pending_outer_gain_velocity_p.load(Relaxed)),
+                u32::from(
+                    state
+                        .host_config
+                        .load_pending_outer_gains(Relaxed)
+                        .unwrap()
+                        .velocity_p
+                        .raw()
+                ),
             ),
             (
                 "pending_outer_gain_velocity_i",
-                u32::from(state.pending_outer_gain_velocity_i.load(Relaxed)),
+                u32::from(
+                    state
+                        .host_config
+                        .load_pending_outer_gains(Relaxed)
+                        .unwrap()
+                        .velocity_i
+                        .raw()
+                ),
             ),
             (
                 "encoder_reversed",
@@ -1024,19 +985,47 @@ mod reset_tests {
             ),
             (
                 "position_p_value",
-                u32::from(state.position_p_value.load(Relaxed))
+                u32::from(
+                    state
+                        .host_config
+                        .load_outer_gains(Relaxed)
+                        .unwrap()
+                        .position_p
+                        .raw()
+                )
             ),
             (
                 "position_i_value",
-                u32::from(state.position_i_value.load(Relaxed))
+                u32::from(
+                    state
+                        .host_config
+                        .load_outer_gains(Relaxed)
+                        .unwrap()
+                        .position_i
+                        .raw()
+                )
             ),
             (
                 "velocity_p_value",
-                u32::from(state.velocity_p_value.load(Relaxed))
+                u32::from(
+                    state
+                        .host_config
+                        .load_outer_gains(Relaxed)
+                        .unwrap()
+                        .velocity_p
+                        .raw()
+                )
             ),
             (
                 "velocity_i_value",
-                u32::from(state.velocity_i_value.load(Relaxed))
+                u32::from(
+                    state
+                        .host_config
+                        .load_outer_gains(Relaxed)
+                        .unwrap()
+                        .velocity_i
+                        .raw()
+                )
             ),
             (
                 "velocity_ff_clamp_latched",

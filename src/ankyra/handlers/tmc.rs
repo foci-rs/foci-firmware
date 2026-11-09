@@ -175,7 +175,7 @@ pub fn tmc_set_pid_gains(
         shutdown_request_validation(ctx);
         return;
     };
-    state.store_pending_inner_gains(
+    state.host_config.store_pending_inner_gains(
         crate::pid::InnerLoopGains {
             flux_p,
             flux_i,
@@ -281,7 +281,7 @@ pub fn tmc_set_position_gains(
         shutdown_request_validation(ctx);
         return;
     };
-    state.store_pending_outer_gains(
+    state.host_config.store_pending_outer_gains(
         crate::pid::OuterLoopGains {
             position_p,
             position_i,
@@ -979,7 +979,10 @@ mod tests {
 
         tmc_set_pid_gains(&mut ctx, &mut sender, 10, 0x7fff, 0x7fff, 0x7fff, 0x7fff);
 
-        let gains = tmc_state.load_pending_inner_gains(Relaxed).unwrap();
+        let gains = tmc_state
+            .host_config
+            .load_pending_inner_gains(Relaxed)
+            .unwrap();
         assert_eq!(gains.flux_p.raw(), 0x7fff);
         assert_eq!(gains.flux_i.raw(), 0x7fff);
         assert_eq!(gains.torque_p.raw(), 0x7fff);
@@ -1004,7 +1007,10 @@ mod tests {
 
         tmc_set_pid_gains(&mut ctx, &mut sender, 10, 21, 22, 23, 24);
 
-        let gains = tmc_state.load_pending_inner_gains(Relaxed).unwrap();
+        let gains = tmc_state
+            .host_config
+            .load_pending_inner_gains(Relaxed)
+            .unwrap();
         assert_eq!(gains.flux_p.raw(), 21);
         assert_eq!(gains.flux_i.raw(), 22);
         assert_eq!(gains.torque_p.raw(), 23);
@@ -1048,12 +1054,15 @@ mod tests {
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
         let confirmed = crate::pid::DEFAULT_OUTER_GAINS;
-        tmc_state.store_outer_gains(confirmed, Relaxed);
+        tmc_state.host_config.store_outer_gains(confirmed, Relaxed);
         tmc_state.config_apply_pending.store(0, Relaxed);
 
         tmc_set_position_gains(&mut ctx, &mut sender, 10, 256, 3, 768, 4);
 
-        let pending = tmc_state.load_pending_outer_gains(Relaxed).unwrap();
+        let pending = tmc_state
+            .host_config
+            .load_pending_outer_gains(Relaxed)
+            .unwrap();
         assert_eq!(pending.position_p.raw(), 256);
         assert_eq!(pending.position_i.raw(), 3);
         assert_eq!(pending.velocity_p.raw(), 768);
@@ -1063,7 +1072,7 @@ mod tests {
             0
         );
         assert_eq!(
-            tmc_state.load_outer_gains(Relaxed),
+            tmc_state.host_config.load_outer_gains(Relaxed),
             Ok(confirmed),
             "handler must never publish unconfirmed gains"
         );
@@ -1080,12 +1089,15 @@ mod tests {
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
         let confirmed = crate::pid::test_outer_gains(641, 1, 1153, 2);
-        tmc_state.store_outer_gains(confirmed, Relaxed);
+        tmc_state.host_config.store_outer_gains(confirmed, Relaxed);
         tmc_state.config_apply_pending.store(0, Relaxed);
 
         tmc_set_position_gains(&mut ctx, &mut sender, 10, 256, 3, 768, 4);
 
-        let pending = tmc_state.load_pending_outer_gains(Relaxed).unwrap();
+        let pending = tmc_state
+            .host_config
+            .load_pending_outer_gains(Relaxed)
+            .unwrap();
         assert_eq!(pending.position_p.raw(), 256);
         assert_eq!(pending.position_i.raw(), 3);
         assert_eq!(pending.velocity_p.raw(), 768);
@@ -1094,7 +1106,10 @@ mod tests {
             tmc_state.config_apply_pending.load(Relaxed) & crate::state::tmc::PENDING_OUTER_GAINS,
             0
         );
-        assert_eq!(tmc_state.load_outer_gains(Relaxed), Ok(confirmed));
+        assert_eq!(
+            tmc_state.host_config.load_outer_gains(Relaxed),
+            Ok(confirmed)
+        );
         assert!(ctx.last_request.borrow().is_none());
         assert_eq!(ctx.last_shutdown, None);
     }
@@ -1104,7 +1119,7 @@ mod tests {
         let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.blocking_lock();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
         let confirmed = crate::pid::DEFAULT_OUTER_GAINS;
-        tmc_state.store_outer_gains(confirmed, Relaxed);
+        tmc_state.host_config.store_outer_gains(confirmed, Relaxed);
 
         let mut accepted = MockCtx::new(2);
         let mut sender = ();
@@ -1118,7 +1133,10 @@ mod tests {
             0x7fff,
             0x7fff,
         );
-        let pending = tmc_state.load_pending_outer_gains(Relaxed).unwrap();
+        let pending = tmc_state
+            .host_config
+            .load_pending_outer_gains(Relaxed)
+            .unwrap();
         assert_eq!(pending.position_p.raw(), 0x7fff);
         assert_eq!(pending.position_i.raw(), 0x7fff);
         assert_eq!(pending.velocity_p.raw(), 0x7fff);
@@ -1143,7 +1161,10 @@ mod tests {
             rejected.last_shutdown,
             Some(ShutdownReason::TmcRequestValidationFailed)
         );
-        assert_eq!(tmc_state.load_outer_gains(Relaxed), Ok(confirmed));
+        assert_eq!(
+            tmc_state.host_config.load_outer_gains(Relaxed),
+            Ok(confirmed)
+        );
     }
 
     #[test]

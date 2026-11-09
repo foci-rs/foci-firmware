@@ -90,7 +90,7 @@ impl CalibrateGainsRestoreStep {
                 None
             }
             Self::WriteVelocity => {
-                let Ok(gains) = tmc_state.load_outer_gains(Relaxed) else {
+                let Ok(gains) = tmc_state.host_config.load_outer_gains(Relaxed) else {
                     return Some(Err(GainsRestoreErrorKind::InvalidGains));
                 };
                 let (velocity_reg, position_reg) = gains.to_registers();
@@ -188,7 +188,9 @@ mod tests {
         use foci_tmc4671::registers::*;
         let mut backend = MockBackend::new();
         let outer_gains = crate::pid::test_outer_gains(333, 44, 111, 22);
-        tmc_state().store_outer_gains(outer_gains, Relaxed);
+        tmc_state()
+            .host_config
+            .store_outer_gains(outer_gains, Relaxed);
         tmc_state().velocity_limit_cfg.store(555_000, Relaxed);
         tmc_state().limits.store_current_limit(
             crate::commission_dispatch::test_support::current_limit(0x30),
@@ -225,7 +227,9 @@ mod tests {
                 (PID_TORQUE_FLUX_LIMITS.addr(), 0x30),
             ]
         );
-        tmc_state().store_outer_gains(crate::pid::DEFAULT_OUTER_GAINS, Relaxed);
+        tmc_state()
+            .host_config
+            .store_outer_gains(crate::pid::DEFAULT_OUTER_GAINS, Relaxed);
         tmc_state().velocity_limit_cfg.store(0, Relaxed);
         tmc_state().limits.store_current_limit(
             foci_tmc4671::current_limit::PidTorqueFluxLimit::ZERO,
@@ -237,7 +241,9 @@ mod tests {
         use core::sync::atomic::Ordering::Relaxed;
         use foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS;
         let mut backend = MockBackend::new();
-        tmc_state().store_outer_gains(crate::pid::test_outer_gains(377, 55, 211, 33), Relaxed);
+        tmc_state()
+            .host_config
+            .store_outer_gains(crate::pid::test_outer_gains(377, 55, 211, 33), Relaxed);
         tmc_state().limits.store_current_limit(
             crate::commission_dispatch::test_support::current_limit(2557),
             Relaxed,
@@ -280,7 +286,9 @@ mod tests {
         use foci_tmc4671::registers::*;
         let mut backend = MockBackend::new();
         let outer_gains = crate::pid::test_outer_gains(377, 55, 211, 33);
-        tmc_state().store_outer_gains(outer_gains, Relaxed);
+        tmc_state()
+            .host_config
+            .store_outer_gains(outer_gains, Relaxed);
         tmc_state().velocity_limit_cfg.store(666_000, Relaxed);
         tmc_state().limits.store_current_limit(
             crate::commission_dispatch::test_support::current_limit(0x50),
@@ -308,7 +316,9 @@ mod tests {
                 (PID_TORQUE_FLUX_LIMITS.addr(), 0x50),
             ]
         );
-        tmc_state().store_outer_gains(crate::pid::DEFAULT_OUTER_GAINS, Relaxed);
+        tmc_state()
+            .host_config
+            .store_outer_gains(crate::pid::DEFAULT_OUTER_GAINS, Relaxed);
         tmc_state().velocity_limit_cfg.store(0, Relaxed);
         tmc_state().limits.store_current_limit(
             foci_tmc4671::current_limit::PidTorqueFluxLimit::ZERO,
@@ -319,7 +329,7 @@ mod tests {
     #[fixture_test]
     async fn calibrate_gains_restore_step_rejects_corrupt_outer_storage_before_pid_write() {
         let mut backend = MockBackend::new();
-        tmc_state().corrupt_outer_gain_for_test(0x8000);
+        tmc_state().host_config.corrupt_outer_gain_for_test(0x8000);
 
         let mut step = CalibrateGainsRestoreStep::start(None);
         let result = loop {
@@ -340,7 +350,7 @@ mod tests {
                             == foci_tmc4671::registers::PID_POSITION_P_POSITION_I.addr()
             )
         }));
-        tmc_state().store_outer_gains(
+        tmc_state().host_config.store_outer_gains(
             crate::pid::DEFAULT_OUTER_GAINS,
             core::sync::atomic::Ordering::Relaxed,
         );
@@ -383,7 +393,9 @@ mod tests {
     async fn calibrate_gains_restore_step_advances_one_op_per_call() {
         use core::sync::atomic::Ordering::Relaxed;
         crate::state::tmc::tmc_channel0().reset();
-        tmc_state().store_outer_gains(crate::pid::test_outer_gains(333, 44, 111, 22), Relaxed);
+        tmc_state()
+            .host_config
+            .store_outer_gains(crate::pid::test_outer_gains(333, 44, 111, 22), Relaxed);
         tmc_state().velocity_limit_cfg.store(555_000, Relaxed);
         tmc_state().limits.store_current_limit(
             foci_tmc4671::current_limit::PidTorqueFluxLimit::new(1234).unwrap(),

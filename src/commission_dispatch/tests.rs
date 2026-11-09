@@ -43,7 +43,7 @@ struct PublishedControllerCache {
 
 fn load_published_controller_cache(state: &DispatchState<'_>) -> PublishedControllerCache {
     use core::sync::atomic::Ordering::Relaxed;
-    let outer = state.tmc.load_outer_gains(Relaxed).unwrap();
+    let outer = state.tmc.host_config.load_outer_gains(Relaxed).unwrap();
 
     PublishedControllerCache {
         stored_gains: *state.stored_gains,
@@ -66,7 +66,7 @@ fn store_published_controller_cache(
     use core::sync::atomic::Ordering::Relaxed;
 
     *state.stored_gains = cache.stored_gains;
-    state.tmc.store_outer_gains(
+    state.tmc.host_config.store_outer_gains(
         crate::pid::test_outer_gains(
             cache.position_p,
             cache.position_i,
@@ -1036,7 +1036,11 @@ async fn commission_done_finalize_path() {
             torque_i: crate::pid::i_gain(commission_result.inner.torque_i),
         })
     );
-    let published = state.tmc.load_outer_gains(Ordering::Relaxed).unwrap();
+    let published = state
+        .tmc
+        .host_config
+        .load_outer_gains(Ordering::Relaxed)
+        .unwrap();
     assert_eq!(published.position_p.raw(), commission_result.position_p);
     assert_eq!(published.position_i.raw(), commission_result.position_i);
     assert_eq!(published.velocity_p.raw(), commission_result.velocity_p);

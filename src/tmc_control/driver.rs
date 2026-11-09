@@ -1051,14 +1051,16 @@ mod tests {
     #[fixture_test]
     async fn maintenance_obligations_clear_after_state_1_retry_is_forced_idle() {
         let tmc_state = crate::state::tmc::tmc_channel0();
-        tmc_state.corrupt_outer_gain_for_test(0x8000);
+        tmc_state.host_config.corrupt_outer_gain_for_test(0x8000);
         let mut rig = ready_rig(RuntimeMockSpi::default());
 
         let retry = rig
             .drive_with_homing(UnitClass::Maintenance, false, 1)
             .await;
 
-        tmc_state.store_outer_gains(crate::pid::DEFAULT_OUTER_GAINS, Relaxed);
+        tmc_state
+            .host_config
+            .store_outer_gains(crate::pid::DEFAULT_OUTER_GAINS, Relaxed);
         rig.driver.runtime.set_homing_state_3_retries_for_test(1);
         assert!(matches!(
             retry,

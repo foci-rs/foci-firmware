@@ -159,7 +159,7 @@ where
         second_write_ok,
     };
     if status.all_ok() {
-        tmc_state.store_outer_gains(gains, Relaxed);
+        tmc_state.host_config.store_outer_gains(gains, Relaxed);
     }
     status
 }

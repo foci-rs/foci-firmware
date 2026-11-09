@@ -576,7 +576,7 @@ async fn a_failed_live_outer_gain_write_shuts_down_and_keeps_the_stored_gains() 
         velocity_p: crate::pid::p_gain(33),
         velocity_i: crate::pid::i_gain(34),
     };
-    tmc_channel0().store_outer_gains(kept, Relaxed);
+    tmc_channel0().host_config.store_outer_gains(kept, Relaxed);
     let spi = RuntimeMockSpi::default().fail_writes_to(PID_VELOCITY_P_VELOCITY_I.addr());
 
     let observed = std::boxed::Box::pin(drive(
@@ -597,7 +597,10 @@ async fn a_failed_live_outer_gain_write_shuts_down_and_keeps_the_stored_gains() 
         Some(ShutdownReason::LiveGainApplyFailed)
     );
     assert_eq!(observed.outcome.tail, TmcControlRequestTail::SkipTickTail);
-    assert_eq!(tmc_channel0().load_outer_gains(Relaxed).ok(), Some(kept));
+    assert_eq!(
+        tmc_channel0().host_config.load_outer_gains(Relaxed).ok(),
+        Some(kept)
+    );
 }
 
 #[fixture_test]
