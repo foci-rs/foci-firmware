@@ -332,9 +332,8 @@ impl ArmMotorElectricalStep {
                     return Some(Err(CommissionError::InvalidCurrentLimit));
                 }
                 if backend
-                    .write_register(
-                        foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS,
-                        crate::tmc_control::current_limit::operational_limit_register(state.tmc),
+                    .write_torque_flux_limit(
+                        crate::tmc_control::current_limit::LimitWrite::operational(state.tmc),
                     )
                     .await
                     .is_err()

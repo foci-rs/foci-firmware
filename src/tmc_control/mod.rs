@@ -27,8 +27,6 @@ pub mod stall_detector;
 pub mod state;
 
 #[cfg(test)]
-mod limit_write_sites_tests;
-#[cfg(test)]
 mod pi_representation_tests;
 #[cfg(test)]
 mod register_dispatch_tests;

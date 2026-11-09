@@ -1420,8 +1420,7 @@ async fn current_validate_write_gains<B: CommissioningBackend>(
     backend: &mut B,
 ) -> StepResult {
     use foci_tmc4671::registers::{
-        PHI_E_SELECTION, PID_FLUX_P_FLUX_I, PID_TORQUE_FLUX_LIMITS, PID_TORQUE_P_TORQUE_I,
-        PIDOUT_UQ_UD_LIMITS, PWM_SV_CHOP,
+        PHI_E_SELECTION, PID_FLUX_P_FLUX_I, PID_TORQUE_P_TORQUE_I, PIDOUT_UQ_UD_LIMITS, PWM_SV_CHOP,
     };
 
     let InnerPhase::CurrentValidate {
@@ -1446,9 +1445,10 @@ async fn current_validate_write_gains<B: CommissioningBackend>(
             .await
             .is_err()
         || backend
-            .write_register(
-                PID_TORQUE_FLUX_LIMITS,
-                backend.current_limit().register_value(),
+            .write_torque_flux_limit(
+                crate::tmc_control::current_limit::LimitWrite::commissioning(
+                    backend.current_limit(),
+                ),
             )
             .await
             .is_err()

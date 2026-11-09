@@ -538,6 +538,17 @@ impl CommissionRegisterIo for MockBackend {
         self.read_register(reg).await
     }
 
+    async fn write_torque_flux_limit(
+        &mut self,
+        limit: crate::tmc_control::current_limit::LimitWrite,
+    ) -> Result<(), Self::Error> {
+        self.write_register(
+            foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS,
+            limit.limit().register_value(),
+        )
+        .await
+    }
+
     async fn write_register(&mut self, reg: Register, val: u32) -> Result<(), Self::Error> {
         let addr = reg.addr();
         if addr

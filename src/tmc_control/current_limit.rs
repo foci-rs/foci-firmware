@@ -71,18 +71,93 @@ pub fn reserved_limit(limit: PidTorqueFluxLimit) -> PidTorqueFluxLimit {
         .expect("a reduced validated limit stays in the limit domain")
 }
 
-/// Register value for the torque/flux limit the chip should run with on this channel.
+/// Torque/flux limit the chip should run with on this channel.
 ///
 /// Returns the reserved limit while the offset-headroom reservation is set, and the full
 /// committed limit otherwise.
 #[must_use]
-pub fn operational_limit_register(state: &TmcChannelState) -> u32 {
+pub fn operational_limit(state: &TmcChannelState) -> PidTorqueFluxLimit {
     use core::sync::atomic::Ordering::Relaxed;
     let limit = state.limits.load_current_limit(Relaxed);
     if state.limits.offset_headroom_reserved(Relaxed) {
-        reserved_limit(limit).register_value()
+        reserved_limit(limit)
     } else {
-        limit.register_value()
+        limit
+    }
+}
+
+/// Register value for the torque/flux limit the chip should run with on this channel.
+#[must_use]
+pub fn operational_limit_register(state: &TmcChannelState) -> u32 {
+    operational_limit(state).register_value()
+}
+
+/// A value approved for writing to `PID_TORQUE_FLUX_LIMITS`.
+///
+/// The register has no other write path: `Tmc4671Spi` refuses a generic write to it with
+/// `SpiError::LimitRegisterWrite`, and the commissioning backend takes only this type. Each
+/// constructor names one situation in which a value other than the operational limit may reach
+/// the chip, so a new bypass shows up in review as a new constructor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LimitWrite(PidTorqueFluxLimit);
+
+impl LimitWrite {
+    /// The limit the channel should currently run with, honouring the offset reservation.
+    #[must_use]
+    pub fn operational(state: &TmcChannelState) -> Self {
+        Self(operational_limit(state))
+    }
+
+    /// Reservation engage: the reduced limit, written before any non-zero offset.
+    #[must_use]
+    pub(crate) fn reservation_engage(committed: PidTorqueFluxLimit) -> Self {
+        Self(reserved_limit(committed))
+    }
+
+    /// Reservation release: the committed or pending limit, written after the offset is zero.
+    #[must_use]
+    pub(crate) fn reservation_release(target: PidTorqueFluxLimit) -> Self {
+        Self(target)
+    }
+
+    /// Homing clamp entry: below the committed limit, with the reservation released for all of
+    /// homing.
+    #[must_use]
+    pub(crate) fn homing_clamp(clamp: PidTorqueFluxLimit) -> Self {
+        Self(clamp)
+    }
+
+    /// A host-requested limit, written only while the reservation is clear.
+    #[must_use]
+    pub(crate) fn requested(limit: PidTorqueFluxLimit) -> Self {
+        Self(limit)
+    }
+
+    /// Commissioning: the backend's current limit, written only after the exclusive-activity
+    /// release so offset-headroom engagement is blocked.
+    #[must_use]
+    pub(crate) fn commissioning(limit: PidTorqueFluxLimit) -> Self {
+        Self(limit)
+    }
+
+    /// Offset diagnostic: the limit lowered by the offset magnitude, written before the offset.
+    #[cfg(feature = "diagnostics")]
+    #[must_use]
+    pub(crate) fn offset_diagnostic_lowered(lowered: PidTorqueFluxLimit) -> Self {
+        Self(lowered)
+    }
+
+    /// Offset diagnostic: the committed limit, restored after the offset clear succeeded.
+    #[cfg(feature = "diagnostics")]
+    #[must_use]
+    pub(crate) fn offset_diagnostic_restore(committed: PidTorqueFluxLimit) -> Self {
+        Self(committed)
+    }
+
+    /// The validated limit this write carries.
+    #[must_use]
+    pub fn limit(self) -> PidTorqueFluxLimit {
+        self.0
     }
 }
 

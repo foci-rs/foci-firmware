@@ -462,14 +462,11 @@ impl TmcControlRuntime {
             (Released | Engaging, true) => {
                 refs.tmc.limits.set_offset_headroom_reserved(true, Relaxed);
                 self.offset_headroom = Engaging;
-                let reserved = crate::tmc_control::current_limit::reserved_limit(
+                let reserved = crate::tmc_control::current_limit::LimitWrite::reservation_engage(
                     refs.tmc.limits.load_current_limit(Relaxed),
                 );
                 if tmc_spi
-                    .write_register(
-                        foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS,
-                        reserved.register_value(),
-                    )
+                    .write_torque_flux_limit(reserved.limit())
                     .await
                     .is_ok()
                 {
@@ -550,9 +547,8 @@ impl TmcControlRuntime {
             tmc_state.limits.store_current_limit(target, Relaxed);
         }
         tmc_spi
-            .write_register(
-                foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS,
-                target.register_value(),
+            .write_torque_flux_limit(
+                crate::tmc_control::current_limit::LimitWrite::reservation_release(target).limit(),
             )
             .await
             .map_err(|_| ())?;
@@ -1364,9 +1360,8 @@ impl TmcControlRuntime {
             return HomingMaintenanceResult::FailClosed;
         }
         if tmc_spi
-            .write_register(
-                foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS,
-                limit.register_value(),
+            .write_torque_flux_limit(
+                crate::tmc_control::current_limit::LimitWrite::homing_clamp(limit).limit(),
             )
             .await
             .is_err()
@@ -1396,9 +1391,8 @@ impl TmcControlRuntime {
     {
         if refs.tmc.homing.homing_clamp_active.load(Relaxed) {
             if tmc_spi
-                .write_register(
-                    foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS,
-                    crate::tmc_control::current_limit::operational_limit_register(refs.tmc),
+                .write_torque_flux_limit(
+                    crate::tmc_control::current_limit::LimitWrite::operational(refs.tmc).limit(),
                 )
                 .await
                 .is_err()

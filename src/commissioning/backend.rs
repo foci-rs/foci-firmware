@@ -4,6 +4,7 @@ use core::convert::Infallible;
 use core::marker::PhantomData;
 
 use crate::config::TmcConfig;
+use crate::tmc_control::current_limit::LimitWrite;
 use crate::tmc_control::pending_config::{PendingConfigItem, PendingConfigSink};
 use embedded_hal::digital::OutputPin;
 use embedded_hal_async::spi::{ErrorType, SpiDevice};
@@ -35,6 +36,9 @@ pub trait CommissionRegisterIo {
     }
 
     async fn write_register(&mut self, reg: Register, val: u32) -> Result<(), Self::Error>;
+
+    /// Write `PID_TORQUE_FLUX_LIMITS`, the only path that may touch that register.
+    async fn write_torque_flux_limit(&mut self, limit: LimitWrite) -> Result<(), Self::Error>;
 
     /// Write a register, read it back, and compare against `val`.
     ///
@@ -397,6 +401,10 @@ where
 
     async fn write_register(&mut self, reg: Register, val: u32) -> Result<(), Self::Error> {
         self.tmc.write_register(reg, val).await
+    }
+
+    async fn write_torque_flux_limit(&mut self, limit: LimitWrite) -> Result<(), Self::Error> {
+        self.tmc.write_torque_flux_limit(limit.limit()).await
     }
 
     async fn write_register_verified(

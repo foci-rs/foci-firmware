@@ -244,8 +244,8 @@ pub(crate) async fn start_encoder_current_drive<B: CommissioningBackend>(
 ) -> Result<(), CommissionError> {
     use foci_tmc4671::registers::{
         MODE_RAMP_MODE_MOTION, PHI_E_EXT, PHI_E_SELECTION, PID_FLUX_P_FLUX_I,
-        PID_TORQUE_FLUX_LIMITS, PID_TORQUE_FLUX_TARGET, PID_TORQUE_P_TORQUE_I, PIDOUT_UQ_UD_LIMITS,
-        PidTorqueFluxTarget, UQ_UD_EXT,
+        PID_TORQUE_FLUX_TARGET, PID_TORQUE_P_TORQUE_I, PIDOUT_UQ_UD_LIMITS, PidTorqueFluxTarget,
+        UQ_UD_EXT,
     };
 
     let current_limit = u32::from(backend.current_limit());
@@ -283,9 +283,8 @@ pub(crate) async fn start_encoder_current_drive<B: CommissioningBackend>(
         .await
         .map_err(|_| CommissionError::Spi)?;
     backend
-        .write_register(
-            PID_TORQUE_FLUX_LIMITS,
-            backend.current_limit().register_value(),
+        .write_torque_flux_limit(
+            crate::tmc_control::current_limit::LimitWrite::commissioning(backend.current_limit()),
         )
         .await
         .map_err(|_| CommissionError::Spi)?;

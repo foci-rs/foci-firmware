@@ -46,7 +46,6 @@ where
     B: SpiDevice<u8>,
 {
     use core::sync::atomic::Ordering::Relaxed;
-    use foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS;
 
     let limit = current_limit_from_run_ma(run_ma, current_scale_ma_per_lsb).map_err(|error| {
         defmt::error!(
@@ -77,7 +76,9 @@ where
         return Ok(());
     }
     if tmc
-        .write_register(PID_TORQUE_FLUX_LIMITS, register_value)
+        .write_torque_flux_limit(
+            crate::tmc_control::current_limit::LimitWrite::requested(limit).limit(),
+        )
         .await
         .is_err()
     {

@@ -45,8 +45,8 @@ impl CalibrateGainsRestoreStep {
     ) -> Option<Result<(), GainsRestoreErrorKind>> {
         use core::sync::atomic::Ordering::Relaxed;
         use foci_tmc4671::registers::{
-            PID_FLUX_P_FLUX_I, PID_POSITION_P_POSITION_I, PID_TORQUE_FLUX_LIMITS,
-            PID_TORQUE_P_TORQUE_I, PID_VELOCITY_LIMIT, PID_VELOCITY_P_VELOCITY_I,
+            PID_FLUX_P_FLUX_I, PID_POSITION_P_POSITION_I, PID_TORQUE_P_TORQUE_I,
+            PID_VELOCITY_LIMIT, PID_VELOCITY_P_VELOCITY_I,
         };
 
         match self {
@@ -130,9 +130,8 @@ impl CalibrateGainsRestoreStep {
             }
             Self::WriteCurrentLimit => {
                 if backend
-                    .write_register(
-                        PID_TORQUE_FLUX_LIMITS,
-                        crate::tmc_control::current_limit::operational_limit_register(tmc_state),
+                    .write_torque_flux_limit(
+                        crate::tmc_control::current_limit::LimitWrite::operational(tmc_state),
                     )
                     .await
                     .is_err()

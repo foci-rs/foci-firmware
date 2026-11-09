@@ -434,8 +434,8 @@ where
     D: DiagnosticDelay,
 {
     use foci_tmc4671::registers::{
-        ABN_DECODER_COUNT, ABN_DECODER_PPR, PID_TORQUE_FLUX_ACTUAL, PID_TORQUE_FLUX_LIMITS,
-        PID_TORQUE_FLUX_OFFSET, PIDOUT_UQ_UD_LIMITS,
+        ABN_DECODER_COUNT, ABN_DECODER_PPR, PID_TORQUE_FLUX_ACTUAL, PID_TORQUE_FLUX_OFFSET,
+        PIDOUT_UQ_UD_LIMITS,
     };
     let PositionOffsetSetup {
         tmc_state,
@@ -467,9 +467,12 @@ where
         .map_err(|_| RunnerFailure::Other)?;
     report.torque_before = crate::tmc::decode_signed_upper_half(before);
 
-    tmc.write_register(PID_TORQUE_FLUX_LIMITS, lowered_limit.register_value())
-        .await
-        .map_err(|_| RunnerFailure::Other)?;
+    tmc.write_torque_flux_limit(
+        crate::tmc_control::current_limit::LimitWrite::offset_diagnostic_lowered(lowered_limit)
+            .limit(),
+    )
+    .await
+    .map_err(|_| RunnerFailure::Other)?;
     let offset_reg = u32::from(report.target as u16) << 16;
     tmc.write_register(PID_TORQUE_FLUX_OFFSET, offset_reg)
         .await
@@ -683,7 +686,7 @@ async fn restore_offset_then_limit<B>(
 where
     B: embedded_hal_async::spi::SpiDevice<u8>,
 {
-    use foci_tmc4671::registers::{PID_TORQUE_FLUX_LIMITS, PID_TORQUE_FLUX_OFFSET};
+    use foci_tmc4671::registers::PID_TORQUE_FLUX_OFFSET;
 
     let mut retries = 0;
     while tmc
@@ -696,7 +699,9 @@ where
         }
         retries += 1;
     }
-    tmc.write_register(PID_TORQUE_FLUX_LIMITS, limit.register_value())
-        .await
-        .map_err(|_| ())
+    tmc.write_torque_flux_limit(
+        crate::tmc_control::current_limit::LimitWrite::offset_diagnostic_restore(limit).limit(),
+    )
+    .await
+    .map_err(|_| ())
 }
