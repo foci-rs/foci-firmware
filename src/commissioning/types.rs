@@ -4,6 +4,7 @@ use crate::commissioning::run_types::{CommissionError, CommissionPhase, Commissi
 
 /// Compatibility re-export for existing `commissioning::types` backend users.
 pub use crate::commissioning::backend::CommissioningBackend;
+pub use crate::commissioning::inner_result::EncoderAlignmentEvidence;
 
 /// One current-axis validation evidence item for a single sample delay.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
@@ -415,13 +416,7 @@ pub struct InnerResult {
     pub resistance_power_stage_tripped: bool,
 
     pub encoder_alignment_count: u32,
-    pub encoder_alignment_electrical_residual_counts: u16,
-    pub encoder_alignment_stability_counts: u16,
-    pub encoder_alignment_movement_counts: u16,
-    pub encoder_alignment_min_movement_counts: u16,
-    pub encoder_alignment_counts_per_electrical_rev: u16,
-    pub adc_residual_chop0: AdcResidualEvidence,
-    pub adc_residual_chop7: AdcResidualEvidence,
+    pub encoder_alignment: EncoderAlignmentEvidence,
 
     /// `CURRENT_GAINS_SOURCE_*`.
     pub current_gains_source: u8,
@@ -533,14 +528,7 @@ pub struct AdcCalResult {
     pub adc_i0: u16,
     pub adc_i1: u16,
     pub encoder_count: u32,
-    /// Folded residual of `encoder_count` modulo one electrical revolution.
-    pub encoder_alignment_electrical_residual_counts: u16,
-    pub encoder_alignment_stability_counts: u16,
-    pub encoder_alignment_movement_counts: u16,
-    pub encoder_alignment_min_movement_counts: u16,
-    pub encoder_alignment_counts_per_electrical_rev: u16,
-    pub adc_residual_chop0: AdcResidualEvidence,
-    pub adc_residual_chop7: AdcResidualEvidence,
+    pub encoder_alignment: EncoderAlignmentEvidence,
 }
 
 /// Result of current-loop commissioning.

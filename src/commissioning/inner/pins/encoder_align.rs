@@ -10,7 +10,7 @@ use crate::commissioning::encoder_domain::{EncoderCount, EncoderDomain};
 use crate::commissioning::inner::encoder::step_encoder_align;
 use crate::commissioning::inner::{EncoderAlignState, InnerPhase};
 use crate::commissioning::run_types::InnerSequence;
-use crate::commissioning::types::{AdcCalResult, AdcResidualEvidence, StepResult};
+use crate::commissioning::types::{AdcCalResult, EncoderAlignmentEvidence, StepResult};
 use crate::selftest::{CommissionDiagnostics, SelftestResults};
 
 const GOLDEN_TRACE: &str = include_str!("golden/encoder_align.txt");
@@ -42,13 +42,7 @@ fn adc_result() -> AdcCalResult {
         adc_i0: 1,
         adc_i1: 2,
         encoder_count: 0,
-        encoder_alignment_electrical_residual_counts: 0,
-        encoder_alignment_stability_counts: 0,
-        encoder_alignment_movement_counts: 0,
-        encoder_alignment_min_movement_counts: 0,
-        encoder_alignment_counts_per_electrical_rev: 0,
-        adc_residual_chop0: AdcResidualEvidence::EMPTY,
-        adc_residual_chop7: AdcResidualEvidence::EMPTY,
+        encoder_alignment: EncoderAlignmentEvidence::EMPTY,
     }
 }
 
@@ -82,11 +76,11 @@ fn adc_summary(adc: &Option<AdcCalResult>) -> std::string::String {
             std::format!(
                 "adc=(count {} resid {} stab {} move {} min {} cper {})",
                 a.encoder_count,
-                a.encoder_alignment_electrical_residual_counts,
-                a.encoder_alignment_stability_counts,
-                a.encoder_alignment_movement_counts,
-                a.encoder_alignment_min_movement_counts,
-                a.encoder_alignment_counts_per_electrical_rev,
+                a.encoder_alignment.electrical_residual_counts,
+                a.encoder_alignment.stability_counts,
+                a.encoder_alignment.movement_counts,
+                a.encoder_alignment.min_movement_counts,
+                a.encoder_alignment.counts_per_electrical_rev,
             )
         },
     )

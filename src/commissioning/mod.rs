@@ -6,6 +6,7 @@ pub mod capture_timing;
 pub(crate) mod encoder_domain;
 pub mod helpers;
 pub mod inner;
+pub mod inner_result;
 pub mod run_types;
 pub mod schedule;
 pub mod transient_buffer;
@@ -647,7 +648,7 @@ mod tests {
         let scheduled_step = size_of_val(&runtime.step_commissioning_scheduled(&mut backend));
 
         assert_eq!(size_of::<TraceRunState>(), 12);
-        assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 920);
+        assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 928);
         assert_eq!(
             size_of::<inner::InnerPhase>(),
             3_392,
@@ -666,15 +667,15 @@ mod tests {
             size_of::<crate::commissioning::transient_buffer::DelayTimestampOffsets>(),
             514
         );
-        assert_eq!(engine_step, 4_304);
-        assert!(engine_step <= 4_304);
-        assert_eq!(step_inner, 4_256);
-        assert!(step_inner <= 4_256);
+        assert_eq!(engine_step, 4_320);
+        assert!(engine_step <= 4_320);
+        assert_eq!(step_inner, 4_272);
+        assert!(step_inner <= 4_272);
         assert_eq!(electrical_id, 656);
         assert!(electrical_id <= 656);
         assert!(electrical_id <= 720);
-        assert_eq!(scheduled_step, 4_384);
-        assert!(scheduled_step <= 4_384);
+        assert_eq!(scheduled_step, 4_400);
+        assert!(scheduled_step <= 4_400);
     }
 
     fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {
@@ -735,13 +736,7 @@ mod tests {
             resistance_current_ceiling_count: 1_600,
             resistance_power_stage_tripped: false,
             encoder_alignment_count: 0,
-            encoder_alignment_electrical_residual_counts: 0,
-            encoder_alignment_stability_counts: 0,
-            encoder_alignment_movement_counts: 0,
-            encoder_alignment_min_movement_counts: 0,
-            encoder_alignment_counts_per_electrical_rev: 0,
-            adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-            adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+            encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
             current_gains_source: crate::commissioning::analysis::CURRENT_GAINS_SOURCE_MEASURED,
             axis_split_source: crate::commissioning::analysis::AXIS_SPLIT_SOURCE_NONE,
             gains_tier: crate::commissioning::analysis::CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
@@ -892,13 +887,7 @@ mod tests {
             adc_i0: 11,
             adc_i1: 13,
             encoder_count: 17,
-            encoder_alignment_electrical_residual_counts: 0,
-            encoder_alignment_stability_counts: 0,
-            encoder_alignment_movement_counts: 0,
-            encoder_alignment_min_movement_counts: 0,
-            encoder_alignment_counts_per_electrical_rev: 0,
-            adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-            adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+            encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
         }
     }
 

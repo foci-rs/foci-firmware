@@ -683,13 +683,15 @@ fn calibrate_result_reaches_the_sender_field_for_field() {
         adc_i0: 103,
         adc_i1: 104,
         encoder_count: 105,
-        encoder_alignment_electrical_residual_counts: 106,
-        encoder_alignment_stability_counts: 107,
-        encoder_alignment_movement_counts: 108,
-        encoder_alignment_min_movement_counts: 109,
-        encoder_alignment_counts_per_electrical_rev: 110,
-        adc_residual_chop0: AdcResidualEvidence::EMPTY,
-        adc_residual_chop7: AdcResidualEvidence::EMPTY,
+        encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence {
+            electrical_residual_counts: 106,
+            stability_counts: 107,
+            movement_counts: 108,
+            min_movement_counts: 109,
+            counts_per_electrical_rev: 110,
+            adc_residual_chop0: AdcResidualEvidence::EMPTY,
+            adc_residual_chop7: AdcResidualEvidence::EMPTY,
+        },
     };
     let mut sender = RecordingSender::default();
     SenderReplySink::new(&mut sender).foci_calibrate_result(101, 102, &result);

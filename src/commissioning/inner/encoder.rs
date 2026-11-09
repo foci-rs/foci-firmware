@@ -921,11 +921,11 @@ async fn encoder_align_stop_drive<B: CommissioningBackend>(
 
     if let Some(result) = adc_cal.as_mut() {
         result.encoder_count = old_count.raw_counts();
-        result.encoder_alignment_electrical_residual_counts = *electrical_residual_counts;
-        result.encoder_alignment_stability_counts = *stability_counts;
-        result.encoder_alignment_movement_counts = *movement_counts;
-        result.encoder_alignment_min_movement_counts = *min_movement_counts;
-        result.encoder_alignment_counts_per_electrical_rev = *counts_per_electrical_rev;
+        result.encoder_alignment.electrical_residual_counts = *electrical_residual_counts;
+        result.encoder_alignment.stability_counts = *stability_counts;
+        result.encoder_alignment.movement_counts = *movement_counts;
+        result.encoder_alignment.min_movement_counts = *min_movement_counts;
+        result.encoder_alignment.counts_per_electrical_rev = *counts_per_electrical_rev;
     }
 
     match sequence {
@@ -1998,13 +1998,7 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                encoder_alignment_electrical_residual_counts: 0,
-                encoder_alignment_stability_counts: 0,
-                encoder_alignment_movement_counts: 0,
-                encoder_alignment_min_movement_counts: 0,
-                encoder_alignment_counts_per_electrical_rev: 0,
-                adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-                adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2150,13 +2144,7 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                encoder_alignment_electrical_residual_counts: 0,
-                encoder_alignment_stability_counts: 0,
-                encoder_alignment_movement_counts: 0,
-                encoder_alignment_min_movement_counts: 0,
-                encoder_alignment_counts_per_electrical_rev: 0,
-                adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-                adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2206,13 +2194,7 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 77,
-                encoder_alignment_electrical_residual_counts: 0,
-                encoder_alignment_stability_counts: 0,
-                encoder_alignment_movement_counts: 0,
-                encoder_alignment_min_movement_counts: 0,
-                encoder_alignment_counts_per_electrical_rev: 0,
-                adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-                adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2263,13 +2245,7 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                encoder_alignment_electrical_residual_counts: 0,
-                encoder_alignment_stability_counts: 0,
-                encoder_alignment_movement_counts: 0,
-                encoder_alignment_min_movement_counts: 0,
-                encoder_alignment_counts_per_electrical_rev: 0,
-                adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-                adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2360,13 +2336,7 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                encoder_alignment_electrical_residual_counts: 0,
-                encoder_alignment_stability_counts: 0,
-                encoder_alignment_movement_counts: 0,
-                encoder_alignment_min_movement_counts: 0,
-                encoder_alignment_counts_per_electrical_rev: 0,
-                adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-                adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2408,13 +2378,7 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                encoder_alignment_electrical_residual_counts: 0,
-                encoder_alignment_stability_counts: 0,
-                encoder_alignment_movement_counts: 0,
-                encoder_alignment_min_movement_counts: 0,
-                encoder_alignment_counts_per_electrical_rev: 0,
-                adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-                adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();

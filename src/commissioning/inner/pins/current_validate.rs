@@ -150,13 +150,15 @@ fn adc_result() -> AdcCalResult {
         adc_i0: 32_100,
         adc_i1: 32_200,
         encoder_count: 123,
-        encoder_alignment_electrical_residual_counts: 3,
-        encoder_alignment_stability_counts: 1,
-        encoder_alignment_movement_counts: 40,
-        encoder_alignment_min_movement_counts: 4,
-        encoder_alignment_counts_per_electrical_rev: 80,
-        adc_residual_chop0: AdcResidualEvidence::EMPTY,
-        adc_residual_chop7: AdcResidualEvidence::EMPTY,
+        encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence {
+            electrical_residual_counts: 3,
+            stability_counts: 1,
+            movement_counts: 40,
+            min_movement_counts: 4,
+            counts_per_electrical_rev: 80,
+            adc_residual_chop0: AdcResidualEvidence::EMPTY,
+            adc_residual_chop7: AdcResidualEvidence::EMPTY,
+        },
     }
 }
 

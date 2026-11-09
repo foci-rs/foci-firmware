@@ -532,13 +532,15 @@ async fn adc_calibrate_residual_sample<B: CommissioningBackend>(
                 adc_i0: *offset_i0,
                 adc_i1: *offset_i1,
                 encoder_count,
-                encoder_alignment_electrical_residual_counts: 0,
-                encoder_alignment_stability_counts: 0,
-                encoder_alignment_movement_counts: 0,
-                encoder_alignment_min_movement_counts: 0,
-                encoder_alignment_counts_per_electrical_rev: 0,
-                adc_residual_chop0: chop0.unwrap_or(AdcResidualEvidence::EMPTY),
-                adc_residual_chop7: evidence,
+                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence {
+                    electrical_residual_counts: 0,
+                    stability_counts: 0,
+                    movement_counts: 0,
+                    min_movement_counts: 0,
+                    counts_per_electrical_rev: 0,
+                    adc_residual_chop0: chop0.unwrap_or(AdcResidualEvidence::EMPTY),
+                    adc_residual_chop7: evidence,
+                },
             };
             *adc_cal = Some(result.clone());
 
@@ -981,28 +983,57 @@ mod tests {
                 StepResult::PhaseChanged(CommissionPhase::EncoderCheck)
             ));
             let cal = adc_cal.expect("ADC calibration result should be recorded");
-            assert_eq!(cal.adc_residual_chop0.stage, ADC_RESIDUAL_STAGE_CHOP_OFF);
-            assert_eq!(cal.adc_residual_chop0.sample_count, 128);
-            assert_eq!(cal.adc_residual_chop0.pwm_sv_chop, 0);
-            assert_eq!(cal.adc_residual_chop0.pwm_bbm, 0x0009_0009);
             assert_eq!(
-                cal.adc_residual_chop0.adc_i0_scale_offset,
+                cal.encoder_alignment.adc_residual_chop0.stage,
+                ADC_RESIDUAL_STAGE_CHOP_OFF
+            );
+            assert_eq!(cal.encoder_alignment.adc_residual_chop0.sample_count, 128);
+            assert_eq!(cal.encoder_alignment.adc_residual_chop0.pwm_sv_chop, 0);
+            assert_eq!(
+                cal.encoder_alignment.adc_residual_chop0.pwm_bbm,
+                0x0009_0009
+            );
+            assert_eq!(
+                cal.encoder_alignment.adc_residual_chop0.adc_i0_scale_offset,
                 (256 << 16) | 33_000
             );
             assert_eq!(
-                cal.adc_residual_chop0.adc_i1_scale_offset,
+                cal.encoder_alignment.adc_residual_chop0.adc_i1_scale_offset,
                 (256 << 16) | 33_100
             );
-            assert_eq!(cal.adc_residual_chop0.adc_iux_mean_count, 12);
-            assert_eq!(cal.adc_residual_chop0.adc_iwy_mean_count, -34);
-            assert_eq!(cal.adc_residual_chop0.pid_flux_mean_count, 5);
-            assert_eq!(cal.adc_residual_chop0.pid_torque_mean_count, -7);
+            assert_eq!(
+                cal.encoder_alignment.adc_residual_chop0.adc_iux_mean_count,
+                12
+            );
+            assert_eq!(
+                cal.encoder_alignment.adc_residual_chop0.adc_iwy_mean_count,
+                -34
+            );
+            assert_eq!(
+                cal.encoder_alignment.adc_residual_chop0.pid_flux_mean_count,
+                5
+            );
+            assert_eq!(
+                cal.encoder_alignment
+                    .adc_residual_chop0
+                    .pid_torque_mean_count,
+                -7
+            );
 
-            assert_eq!(cal.adc_residual_chop7.stage, ADC_RESIDUAL_STAGE_CHOP_ON);
-            assert_eq!(cal.adc_residual_chop7.sample_count, 128);
-            assert_eq!(cal.adc_residual_chop7.pwm_sv_chop, 7);
-            assert_eq!(cal.adc_residual_chop7.adc_iux_mean_count, 12);
-            assert_eq!(cal.adc_residual_chop7.pid_flux_mean_count, 5);
+            assert_eq!(
+                cal.encoder_alignment.adc_residual_chop7.stage,
+                ADC_RESIDUAL_STAGE_CHOP_ON
+            );
+            assert_eq!(cal.encoder_alignment.adc_residual_chop7.sample_count, 128);
+            assert_eq!(cal.encoder_alignment.adc_residual_chop7.pwm_sv_chop, 7);
+            assert_eq!(
+                cal.encoder_alignment.adc_residual_chop7.adc_iux_mean_count,
+                12
+            );
+            assert_eq!(
+                cal.encoder_alignment.adc_residual_chop7.pid_flux_mean_count,
+                5
+            );
         });
     }
 }

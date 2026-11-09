@@ -13,8 +13,9 @@ use crate::commissioning::run_types::{
 };
 use crate::commissioning::transient_buffer::{CaptureDirection, TransientBuffer};
 use crate::commissioning::types::{
-    AdcResidualEvidence, CommissionResult, CommissioningBackend, CurrentValidationAxisEvidence,
-    CurrentValidationSettledSampleEvidence, InductanceEvidence, InnerResult, StepResult,
+    CommissionResult, CommissioningBackend, CurrentValidationAxisEvidence,
+    CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, InductanceEvidence,
+    InnerResult, StepResult,
 };
 use crate::permille::Permille;
 use crate::tmc_register_values::{
@@ -2044,23 +2045,8 @@ fn current_validate_finalize(
         resistance_current_ceiling_count: resistance.current.current_ceiling_count(),
         resistance_power_stage_tripped: resistance.current.power_stage_tripped(),
         encoder_alignment_count: alignment.map_or(0, |result| result.encoder_count),
-        encoder_alignment_electrical_residual_counts: alignment.map_or(0, |result| {
-            result.encoder_alignment_electrical_residual_counts
-        }),
-        encoder_alignment_stability_counts: alignment
-            .map_or(0, |result| result.encoder_alignment_stability_counts),
-        encoder_alignment_movement_counts: alignment
-            .map_or(0, |result| result.encoder_alignment_movement_counts),
-        encoder_alignment_min_movement_counts: alignment
-            .map_or(0, |result| result.encoder_alignment_min_movement_counts),
-        encoder_alignment_counts_per_electrical_rev: alignment.map_or(0, |result| {
-            result.encoder_alignment_counts_per_electrical_rev
-        }),
-        adc_residual_chop0: alignment.map_or(AdcResidualEvidence::EMPTY, |result| {
-            result.adc_residual_chop0
-        }),
-        adc_residual_chop7: alignment.map_or(AdcResidualEvidence::EMPTY, |result| {
-            result.adc_residual_chop7
+        encoder_alignment: alignment.map_or(EncoderAlignmentEvidence::EMPTY, |result| {
+            result.encoder_alignment.clone()
         }),
         current_gains_source: data.current_loop_evidence.gains_source,
         axis_split_source: data.current_loop_evidence.axis_split_source,
@@ -3168,13 +3154,15 @@ pub(in crate::commissioning::inner) mod tests {
                 adc_i0: 0,
                 adc_i1: 0,
                 encoder_count: 163,
-                encoder_alignment_electrical_residual_counts: 3,
-                encoder_alignment_stability_counts: 1,
-                encoder_alignment_movement_counts: 37,
-                encoder_alignment_min_movement_counts: 2,
-                encoder_alignment_counts_per_electrical_rev: 80,
-                adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-                adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence {
+                    electrical_residual_counts: 3,
+                    stability_counts: 1,
+                    movement_counts: 37,
+                    min_movement_counts: 2,
+                    counts_per_electrical_rev: 80,
+                    adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+                    adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+                },
             });
 
             let result = step_current_validate(
@@ -3206,9 +3194,9 @@ pub(in crate::commissioning::inner) mod tests {
                         CURRENT_VALIDATION_AXIS_FLUX
                     );
                     assert_eq!(result.inner.encoder_alignment_count, 163);
-                    assert_eq!(result.inner.encoder_alignment_electrical_residual_counts, 3);
-                    assert_eq!(result.inner.encoder_alignment_stability_counts, 1);
-                    assert_eq!(result.inner.encoder_alignment_counts_per_electrical_rev, 80);
+                    assert_eq!(result.inner.encoder_alignment.electrical_residual_counts, 3);
+                    assert_eq!(result.inner.encoder_alignment.stability_counts, 1);
+                    assert_eq!(result.inner.encoder_alignment.counts_per_electrical_rev, 80);
                     assert_eq!(result.inner.resistance_peak_abs_current_count, 1_440);
                     assert_eq!(
                         result.inner.resistance_max_abs_steady_mean_current_count,

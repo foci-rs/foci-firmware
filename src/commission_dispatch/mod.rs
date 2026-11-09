@@ -19,7 +19,9 @@ pub use replies::{CommissionReplySink, emit_phase_reply, emit_terminal_reply};
 pub use restore_machine::{RestoreStep, TerminalRestoreMachine};
 
 use crate::commissioning::run_types::CommissionPhase;
-use crate::commissioning::types::{AdcCalResult, CommissionResult, EngineKind};
+use crate::commissioning::types::{
+    AdcCalResult, CommissionResult, EncoderAlignmentEvidence, EngineKind,
+};
 #[cfg(test)]
 use crate::commissioning::{
     CommissioningEngine,
@@ -151,20 +153,15 @@ fn zero_adc_cal_result() -> AdcCalResult {
         adc_i0: 0,
         adc_i1: 0,
         encoder_count: 0,
-        encoder_alignment_electrical_residual_counts: 0,
-        encoder_alignment_stability_counts: 0,
-        encoder_alignment_movement_counts: 0,
-        encoder_alignment_min_movement_counts: 0,
-        encoder_alignment_counts_per_electrical_rev: 0,
-        adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-        adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+        encoder_alignment: EncoderAlignmentEvidence::EMPTY,
     }
 }
 
 fn zero_commission_result() -> CommissionResult {
     use crate::commissioning::types::{
-        AdcResidualEvidence, CommissionTimingSummary, CurrentValidationAxisEvidence,
-        CurrentValidationSettledSampleEvidence, InductanceEvidence, InnerResult,
+        CommissionTimingSummary, CurrentValidationAxisEvidence,
+        CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, InductanceEvidence,
+        InnerResult,
     };
 
     let inner = InnerResult {
@@ -219,13 +216,7 @@ fn zero_commission_result() -> CommissionResult {
         resistance_current_ceiling_count: 0,
         resistance_power_stage_tripped: false,
         encoder_alignment_count: 0,
-        encoder_alignment_electrical_residual_counts: 0,
-        encoder_alignment_stability_counts: 0,
-        encoder_alignment_movement_counts: 0,
-        encoder_alignment_min_movement_counts: 0,
-        encoder_alignment_counts_per_electrical_rev: 0,
-        adc_residual_chop0: AdcResidualEvidence::EMPTY,
-        adc_residual_chop7: AdcResidualEvidence::EMPTY,
+        encoder_alignment: EncoderAlignmentEvidence::EMPTY,
         current_gains_source: 0,
         axis_split_source: 0,
         gains_tier: 0,

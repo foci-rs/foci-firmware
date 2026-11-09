@@ -11,7 +11,7 @@ use crate::commissioning::run_types::{
     ClosedLoopActivationState, CommissionError, CommissionStatus, InnerSequence,
 };
 use crate::commissioning::types::{
-    AdcCalResult, AdcResidualEvidence, CommissionResult, CommissioningBackend, InnerResult,
+    AdcCalResult, CommissionResult, CommissioningBackend, EncoderAlignmentEvidence, InnerResult,
     StepResult,
 };
 use crate::selftest::{CommissionDiagnostic, CommissionDiagnostics};
@@ -806,13 +806,7 @@ fn closed_loop_stability_pass(
                 adc_i0: 0,
                 adc_i1: 0,
                 encoder_count: 0,
-                encoder_alignment_electrical_residual_counts: 0,
-                encoder_alignment_stability_counts: 0,
-                encoder_alignment_movement_counts: 0,
-                encoder_alignment_min_movement_counts: 0,
-                encoder_alignment_counts_per_electrical_rev: 0,
-                adc_residual_chop0: AdcResidualEvidence::EMPTY,
-                adc_residual_chop7: AdcResidualEvidence::EMPTY,
+                encoder_alignment: EncoderAlignmentEvidence::EMPTY,
             });
             StepResult::CalibrateDone(adc_result)
         }
@@ -1402,13 +1396,7 @@ pub(in crate::commissioning::inner) mod tests {
             resistance_current_ceiling_count: 1_600,
             resistance_power_stage_tripped: false,
             encoder_alignment_count: 0,
-            encoder_alignment_electrical_residual_counts: 0,
-            encoder_alignment_stability_counts: 0,
-            encoder_alignment_movement_counts: 0,
-            encoder_alignment_min_movement_counts: 0,
-            encoder_alignment_counts_per_electrical_rev: 0,
-            adc_residual_chop0: AdcResidualEvidence::EMPTY,
-            adc_residual_chop7: AdcResidualEvidence::EMPTY,
+            encoder_alignment: EncoderAlignmentEvidence::EMPTY,
             current_gains_source: crate::commissioning::analysis::CURRENT_GAINS_SOURCE_MEASURED,
             axis_split_source: crate::commissioning::analysis::AXIS_SPLIT_SOURCE_NONE,
             gains_tier: crate::commissioning::analysis::CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
