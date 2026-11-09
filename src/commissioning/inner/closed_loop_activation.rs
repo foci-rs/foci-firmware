@@ -203,13 +203,13 @@ fn copy_closed_loop_activation_metrics(
     drift: u32,
     runaway: bool,
 ) {
-    inner.closed_loop_activation_status = entry_status;
-    inner.closed_loop_activation_position_1 = position_1;
-    inner.closed_loop_activation_position_2 = position_2;
-    inner.closed_loop_activation_drift_count = saturating_u16(drift);
-    inner.closed_loop_activation_threshold_count =
+    inner.closed_loop_activation.status = entry_status;
+    inner.closed_loop_activation.position_1 = position_1;
+    inner.closed_loop_activation.position_2 = position_2;
+    inner.closed_loop_activation.drift_count = saturating_u16(drift);
+    inner.closed_loop_activation.threshold_count =
         CLOSED_LOOP_ACTIVATION_STABILITY_THRESHOLD as u16;
-    inner.closed_loop_activation_runaway = u8::from(runaway);
+    inner.closed_loop_activation.runaway = u8::from(runaway);
 }
 
 struct ActivationFailureMetrics {
@@ -1408,13 +1408,14 @@ pub(in crate::commissioning::inner) mod tests {
             current_validation_axes: CURRENT_VALIDATION_AXIS_TORQUE,
             retry_budget_exhausted: 0,
             current_loop_failure_reason: crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE,
-            closed_loop_activation_status:
-                crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
-            closed_loop_activation_position_1: 0,
-            closed_loop_activation_position_2: 0,
-            closed_loop_activation_drift_count: 0,
-            closed_loop_activation_threshold_count: 0,
-            closed_loop_activation_runaway: 0,
+            closed_loop_activation: crate::commissioning::types::ClosedLoopActivationEvidence {
+                status: crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
+                position_1: 0,
+                position_2: 0,
+                drift_count: 0,
+                threshold_count: 0,
+                runaway: 0,
+            },
             hold: crate::commissioning::types::CurrentHoldEvidence {
                 status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
                 warning_flags: 0,
@@ -2329,14 +2330,14 @@ pub(in crate::commissioning::inner) mod tests {
                 crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE
             );
             assert_eq!(
-                inner.closed_loop_activation_status,
+                inner.closed_loop_activation.status,
                 CLOSED_LOOP_ACTIVATION_STATUS_WARN_DRIFT
             );
-            assert_eq!(inner.closed_loop_activation_position_1, 0);
-            assert_eq!(inner.closed_loop_activation_position_2, 17);
-            assert_eq!(inner.closed_loop_activation_drift_count, 17);
-            assert_eq!(inner.closed_loop_activation_threshold_count, 2);
-            assert_eq!(inner.closed_loop_activation_runaway, 0);
+            assert_eq!(inner.closed_loop_activation.position_1, 0);
+            assert_eq!(inner.closed_loop_activation.position_2, 17);
+            assert_eq!(inner.closed_loop_activation.drift_count, 17);
+            assert_eq!(inner.closed_loop_activation.threshold_count, 2);
+            assert_eq!(inner.closed_loop_activation.runaway, 0);
             assert!(
                 !write_log(&backend)
                     .as_slice()
@@ -2599,14 +2600,14 @@ pub(in crate::commissioning::inner) mod tests {
             );
             assert_eq!(result.inner.current_loop_failure_reason, 17);
             assert_eq!(
-                result.inner.closed_loop_activation_status,
+                result.inner.closed_loop_activation.status,
                 CLOSED_LOOP_ACTIVATION_STATUS_FAIL_DRIFT
             );
-            assert_eq!(result.inner.closed_loop_activation_position_1, 0);
-            assert_eq!(result.inner.closed_loop_activation_position_2, 65);
-            assert_eq!(result.inner.closed_loop_activation_drift_count, 65);
-            assert_eq!(result.inner.closed_loop_activation_threshold_count, 2);
-            assert_eq!(result.inner.closed_loop_activation_runaway, 0);
+            assert_eq!(result.inner.closed_loop_activation.position_1, 0);
+            assert_eq!(result.inner.closed_loop_activation.position_2, 65);
+            assert_eq!(result.inner.closed_loop_activation.drift_count, 65);
+            assert_eq!(result.inner.closed_loop_activation.threshold_count, 2);
+            assert_eq!(result.inner.closed_loop_activation.runaway, 0);
             assert!(
                 write_log(&backend)
                     .as_slice()

@@ -87,3 +87,15 @@ pub struct CurrentHoldEvidence {
     pub status_flags_or: u32,
     pub actionable_status_count: u8,
 }
+
+/// Closed-loop entry fast stability evidence.
+#[derive(Debug, Clone, defmt::Format)]
+pub struct ClosedLoopActivationEvidence {
+    /// Closed-loop entry fast stability status (`CLOSED_LOOP_ACTIVATION_STATUS_*`).
+    pub status: u8,
+    pub position_1: i32,
+    pub position_2: i32,
+    pub drift_count: u16,
+    pub threshold_count: u16,
+    pub runaway: u8,
+}

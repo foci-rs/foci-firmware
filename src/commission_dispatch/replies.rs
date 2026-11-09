@@ -424,12 +424,12 @@ fn commission_closed_loop_activation_report(
 ) -> ClosedLoopActivationReport {
     ClosedLoopActivationReport {
         oid,
-        entry_status: inner.closed_loop_activation_status,
-        position_1: inner.closed_loop_activation_position_1,
-        position_2: inner.closed_loop_activation_position_2,
-        drift_count: inner.closed_loop_activation_drift_count,
-        threshold_count: inner.closed_loop_activation_threshold_count,
-        runaway: inner.closed_loop_activation_runaway,
+        entry_status: inner.closed_loop_activation.status,
+        position_1: inner.closed_loop_activation.position_1,
+        position_2: inner.closed_loop_activation.position_2,
+        drift_count: inner.closed_loop_activation.drift_count,
+        threshold_count: inner.closed_loop_activation.threshold_count,
+        runaway: inner.closed_loop_activation.runaway,
     }
 }
 
@@ -1039,13 +1039,14 @@ mod tests {
                     | CURRENT_VALIDATION_AXIS_TORQUE,
                 retry_budget_exhausted: 0,
                 current_loop_failure_reason: CURRENT_LOOP_FAILURE_NONE,
-                closed_loop_activation_status:
-                    crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
-                closed_loop_activation_position_1: 0,
-                closed_loop_activation_position_2: 0,
-                closed_loop_activation_drift_count: 0,
-                closed_loop_activation_threshold_count: 0,
-                closed_loop_activation_runaway: 0,
+                closed_loop_activation: crate::commissioning::types::ClosedLoopActivationEvidence {
+                    status: crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
+                    position_1: 0,
+                    position_2: 0,
+                    drift_count: 0,
+                    threshold_count: 0,
+                    runaway: 0,
+                },
                 hold: crate::commissioning::types::CurrentHoldEvidence {
                     status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
                     warning_flags: 0,

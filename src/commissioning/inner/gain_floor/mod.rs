@@ -507,13 +507,14 @@ mod tests {
             current_validation_axes: crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_TORQUE,
             retry_budget_exhausted: 0,
             current_loop_failure_reason: crate::commissioning::analysis::CURRENT_LOOP_FAILURE_NONE,
-            closed_loop_activation_status:
-                crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
-            closed_loop_activation_position_1: 0,
-            closed_loop_activation_position_2: 0,
-            closed_loop_activation_drift_count: 0,
-            closed_loop_activation_threshold_count: 0,
-            closed_loop_activation_runaway: 0,
+            closed_loop_activation: crate::commissioning::types::ClosedLoopActivationEvidence {
+                status: crate::commissioning::run_types::CLOSED_LOOP_ACTIVATION_STATUS_NOT_RUN,
+                position_1: 0,
+                position_2: 0,
+                drift_count: 0,
+                threshold_count: 0,
+                runaway: 0,
+            },
             hold: crate::commissioning::types::CurrentHoldEvidence {
                 status: crate::commissioning::analysis::HOLD_GATE_STATUS_NOT_RUN,
                 warning_flags: 0,

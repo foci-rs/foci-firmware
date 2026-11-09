@@ -5,7 +5,7 @@ use crate::commissioning::run_types::{CommissionError, CommissionPhase, Commissi
 /// Compatibility re-export for existing `commissioning::types` backend users.
 pub use crate::commissioning::backend::CommissioningBackend;
 pub use crate::commissioning::inner_result::{
-    CurrentHoldEvidence, EncoderAlignmentEvidence, ResistanceEvidence,
+    ClosedLoopActivationEvidence, CurrentHoldEvidence, EncoderAlignmentEvidence, ResistanceEvidence,
 };
 
 /// One current-axis validation evidence item for a single sample delay.
@@ -405,13 +405,7 @@ pub struct InnerResult {
     pub retry_budget_exhausted: u8,
     /// `CURRENT_LOOP_FAILURE_*`.
     pub current_loop_failure_reason: u8,
-    /// Closed-loop entry fast stability status (`CLOSED_LOOP_ACTIVATION_STATUS_*`).
-    pub closed_loop_activation_status: u8,
-    pub closed_loop_activation_position_1: i32,
-    pub closed_loop_activation_position_2: i32,
-    pub closed_loop_activation_drift_count: u16,
-    pub closed_loop_activation_threshold_count: u16,
-    pub closed_loop_activation_runaway: u8,
+    pub closed_loop_activation: ClosedLoopActivationEvidence,
     pub hold: CurrentHoldEvidence,
     pub current_validation_step_amplitude: u16,
     pub current_validation_flux_step_amplitude: u16,

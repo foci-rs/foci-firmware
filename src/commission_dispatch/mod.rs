@@ -159,9 +159,9 @@ fn zero_adc_cal_result() -> AdcCalResult {
 
 fn zero_commission_result() -> CommissionResult {
     use crate::commissioning::types::{
-        CommissionTimingSummary, CurrentHoldEvidence, CurrentValidationAxisEvidence,
-        CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, InductanceEvidence,
-        InnerResult, ResistanceEvidence,
+        ClosedLoopActivationEvidence, CommissionTimingSummary, CurrentHoldEvidence,
+        CurrentValidationAxisEvidence, CurrentValidationSettledSampleEvidence,
+        EncoderAlignmentEvidence, InductanceEvidence, InnerResult, ResistanceEvidence,
     };
 
     let inner = InnerResult {
@@ -228,12 +228,14 @@ fn zero_commission_result() -> CommissionResult {
         current_validation_axes: 0,
         retry_budget_exhausted: 0,
         current_loop_failure_reason: 0,
-        closed_loop_activation_status: 0,
-        closed_loop_activation_position_1: 0,
-        closed_loop_activation_position_2: 0,
-        closed_loop_activation_drift_count: 0,
-        closed_loop_activation_threshold_count: 0,
-        closed_loop_activation_runaway: 0,
+        closed_loop_activation: ClosedLoopActivationEvidence {
+            status: 0,
+            position_1: 0,
+            position_2: 0,
+            drift_count: 0,
+            threshold_count: 0,
+            runaway: 0,
+        },
         hold: CurrentHoldEvidence {
             status: 0,
             warning_flags: 0,
