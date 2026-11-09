@@ -141,7 +141,16 @@ where
         #[cfg(feature = "dev")]
         TmcRequestKind::Write { addr, value } => {
             let reg = foci_tmc4671::registers::Register::new(addr);
-            if tmc.write_register(reg, value).await.is_err() {
+            let result = if reg == foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS {
+                let Ok(limit) = foci_tmc4671::current_limit::PidTorqueFluxLimit::new(value) else {
+                    defmt::error!("TMC4671 limit write rejected: value={:#x}", value);
+                    return Ok(());
+                };
+                tmc.write_torque_flux_limit(limit).await
+            } else {
+                tmc.write_register(reg, value).await
+            };
+            if result.is_err() {
                 defmt::error!("TMC4671 SPI write failed: addr={:#04x}", addr);
             }
         }
