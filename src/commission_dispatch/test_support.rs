@@ -668,7 +668,7 @@ impl CommissionMotorControl for MockBackend {
 
     fn interlock_tripped(&self) -> bool {
         self.log_call("interlock_tripped");
-        self.tmc_state.config_apply_pending.fetch_or(
+        self.tmc_state.host_config.config_apply_pending.fetch_or(
             self.pending_config_set_at_interlock_check,
             core::sync::atomic::Ordering::Relaxed,
         );
@@ -701,12 +701,18 @@ impl CommissionPendingConfig for MockBackend {
         use core::sync::atomic::Ordering::Relaxed;
 
         self.spi_log.push(SpiOp::DrainPendingConfig);
-        let observed = self.tmc_state.config_apply_pending.load(Relaxed);
+        let observed = self
+            .tmc_state
+            .host_config
+            .config_apply_pending
+            .load(Relaxed);
         self.pending_config_result?;
         self.tmc_state
+            .host_config
             .config_apply_pending
             .fetch_and(!observed, Relaxed);
         self.tmc_state
+            .host_config
             .config_apply_pending
             .fetch_or(self.pending_config_set_during_drain, Relaxed);
         Ok(())

@@ -981,13 +981,13 @@ fn config_reset_channel_state_restores_known_defaults() {
     let stepper = crate::state::stepper::StepperChannelState::new();
 
     tmc.limits.store_current_limit(current_limit(99), Relaxed);
-    tmc.velocity_limit_cfg.store(123, Relaxed);
+    tmc.host_config.velocity_limit_cfg.store(123, Relaxed);
     stepper.position.store(44, Relaxed);
 
     TmcControlRuntime::reset_channel_state(&tmc, &stepper);
 
     assert_eq!(tmc.limits.load_current_limit(Relaxed).raw(), 0);
-    assert_eq!(tmc.velocity_limit_cfg.load(Relaxed), 500_000);
+    assert_eq!(tmc.host_config.velocity_limit_cfg.load(Relaxed), 500_000);
     assert_eq!(stepper.position.load(Relaxed), 0);
 }
 
@@ -5041,8 +5041,12 @@ impl ReservationRig {
         &mut self,
         run_ma: u32,
     ) -> Result<(), crate::tmc_control::pending_config::PendingConfigItem> {
-        self.tmc_state.run_current_ma_cfg.store(run_ma, Relaxed);
         self.tmc_state
+            .host_config
+            .run_current_ma_cfg
+            .store(run_ma, Relaxed);
+        self.tmc_state
+            .host_config
             .config_apply_pending
             .fetch_or(crate::state::tmc::PENDING_CURRENT, Relaxed);
         let mut stored_inner_gains = None;
@@ -5081,7 +5085,8 @@ fn drained_set_current_while_held_converges(run_ma: u32) {
         assert!(limit_offset_writes(&rig.log[drain_start..]).is_empty());
         assert_eq!(rig.committed(), 1_000);
         assert_eq!(
-            rig.tmc_state.config_apply_pending.load(Relaxed) & crate::state::tmc::PENDING_CURRENT,
+            rig.tmc_state.host_config.config_apply_pending.load(Relaxed)
+                & crate::state::tmc::PENDING_CURRENT,
             0
         );
         assert_eq!(

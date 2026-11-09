@@ -1,10 +1,11 @@
 //! Host-requested configuration state for one TMC4671 channel.
 
-use core::sync::atomic::{AtomicU8, AtomicU16, Ordering};
+use core::sync::atomic::{AtomicU8, AtomicU16, AtomicU32, Ordering};
 
 use foci_tmc4671::pid::{PidGainOutOfRange, PidIGain, PidPGain};
 
-use super::optional::AtomicOptionalFilterHz;
+use super::DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT;
+use super::optional::{AtomicOptionalFilterHz, AtomicOptionalInvert};
 use crate::pid::{InnerLoopGains, OuterLoopGains};
 
 /// Retained outer-loop gains and gains recorded for the TMC task to apply.
@@ -28,6 +29,19 @@ pub struct HostConfigState {
     /// `FILTER_TOUCHED_*` bits for the filters a host request changed since the last applied
     /// `PENDING_FILTERS` drain; the drain records one application per bit.
     pub filters_touched: AtomicU8,
+    /// Bitmask of `PENDING_*` configuration items the TMC task must apply on its next control tick.
+    ///
+    /// Config-time setters record state here instead of enqueueing requests, keeping the
+    /// connect-time
+    /// burst off the bounded TMC request channel (a dropped `#[klipper_command]` is an MCU
+    /// shutdown).
+    pub config_apply_pending: AtomicU8,
+    pub velocity_limit_cfg: AtomicU32,
+    pub voltage_limit_cfg: AtomicU32,
+    /// Requested RMS run current in milliamps, applied on the control tick.
+    pub run_current_ma_cfg: AtomicU32,
+    /// Requested encoder-direction invert flag, applied on the control tick.
+    pub encoder_invert_cfg: AtomicOptionalInvert,
 }
 
 impl HostConfigState {
@@ -59,6 +73,11 @@ impl HostConfigState {
             position_filter_hz: AtomicOptionalFilterHz::new(None),
             flux_filter_hz: AtomicOptionalFilterHz::new(None),
             filters_touched: AtomicU8::new(0),
+            config_apply_pending: AtomicU8::new(0),
+            velocity_limit_cfg: AtomicU32::new(500_000),
+            voltage_limit_cfg: AtomicU32::new(DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT),
+            run_current_ma_cfg: AtomicU32::new(0),
+            encoder_invert_cfg: AtomicOptionalInvert::new(None),
         }
     }
 
@@ -80,6 +99,12 @@ impl HostConfigState {
         self.position_filter_hz.store(None, Relaxed);
         self.flux_filter_hz.store(None, Relaxed);
         self.filters_touched.store(0, Relaxed);
+        self.velocity_limit_cfg.store(500_000, Relaxed);
+        self.voltage_limit_cfg
+            .store(DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT, Relaxed);
+        self.run_current_ma_cfg.store(0, Relaxed);
+        self.encoder_invert_cfg.store(None, Relaxed);
+        self.config_apply_pending.store(0, Relaxed);
     }
 
     /// Load and validate the retained outer-loop gains.

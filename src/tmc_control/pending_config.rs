@@ -37,12 +37,14 @@ pub enum PendingConfigItem {
 
 fn claim(tmc_state: &TmcChannelState, bit: u8) {
     tmc_state
+        .host_config
         .config_apply_pending
         .fetch_and(!bit, core::sync::atomic::Ordering::AcqRel);
 }
 
 fn release(tmc_state: &TmcChannelState, bit: u8) {
     tmc_state
+        .host_config
         .config_apply_pending
         .fetch_or(bit, core::sync::atomic::Ordering::Relaxed);
 }
@@ -78,7 +80,7 @@ where
     };
     use core::sync::atomic::Ordering::{AcqRel, Relaxed};
 
-    let pending = tmc_state.config_apply_pending.load(Relaxed);
+    let pending = tmc_state.host_config.config_apply_pending.load(Relaxed);
     if pending == 0 {
         return Ok(());
     }
@@ -86,7 +88,7 @@ where
 
     if (pending & PENDING_VOLTAGE_LIMIT) != 0 {
         claim(tmc_state, PENDING_VOLTAGE_LIMIT);
-        let voltage_limit = tmc_state.voltage_limit_cfg.load(Relaxed);
+        let voltage_limit = tmc_state.host_config.voltage_limit_cfg.load(Relaxed);
         if crate::tmc_control::request_writes::apply_set_voltage_limit(
             tmc,
             tmc_state,
@@ -104,7 +106,7 @@ where
 
     if (pending & PENDING_CURRENT) != 0 {
         claim(tmc_state, PENDING_CURRENT);
-        let run_current_ma = tmc_state.run_current_ma_cfg.load(Relaxed);
+        let run_current_ma = tmc_state.host_config.run_current_ma_cfg.load(Relaxed);
         if crate::tmc_control::request_writes::apply_set_current(
             tmc,
             tmc_state,
@@ -123,7 +125,7 @@ where
 
     if (pending & PENDING_ENCODER_DIR) != 0 {
         claim(tmc_state, PENDING_ENCODER_DIR);
-        if let Some(invert) = tmc_state.encoder_invert_cfg.load(Relaxed)
+        if let Some(invert) = tmc_state.host_config.encoder_invert_cfg.load(Relaxed)
             && crate::tmc_control::request_writes::apply_set_encoder_dir(tmc, tmc_state, invert)
                 .await
                 .is_err()
@@ -301,6 +303,7 @@ mod tests {
                 .flux_filter_hz
                 .store(Some(0), Relaxed);
             tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_FILTERS, Relaxed);
 
@@ -359,8 +362,12 @@ mod tests {
             config.pwm_maxcnt = 4095;
             config.current_scale_ma_per_lsb = 1.155;
 
-            tmc_state().run_current_ma_cfg.store(1500, Relaxed);
             tmc_state()
+                .host_config
+                .run_current_ma_cfg
+                .store(1500, Relaxed);
+            tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_CURRENT, Relaxed);
 
@@ -403,12 +410,13 @@ mod tests {
                 raw_spi.writes
             );
             assert_eq!(
-                tmc_state().config_apply_pending.load(Relaxed) & crate::state::tmc::PENDING_CURRENT,
+                tmc_state().host_config.config_apply_pending.load(Relaxed)
+                    & crate::state::tmc::PENDING_CURRENT,
                 0,
                 "current bit should be cleared after a successful apply"
             );
 
-            tmc_state().run_current_ma_cfg.store(0, Relaxed);
+            tmc_state().host_config.run_current_ma_cfg.store(0, Relaxed);
         });
     }
 
@@ -428,15 +436,23 @@ mod tests {
                 .register_value()
             };
 
-            tmc_state().run_current_ma_cfg.store(1500, Relaxed);
             tmc_state()
+                .host_config
+                .run_current_ma_cfg
+                .store(1500, Relaxed);
+            tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_CURRENT, Relaxed);
 
             let spi = crate::tmc_control::test_spi::RuntimeMockSpi::default()
                 .race_pending_config_on_write(PID_TORQUE_FLUX_LIMITS.addr(), || {
-                    tmc_state().run_current_ma_cfg.store(900, Relaxed);
                     tmc_state()
+                        .host_config
+                        .run_current_ma_cfg
+                        .store(900, Relaxed);
+                    tmc_state()
+                        .host_config
                         .config_apply_pending
                         .fetch_or(crate::state::tmc::PENDING_CURRENT, Release);
                 });
@@ -455,7 +471,8 @@ mod tests {
             .expect("apply should succeed");
 
             assert_ne!(
-                tmc_state().config_apply_pending.load(Relaxed) & crate::state::tmc::PENDING_CURRENT,
+                tmc_state().host_config.config_apply_pending.load(Relaxed)
+                    & crate::state::tmc::PENDING_CURRENT,
                 0,
                 "a setter racing the apply must keep its bit set so the next \
                  drain applies the newer current instead of losing it"
@@ -487,13 +504,17 @@ mod tests {
                 "the replaced run current must not reach the chip again"
             );
             assert_eq!(
-                tmc_state().config_apply_pending.load(Relaxed) & crate::state::tmc::PENDING_CURRENT,
+                tmc_state().host_config.config_apply_pending.load(Relaxed)
+                    & crate::state::tmc::PENDING_CURRENT,
                 0,
                 "the retry pass drains the bit once nothing races it"
             );
 
-            tmc_state().run_current_ma_cfg.store(0, Relaxed);
-            tmc_state().config_apply_pending.store(0, Relaxed);
+            tmc_state().host_config.run_current_ma_cfg.store(0, Relaxed);
+            tmc_state()
+                .host_config
+                .config_apply_pending
+                .store(0, Relaxed);
         });
     }
 
@@ -505,8 +526,12 @@ mod tests {
         pollster::block_on(async {
             let config = crate::config::TmcConfig::default_for_test();
 
-            tmc_state().encoder_invert_cfg.store(Some(true), Relaxed);
             tmc_state()
+                .host_config
+                .encoder_invert_cfg
+                .store(Some(true), Relaxed);
+            tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_ENCODER_DIR, Relaxed);
 
@@ -543,13 +568,16 @@ mod tests {
                 raw_spi.writes
             );
             assert_eq!(
-                tmc_state().config_apply_pending.load(Relaxed)
+                tmc_state().host_config.config_apply_pending.load(Relaxed)
                     & crate::state::tmc::PENDING_ENCODER_DIR,
                 0,
                 "encoder-dir bit should be cleared after a successful apply"
             );
 
-            tmc_state().encoder_invert_cfg.store(None, Relaxed);
+            tmc_state()
+                .host_config
+                .encoder_invert_cfg
+                .store(None, Relaxed);
         });
     }
 
@@ -572,6 +600,7 @@ mod tests {
                 .host_config
                 .store_pending_inner_gains(gains, Relaxed);
             tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_INNER_GAINS, Relaxed);
 
@@ -596,14 +625,17 @@ mod tests {
             assert!(spi.attempted_write_to(PID_TORQUE_P_TORQUE_I));
             assert_eq!(stored_inner_gains, Some(gains));
             assert_eq!(
-                tmc_state().config_apply_pending.load(Relaxed)
+                tmc_state().host_config.config_apply_pending.load(Relaxed)
                     & crate::state::tmc::PENDING_INNER_GAINS,
                 0,
                 "inner-gains bit should be cleared after a successful apply"
             );
 
             tmc_state().clear_pi_representation_established();
-            tmc_state().config_apply_pending.store(0, Relaxed);
+            tmc_state()
+                .host_config
+                .config_apply_pending
+                .store(0, Relaxed);
         });
     }
 
@@ -632,6 +664,7 @@ mod tests {
                 .host_config
                 .store_pending_inner_gains(requested, Relaxed);
             tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_INNER_GAINS, Relaxed);
 
@@ -658,14 +691,17 @@ mod tests {
             );
             assert_eq!(stored_inner_gains, Some(previous));
             assert_ne!(
-                tmc_state().config_apply_pending.load(Relaxed)
+                tmc_state().host_config.config_apply_pending.load(Relaxed)
                     & crate::state::tmc::PENDING_INNER_GAINS,
                 0,
                 "inner-gains bit should stay set for retry after a failed apply"
             );
 
             tmc_state().clear_pi_representation_established();
-            tmc_state().config_apply_pending.store(0, Relaxed);
+            tmc_state()
+                .host_config
+                .config_apply_pending
+                .store(0, Relaxed);
         });
     }
 
@@ -689,6 +725,7 @@ mod tests {
                 .host_config
                 .store_pending_outer_gains(gains, Relaxed);
             tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_OUTER_GAINS, Relaxed);
 
@@ -713,14 +750,17 @@ mod tests {
             assert!(spi.attempted_write_to(PID_POSITION_P_POSITION_I));
             assert_eq!(tmc_state().host_config.load_outer_gains(Relaxed), Ok(gains));
             assert_eq!(
-                tmc_state().config_apply_pending.load(Relaxed)
+                tmc_state().host_config.config_apply_pending.load(Relaxed)
                     & crate::state::tmc::PENDING_OUTER_GAINS,
                 0,
                 "outer-gains bit should be cleared after a successful apply"
             );
 
             tmc_state().clear_pi_representation_established();
-            tmc_state().config_apply_pending.store(0, Relaxed);
+            tmc_state()
+                .host_config
+                .config_apply_pending
+                .store(0, Relaxed);
         });
     }
 
@@ -751,6 +791,7 @@ mod tests {
                 .host_config
                 .store_pending_outer_gains(requested, Relaxed);
             tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_OUTER_GAINS, Relaxed);
 
@@ -781,14 +822,17 @@ mod tests {
                 "load_outer_gains must stay untouched after a failed apply"
             );
             assert_ne!(
-                tmc_state().config_apply_pending.load(Relaxed)
+                tmc_state().host_config.config_apply_pending.load(Relaxed)
                     & crate::state::tmc::PENDING_OUTER_GAINS,
                 0,
                 "outer-gains bit should stay set for retry after a failed apply"
             );
 
             tmc_state().clear_pi_representation_established();
-            tmc_state().config_apply_pending.store(0, Relaxed);
+            tmc_state()
+                .host_config
+                .config_apply_pending
+                .store(0, Relaxed);
             tmc_state()
                 .host_config
                 .store_outer_gains(crate::pid::DEFAULT_OUTER_GAINS, Relaxed);
@@ -801,8 +845,12 @@ mod tests {
         use foci_tmc4671::registers::PIDOUT_UQ_UD_LIMITS;
 
         pollster::block_on(async {
-            tmc_state().voltage_limit_cfg.store(8_000, Relaxed);
             tmc_state()
+                .host_config
+                .voltage_limit_cfg
+                .store(8_000, Relaxed);
+            tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_VOLTAGE_LIMIT, Relaxed);
 
@@ -827,7 +875,10 @@ mod tests {
                 "a failed voltage-limit write must name the voltage-limit item"
             );
 
-            tmc_state().config_apply_pending.store(0, Relaxed);
+            tmc_state()
+                .host_config
+                .config_apply_pending
+                .store(0, Relaxed);
         });
     }
 
@@ -837,8 +888,12 @@ mod tests {
         use foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS;
 
         pollster::block_on(async {
-            tmc_state().run_current_ma_cfg.store(1500, Relaxed);
             tmc_state()
+                .host_config
+                .run_current_ma_cfg
+                .store(1500, Relaxed);
+            tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_CURRENT, Relaxed);
 
@@ -863,8 +918,11 @@ mod tests {
                 "a failed current write must name the current item"
             );
 
-            tmc_state().run_current_ma_cfg.store(0, Relaxed);
-            tmc_state().config_apply_pending.store(0, Relaxed);
+            tmc_state().host_config.run_current_ma_cfg.store(0, Relaxed);
+            tmc_state()
+                .host_config
+                .config_apply_pending
+                .store(0, Relaxed);
         });
     }
 
@@ -874,8 +932,12 @@ mod tests {
         use foci_tmc4671::registers::ABN_DECODER_MODE;
 
         pollster::block_on(async {
-            tmc_state().encoder_invert_cfg.store(Some(true), Relaxed);
             tmc_state()
+                .host_config
+                .encoder_invert_cfg
+                .store(Some(true), Relaxed);
+            tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_ENCODER_DIR, Relaxed);
 
@@ -900,8 +962,14 @@ mod tests {
                 "a failed encoder-direction write must name the encoder-direction item"
             );
 
-            tmc_state().encoder_invert_cfg.store(None, Relaxed);
-            tmc_state().config_apply_pending.store(0, Relaxed);
+            tmc_state()
+                .host_config
+                .encoder_invert_cfg
+                .store(None, Relaxed);
+            tmc_state()
+                .host_config
+                .config_apply_pending
+                .store(0, Relaxed);
         });
     }
 
@@ -928,6 +996,7 @@ mod tests {
                 .flux_filter_hz
                 .store(Some(0), Relaxed);
             tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_FILTERS, Relaxed);
 
@@ -967,7 +1036,10 @@ mod tests {
                 .position_filter_hz
                 .store(None, Relaxed);
             tmc_state().host_config.flux_filter_hz.store(None, Relaxed);
-            tmc_state().config_apply_pending.store(0, Relaxed);
+            tmc_state()
+                .host_config
+                .config_apply_pending
+                .store(0, Relaxed);
         });
     }
 
@@ -1031,6 +1103,7 @@ mod tests {
                 .pending_velocity_feedforward_gain_permille
                 .store(1_300, Relaxed);
             tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_VELOCITY_FEEDFORWARD, Relaxed);
 
@@ -1049,7 +1122,10 @@ mod tests {
                 applied_kinds_and_sequences(),
                 [(AppliedRequest::VelocityFeedforward, before + 1)]
             );
-            assert_eq!(tmc_state().config_apply_pending.load(Relaxed), 0);
+            assert_eq!(
+                tmc_state().host_config.config_apply_pending.load(Relaxed),
+                0
+            );
         });
     }
 
@@ -1074,6 +1150,7 @@ mod tests {
                 .pending_accel_feedforward_decel_gain_permille
                 .store(300, Relaxed);
             tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_ACCEL_FEEDFORWARD, Relaxed);
 
@@ -1099,7 +1176,10 @@ mod tests {
                 applied_kinds_and_sequences(),
                 [(AppliedRequest::AccelFeedforward, before + 1)]
             );
-            assert_eq!(tmc_state().config_apply_pending.load(Relaxed), 0);
+            assert_eq!(
+                tmc_state().host_config.config_apply_pending.load(Relaxed),
+                0
+            );
         });
     }
 
@@ -1111,6 +1191,7 @@ mod tests {
             .filters_touched
             .store(touched, Relaxed);
         tmc_state()
+            .host_config
             .config_apply_pending
             .store(crate::state::tmc::PENDING_FILTERS, Relaxed);
     }
@@ -1226,6 +1307,7 @@ mod tests {
                             .filters_touched
                             .fetch_or(0b0001, Release);
                         tmc_state()
+                            .host_config
                             .config_apply_pending
                             .fetch_or(crate::state::tmc::PENDING_FILTERS, Release);
                     }
@@ -1248,7 +1330,8 @@ mod tests {
                 0b0001
             );
             assert_ne!(
-                tmc_state().config_apply_pending.load(Relaxed) & crate::state::tmc::PENDING_FILTERS,
+                tmc_state().host_config.config_apply_pending.load(Relaxed)
+                    & crate::state::tmc::PENDING_FILTERS,
                 0
             );
 
@@ -1261,7 +1344,8 @@ mod tests {
             );
             assert_eq!(tmc_state().host_config.filters_touched.load(Relaxed), 0);
             assert_eq!(
-                tmc_state().config_apply_pending.load(Relaxed) & crate::state::tmc::PENDING_FILTERS,
+                tmc_state().host_config.config_apply_pending.load(Relaxed)
+                    & crate::state::tmc::PENDING_FILTERS,
                 0
             );
             let newer = crate::biquad::butterworth_lowpass(
@@ -1294,8 +1378,12 @@ mod tests {
         pollster::block_on(async {
             drain_control_state();
             let before = control_state_sequence();
-            tmc_state().voltage_limit_cfg.store(8_000, Relaxed);
             tmc_state()
+                .host_config
+                .voltage_limit_cfg
+                .store(8_000, Relaxed);
+            tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_VOLTAGE_LIMIT, Relaxed);
 
@@ -1309,7 +1397,10 @@ mod tests {
             assert_eq!(control_state_sequence(), before);
             assert!(!tmc_state().control_state.is_dirty());
 
-            tmc_state().config_apply_pending.store(0, Relaxed);
+            tmc_state()
+                .host_config
+                .config_apply_pending
+                .store(0, Relaxed);
         });
     }
 
@@ -1319,8 +1410,12 @@ mod tests {
         use foci_tmc4671::registers::ABN_DECODER_MODE;
 
         pollster::block_on(async {
-            tmc_state().encoder_invert_cfg.store(None, Relaxed);
             tmc_state()
+                .host_config
+                .encoder_invert_cfg
+                .store(None, Relaxed);
+            tmc_state()
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_ENCODER_DIR, Relaxed);
             let mut tmc = Tmc4671Spi::new(MockRawSpi::default());
@@ -1338,7 +1433,7 @@ mod tests {
 
             assert_eq!(result, Ok(()));
             assert_eq!(
-                tmc_state().config_apply_pending.load(Relaxed),
+                tmc_state().host_config.config_apply_pending.load(Relaxed),
                 0,
                 "nothing to write is itself a drained item; leaving the bit set \
                  strands it and misreports the drain as incomplete"
@@ -1351,7 +1446,10 @@ mod tests {
                 "with no recorded direction there is nothing to write"
             );
 
-            tmc_state().config_apply_pending.store(0, Relaxed);
+            tmc_state()
+                .host_config
+                .config_apply_pending
+                .store(0, Relaxed);
         });
     }
 }

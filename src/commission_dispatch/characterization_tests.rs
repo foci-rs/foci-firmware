@@ -249,7 +249,7 @@ async fn calibrate_arm_pending_config_drain_failure_takes_the_existing_error_pat
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
     let mut engine = Some(CommissioningEngine::new_calibrate(0));
     seed_motor_sentinel(&mut backend).await;
-    tmc_state().config_apply_pending.store(
+    tmc_state().host_config.config_apply_pending.store(
         crate::state::tmc::PENDING_CURRENT,
         core::sync::atomic::Ordering::Relaxed,
     );

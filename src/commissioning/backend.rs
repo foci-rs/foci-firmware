@@ -563,12 +563,14 @@ where
 
     fn operational_velocity_limit(&self) -> u32 {
         self.tmc_state
+            .host_config
             .velocity_limit_cfg
             .load(core::sync::atomic::Ordering::Relaxed)
     }
 
     fn operational_voltage_limit(&self) -> u32 {
         self.tmc_state
+            .host_config
             .voltage_limit_cfg
             .load(core::sync::atomic::Ordering::Relaxed)
     }
@@ -1054,8 +1056,12 @@ mod tests {
         reset_hooks();
 
         pollster::block_on(async {
-            TEST_TMC_STATE.run_current_ma_cfg.store(1_000, Relaxed);
             TEST_TMC_STATE
+                .host_config
+                .run_current_ma_cfg
+                .store(1_000, Relaxed);
+            TEST_TMC_STATE
+                .host_config
                 .config_apply_pending
                 .store(crate::state::tmc::PENDING_CURRENT, Relaxed);
 
@@ -1090,9 +1096,18 @@ mod tests {
                 std::vec![(PID_TORQUE_FLUX_LIMITS.addr(), expected)],
                 "the delegation must reach the real drain, not report success without writing"
             );
-            assert_eq!(TEST_TMC_STATE.config_apply_pending.load(Relaxed), 0);
+            assert_eq!(
+                TEST_TMC_STATE
+                    .host_config
+                    .config_apply_pending
+                    .load(Relaxed),
+                0
+            );
 
-            TEST_TMC_STATE.run_current_ma_cfg.store(0, Relaxed);
+            TEST_TMC_STATE
+                .host_config
+                .run_current_ma_cfg
+                .store(0, Relaxed);
         });
     }
 

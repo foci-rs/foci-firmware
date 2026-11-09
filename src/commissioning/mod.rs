@@ -67,7 +67,7 @@ impl CalibrateEntryGains {
         Self {
             inner: inner.unwrap_or(crate::pid::DEFAULT_INNER_GAINS),
             outer: tmc_state.host_config.load_outer_gains(Relaxed).ok(),
-            velocity_limit: tmc_state.velocity_limit_cfg.load(Relaxed),
+            velocity_limit: tmc_state.host_config.velocity_limit_cfg.load(Relaxed),
             velocity_filter_hz: tmc_state
                 .host_config
                 .velocity_filter_hz
@@ -953,7 +953,10 @@ mod tests {
         let tmc_state = tmc_state();
         let outer = crate::pid::test_outer_gains(627, 1, 1434, 2);
         tmc_state.host_config.store_outer_gains(outer, Relaxed);
-        tmc_state.velocity_limit_cfg.store(500_000, Relaxed);
+        tmc_state
+            .host_config
+            .velocity_limit_cfg
+            .store(500_000, Relaxed);
         tmc_state
             .host_config
             .velocity_filter_hz

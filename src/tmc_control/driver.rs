@@ -363,7 +363,7 @@ impl ChannelDriver {
     {
         let tmc_state = backend.tmc_state();
         let refs = self.refs(tmc_state);
-        if tmc_state.config_apply_pending.load(Relaxed) != 0
+        if tmc_state.host_config.config_apply_pending.load(Relaxed) != 0
             && let Err(item) = crate::tmc_control::pending_config::drain_pending_config(
                 backend.tmc_spi(),
                 tmc_state,
@@ -1111,7 +1111,7 @@ mod tests {
     async fn fast_unit_applies_pending_config_before_feedforward_and_reschedules() {
         use foci_tmc4671::registers::PIDOUT_UQ_UD_LIMITS;
         let tmc_state = crate::state::tmc::tmc_channel0();
-        tmc_state.config_apply_pending.store(
+        tmc_state.host_config.config_apply_pending.store(
             crate::state::tmc::PENDING_VOLTAGE_LIMIT | crate::state::tmc::PENDING_FILTERS,
             core::sync::atomic::Ordering::Relaxed,
         );
@@ -1125,6 +1125,7 @@ mod tests {
         assert_eq!(fast_period_us, rig.driver.runtime.control_period_us());
         assert_eq!(
             tmc_state
+                .host_config
                 .config_apply_pending
                 .load(core::sync::atomic::Ordering::Relaxed),
             0,
@@ -1142,7 +1143,7 @@ mod tests {
     async fn failed_pending_config_apply_shuts_down_and_leaves_the_flag_set() {
         use foci_tmc4671::registers::PIDOUT_UQ_UD_LIMITS;
         let tmc_state = crate::state::tmc::tmc_channel0();
-        tmc_state.config_apply_pending.store(
+        tmc_state.host_config.config_apply_pending.store(
             crate::state::tmc::PENDING_VOLTAGE_LIMIT | crate::state::tmc::PENDING_FILTERS,
             core::sync::atomic::Ordering::Relaxed,
         );
@@ -1157,6 +1158,7 @@ mod tests {
         ));
         assert_ne!(
             tmc_state
+                .host_config
                 .config_apply_pending
                 .load(core::sync::atomic::Ordering::Relaxed),
             0,

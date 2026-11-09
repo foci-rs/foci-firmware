@@ -100,25 +100,12 @@ pub struct TmcChannelState {
     pi_representation_established: AtomicBool,
     /// Published encoder and planner resolution mirrors.
     pub motion_scale: MotionScaleState,
-    /// Bitmask of `PENDING_*` configuration items the TMC task must apply on its next control tick.
-    ///
-    /// Config-time setters record state here instead of enqueueing requests, keeping the
-    /// connect-time
-    /// burst off the bounded TMC request channel (a dropped `#[klipper_command]` is an MCU
-    /// shutdown).
-    pub config_apply_pending: AtomicU8,
     pub status_pin_asserted: AtomicBool,
     /// Host mutators the control tick applied on this channel, queued for their frames. Counts
     /// since boot, so [`TmcChannelState::reset`] leaves it alone.
     pub control_state: ControlStateRecord,
     /// PID error-sum clear request after motion drains.
     pub pid_error_sums_clear: AtomicBool,
-    pub velocity_limit_cfg: AtomicU32,
-    pub voltage_limit_cfg: AtomicU32,
-    /// Requested RMS run current in milliamps, applied on the control tick.
-    pub run_current_ma_cfg: AtomicU32,
-    /// Requested encoder-direction invert flag, applied on the control tick.
-    pub encoder_invert_cfg: AtomicOptionalInvert,
     /// Retained outer-loop gains and gains recorded for the TMC task to apply.
     pub host_config: HostConfigState,
     /// Velocity and acceleration feedforward settings, clamp latch and tick mirrors.
@@ -146,14 +133,9 @@ impl TmcChannelState {
             safe_state_pass_count: AtomicU16::new(0),
             pi_representation_established: AtomicBool::new(false),
             motion_scale: MotionScaleState::new(),
-            config_apply_pending: AtomicU8::new(0),
             status_pin_asserted: AtomicBool::new(false),
             control_state: ControlStateRecord::new(),
             pid_error_sums_clear: AtomicBool::new(false),
-            velocity_limit_cfg: AtomicU32::new(500_000),
-            voltage_limit_cfg: AtomicU32::new(DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT),
-            run_current_ma_cfg: AtomicU32::new(0),
-            encoder_invert_cfg: AtomicOptionalInvert::new(None),
             host_config: HostConfigState::new(),
             feedforward: FeedforwardState::new(),
             commissioning: CommissioningState::new(),
@@ -180,13 +162,7 @@ impl TmcChannelState {
         self.status_pin_asserted.store(false, Relaxed);
         self.feedforward.reset();
         self.pid_error_sums_clear.store(false, Relaxed);
-        self.velocity_limit_cfg.store(500_000, Relaxed);
-        self.voltage_limit_cfg
-            .store(DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT, Relaxed);
-        self.run_current_ma_cfg.store(0, Relaxed);
-        self.encoder_invert_cfg.store(None, Relaxed);
         self.host_config.reset();
-        self.config_apply_pending.store(0, Relaxed);
         self.commissioning.reset();
         self.homing.reset();
     }
@@ -462,15 +438,18 @@ mod tests {
     #[test]
     fn reset_clears_pending_config_bits_with_the_values_they_point_at() {
         let channel = TmcChannelState::new();
-        channel.run_current_ma_cfg.store(1_500, Relaxed);
-        channel.encoder_invert_cfg.store(Some(true), Relaxed);
+        channel.host_config.run_current_ma_cfg.store(1_500, Relaxed);
+        channel
+            .host_config
+            .encoder_invert_cfg
+            .store(Some(true), Relaxed);
         channel
             .host_config
             .store_pending_inner_gains(crate::pid::test_inner_gains(100, 1, 2, 3), Relaxed);
         channel
             .host_config
             .store_pending_outer_gains(crate::pid::test_outer_gains(4, 5, 6, 200), Relaxed);
-        channel.config_apply_pending.store(
+        channel.host_config.config_apply_pending.store(
             PENDING_CURRENT
                 | PENDING_ENCODER_DIR
                 | PENDING_FILTERS
@@ -482,7 +461,7 @@ mod tests {
         channel.reset();
 
         assert_eq!(
-            channel.config_apply_pending.load(Relaxed),
+            channel.host_config.config_apply_pending.load(Relaxed),
             0,
             "a bit surviving the reset that wiped its recorded value points \
              the drain at a value the host never sent"
@@ -648,17 +627,23 @@ mod reset_tests {
             .store(200, Relaxed);
         state.feedforward.feedforward_reset.store(true, Relaxed);
         state.pid_error_sums_clear.store(true, Relaxed);
-        state.velocity_limit_cfg.store(123_456, Relaxed);
-        state.voltage_limit_cfg.store(12_345, Relaxed);
-        state.run_current_ma_cfg.store(1_500, Relaxed);
-        state.encoder_invert_cfg.store(Some(true), Relaxed);
+        state.host_config.velocity_limit_cfg.store(123_456, Relaxed);
+        state.host_config.voltage_limit_cfg.store(12_345, Relaxed);
+        state.host_config.run_current_ma_cfg.store(1_500, Relaxed);
+        state
+            .host_config
+            .encoder_invert_cfg
+            .store(Some(true), Relaxed);
         state
             .host_config
             .store_pending_inner_gains(test_inner_gains(11, 12, 13, 14), Relaxed);
         state
             .host_config
             .store_pending_outer_gains(test_outer_gains(21, 22, 23, 24), Relaxed);
-        state.config_apply_pending.store(PENDING_CURRENT, Relaxed);
+        state
+            .host_config
+            .config_apply_pending
+            .store(PENDING_CURRENT, Relaxed);
         state.commissioning.encoder_reversed.store(true, Relaxed);
         state
             .commissioning
@@ -763,7 +748,7 @@ mod reset_tests {
             ),
             (
                 "config_apply_pending",
-                u32::from(state.config_apply_pending.load(Relaxed))
+                u32::from(state.host_config.config_apply_pending.load(Relaxed))
             ),
             (
                 "status_pin_asserted",
@@ -867,12 +852,21 @@ mod reset_tests {
                 "pid_error_sums_clear",
                 u32::from(state.pid_error_sums_clear.load(Relaxed))
             ),
-            ("velocity_limit_cfg", state.velocity_limit_cfg.load(Relaxed)),
-            ("voltage_limit_cfg", state.voltage_limit_cfg.load(Relaxed)),
-            ("run_current_ma_cfg", state.run_current_ma_cfg.load(Relaxed)),
+            (
+                "velocity_limit_cfg",
+                state.host_config.velocity_limit_cfg.load(Relaxed)
+            ),
+            (
+                "voltage_limit_cfg",
+                state.host_config.voltage_limit_cfg.load(Relaxed)
+            ),
+            (
+                "run_current_ma_cfg",
+                state.host_config.run_current_ma_cfg.load(Relaxed)
+            ),
             (
                 "encoder_invert_cfg",
-                u32::from(state.encoder_invert_cfg.raw.load(Relaxed))
+                u32::from(state.host_config.encoder_invert_cfg.raw.load(Relaxed))
             ),
             (
                 "pending_inner_gain_flux_p",

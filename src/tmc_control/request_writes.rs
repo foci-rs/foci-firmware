@@ -127,7 +127,10 @@ where
         defmt::error!("TMC4671 SPI write failed: PIDOUT_UQ_UD_LIMITS");
         return Err(());
     }
-    tmc_state.voltage_limit_cfg.store(voltage_limit, Relaxed);
+    tmc_state
+        .host_config
+        .voltage_limit_cfg
+        .store(voltage_limit, Relaxed);
     defmt::info!("TMC4671 voltage limit: {}", voltage_limit);
     Ok(())
 }
@@ -398,6 +401,7 @@ mod tests {
         use foci_tmc4671::registers::PIDOUT_UQ_UD_LIMITS;
 
         tmc_state()
+            .host_config
             .voltage_limit_cfg
             .store(16_000, Ordering::Relaxed);
 
@@ -408,7 +412,10 @@ mod tests {
             .expect("voltage-limit write should succeed");
 
         assert_eq!(
-            tmc_state().voltage_limit_cfg.load(Ordering::Relaxed),
+            tmc_state()
+                .host_config
+                .voltage_limit_cfg
+                .load(Ordering::Relaxed),
             32_767
         );
         let raw_spi = tmc.into_inner();
@@ -419,6 +426,7 @@ mod tests {
         );
 
         tmc_state()
+            .host_config
             .voltage_limit_cfg
             .store(16_000, Ordering::Relaxed);
     }
@@ -428,6 +436,7 @@ mod tests {
         use foci_tmc4671::registers::PIDOUT_UQ_UD_LIMITS;
 
         tmc_state()
+            .host_config
             .voltage_limit_cfg
             .store(16_000, Ordering::Relaxed);
 
@@ -437,7 +446,13 @@ mod tests {
             .await
             .expect("raw minimum voltage-limit write should succeed");
 
-        assert_eq!(tmc_state().voltage_limit_cfg.load(Ordering::Relaxed), 0);
+        assert_eq!(
+            tmc_state()
+                .host_config
+                .voltage_limit_cfg
+                .load(Ordering::Relaxed),
+            0
+        );
         let raw_spi = tmc.into_inner();
         assert_eq!(raw_spi.writes.len(), 1);
         assert_eq!(
@@ -446,6 +461,7 @@ mod tests {
         );
 
         tmc_state()
+            .host_config
             .voltage_limit_cfg
             .store(16_000, Ordering::Relaxed);
     }

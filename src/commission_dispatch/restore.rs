@@ -117,7 +117,7 @@ impl CalibrateGainsRestoreStep {
                 None
             }
             Self::WriteVelocityLimit => {
-                let velocity_limit = tmc_state.velocity_limit_cfg.load(Relaxed);
+                let velocity_limit = tmc_state.host_config.velocity_limit_cfg.load(Relaxed);
                 if backend
                     .write_register(PID_VELOCITY_LIMIT, velocity_limit)
                     .await
@@ -191,7 +191,10 @@ mod tests {
         tmc_state()
             .host_config
             .store_outer_gains(outer_gains, Relaxed);
-        tmc_state().velocity_limit_cfg.store(555_000, Relaxed);
+        tmc_state()
+            .host_config
+            .velocity_limit_cfg
+            .store(555_000, Relaxed);
         tmc_state().limits.store_current_limit(
             crate::commission_dispatch::test_support::current_limit(0x30),
             Relaxed,
@@ -230,7 +233,7 @@ mod tests {
         tmc_state()
             .host_config
             .store_outer_gains(crate::pid::DEFAULT_OUTER_GAINS, Relaxed);
-        tmc_state().velocity_limit_cfg.store(0, Relaxed);
+        tmc_state().host_config.velocity_limit_cfg.store(0, Relaxed);
         tmc_state().limits.store_current_limit(
             foci_tmc4671::current_limit::PidTorqueFluxLimit::ZERO,
             Relaxed,
@@ -289,7 +292,10 @@ mod tests {
         tmc_state()
             .host_config
             .store_outer_gains(outer_gains, Relaxed);
-        tmc_state().velocity_limit_cfg.store(666_000, Relaxed);
+        tmc_state()
+            .host_config
+            .velocity_limit_cfg
+            .store(666_000, Relaxed);
         tmc_state().limits.store_current_limit(
             crate::commission_dispatch::test_support::current_limit(0x50),
             Relaxed,
@@ -319,7 +325,7 @@ mod tests {
         tmc_state()
             .host_config
             .store_outer_gains(crate::pid::DEFAULT_OUTER_GAINS, Relaxed);
-        tmc_state().velocity_limit_cfg.store(0, Relaxed);
+        tmc_state().host_config.velocity_limit_cfg.store(0, Relaxed);
         tmc_state().limits.store_current_limit(
             foci_tmc4671::current_limit::PidTorqueFluxLimit::ZERO,
             Relaxed,
@@ -396,7 +402,10 @@ mod tests {
         tmc_state()
             .host_config
             .store_outer_gains(crate::pid::test_outer_gains(333, 44, 111, 22), Relaxed);
-        tmc_state().velocity_limit_cfg.store(555_000, Relaxed);
+        tmc_state()
+            .host_config
+            .velocity_limit_cfg
+            .store(555_000, Relaxed);
         tmc_state().limits.store_current_limit(
             foci_tmc4671::current_limit::PidTorqueFluxLimit::new(1234).unwrap(),
             Relaxed,

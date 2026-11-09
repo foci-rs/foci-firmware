@@ -51,7 +51,7 @@ fn load_published_controller_cache(state: &DispatchState<'_>) -> PublishedContro
         position_i: outer.position_i.raw(),
         velocity_p: outer.velocity_p.raw(),
         velocity_i: outer.velocity_i.raw(),
-        velocity_limit: state.tmc.velocity_limit_cfg.load(Relaxed),
+        velocity_limit: state.tmc.host_config.velocity_limit_cfg.load(Relaxed),
         velocity_filter_hz: state.tmc.host_config.velocity_filter_hz.load(Relaxed),
         torque_filter_hz: state.tmc.host_config.torque_filter_hz.load(Relaxed),
         position_filter_hz: state.tmc.host_config.position_filter_hz.load(Relaxed),
@@ -77,6 +77,7 @@ fn store_published_controller_cache(
     );
     state
         .tmc
+        .host_config
         .velocity_limit_cfg
         .store(cache.velocity_limit, Relaxed);
     state
@@ -1050,7 +1051,11 @@ async fn commission_done_finalize_path() {
     assert_eq!(published.velocity_p.raw(), commission_result.velocity_p);
     assert_eq!(published.velocity_i.raw(), commission_result.velocity_i);
     assert_eq!(
-        state.tmc.velocity_limit_cfg.load(Ordering::Relaxed),
+        state
+            .tmc
+            .host_config
+            .velocity_limit_cfg
+            .load(Ordering::Relaxed),
         commission_result.velocity_limit
     );
     assert!(*state.calibrated);

@@ -694,6 +694,7 @@ impl TerminalRestoreMachine {
                     .store_outer_gains(outer_gains, Relaxed);
                 state
                     .tmc
+                    .host_config
                     .velocity_limit_cfg
                     .store(commission_result.velocity_limit, Relaxed);
                 state

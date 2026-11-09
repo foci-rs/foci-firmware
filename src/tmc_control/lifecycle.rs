@@ -355,7 +355,7 @@ impl ArmMotorElectricalStep {
                     return Some(Err(CommissionError::FaultInterlock));
                 }
                 let armed = critical_section::with(|_| {
-                    if state.tmc.config_apply_pending.load(Relaxed) != 0 {
+                    if state.tmc.host_config.config_apply_pending.load(Relaxed) != 0 {
                         return false;
                     }
                     backend.set_enable_pin(true);
@@ -471,6 +471,7 @@ mod tests {
             .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         tmc_state()
+            .host_config
             .config_apply_pending
             .store(crate::state::tmc::PENDING_CURRENT, Ordering::Relaxed);
         let _ = backend
@@ -534,12 +535,18 @@ mod tests {
         );
         assert!(!*state.motor_enabled);
         assert_eq!(
-            tmc_state().config_apply_pending.load(Ordering::Relaxed),
+            tmc_state()
+                .host_config
+                .config_apply_pending
+                .load(Ordering::Relaxed),
             crate::state::tmc::PENDING_FILTERS,
             "the late bit stays pending for the next control tick to drain"
         );
 
-        tmc_state().config_apply_pending.store(0, Ordering::Relaxed);
+        tmc_state()
+            .host_config
+            .config_apply_pending
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -576,7 +583,10 @@ mod tests {
         );
         assert!(!*state.motor_enabled);
 
-        tmc_state().config_apply_pending.store(0, Ordering::Relaxed);
+        tmc_state()
+            .host_config
+            .config_apply_pending
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -594,6 +604,7 @@ mod tests {
             .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Ordering::Relaxed);
         tmc_state()
+            .host_config
             .config_apply_pending
             .store(crate::state::tmc::PENDING_CURRENT, Ordering::Relaxed);
         let _ = backend
@@ -1966,7 +1977,10 @@ mod tests {
         );
         assert!(!*state.motor_enabled);
         tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
-        tmc_state().config_apply_pending.store(0, Ordering::Relaxed);
+        tmc_state()
+            .host_config
+            .config_apply_pending
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -1996,6 +2010,7 @@ mod tests {
             "the Drain phase must not complete the arm in a single tick"
         );
         tmc_state()
+            .host_config
             .config_apply_pending
             .store(crate::state::tmc::PENDING_FILTERS, Ordering::Relaxed);
 
@@ -2016,13 +2031,19 @@ mod tests {
         );
         assert!(!*state.motor_enabled);
         assert_eq!(
-            tmc_state().config_apply_pending.load(Ordering::Relaxed),
+            tmc_state()
+                .host_config
+                .config_apply_pending
+                .load(Ordering::Relaxed),
             crate::state::tmc::PENDING_FILTERS,
             "the bit recorded between polls stays pending for the next control tick to drain"
         );
 
         tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
-        tmc_state().config_apply_pending.store(0, Ordering::Relaxed);
+        tmc_state()
+            .host_config
+            .config_apply_pending
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -2036,7 +2057,7 @@ mod tests {
         const WORST_CASE_OP_COUNT: usize = 59;
 
         let tmc_state = crate::state::tmc::tmc_channel0();
-        tmc_state.config_apply_pending.store(
+        tmc_state.host_config.config_apply_pending.store(
             crate::state::tmc::PENDING_VOLTAGE_LIMIT
                 | crate::state::tmc::PENDING_CURRENT
                 | crate::state::tmc::PENDING_ENCODER_DIR
@@ -2045,12 +2066,18 @@ mod tests {
                 | crate::state::tmc::PENDING_FILTERS,
             Relaxed,
         );
-        tmc_state.voltage_limit_cfg.store(
+        tmc_state.host_config.voltage_limit_cfg.store(
             crate::state::tmc::MIN_OPERATIONAL_PIDOUT_UQ_UD_LIMIT,
             Relaxed,
         );
-        tmc_state.run_current_ma_cfg.store(1500, Relaxed);
-        tmc_state.encoder_invert_cfg.store(Some(false), Relaxed);
+        tmc_state
+            .host_config
+            .run_current_ma_cfg
+            .store(1500, Relaxed);
+        tmc_state
+            .host_config
+            .encoder_invert_cfg
+            .store(Some(false), Relaxed);
         tmc_state.host_config.store_pending_inner_gains(
             crate::pid::InnerLoopGains {
                 flux_p: foci_tmc4671::pid::PidPGain::new(100).unwrap(),
@@ -2133,7 +2160,7 @@ mod tests {
              uncapped growth in arm_motor_electrical's single Drain tick"
         );
 
-        tmc_state.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
     }
 
     #[fixture_test]
