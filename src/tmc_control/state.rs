@@ -1651,9 +1651,9 @@ impl TmcControlRuntime {
     pub(crate) fn pending_calibrate_inner_gains_for_test(
         &self,
     ) -> Option<crate::pid::InnerLoopGains> {
-        self.commission_engine.as_ref().and_then(
-            crate::commissioning::CommissioningEngine::calibrate_entry_inner_gains_for_test,
-        )
+        self.commission_engine
+            .as_ref()
+            .and_then(crate::commissioning::CommissioningEngine::calibrate_entry_inner_gains)
     }
 
     #[cfg(test)]

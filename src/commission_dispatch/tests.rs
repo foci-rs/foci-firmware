@@ -300,7 +300,7 @@ async fn selftest_done_zero_stages_emits_done_only() {
     let mut backend = MockBackend::new();
     let (mut cal, mut en, mut gains) = fresh_state_locals();
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
-    let mut engine = Some(CommissioningEngine::new_selftest(3));
+    let mut engine = Some(CommissioningEngine::test_selftest(3).build());
     let outcome = drive_commission_result(
         crate::commissioning::types::StepResult::SelftestDone,
         &mut engine,
@@ -343,10 +343,8 @@ async fn inner_failed_commission_emits_phase_reply() {
     let mut backend = MockBackend::new();
     let (mut cal, mut en, mut gains) = fresh_state_locals();
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
-    let mut engine = Some(CommissioningEngine::new_commission(
-        5,
-        CommissionProfile::Balanced,
-    ));
+    let mut engine =
+        Some(CommissioningEngine::test_commission(5, CommissionProfile::Balanced).build());
     engine.as_mut().expect("engine").diagnostics_mut().push(
         crate::selftest::CommissionDiagnostic {
             phase: crate::commissioning::run_types::CommissionPhase::ElectricalIdentification
@@ -433,7 +431,7 @@ async fn inner_failed_calibrate_emits_calibrate_reply() {
     let mut backend = MockBackend::new();
     let (mut cal, mut en, mut gains) = fresh_state_locals();
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
-    let mut engine = Some(CommissioningEngine::new_calibrate(2));
+    let mut engine = Some(CommissioningEngine::test_calibrate(2).build());
     engine.as_mut().expect("engine").diagnostics_mut().push(
         crate::selftest::CommissionDiagnostic {
             phase: crate::commissioning::run_types::CommissionPhase::EncoderCheck.to_u8(),
@@ -498,7 +496,7 @@ async fn inner_failed_selftest_emits_selftest_pair() {
     let mut backend = MockBackend::new();
     let (mut cal, mut en, mut gains) = fresh_state_locals();
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
-    let mut engine = Some(CommissioningEngine::new_selftest(8));
+    let mut engine = Some(CommissioningEngine::test_selftest(8).build());
     engine.as_mut().expect("engine").diagnostics_mut().push(
         crate::selftest::CommissionDiagnostic {
             phase: crate::commissioning::run_types::CommissionPhase::ElectricalIdentification
@@ -566,7 +564,7 @@ async fn selftest_done_restores_stored_current_gains() {
     let (flux_reg, torque_reg) = stored.to_registers();
     let mut gains = Some(stored);
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
-    let mut engine = Some(CommissioningEngine::new_selftest(3));
+    let mut engine = Some(CommissioningEngine::test_selftest(3).build());
     let _outcome = drive_commission_result(
         crate::commissioning::types::StepResult::SelftestDone,
         &mut engine,
@@ -612,7 +610,7 @@ async fn inner_failed_selftest_restores_stored_current_gains() {
     let (flux_reg, torque_reg) = stored.to_registers();
     let mut gains = Some(stored);
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
-    let mut engine = Some(CommissioningEngine::new_selftest(8));
+    let mut engine = Some(CommissioningEngine::test_selftest(8).build());
     let err = crate::commissioning::run_types::CommissionError::Spi;
     let _outcome = drive_commission_result(
         crate::commissioning::types::StepResult::InnerFailed(err),
@@ -659,7 +657,7 @@ async fn inner_failed_calibrate_restores_stored_current_gains() {
     let (flux_reg, torque_reg) = stored.to_registers();
     let mut gains = Some(stored);
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
-    let mut engine = Some(CommissioningEngine::new_calibrate(8));
+    let mut engine = Some(CommissioningEngine::test_calibrate(8).build());
     let err = crate::commissioning::run_types::CommissionError::Spi;
     let _outcome = drive_commission_result(
         crate::commissioning::types::StepResult::InnerFailed(err),
@@ -705,7 +703,7 @@ async fn calibrate_done_preserves_step_epoch_after_gain_restore() {
         torque_i: crate::pid::i_gain(20),
     });
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
-    let mut engine = Some(CommissioningEngine::new_calibrate(4));
+    let mut engine = Some(CommissioningEngine::test_calibrate(4).build());
     let cal_result = crate::commissioning::types::AdcCalResult {
         adc_i0: 1234,
         adc_i1: 5678,
@@ -775,7 +773,7 @@ async fn calibrate_arm_reports_a_tripped_interlock_as_fault_interlock() {
     seed_motor_sentinel(&mut backend).await;
     let (mut cal, mut en, mut gains) = fresh_state_locals();
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
-    let mut engine = Some(CommissioningEngine::new_calibrate(4));
+    let mut engine = Some(CommissioningEngine::test_calibrate(4).build());
     backend.interlock_tripped = true;
 
     let outcome = drive_commission_result(
@@ -1018,10 +1016,8 @@ async fn commission_done_finalize_path() {
         .limits
         .store_current_limit(test_support::current_limit(0x10), Ordering::Relaxed);
     stepper_state().position.store(99, Ordering::Relaxed);
-    let mut engine = Some(CommissioningEngine::new_commission(
-        6,
-        CommissionProfile::Balanced,
-    ));
+    let mut engine =
+        Some(CommissioningEngine::test_commission(6, CommissionProfile::Balanced).build());
     let commission_result = sample_commission_result();
     let original = load_published_controller_cache(&state);
     seed_motor_sentinel(&mut backend).await;
@@ -1116,10 +1112,8 @@ async fn commission_done_failed_inner_status_skips_persist_and_arm() {
     tmc_state()
         .limits
         .store_current_limit(test_support::current_limit(0x10), Ordering::Relaxed);
-    let mut engine = Some(CommissioningEngine::new_commission(
-        6,
-        CommissionProfile::Balanced,
-    ));
+    let mut engine =
+        Some(CommissioningEngine::test_commission(6, CommissionProfile::Balanced).build());
     let mut commission_result = sample_commission_result();
     commission_result.inner.status = crate::commissioning::run_types::CommissionStatus::Failed(
         crate::commissioning::run_types::CommissionError::CurrentValidationFailed,
@@ -1185,10 +1179,8 @@ async fn commission_done_limit_writes(reserved: bool) -> std::vec::Vec<u32> {
     let mut backend = MockBackend::new();
     let (mut cal, mut en, mut gains) = fresh_state_locals();
     let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
-    let mut engine = Some(CommissioningEngine::new_commission(
-        6,
-        CommissionProfile::Balanced,
-    ));
+    let mut engine =
+        Some(CommissioningEngine::test_commission(6, CommissionProfile::Balanced).build());
     seed_motor_sentinel(&mut backend).await;
     backend.spi_log.clear();
     tmc_state()
@@ -1255,10 +1247,8 @@ async fn commission_done_current_limit_restore_failure_disarms() {
         .arming
         .motor_armed
         .store(true, Ordering::Relaxed);
-    let mut engine = Some(CommissioningEngine::new_commission(
-        6,
-        CommissionProfile::Balanced,
-    ));
+    let mut engine =
+        Some(CommissioningEngine::test_commission(6, CommissionProfile::Balanced).build());
     let original = load_published_controller_cache(&state);
     store_published_controller_cache(&mut state, PREVIOUS_CONTROLLER_CACHE);
 
@@ -1313,10 +1303,8 @@ async fn commission_done_sentinel_failure_preserves_published_cache() {
         .tmc
         .limits
         .store_current_limit(test_support::current_limit(0x10), Ordering::Relaxed);
-    let mut engine = Some(CommissioningEngine::new_commission(
-        6,
-        CommissionProfile::Balanced,
-    ));
+    let mut engine =
+        Some(CommissioningEngine::test_commission(6, CommissionProfile::Balanced).build());
     let original = load_published_controller_cache(&state);
     store_published_controller_cache(&mut state, PREVIOUS_CONTROLLER_CACHE);
     seed_motor_sentinel(&mut backend).await;

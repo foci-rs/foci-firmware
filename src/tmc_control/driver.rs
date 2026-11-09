@@ -1490,9 +1490,9 @@ mod tests {
     fn terminal_rig(spi: RuntimeMockSpi) -> Rig {
         use crate::commissioning::schedule::CommissionTerminal;
         let mut rig = ready_rig(spi);
-        rig.driver
-            .runtime
-            .set_commission_engine(crate::commissioning::CommissioningEngine::new_calibrate(0));
+        rig.driver.runtime.set_commission_engine(
+            crate::commissioning::CommissioningEngine::test_calibrate(0).build(),
+        );
         rig.driver.runtime.set_motor_enabled_for_test(true);
         rig.driver
             .runtime
@@ -1653,9 +1653,9 @@ mod tests {
     async fn restore_unit_advances_the_terminal_restore_one_operation_at_a_time() {
         use crate::commissioning::schedule::CommissionTerminal;
         let mut rig = ready_rig(RuntimeMockSpi::default().echo_writes());
-        rig.driver
-            .runtime
-            .set_commission_engine(crate::commissioning::CommissioningEngine::new_calibrate(0));
+        rig.driver.runtime.set_commission_engine(
+            crate::commissioning::CommissioningEngine::test_calibrate(0).build(),
+        );
         rig.driver.runtime.begin_commissioning_terminal(
             CommissionTerminal::InnerFailed(crate::commissioning::run_types::CommissionError::Spi),
             &rig.config,
@@ -1685,7 +1685,7 @@ mod tests {
     fn held_calibrate_rig(spi: RuntimeMockSpi) -> (Rig, u32) {
         held_rig(
             spi,
-            crate::commissioning::CommissioningEngine::new_calibrate(0),
+            crate::commissioning::CommissioningEngine::test_calibrate(0).build(),
         )
     }
 
@@ -1745,10 +1745,11 @@ mod tests {
         use foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS;
         let (mut rig, limit) = held_rig(
             RuntimeMockSpi::default().echo_writes(),
-            crate::commissioning::CommissioningEngine::new_commission(
+            crate::commissioning::CommissioningEngine::test_commission(
                 23,
                 crate::commissioning::run_types::CommissionProfile::Balanced,
-            ),
+            )
+            .build(),
         );
         rig.driver.runtime.begin_commissioning_terminal(
             CommissionTerminal::CommissionDone(
@@ -1901,10 +1902,11 @@ mod tests {
             tmc_state.limits.store_current_limit(limit, Relaxed);
             let class = if restore {
                 rig.driver.runtime.set_commission_engine(
-                    crate::commissioning::CommissioningEngine::new_commission(
+                    crate::commissioning::CommissioningEngine::test_commission(
                         23,
                         crate::commissioning::run_types::CommissionProfile::Balanced,
-                    ),
+                    )
+                    .build(),
                 );
                 rig.driver.runtime.begin_commissioning_terminal(
                     CommissionTerminal::CommissionDone(
@@ -1915,7 +1917,7 @@ mod tests {
                 UnitClass::Restore
             } else {
                 rig.driver.runtime.set_commission_engine(
-                    crate::commissioning::CommissioningEngine::new_calibrate(0),
+                    crate::commissioning::CommissioningEngine::test_calibrate(0).build(),
                 );
                 UnitClass::Commission
             };

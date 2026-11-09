@@ -36,10 +36,11 @@ pub fn current_limit(raw: u32) -> PidTorqueFluxLimit {
 /// Build an inner commissioning engine that is installed but has not stepped yet, for tests that
 /// need a commissioning run in flight on a channel.
 pub fn in_flight_commission_engine() -> crate::commissioning::CommissioningEngine {
-    crate::commissioning::CommissioningEngine::new_commission(
+    crate::commissioning::CommissioningEngine::test_commission(
         0,
         crate::commissioning::run_types::CommissionProfile::Balanced,
     )
+    .build()
 }
 
 /// A single SPI operation recorded by `MockBackend`.

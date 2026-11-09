@@ -12,7 +12,7 @@ fn scheduled_step_preserves_explicit_engine_deadline_without_consuming_engine() 
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
         backend.elapsed_us_value = 42_000;
-        runtime.set_commission_engine(CommissioningEngine::new_selftest_for_tmc(7, tmc));
+        runtime.set_commission_engine(CommissioningEngine::test_selftest(7).tmc(tmc).build());
         assert!(matches!(
             runtime
                 .step_commissioning_scheduled(&mut backend)
@@ -34,11 +34,12 @@ fn scheduled_step_keeps_inductance_capture_inside_one_deadline_loop() {
         use crate::commissioning::inner::InductanceCaptureState;
 
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        let mut engine = CommissioningEngine::new_commission(
+        let mut engine = CommissioningEngine::test_commission(
             7,
             crate::commissioning::run_types::CommissionProfile::Balanced,
-        );
-        engine.set_inductance_capture_for_test(InductanceCaptureState {
+        )
+        .build();
+        engine.enter_inductance_capture(InductanceCaptureState {
             encoder_domain: EncoderDomain::new(4_000).unwrap(),
             encoder_start: 0,
             start_us: 900,
@@ -93,11 +94,12 @@ fn scheduled_capture_shutdown_uses_canonical_engine_failure_path() {
         use crate::commissioning::inner::InductanceCaptureState;
 
         let mut runtime = TmcControlRuntime::new_for_channel(0);
-        let mut engine = CommissioningEngine::new_commission(
+        let mut engine = CommissioningEngine::test_commission(
             7,
             crate::commissioning::run_types::CommissionProfile::Balanced,
-        );
-        engine.set_inductance_capture_for_test(InductanceCaptureState {
+        )
+        .build();
+        engine.enter_inductance_capture(InductanceCaptureState {
             encoder_domain: EncoderDomain::new(4_000).unwrap(),
             encoder_start: 0,
             start_us: 900,
@@ -146,7 +148,7 @@ fn scheduled_classification_is_synchronous_for_at_action() {
     crate::state::stepper::reset_all_stepper_channels();
     let tmc = crate::state::tmc::tmc_channel0();
     let mut runtime = TmcControlRuntime::new_for_channel(0);
-    runtime.set_commission_engine(CommissioningEngine::new_selftest_for_tmc(7, tmc));
+    runtime.set_commission_engine(CommissioningEngine::test_selftest(7).tmc(tmc).build());
 
     let action = runtime
         .classify_commission_poll(crate::commissioning::schedule::CommissionPoll::At {
@@ -170,10 +172,13 @@ fn scheduled_classification_preserves_phase_event_context_without_delay() {
     crate::state::tmc::reset_all_tmc_channels();
     crate::state::stepper::reset_all_stepper_channels();
     let mut runtime = TmcControlRuntime::new_for_channel(0);
-    runtime.set_commission_engine(CommissioningEngine::new_commission(
-        37,
-        crate::commissioning::run_types::CommissionProfile::Balanced,
-    ));
+    runtime.set_commission_engine(
+        CommissioningEngine::test_commission(
+            37,
+            crate::commissioning::run_types::CommissionProfile::Balanced,
+        )
+        .build(),
+    );
     let poll = crate::commissioning::schedule::adapt_step_result(
         crate::commissioning::types::StepResult::PhaseChanged(
             crate::commissioning::run_types::CommissionPhase::ElectricalIdentification,
@@ -229,7 +234,7 @@ fn scheduled_dispatch_preserves_terminal_reply_and_actions() {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
         let config = commissioning_runtime_config();
-        runtime.set_commission_engine(CommissioningEngine::new_selftest_for_tmc(7, tmc));
+        runtime.set_commission_engine(CommissioningEngine::test_selftest(7).tmc(tmc).build());
 
         let action = runtime
             .drive_commissioning_terminal_for_test(
@@ -283,10 +288,13 @@ fn scheduled_dispatch_preserves_accepted_commission_reply_and_actions() {
             .await
             .expect("test motor sentinel write should succeed");
         let config = commissioning_runtime_config();
-        runtime.set_commission_engine(CommissioningEngine::new_commission(
-            23,
-            crate::commissioning::run_types::CommissionProfile::Balanced,
-        ));
+        runtime.set_commission_engine(
+            CommissioningEngine::test_commission(
+                23,
+                crate::commissioning::run_types::CommissionProfile::Balanced,
+            )
+            .build(),
+        );
 
         let action = runtime
             .drive_commissioning_terminal_for_test(

@@ -12,7 +12,9 @@ fn shutdown_quiesce_clears_safe_state_without_config_reset() {
 
     runtime.set_calibrated_for_test(true);
     runtime.set_motor_enabled_for_test(true);
-    runtime.set_commission_engine(crate::commissioning::CommissioningEngine::new_calibrate(0));
+    runtime.set_commission_engine(
+        crate::commissioning::CommissioningEngine::test_calibrate(0).build(),
+    );
     runtime.set_stored_gains(gains);
     runtime.set_planner_velocity_scale_for_test(123_456);
     runtime.set_feedforward_was_active(true);

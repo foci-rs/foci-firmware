@@ -15,10 +15,11 @@ fn phase_of(result: &StepResult) -> Option<CommissionPhase> {
 
 #[fixture_test]
 async fn inner_commissioning_reports_no_synthetic_entry_phase() {
-    let mut engine = CommissioningEngine::new_commission(
+    let mut engine = CommissioningEngine::test_commission(
         0,
         crate::commissioning::run_types::CommissionProfile::Balanced,
-    );
+    )
+    .build();
     let mut backend = MockBackend::new();
 
     let first = engine.step(&mut backend).await;

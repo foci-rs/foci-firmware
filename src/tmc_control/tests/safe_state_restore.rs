@@ -10,7 +10,7 @@ fn armed_runtime_with_restore_started(runtime: &mut TmcControlRuntime, backend: 
     backend.set_enable_pin(true);
     runtime.set_calibrated_for_test(true);
     runtime.set_motor_enabled_for_test(true);
-    runtime.set_commission_engine(CommissioningEngine::new_calibrate(0));
+    runtime.set_commission_engine(CommissioningEngine::test_calibrate(0).build());
 
     runtime.begin_commissioning_terminal(
         crate::commissioning::schedule::CommissionTerminal::CalibrateDone(zero_cal_result()),
@@ -272,10 +272,13 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
         backend.set_enable_pin(true);
         runtime.set_calibrated_for_test(true);
         runtime.set_motor_enabled_for_test(true);
-        runtime.set_commission_engine(CommissioningEngine::new_commission(
-            7,
-            crate::commissioning::run_types::CommissionProfile::Balanced,
-        ));
+        runtime.set_commission_engine(
+            CommissioningEngine::test_commission(
+                7,
+                crate::commissioning::run_types::CommissionProfile::Balanced,
+            )
+            .build(),
+        );
         assert!(runtime.is_commission_active());
         assert!(!runtime.is_restore_pending(), "no restore machine yet");
 
@@ -395,9 +398,11 @@ fn engines_under_safe_state_tests() -> [(&'static str, CommissioningEngine); 3] 
         ("setup", in_flight_commission_engine()),
         (
             "selftest",
-            CommissioningEngine::new_selftest_for_tmc(7, crate::state::tmc::tmc_channel0()),
+            CommissioningEngine::test_selftest(7)
+                .tmc(crate::state::tmc::tmc_channel0())
+                .build(),
         ),
-        ("calibrate", CommissioningEngine::new_calibrate(0)),
+        ("calibrate", CommissioningEngine::test_calibrate(0).build()),
     ]
 }
 
@@ -537,7 +542,7 @@ fn a_torn_down_restore_poll_keeps_both_slots_installed() {
         stepper,
         crate::commissioning::run_types::CommissionError::Shutdown,
     ));
-    runtime.set_commission_engine(CommissioningEngine::new_calibrate(0));
+    runtime.set_commission_engine(CommissioningEngine::test_calibrate(0).build());
     runtime.begin_commissioning_terminal(
         crate::commissioning::schedule::CommissionTerminal::InnerFailed(
             crate::commissioning::run_types::CommissionError::EncoderFault,

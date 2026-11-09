@@ -13,6 +13,9 @@ pub mod transient_buffer;
 pub mod types;
 
 #[cfg(test)]
+mod test_support;
+
+#[cfg(test)]
 #[path = "phase_emission_tests.rs"]
 mod phase_emission_tests;
 
@@ -134,44 +137,6 @@ pub struct CommissioningEngine {
 }
 
 impl CommissioningEngine {
-    #[cfg(test)]
-    pub(crate) fn new_calibrate(oid: u8) -> Self {
-        Self::new_calibrate_with_trace_seq(oid, 0)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn new_calibrate_with_trace_seq(oid: u8, trace_engine_seq: u32) -> Self {
-        Self::new_calibrate_for_tmc_with_trace_seq(
-            oid,
-            crate::state::tmc::tmc_channel0(),
-            trace_engine_seq,
-        )
-    }
-
-    #[cfg(test)]
-    pub(crate) fn new_calibrate_for_tmc_with_trace_seq(
-        oid: u8,
-        tmc_state: &'static TmcChannelState,
-        trace_engine_seq: u32,
-    ) -> Self {
-        Self::new_calibrate_for_tmc_with_gains_and_trace_seq(
-            oid,
-            tmc_state,
-            None,
-            0,
-            trace_engine_seq,
-        )
-    }
-
-    #[cfg(test)]
-    pub(crate) fn new_calibrate_for_tmc_with_gains(
-        oid: u8,
-        tmc_state: &'static TmcChannelState,
-        inner_gains: Option<InnerLoopGains>,
-    ) -> Self {
-        Self::new_calibrate_for_tmc_with_gains_and_trace_seq(oid, tmc_state, inner_gains, 0, 0)
-    }
-
     /// Create a calibration engine (re-enable path) bound to a TMC channel state, stored gains,
     /// and trace sequence.
     ///
@@ -205,25 +170,6 @@ impl CommissioningEngine {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn new_selftest(oid: u8) -> Self {
-        Self::new_selftest_with_trace_seq(oid, 0)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn new_selftest_with_trace_seq(oid: u8, trace_engine_seq: u32) -> Self {
-        Self::new_selftest_for_tmc_with_trace_seq(
-            oid,
-            crate::state::tmc::tmc_channel0(),
-            trace_engine_seq,
-        )
-    }
-
-    #[cfg(test)]
-    pub(crate) fn new_selftest_for_tmc(oid: u8, tmc_state: &'static TmcChannelState) -> Self {
-        Self::new_selftest_for_tmc_with_trace_seq(oid, tmc_state, 0)
-    }
-
     /// Create a selftest engine (diagnostics + electrical ID) bound to a TMC channel state with a
     /// trace sequence.
     ///
@@ -248,25 +194,6 @@ impl CommissioningEngine {
             diagnostics: crate::selftest::CommissionDiagnostics::default(),
             trace_run: TraceRunState::new(trace_engine_seq),
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn new_commission(oid: u8, profile: CommissionProfile) -> Self {
-        Self::new_commission_with_trace_seq(oid, profile, 0)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn new_commission_with_trace_seq(
-        oid: u8,
-        profile: CommissionProfile,
-        trace_engine_seq: u32,
-    ) -> Self {
-        Self::new_commission_for_tmc_with_trace_seq(
-            oid,
-            crate::state::tmc::tmc_channel0(),
-            profile,
-            trace_engine_seq,
-        )
     }
 
     /// Create a current-loop commissioning engine bound to a TMC channel state and trace sequence.
@@ -309,42 +236,12 @@ impl CommissioningEngine {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn calibrate_entry_inner_gains_for_test(
-        &self,
-    ) -> Option<crate::pid::InnerLoopGains> {
-        match self.run.sequence {
-            InnerSequence::Calibrate => self.run.calibrate_entry_gains.map(|gains| gains.inner),
-            _ => None,
-        }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_inductance_capture_for_test(
-        &mut self,
-        capture: inner::InductanceCaptureState,
-    ) {
-        let phase = &mut self.run.phase;
-        *phase = InnerPhase::ElectricalIdentification {
-            state: inner::ElectricalIdentificationState::InductanceSample { capture },
-            data: inner::ElectricalIdentificationData::new(
-                1_024,
-                crate::commission_dispatch::test_support::current_limit(2816),
-            ),
-        };
-    }
-
     /// Consume the engine's collected selftest results.
     ///
     /// Caller should only invoke this when the most recent `step()`
     /// returned `StepResult::SelftestDone`.
     pub fn take_selftest_results(&mut self) -> crate::selftest::SelftestResults {
         core::mem::take(&mut self.selftest_results)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn diagnostics_mut(&mut self) -> &mut crate::selftest::CommissionDiagnostics {
-        &mut self.diagnostics
     }
 
     /// Consume diagnostics collected during this run.
@@ -594,16 +491,18 @@ mod tests {
 
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
 
-        let mut engine = CommissioningEngine::new_commission(
+        let mut engine = CommissioningEngine::test_commission(
             0,
             crate::commissioning::run_types::CommissionProfile::Balanced,
-        );
+        )
+        .build();
         let engine_step = size_of_val(&engine.step(&mut backend));
 
-        let mut engine = CommissioningEngine::new_commission(
+        let mut engine = CommissioningEngine::test_commission(
             0,
             crate::commissioning::run_types::CommissionProfile::Balanced,
-        );
+        )
+        .build();
         let InnerRun {
             phase,
             profile,
@@ -829,10 +728,11 @@ mod tests {
                 PWM_SV_CHOP,
             };
 
-            let mut engine = CommissioningEngine::new_commission(
+            let mut engine = CommissioningEngine::test_commission(
                 0,
                 crate::commissioning::run_types::CommissionProfile::Balanced,
-            );
+            )
+            .build();
             let phase = &mut engine.run.phase;
             *phase = InnerPhase::ClosedLoopActivation {
                 state: crate::commissioning::run_types::ClosedLoopActivationState::WriteGains,
@@ -982,8 +882,10 @@ mod tests {
             torque_i: crate::pid::i_gain(2_544),
         };
 
-        let engine =
-            CommissioningEngine::new_calibrate_for_tmc_with_gains(0, tmc_state, Some(inner));
+        let engine = CommissioningEngine::test_calibrate(0)
+            .tmc(tmc_state)
+            .inner_gains(inner)
+            .build();
 
         let Some(gains) = engine.run.calibrate_entry_gains else {
             panic!("calibrate constructor should snapshot entry gains");
@@ -1001,19 +903,20 @@ mod tests {
     #[test]
     fn engine_kind_matches_constructor() {
         assert_eq!(
-            CommissioningEngine::new_commission(
+            CommissioningEngine::test_commission(
                 0,
                 crate::commissioning::run_types::CommissionProfile::Balanced
             )
+            .build()
             .kind(),
             EngineKind::Commission,
         );
         assert_eq!(
-            CommissioningEngine::new_calibrate(0).kind(),
+            CommissioningEngine::test_calibrate(0).build().kind(),
             EngineKind::Calibrate
         );
         assert_eq!(
-            CommissioningEngine::new_selftest(0).kind(),
+            CommissioningEngine::test_selftest(0).build().kind(),
             EngineKind::Selftest
         );
     }
@@ -1021,11 +924,12 @@ mod tests {
     #[test]
     fn commission_step_emits_engine_start_and_initial_phase_start() {
         pollster::block_on(async {
-            let mut engine = CommissioningEngine::new_commission_with_trace_seq(
+            let mut engine = CommissioningEngine::test_commission(
                 0,
                 crate::commissioning::run_types::CommissionProfile::Balanced,
-                42,
-            );
+            )
+            .trace_seq(42)
+            .build();
             let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
 
             let _ = engine.step(&mut backend).await;
@@ -1057,11 +961,12 @@ mod tests {
 
     #[test]
     fn phase_changed_trace_ends_previous_phase_and_starts_next_sequence() {
-        let mut engine = CommissioningEngine::new_commission_with_trace_seq(
+        let mut engine = CommissioningEngine::test_commission(
             0,
             crate::commissioning::run_types::CommissionProfile::Balanced,
-            12,
-        );
+        )
+        .trace_seq(12)
+        .build();
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
 
         engine.emit_trace_start(&mut backend);
@@ -1097,10 +1002,11 @@ mod tests {
     #[test]
     fn terminal_success_trace_covers_all_engine_paths() {
         assert_terminal_trace(
-            CommissioningEngine::new_commission(
+            CommissioningEngine::test_commission(
                 0,
                 crate::commissioning::run_types::CommissionProfile::Balanced,
-            ),
+            )
+            .build(),
             StepResult::CommissionDone(sample_commission_result(
                 crate::commissioning::run_types::CommissionStatus::Accepted,
             )),
@@ -1111,7 +1017,7 @@ mod tests {
             TraceEventLevel::Info,
         );
         assert_terminal_trace(
-            CommissioningEngine::new_calibrate(0),
+            CommissioningEngine::test_calibrate(0).build(),
             StepResult::CalibrateDone(sample_adc_cal_result()),
             EngineKind::Calibrate,
             crate::commissioning::run_types::CommissionPhase::AdcCalibrate,
@@ -1120,7 +1026,7 @@ mod tests {
             TraceEventLevel::Info,
         );
         assert_terminal_trace(
-            CommissioningEngine::new_selftest(0),
+            CommissioningEngine::test_selftest(0).build(),
             StepResult::SelftestDone,
             EngineKind::Selftest,
             crate::commissioning::run_types::CommissionPhase::AdcCalibrate,
@@ -1132,11 +1038,12 @@ mod tests {
 
     #[test]
     fn failure_trace_ends_active_inner_phase_and_is_idempotent() {
-        let mut engine = CommissioningEngine::new_commission_with_trace_seq(
+        let mut engine = CommissioningEngine::test_commission(
             0,
             crate::commissioning::run_types::CommissionProfile::Balanced,
-            21,
-        );
+        )
+        .trace_seq(21)
+        .build();
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
         let err = crate::commissioning::run_types::CommissionError::ChipResetDetected;
 
@@ -1171,7 +1078,7 @@ mod tests {
     #[test]
     fn calibrate_and_selftest_trace_start_use_zero_profile_or_mode() {
         let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
-        let mut calibrate = CommissioningEngine::new_calibrate_with_trace_seq(0, 31);
+        let mut calibrate = CommissioningEngine::test_calibrate(0).trace_seq(31).build();
         calibrate.emit_trace_start(&mut backend);
         assert_trace_event(
             &backend.trace_events[0],
@@ -1182,7 +1089,7 @@ mod tests {
         );
 
         backend.trace_events.clear();
-        let mut selftest = CommissioningEngine::new_selftest_with_trace_seq(0, 32);
+        let mut selftest = CommissioningEngine::test_selftest(0).trace_seq(32).build();
         selftest.emit_trace_start(&mut backend);
         assert_trace_event(
             &backend.trace_events[0],
@@ -1196,10 +1103,11 @@ mod tests {
     #[test]
     fn warning_terminal_statuses_emit_warn_level() {
         assert_terminal_trace(
-            CommissioningEngine::new_commission(
+            CommissioningEngine::test_commission(
                 0,
                 crate::commissioning::run_types::CommissionProfile::Balanced,
-            ),
+            )
+            .build(),
             StepResult::CommissionDone(sample_commission_result(
                 crate::commissioning::run_types::CommissionStatus::AcceptedWithWarnings,
             )),
@@ -1214,10 +1122,11 @@ mod tests {
     #[fixture_test]
     async fn step_restores_safe_state_when_shutdown_requested_mid_inner() {
         use core::sync::atomic::Ordering;
-        let mut engine = CommissioningEngine::new_commission(
+        let mut engine = CommissioningEngine::test_commission(
             0,
             crate::commissioning::run_types::CommissionProfile::Balanced,
-        );
+        )
+        .build();
         {
             let phase = &mut engine.run.phase;
             let data = inner::ElectricalIdentificationData::new(
@@ -1258,10 +1167,11 @@ mod tests {
             let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX
                 .lock()
                 .await;
-            let mut engine = CommissioningEngine::new_commission(
+            let mut engine = CommissioningEngine::test_commission(
                 0,
                 crate::commissioning::run_types::CommissionProfile::Balanced,
-            );
+            )
+            .build();
             let mut backend = crate::commission_dispatch::test_support::MockBackend::new();
             backend.tmc_config.resistance_max_expected_current_count = 321;
             let profile = backend
@@ -1313,10 +1223,11 @@ mod tests {
             let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX
                 .lock()
                 .await;
-            let mut engine = CommissioningEngine::new_commission(
+            let mut engine = CommissioningEngine::test_commission(
                 0,
                 crate::commissioning::run_types::CommissionProfile::Balanced,
-            );
+            )
+            .build();
             let timing = capture_timing::CaptureTimingEvidence {
                 requested_period_us: 100,
                 valid_samples: 7,

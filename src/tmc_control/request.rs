@@ -1342,10 +1342,11 @@ mod tests {
         for (request, expected) in cases {
             let expected_channel = request.channel;
             let mut runtime = TmcControlRuntime::new_for_channel(0);
-            runtime.set_commission_engine(CommissioningEngine::new_selftest_for_tmc(
-                11,
-                tmc_channel0(),
-            ));
+            runtime.set_commission_engine(
+                CommissioningEngine::test_selftest(11)
+                    .tmc(tmc_channel0())
+                    .build(),
+            );
             let active_kind = runtime.pending_commission_kind();
             let mut board = RecordingBoard::skip_tick_tail();
             tmc_channel0()
