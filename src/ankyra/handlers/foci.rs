@@ -266,10 +266,10 @@ pub fn foci_config_homing(
         }
         return;
     }
-    state.homing_current_ma.store(homing_ma, Relaxed);
-    state.stall_ceiling_units.store(stall_units, Relaxed);
-    state.stall_margin_units.store(margin_units, Relaxed);
-    state.stall_persistence.store(persistence, Relaxed);
+    state.homing.homing_current_ma.store(homing_ma, Relaxed);
+    state.homing.stall_ceiling_units.store(stall_units, Relaxed);
+    state.homing.stall_margin_units.store(margin_units, Relaxed);
+    state.homing.stall_persistence.store(persistence, Relaxed);
 }
 
 /// Report the most recent homing-mode stall outcome and whether the clamp is still in force.
@@ -281,12 +281,12 @@ pub fn foci_stall_query(ctx: &mut dyn FociRuntimeHost, oid: u8) {
     ::ankyra::klipper_reply!(
         crate::ankyra::replies::FociStallResult,
         oid: u8 = oid,
-        latched: u8 = u8::from(state.stall_result_latched.load(Relaxed)),
-        peak_error_units: u32 = state.stall_peak_error_units.load(Relaxed),
-        trigger_tick: u32 = state.stall_trigger_tick.load(Relaxed),
-        clamp_active: u8 = u8::from(state.homing_clamp_active.load(Relaxed)),
-        trigger_path: u8 = state.stall_trigger_path.load(Relaxed),
-        peak_margin_delta_units: u32 = state.stall_peak_margin_delta_units.load(Relaxed)
+        latched: u8 = u8::from(state.homing.stall_result_latched.load(Relaxed)),
+        peak_error_units: u32 = state.homing.stall_peak_error_units.load(Relaxed),
+        trigger_tick: u32 = state.homing.stall_trigger_tick.load(Relaxed),
+        clamp_active: u8 = u8::from(state.homing.homing_clamp_active.load(Relaxed)),
+        trigger_path: u8 = state.homing.stall_trigger_path.load(Relaxed),
+        peak_margin_delta_units: u32 = state.homing.stall_peak_margin_delta_units.load(Relaxed)
     );
 }
 
@@ -815,12 +815,15 @@ mod tests {
         let mut sender = MockSender::new();
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
-        tmc_state.stall_result_latched.store(true, Relaxed);
-        tmc_state.stall_peak_error_units.store(1234, Relaxed);
-        tmc_state.stall_trigger_tick.store(77, Relaxed);
-        tmc_state.homing_clamp_active.store(true, Relaxed);
-        tmc_state.stall_trigger_path.store(2, Relaxed);
-        tmc_state.stall_peak_margin_delta_units.store(45, Relaxed);
+        tmc_state.homing.stall_result_latched.store(true, Relaxed);
+        tmc_state.homing.stall_peak_error_units.store(1234, Relaxed);
+        tmc_state.homing.stall_trigger_tick.store(77, Relaxed);
+        tmc_state.homing.homing_clamp_active.store(true, Relaxed);
+        tmc_state.homing.stall_trigger_path.store(2, Relaxed);
+        tmc_state
+            .homing
+            .stall_peak_margin_delta_units
+            .store(45, Relaxed);
 
         foci_stall_query(&mut ctx, &mut sender, 10);
 
@@ -906,10 +909,10 @@ mod tests {
 
         foci_config_homing(&mut ctx, &mut sender, 10, 700, 819, 100, 3);
 
-        assert_eq!(tmc_state.homing_current_ma.load(Relaxed), 700);
-        assert_eq!(tmc_state.stall_ceiling_units.load(Relaxed), 819);
-        assert_eq!(tmc_state.stall_margin_units.load(Relaxed), 100);
-        assert_eq!(tmc_state.stall_persistence.load(Relaxed), 3);
+        assert_eq!(tmc_state.homing.homing_current_ma.load(Relaxed), 700);
+        assert_eq!(tmc_state.homing.stall_ceiling_units.load(Relaxed), 819);
+        assert_eq!(tmc_state.homing.stall_margin_units.load(Relaxed), 100);
+        assert_eq!(tmc_state.homing.stall_persistence.load(Relaxed), 3);
         assert_eq!(ctx.last_shutdown, None);
     }
 
@@ -924,7 +927,7 @@ mod tests {
 
             foci_config_homing(&mut ctx, &mut sender, 10, homing_ma, 819, 100, 3);
 
-            assert_eq!(tmc_state.homing_current_ma.load(Relaxed), homing_ma);
+            assert_eq!(tmc_state.homing.homing_current_ma.load(Relaxed), homing_ma);
             assert_eq!(ctx.last_shutdown, None);
         }
     }
@@ -936,10 +939,10 @@ mod tests {
         let mut sender = EmptySender;
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
-        tmc_state.homing_current_ma.store(111, Relaxed);
-        tmc_state.stall_ceiling_units.store(222, Relaxed);
-        tmc_state.stall_margin_units.store(33, Relaxed);
-        tmc_state.stall_persistence.store(4, Relaxed);
+        tmc_state.homing.homing_current_ma.store(111, Relaxed);
+        tmc_state.homing.stall_ceiling_units.store(222, Relaxed);
+        tmc_state.homing.stall_margin_units.store(33, Relaxed);
+        tmc_state.homing.stall_persistence.store(4, Relaxed);
 
         foci_config_homing(&mut ctx, &mut sender, 10, 10_001, 819, 100, 3);
 
@@ -947,10 +950,10 @@ mod tests {
             ctx.last_shutdown,
             Some(ShutdownReason::FociHomingCurrentExceedsBoardLimit)
         );
-        assert_eq!(tmc_state.homing_current_ma.load(Relaxed), 111);
-        assert_eq!(tmc_state.stall_ceiling_units.load(Relaxed), 222);
-        assert_eq!(tmc_state.stall_margin_units.load(Relaxed), 33);
-        assert_eq!(tmc_state.stall_persistence.load(Relaxed), 4);
+        assert_eq!(tmc_state.homing.homing_current_ma.load(Relaxed), 111);
+        assert_eq!(tmc_state.homing.stall_ceiling_units.load(Relaxed), 222);
+        assert_eq!(tmc_state.homing.stall_margin_units.load(Relaxed), 33);
+        assert_eq!(tmc_state.homing.stall_persistence.load(Relaxed), 4);
     }
 
     #[test]

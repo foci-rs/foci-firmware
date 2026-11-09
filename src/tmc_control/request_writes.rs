@@ -23,7 +23,7 @@ pub enum SetCurrentError {
 ///
 /// While the offset-headroom reservation is set, the limit is recorded as the pending run limit
 /// without being published or written; the reservation release commits and writes it. Otherwise,
-/// while `tmc_state.homing_clamp_active` is set, the register write is deferred and only the
+/// while `tmc_state.homing.homing_clamp_active` is set, the register write is deferred and only the
 /// stored run current is updated.
 ///
 /// # Parameters
@@ -67,7 +67,7 @@ where
         );
         return Ok(());
     }
-    if tmc_state.homing_clamp_active.load(Relaxed) {
+    if tmc_state.homing.homing_clamp_active.load(Relaxed) {
         tmc_state.store_current_limit(limit, Relaxed);
         defmt::info!(
             "TMC4671 current: {}mA RMS -> {} counts (peak), deferred: homing clamp active",
@@ -298,6 +298,7 @@ mod tests {
             Ordering::Relaxed,
         );
         tmc_state()
+            .homing
             .homing_clamp_active
             .store(true, Ordering::Relaxed);
 
@@ -318,6 +319,7 @@ mod tests {
         );
 
         tmc_state()
+            .homing
             .homing_clamp_active
             .store(false, Ordering::Relaxed);
         tmc_state().store_current_limit(

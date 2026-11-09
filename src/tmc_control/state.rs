@@ -429,7 +429,7 @@ impl TmcControlRuntime {
             && self.commission_engine.is_none()
             && self.restore_machine.is_none()
             && !homing_active
-            && !refs.tmc.homing_clamp_active.load(Relaxed)
+            && !refs.tmc.homing.homing_clamp_active.load(Relaxed)
             && !reset
             && !refs.tmc.has_pending_run_limit()
     }
@@ -1243,7 +1243,7 @@ impl TmcControlRuntime {
                     if let (Ok(target), Ok(actual)) = (target, actual)
                         && detector.observe(target, actual)
                     {
-                        refs.tmc.stall_latched.store(true, Relaxed);
+                        refs.tmc.homing.stall_latched.store(true, Relaxed);
                     }
                 }
                 HomingMaintenanceResult::ReadyToAdvance
@@ -1270,10 +1270,10 @@ impl TmcControlRuntime {
                 self.homing_state_1_retries = 0;
                 self.homing_state_3_retries = 0;
                 if self.stall_detector.take().is_some()
-                    || refs.tmc.homing_clamp_active.load(Relaxed)
+                    || refs.tmc.homing.homing_clamp_active.load(Relaxed)
                 {
-                    refs.tmc.homing_clamp_active.store(false, Relaxed);
-                    refs.tmc.stall_latched.store(false, Relaxed);
+                    refs.tmc.homing.homing_clamp_active.store(false, Relaxed);
+                    refs.tmc.homing.stall_latched.store(false, Relaxed);
                     defmt::warn!("homing: state forced idle outside the tick, detector dropped");
                 }
                 HomingMaintenanceResult::ReadyToAdvance
@@ -1304,9 +1304,9 @@ impl TmcControlRuntime {
     where
         B: embedded_hal_async::spi::SpiDevice<u8>,
     {
-        let homing_ma = refs.tmc.homing_current_ma.load(Relaxed);
+        let homing_ma = refs.tmc.homing.homing_current_ma.load(Relaxed);
         if homing_ma == 0 {
-            if refs.tmc.stall_endstop_configured.load(Relaxed) {
+            if refs.tmc.homing.stall_endstop_configured.load(Relaxed) {
                 defmt::error!("homing: stall endstop configured without homing current");
                 return HomingMaintenanceResult::FailClosed;
             }
@@ -1344,12 +1344,12 @@ impl TmcControlRuntime {
         {
             return HomingMaintenanceResult::RetryCurrentState;
         }
-        refs.tmc.stall_latched.store(false, Relaxed);
-        refs.tmc.homing_clamp_active.store(true, Relaxed);
+        refs.tmc.homing.stall_latched.store(false, Relaxed);
+        refs.tmc.homing.homing_clamp_active.store(true, Relaxed);
         self.stall_detector = Some(crate::tmc_control::stall_detector::StallDetector::new(
-            refs.tmc.stall_ceiling_units.load(Relaxed),
-            refs.tmc.stall_margin_units.load(Relaxed),
-            refs.tmc.stall_persistence.load(Relaxed),
+            refs.tmc.homing.stall_ceiling_units.load(Relaxed),
+            refs.tmc.homing.stall_margin_units.load(Relaxed),
+            refs.tmc.homing.stall_persistence.load(Relaxed),
             encoder_counts_per_rev,
         ));
         defmt::info!("homing: clamp {} mA, detector armed", homing_ma);
@@ -1365,7 +1365,7 @@ impl TmcControlRuntime {
     where
         B: embedded_hal_async::spi::SpiDevice<u8>,
     {
-        if refs.tmc.homing_clamp_active.load(Relaxed) {
+        if refs.tmc.homing.homing_clamp_active.load(Relaxed) {
             if tmc_spi
                 .write_register(
                     foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS,
@@ -1386,26 +1386,31 @@ impl TmcControlRuntime {
                 return HomingMaintenanceResult::RetryCurrentState;
             }
             self.homing_state_3_retries = 0;
-            refs.tmc.homing_clamp_active.store(false, Relaxed);
+            refs.tmc.homing.homing_clamp_active.store(false, Relaxed);
         }
         if let Some(detector) = self.stall_detector.take() {
             refs.tmc
+                .homing
                 .stall_result_latched
                 .store(detector.latched(), Relaxed);
             refs.tmc
+                .homing
                 .stall_peak_error_units
                 .store(detector.peak_error_units(), Relaxed);
             refs.tmc
+                .homing
                 .stall_trigger_tick
                 .store(detector.trigger_tick(), Relaxed);
             refs.tmc
+                .homing
                 .stall_trigger_path
                 .store(detector.trigger_path().as_u8(), Relaxed);
             refs.tmc
+                .homing
                 .stall_peak_margin_delta_units
                 .store(detector.peak_margin_delta_units(), Relaxed);
         }
-        refs.tmc.stall_latched.store(false, Relaxed);
+        refs.tmc.homing.stall_latched.store(false, Relaxed);
         defmt::info!("homing: run current restored");
         HomingMaintenanceResult::ReadyToAdvance
     }

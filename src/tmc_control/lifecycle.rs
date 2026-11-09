@@ -121,9 +121,11 @@ pub async fn apply_shutdown_safe_state<B: CommissioningBackend>(
             .await;
     }
     runtime.clear_homing_runtime();
-    tmc.homing_clamp_active
+    tmc.homing
+        .homing_clamp_active
         .store(false, core::sync::atomic::Ordering::Relaxed);
-    tmc.stall_latched
+    tmc.homing
+        .stall_latched
         .store(false, core::sync::atomic::Ordering::Relaxed);
     let mut state = runtime.dispatch_state(tmc, stepper);
     disarm_motor(backend, &mut state).await;
@@ -259,8 +261,8 @@ impl ArmMotorElectricalStep {
                     "FATAL: arm_motor_electrical called with calibrated=false; \
                      SPI restore must precede arm"
                 );
-                state.tmc.stall_latched.store(false, Relaxed);
-                state.tmc.homing_clamp_active.store(false, Relaxed);
+                state.tmc.homing.stall_latched.store(false, Relaxed);
+                state.tmc.homing.homing_clamp_active.store(false, Relaxed);
                 if state.tmc.safe_state_last_pass_failed.load(Relaxed) {
                     defmt::error!(
                         "arm_motor_electrical: safe-state cleanup incomplete, refusing arm"
@@ -936,8 +938,8 @@ mod tests {
                 0x0002_0032,
             )
             .await;
-        tmc_state().stall_latched.store(true, Relaxed);
-        tmc_state().homing_clamp_active.store(true, Relaxed);
+        tmc_state().homing.stall_latched.store(true, Relaxed);
+        tmc_state().homing.homing_clamp_active.store(true, Relaxed);
         let (_, mut en, mut gains) = fresh_state_locals();
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
@@ -946,8 +948,8 @@ mod tests {
             .await
             .expect("sentinel and run current should be valid");
 
-        assert!(!tmc_state().stall_latched.load(Relaxed));
-        assert!(!tmc_state().homing_clamp_active.load(Relaxed));
+        assert!(!tmc_state().homing.stall_latched.load(Relaxed));
+        assert!(!tmc_state().homing.homing_clamp_active.load(Relaxed));
         tmc_state().motor_sentinel.store(0, Relaxed);
     }
 
@@ -1165,17 +1167,17 @@ mod tests {
             let tmc = crate::state::tmc::tmc_channel0();
             let stepper = crate::state::stepper::stepper_channel0();
             runtime.arm_stall_detector_for_test(100, 50, 2);
-            tmc.homing_clamp_active.store(true, Relaxed);
-            tmc.stall_latched.store(true, Relaxed);
+            tmc.homing.homing_clamp_active.store(true, Relaxed);
+            tmc.homing.stall_latched.store(true, Relaxed);
 
             let () = apply_shutdown_safe_state(&mut runtime, &mut backend, tmc, stepper).await;
 
             assert!(!runtime.stall_detector_armed_for_test());
-            assert!(!tmc.homing_clamp_active.load(Relaxed));
-            assert!(!tmc.stall_latched.load(Relaxed));
+            assert!(!tmc.homing.homing_clamp_active.load(Relaxed));
+            assert!(!tmc.homing.stall_latched.load(Relaxed));
 
-            tmc.homing_clamp_active.store(false, Relaxed);
-            tmc.stall_latched.store(false, Relaxed);
+            tmc.homing.homing_clamp_active.store(false, Relaxed);
+            tmc.homing.stall_latched.store(false, Relaxed);
         });
     }
 

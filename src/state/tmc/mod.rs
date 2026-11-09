@@ -10,6 +10,8 @@ use foci_tmc4671::pid::{PidGainOutOfRange, PidIGain, PidPGain};
 use crate::pid::{InnerLoopGains, OuterLoopGains};
 use crate::trace::control_state::ControlStateRecord;
 
+use homing::HomingState;
+
 /// Maximum number of board-local TMC4671 channels supported by shared firmware.
 pub const MAX_TMC_CHANNELS: usize = 2;
 /// Conservative operational `PIDOUT_UQ_UD_LIMITS` value used after closed-loop entry.
@@ -49,6 +51,7 @@ pub const FILTER_TOUCHED_FLUX: u8 = 1 << 3;
 /// each board asserts at compile time that `TMC_CHANNEL_SIZE` covers this times the channel count.
 pub const CONNECT_TIME_QUEUE_SLOTS_PER_CHANNEL: usize = 1;
 
+pub mod homing;
 mod optional;
 
 pub use optional::{AtomicOptionalFilterHz, AtomicOptionalInvert};
@@ -185,31 +188,8 @@ pub struct TmcChannelState {
     velocity_i_value: AtomicU16,
     velocity_ff_clamp_latched: AtomicBool,
     velocity_ff_clamp_count: AtomicU32,
-    /// Homing-move current clamp in mA RMS; 0 disables the clamp and detector.
-    pub homing_current_ma: AtomicU32,
-    /// Unconditional stall-detector ceiling in TMC position units (65536 per revolution); always
-    /// active.
-    pub stall_ceiling_units: AtomicU32,
-    /// Baseline-relative stall-detector margin in TMC position units; active once the EMA baseline
-    /// has warmed up.
-    pub stall_margin_units: AtomicU32,
-    /// Consecutive control ticks over threshold before either check's latch
-    /// sets.
-    pub stall_persistence: AtomicU8,
-    pub stall_endstop_configured: AtomicBool,
-    pub stall_latched: AtomicBool,
-    pub homing_clamp_active: AtomicBool,
-    pub stall_result_latched: AtomicBool,
-    pub stall_peak_error_units: AtomicU32,
-    /// Detector tick at which the most recent latch set, 0 if none.
-    pub stall_trigger_tick: AtomicU32,
-    /// Which check latched during the most recent completed homing mode.
-    /// Wire-encoded per `stall_detector::StallTriggerPath::as_u8` (0 = None,
-    /// 1 = Ceiling, 2 = Margin).
-    pub stall_trigger_path: AtomicU8,
-    /// Largest `error - baseline` observed during the most recent completed
-    /// homing mode, while the baseline was valid. 0 if it never warmed up.
-    pub stall_peak_margin_delta_units: AtomicU32,
+    /// Homing clamp and stall-detector configuration and results.
+    pub homing: HomingState,
 }
 
 impl TmcChannelState {
@@ -288,18 +268,7 @@ impl TmcChannelState {
             ),
             velocity_ff_clamp_latched: AtomicBool::new(false),
             velocity_ff_clamp_count: AtomicU32::new(0),
-            homing_current_ma: AtomicU32::new(0),
-            stall_ceiling_units: AtomicU32::new(0),
-            stall_margin_units: AtomicU32::new(0),
-            stall_persistence: AtomicU8::new(0),
-            stall_endstop_configured: AtomicBool::new(false),
-            stall_latched: AtomicBool::new(false),
-            homing_clamp_active: AtomicBool::new(false),
-            stall_result_latched: AtomicBool::new(false),
-            stall_peak_error_units: AtomicU32::new(0),
-            stall_trigger_tick: AtomicU32::new(0),
-            stall_trigger_path: AtomicU8::new(0),
-            stall_peak_margin_delta_units: AtomicU32::new(0),
+            homing: HomingState::new(),
         }
     }
 
@@ -370,18 +339,7 @@ impl TmcChannelState {
         self.auto_calibrate_on_enable_allowed.store(false, Relaxed);
         self.store_outer_gains(crate::pid::CONFIG_RESET_PLACEHOLDER_GAINS, Relaxed);
         self.clear_velocity_clamp_latch();
-        self.homing_current_ma.store(0, Relaxed);
-        self.stall_ceiling_units.store(0, Relaxed);
-        self.stall_margin_units.store(0, Relaxed);
-        self.stall_persistence.store(0, Relaxed);
-        self.stall_endstop_configured.store(false, Relaxed);
-        self.stall_latched.store(false, Relaxed);
-        self.homing_clamp_active.store(false, Relaxed);
-        self.stall_result_latched.store(false, Relaxed);
-        self.stall_peak_error_units.store(0, Relaxed);
-        self.stall_trigger_tick.store(0, Relaxed);
-        self.stall_trigger_path.store(0, Relaxed);
-        self.stall_peak_margin_delta_units.store(0, Relaxed);
+        self.homing.reset();
     }
 
     /// Load the validated torque/flux current limit.
@@ -1007,18 +965,18 @@ mod tests {
     #[test]
     fn homing_config_and_stall_result_default_to_inactive() {
         let state = TmcChannelState::new();
-        assert_eq!(state.homing_current_ma.load(Relaxed), 0);
-        assert_eq!(state.stall_ceiling_units.load(Relaxed), 0);
-        assert_eq!(state.stall_margin_units.load(Relaxed), 0);
-        assert_eq!(state.stall_persistence.load(Relaxed), 0);
-        assert!(!state.stall_endstop_configured.load(Relaxed));
-        assert!(!state.stall_latched.load(Relaxed));
-        assert!(!state.homing_clamp_active.load(Relaxed));
-        assert!(!state.stall_result_latched.load(Relaxed));
-        assert_eq!(state.stall_peak_error_units.load(Relaxed), 0);
-        assert_eq!(state.stall_trigger_tick.load(Relaxed), 0);
-        assert_eq!(state.stall_trigger_path.load(Relaxed), 0);
-        assert_eq!(state.stall_peak_margin_delta_units.load(Relaxed), 0);
+        assert_eq!(state.homing.homing_current_ma.load(Relaxed), 0);
+        assert_eq!(state.homing.stall_ceiling_units.load(Relaxed), 0);
+        assert_eq!(state.homing.stall_margin_units.load(Relaxed), 0);
+        assert_eq!(state.homing.stall_persistence.load(Relaxed), 0);
+        assert!(!state.homing.stall_endstop_configured.load(Relaxed));
+        assert!(!state.homing.stall_latched.load(Relaxed));
+        assert!(!state.homing.homing_clamp_active.load(Relaxed));
+        assert!(!state.homing.stall_result_latched.load(Relaxed));
+        assert_eq!(state.homing.stall_peak_error_units.load(Relaxed), 0);
+        assert_eq!(state.homing.stall_trigger_tick.load(Relaxed), 0);
+        assert_eq!(state.homing.stall_trigger_path.load(Relaxed), 0);
+        assert_eq!(state.homing.stall_peak_margin_delta_units.load(Relaxed), 0);
     }
 
     #[test]
@@ -1101,18 +1059,21 @@ mod reset_tests {
         state.auto_calibrate_on_enable_allowed.store(true, Relaxed);
         state.store_outer_gains(test_outer_gains(31, 32, 33, 34), Relaxed);
         state.record_velocity_clamp_engagement();
-        state.homing_current_ma.store(800, Relaxed);
-        state.stall_ceiling_units.store(65_536, Relaxed);
-        state.stall_margin_units.store(4_096, Relaxed);
-        state.stall_persistence.store(5, Relaxed);
-        state.stall_endstop_configured.store(true, Relaxed);
-        state.stall_latched.store(true, Relaxed);
-        state.homing_clamp_active.store(true, Relaxed);
-        state.stall_result_latched.store(true, Relaxed);
-        state.stall_peak_error_units.store(9_000, Relaxed);
-        state.stall_trigger_tick.store(42, Relaxed);
-        state.stall_trigger_path.store(2, Relaxed);
-        state.stall_peak_margin_delta_units.store(8_000, Relaxed);
+        state.homing.homing_current_ma.store(800, Relaxed);
+        state.homing.stall_ceiling_units.store(65_536, Relaxed);
+        state.homing.stall_margin_units.store(4_096, Relaxed);
+        state.homing.stall_persistence.store(5, Relaxed);
+        state.homing.stall_endstop_configured.store(true, Relaxed);
+        state.homing.stall_latched.store(true, Relaxed);
+        state.homing.homing_clamp_active.store(true, Relaxed);
+        state.homing.stall_result_latched.store(true, Relaxed);
+        state.homing.stall_peak_error_units.store(9_000, Relaxed);
+        state.homing.stall_trigger_tick.store(42, Relaxed);
+        state.homing.stall_trigger_path.store(2, Relaxed);
+        state
+            .homing
+            .stall_peak_margin_delta_units
+            .store(8_000, Relaxed);
     }
 
     /// Loads every field `reset()` restores as a `u32`, options in their raw encoding.
@@ -1344,44 +1305,53 @@ mod reset_tests {
                 "velocity_ff_clamp_count",
                 state.velocity_ff_clamp_count.load(Relaxed)
             ),
-            ("homing_current_ma", state.homing_current_ma.load(Relaxed)),
+            (
+                "homing_current_ma",
+                state.homing.homing_current_ma.load(Relaxed)
+            ),
             (
                 "stall_ceiling_units",
-                state.stall_ceiling_units.load(Relaxed)
+                state.homing.stall_ceiling_units.load(Relaxed)
             ),
-            ("stall_margin_units", state.stall_margin_units.load(Relaxed)),
+            (
+                "stall_margin_units",
+                state.homing.stall_margin_units.load(Relaxed)
+            ),
             (
                 "stall_persistence",
-                u32::from(state.stall_persistence.load(Relaxed))
+                u32::from(state.homing.stall_persistence.load(Relaxed))
             ),
             (
                 "stall_endstop_configured",
-                u32::from(state.stall_endstop_configured.load(Relaxed))
+                u32::from(state.homing.stall_endstop_configured.load(Relaxed))
             ),
             (
                 "stall_latched",
-                u32::from(state.stall_latched.load(Relaxed))
+                u32::from(state.homing.stall_latched.load(Relaxed))
             ),
             (
                 "homing_clamp_active",
-                u32::from(state.homing_clamp_active.load(Relaxed))
+                u32::from(state.homing.homing_clamp_active.load(Relaxed))
             ),
             (
                 "stall_result_latched",
-                u32::from(state.stall_result_latched.load(Relaxed))
+                u32::from(state.homing.stall_result_latched.load(Relaxed))
             ),
             (
                 "stall_peak_error_units",
-                state.stall_peak_error_units.load(Relaxed)
+                state.homing.stall_peak_error_units.load(Relaxed)
             ),
-            ("stall_trigger_tick", state.stall_trigger_tick.load(Relaxed)),
+            (
+                "stall_trigger_tick",
+                state.homing.stall_trigger_tick.load(Relaxed)
+            ),
             (
                 "stall_trigger_path",
-                u32::from(state.stall_trigger_path.load(Relaxed))
+                u32::from(state.homing.stall_trigger_path.load(Relaxed))
             ),
             (
                 "stall_peak_margin_delta_units",
-                state.stall_peak_margin_delta_units.load(Relaxed)
+                state.homing.stall_peak_margin_delta_units.load(Relaxed)
             ),
         ]
     }

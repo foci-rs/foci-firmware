@@ -35,6 +35,7 @@ pub fn config_endstop(ctx: &mut dyn EndstopConfigHost, oid: u8, pin: u8, pull_up
             && let Some(state) = crate::state::tmc::tmc_channel(channel)
         {
             state
+                .homing
                 .stall_endstop_configured
                 .store(true, core::sync::atomic::Ordering::Relaxed);
         }
@@ -232,12 +233,15 @@ mod tests {
         let mut ctx = MockCtx::new();
         let mut sender = ();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
-        tmc_state.stall_endstop_configured.store(false, Relaxed);
+        tmc_state
+            .homing
+            .stall_endstop_configured
+            .store(false, Relaxed);
 
         config_endstop(&mut ctx, &mut sender, 5, 200, 0);
 
         assert_eq!(ENDSTOP_PIN_IDS[0].load(Relaxed), 200);
-        assert!(tmc_state.stall_endstop_configured.load(Relaxed));
+        assert!(tmc_state.homing.stall_endstop_configured.load(Relaxed));
         assert!(
             ctx.configured_inputs.is_empty(),
             "virtual pin must not touch GPIO"

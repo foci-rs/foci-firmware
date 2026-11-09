@@ -571,6 +571,7 @@ where
 
     fn stall_threshold_units(&self) -> u32 {
         self.tmc_state
+            .homing
             .stall_ceiling_units
             .load(core::sync::atomic::Ordering::Relaxed)
     }

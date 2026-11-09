@@ -1321,7 +1321,7 @@ fn post_homing_restore_limit_writes(reserved: bool) -> std::vec::Vec<u32> {
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         tmc_state.store_outer_gains(crate::pid::test_outer_gains(7, 9, 1152, 0), Relaxed);
         tmc_state.store_current_limit(current_limit(2557), Relaxed);
-        tmc_state.homing_clamp_active.store(true, Relaxed);
+        tmc_state.homing.homing_clamp_active.store(true, Relaxed);
         tmc_state.set_offset_headroom_reserved(reserved, Relaxed);
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
@@ -1336,7 +1336,7 @@ fn post_homing_restore_limit_writes(reserved: bool) -> std::vec::Vec<u32> {
             .await;
 
         assert_eq!(result, HomingMaintenanceResult::ReadyToAdvance);
-        assert!(!tmc_state.homing_clamp_active.load(Relaxed));
+        assert!(!tmc_state.homing.homing_clamp_active.load(Relaxed));
         tmc.into_inner()
             .writes
             .iter()
@@ -1399,10 +1399,10 @@ fn homing_limit_for(run_ma: u32) -> foci_tmc4671::current_limit::PidTorqueFluxLi
 fn homing_state(runtime: &mut TmcControlRuntime) -> crate::state::tmc::TmcChannelState {
     let tmc_state = crate::state::tmc::TmcChannelState::new();
     tmc_state.store_outer_gains(crate::pid::test_outer_gains(123, 0, 1152, 0), Relaxed);
-    tmc_state.homing_current_ma.store(700, Relaxed);
-    tmc_state.stall_ceiling_units.store(100, Relaxed);
-    tmc_state.stall_margin_units.store(99, Relaxed);
-    tmc_state.stall_persistence.store(2, Relaxed);
+    tmc_state.homing.homing_current_ma.store(700, Relaxed);
+    tmc_state.homing.stall_ceiling_units.store(100, Relaxed);
+    tmc_state.homing.stall_margin_units.store(99, Relaxed);
+    tmc_state.homing.stall_persistence.store(2, Relaxed);
     tmc_state.store_current_limit(homing_limit_for(2300), Relaxed);
     tmc_state
         .configure_motion_scale(
@@ -1479,7 +1479,7 @@ fn homing_prepare_fails_closed_without_a_motion_scale() {
                 .iter()
                 .any(|(addr, _)| *addr == PID_TORQUE_FLUX_LIMITS.addr())
         );
-        assert!(!tmc_state.homing_clamp_active.load(Relaxed));
+        assert!(!tmc_state.homing.homing_clamp_active.load(Relaxed));
         assert!(!runtime.stall_detector_armed_for_test());
     });
 }
@@ -1506,8 +1506,8 @@ fn homing_prepare_clamps_torque_limit_and_arms_detector() {
         let expected_limit = homing_limit_for(700).register_value();
         let writes = tmc.into_inner().writes;
         assert!(writes.contains(&(PID_TORQUE_FLUX_LIMITS.addr(), expected_limit)));
-        assert!(tmc_state.homing_clamp_active.load(Relaxed));
-        assert!(!tmc_state.stall_latched.load(Relaxed));
+        assert!(tmc_state.homing.homing_clamp_active.load(Relaxed));
+        assert!(!tmc_state.homing.stall_latched.load(Relaxed));
         assert!(runtime.stall_detector_armed_for_test());
         assert_eq!(
             tmc_state.load_current_limit(Relaxed).raw(),
@@ -1559,7 +1559,7 @@ fn homing_state_1_defers_the_clamp_until_the_start_window_opens() {
             tmc.inner().writes.is_empty(),
             "no register may change while the previous move is still running"
         );
-        assert!(!tmc_state.homing_clamp_active.load(Relaxed));
+        assert!(!tmc_state.homing.homing_clamp_active.load(Relaxed));
         assert!(!runtime.stall_detector_armed_for_test());
 
         let due = HomingClockWindow {
@@ -1571,7 +1571,7 @@ fn homing_state_1_defers_the_clamp_until_the_start_window_opens() {
             .await;
 
         assert_eq!(applied, HomingMaintenanceResult::ReadyToAdvance);
-        assert!(tmc_state.homing_clamp_active.load(Relaxed));
+        assert!(tmc_state.homing.homing_clamp_active.load(Relaxed));
         assert!(runtime.stall_detector_armed_for_test());
     });
 }
@@ -1606,7 +1606,7 @@ fn homing_prepare_without_homing_current_leaves_limit_alone() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let tmc_state = homing_state(&mut runtime);
-        tmc_state.homing_current_ma.store(0, Relaxed);
+        tmc_state.homing.homing_current_ma.store(0, Relaxed);
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
@@ -1622,7 +1622,7 @@ fn homing_prepare_without_homing_current_leaves_limit_alone() {
 
         assert_eq!(result, HomingMaintenanceResult::ReadyToAdvance);
         assert!(!tmc.into_inner().attempted_write_to(PID_TORQUE_FLUX_LIMITS));
-        assert!(!tmc_state.homing_clamp_active.load(Relaxed));
+        assert!(!tmc_state.homing.homing_clamp_active.load(Relaxed));
         assert!(!runtime.stall_detector_armed_for_test());
     });
 }
@@ -1632,8 +1632,11 @@ fn homing_prepare_fails_closed_for_stall_endstop_without_current() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let tmc_state = homing_state(&mut runtime);
-        tmc_state.homing_current_ma.store(0, Relaxed);
-        tmc_state.stall_endstop_configured.store(true, Relaxed);
+        tmc_state.homing.homing_current_ma.store(0, Relaxed);
+        tmc_state
+            .homing
+            .stall_endstop_configured
+            .store(true, Relaxed);
         let stepper_state = crate::state::stepper::StepperChannelState::new();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
@@ -1648,7 +1651,7 @@ fn homing_prepare_fails_closed_for_stall_endstop_without_current() {
             .await;
 
         assert_eq!(result, HomingMaintenanceResult::FailClosed);
-        assert!(!tmc_state.homing_clamp_active.load(Relaxed));
+        assert!(!tmc_state.homing.homing_clamp_active.load(Relaxed));
     });
 }
 
@@ -1673,7 +1676,7 @@ fn homing_prepare_fails_closed_when_not_armed_for_steps() {
 
         assert_eq!(result, HomingMaintenanceResult::FailClosed);
         assert!(!tmc.into_inner().attempted_write_to(PID_TORQUE_FLUX_LIMITS));
-        assert!(!tmc_state.homing_clamp_active.load(Relaxed));
+        assert!(!tmc_state.homing.homing_clamp_active.load(Relaxed));
     });
 }
 
@@ -1683,7 +1686,7 @@ fn homing_prepare_fails_closed_when_homing_current_not_below_run_current() {
         for homing_ma in [2300u32, 3000] {
             let mut runtime = TmcControlRuntime::new_for_channel(0);
             let tmc_state = homing_state(&mut runtime);
-            tmc_state.homing_current_ma.store(homing_ma, Relaxed);
+            tmc_state.homing.homing_current_ma.store(homing_ma, Relaxed);
             let stepper_state = crate::state::stepper::StepperChannelState::new();
             let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
@@ -1699,7 +1702,7 @@ fn homing_prepare_fails_closed_when_homing_current_not_below_run_current() {
 
             assert_eq!(result, HomingMaintenanceResult::FailClosed);
             assert!(!tmc.into_inner().attempted_write_to(PID_TORQUE_FLUX_LIMITS));
-            assert!(!tmc_state.homing_clamp_active.load(Relaxed));
+            assert!(!tmc_state.homing.homing_clamp_active.load(Relaxed));
         }
     });
 }
@@ -1746,8 +1749,8 @@ fn homing_state_forced_idle_drops_detector_and_clamp_flag() {
                 due_homing_window(),
             )
             .await;
-        tmc_state.stall_latched.store(true, Relaxed);
-        assert!(tmc_state.homing_clamp_active.load(Relaxed));
+        tmc_state.homing.stall_latched.store(true, Relaxed);
+        assert!(tmc_state.homing.homing_clamp_active.load(Relaxed));
 
         let result = runtime
             .apply_homing_channel_tick(
@@ -1761,8 +1764,8 @@ fn homing_state_forced_idle_drops_detector_and_clamp_flag() {
 
         assert_eq!(result, HomingMaintenanceResult::ReadyToAdvance);
         assert!(!runtime.stall_detector_armed_for_test());
-        assert!(!tmc_state.homing_clamp_active.load(Relaxed));
-        assert!(!tmc_state.stall_latched.load(Relaxed));
+        assert!(!tmc_state.homing.homing_clamp_active.load(Relaxed));
+        assert!(!tmc_state.homing.stall_latched.load(Relaxed));
     });
 }
 
@@ -1781,7 +1784,7 @@ fn homing_state_1_clamp_write_failure_retries_twice_then_fails_closed() {
             three_homing_state_1_attempts(&mut runtime, &mut tmc, refs).await,
             expected_exhausted_homing_state_1_budget()
         );
-        assert!(!tmc_state.homing_clamp_active.load(Relaxed));
+        assert!(!tmc_state.homing.homing_clamp_active.load(Relaxed));
         assert!(!runtime.stall_detector_armed_for_test());
     });
 }
@@ -1920,7 +1923,7 @@ fn homing_detect_sets_latch_after_persistence() {
                 .await,
             HomingMaintenanceResult::ReadyToAdvance
         );
-        assert!(!tmc_state.stall_latched.load(Relaxed));
+        assert!(!tmc_state.homing.stall_latched.load(Relaxed));
         runtime
             .apply_homing_channel_tick(
                 &mut tmc,
@@ -1930,7 +1933,7 @@ fn homing_detect_sets_latch_after_persistence() {
                 due_homing_window(),
             )
             .await;
-        assert!(!tmc_state.stall_latched.load(Relaxed));
+        assert!(!tmc_state.homing.stall_latched.load(Relaxed));
         runtime
             .apply_homing_channel_tick(
                 &mut tmc,
@@ -1940,7 +1943,7 @@ fn homing_detect_sets_latch_after_persistence() {
                 due_homing_window(),
             )
             .await;
-        assert!(tmc_state.stall_latched.load(Relaxed));
+        assert!(tmc_state.homing.stall_latched.load(Relaxed));
 
         let spi = tmc.into_inner();
         assert!(spi.read_requested(PID_POSITION_TARGET));
@@ -2006,14 +2009,17 @@ fn homing_restore_writes_run_current_and_publishes_result() {
             tmc.into_inner().writes.last(),
             Some(&(PID_TORQUE_FLUX_LIMITS.addr(), run_limit))
         );
-        assert!(!tmc_state.homing_clamp_active.load(Relaxed));
-        assert!(!tmc_state.stall_latched.load(Relaxed));
-        assert!(tmc_state.stall_result_latched.load(Relaxed));
-        assert_eq!(tmc_state.stall_peak_error_units.load(Relaxed), 1000);
-        assert_eq!(tmc_state.stall_trigger_tick.load(Relaxed), 2);
-        assert_eq!(tmc_state.stall_trigger_path.load(Relaxed), 1);
+        assert!(!tmc_state.homing.homing_clamp_active.load(Relaxed));
+        assert!(!tmc_state.homing.stall_latched.load(Relaxed));
+        assert!(tmc_state.homing.stall_result_latched.load(Relaxed));
+        assert_eq!(tmc_state.homing.stall_peak_error_units.load(Relaxed), 1000);
+        assert_eq!(tmc_state.homing.stall_trigger_tick.load(Relaxed), 2);
+        assert_eq!(tmc_state.homing.stall_trigger_path.load(Relaxed), 1);
         assert!(!runtime.stall_detector_armed_for_test());
-        assert_eq!(tmc_state.stall_peak_margin_delta_units.load(Relaxed), 0);
+        assert_eq!(
+            tmc_state.homing.stall_peak_margin_delta_units.load(Relaxed),
+            0
+        );
     });
 }
 
@@ -2060,7 +2066,7 @@ fn homing_restore_failure_retries_then_fails_closed() {
         assert_eq!(first, HomingMaintenanceResult::RetryCurrentState);
         assert_eq!(second, HomingMaintenanceResult::FailClosed);
         assert!(
-            tmc_state.homing_clamp_active.load(Relaxed),
+            tmc_state.homing.homing_clamp_active.load(Relaxed),
             "clamp stays flagged until a successful restore or the board disable path"
         );
     });
@@ -4509,10 +4515,10 @@ fn downward_current_change_from_a_full_reservation_stays_within_bounds() {
 fn configure_homing(rig: &mut ReservationRig) {
     let tmc_state = rig.tmc_state;
     tmc_state.store_outer_gains(crate::pid::test_outer_gains(123, 0, 1152, 0), Relaxed);
-    tmc_state.homing_current_ma.store(700, Relaxed);
-    tmc_state.stall_ceiling_units.store(100, Relaxed);
-    tmc_state.stall_margin_units.store(99, Relaxed);
-    tmc_state.stall_persistence.store(2, Relaxed);
+    tmc_state.homing.homing_current_ma.store(700, Relaxed);
+    tmc_state.homing.stall_ceiling_units.store(100, Relaxed);
+    tmc_state.homing.stall_margin_units.store(99, Relaxed);
+    tmc_state.homing.stall_persistence.store(2, Relaxed);
     tmc_state
         .configure_motion_scale(
             &crate::state::stepper::StepperChannelState::new(),
@@ -4569,7 +4575,7 @@ fn homing_clamp_entry_waits_for_a_pending_release() {
             "{:?}",
             rig.log
         );
-        assert!(!rig.tmc_state.homing_clamp_active.load(Relaxed));
+        assert!(!rig.tmc_state.homing.homing_clamp_active.load(Relaxed));
 
         let result = rig.maintenance_unit(RuntimeMockSpi::default(), 1).await;
 
@@ -4590,7 +4596,10 @@ fn homing_clamp_entry_waits_for_a_pending_release() {
 fn no_engagement_while_homing_clamp_is_active() {
     pollster::block_on(async {
         let mut rig = ReservationRig::eligible(1_000);
-        rig.tmc_state.homing_clamp_active.store(true, Relaxed);
+        rig.tmc_state
+            .homing
+            .homing_clamp_active
+            .store(true, Relaxed);
 
         for _ in 0..3 {
             rig.tick().await.unwrap();
@@ -4606,7 +4615,10 @@ fn no_engagement_while_homing_clamp_is_active() {
         assert!(!rig.log.iter().any(is_nonzero_offset), "{:?}", rig.log);
         assert!(!rig.tmc_state.offset_headroom_reserved(Relaxed));
 
-        rig.tmc_state.homing_clamp_active.store(false, Relaxed);
+        rig.tmc_state
+            .homing
+            .homing_clamp_active
+            .store(false, Relaxed);
         rig.tick().await.unwrap();
 
         assert!(rig.runtime.offset_headroom_engaged());
