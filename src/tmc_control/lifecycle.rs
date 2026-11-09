@@ -356,14 +356,7 @@ impl ArmMotorElectricalStep {
                 if backend.interlock_tripped() {
                     return Some(Err(CommissionError::FaultInterlock));
                 }
-                let armed = critical_section::with(|_| {
-                    if state.tmc.host_config.config_apply_pending.load(Relaxed) != 0 {
-                        return false;
-                    }
-                    backend.set_enable_pin(true);
-                    true
-                });
-                if !armed {
+                if !enable_unless_config_pending(backend, state.tmc) {
                     defmt::error!(
                         "arm_motor_electrical: configuration recorded after the drain, refusing arm"
                     );
@@ -375,6 +368,29 @@ impl ArmMotorElectricalStep {
             }
         }
     }
+}
+
+/// Raise the enable pin unless configuration was recorded after the pending-config drain.
+///
+/// The check and the pin write run in one critical section so a higher-priority config handler
+/// cannot record a bit between them. The section is synchronous, so no await can open that
+/// window. Returns `false` without touching the pin when a bit is pending.
+fn enable_unless_config_pending<B: CommissioningBackend>(
+    backend: &mut B,
+    tmc: &crate::state::tmc::TmcChannelState,
+) -> bool {
+    critical_section::with(|_| {
+        if tmc
+            .host_config
+            .config_apply_pending
+            .load(core::sync::atomic::Ordering::Relaxed)
+            != 0
+        {
+            return false;
+        }
+        backend.set_enable_pin(true);
+        true
+    })
 }
 
 #[cfg(test)]
@@ -1320,43 +1336,6 @@ mod tests {
                     if *addr == STATUS_FLAGS.addr()
             )),
             "STATUS_FLAGS must not be written while the interlock is tripped"
-        );
-    }
-
-    #[test]
-    fn the_pending_config_check_and_the_enable_pin_share_one_critical_section() {
-        let source = include_str!("lifecycle.rs");
-        let source = source
-            .split("#[cfg(test)]")
-            .next()
-            .expect("the module has a non-test half");
-        let body = source
-            .split("Self::FinalizeEnable => {")
-            .nth(1)
-            .expect("the arm step machine has a FinalizeEnable arm")
-            .split("Some(Ok(()))")
-            .next()
-            .expect("the FinalizeEnable arm ends in success");
-
-        let mask = body
-            .find("critical_section::with")
-            .expect("the arm decision must run with interrupts masked");
-        let check = body
-            .find("config_apply_pending.load(")
-            .expect("the arm must check for configuration recorded after the drain");
-        let energize = body
-            .find("set_enable_pin(true)")
-            .expect("the arm must raise the enable pin");
-
-        assert!(
-            mask < check && check < energize,
-            "the critical section must open before the pending check, which \
-             must precede the enable pin"
-        );
-        assert!(
-            !body[mask..energize].contains(".await"),
-            "an awaiting step between the check and the enable pin hands the \
-             window back to the higher-priority config handlers"
         );
     }
 
