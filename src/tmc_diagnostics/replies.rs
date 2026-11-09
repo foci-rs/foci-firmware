@@ -64,13 +64,29 @@ pub trait DiagnosticReplySink {
 /// `channel` is the channel of the `TmcRequest` the report answers. One
 /// report sequence value is drawn for the whole report and shared by every
 /// fragment and its terminal reply.
+///
+/// Takes the report by value. Prefer [`emit_diagnostic_report_ref`].
+#[doc(hidden)]
 pub fn emit_diagnostic_report<S: DiagnosticReplySink>(
     sink: &mut S,
     channel: u8,
     report: DiagnosticReport,
 ) {
+    emit_diagnostic_report_ref(sink, channel, &report);
+}
+
+/// Emit active diagnostic replies for a completed diagnostic report.
+///
+/// `channel` is the channel of the `TmcRequest` the report answers. One
+/// report sequence value is drawn for the whole report and shared by every
+/// fragment and its terminal reply.
+pub fn emit_diagnostic_report_ref<S: DiagnosticReplySink>(
+    sink: &mut S,
+    channel: u8,
+    report: &DiagnosticReport,
+) {
     let report_seq = crate::state::report_seq::next_report_seq(channel);
-    match report {
+    match *report {
         DiagnosticReport::CurrentStep { reply, report } => match reply {
             CurrentStepReply::Vector => sink.foci_current_vector_step_result(report_seq, report),
             CurrentStepReply::Scalar(axis) => {

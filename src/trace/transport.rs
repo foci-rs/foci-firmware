@@ -191,8 +191,18 @@ fn metadata_push_source_label(
 }
 
 /// Build a schema-1 metadata payload from board-supplied values.
+///
+/// Takes the inputs by value. Prefer [`build_metadata_payload_ref`].
+#[doc(hidden)]
 pub fn build_metadata_payload(
     inputs: TraceMetadataInputs<'_>,
+) -> Result<heapless::Vec<u8, METADATA_PAYLOAD_MAX>, TraceMetadataError> {
+    build_metadata_payload_ref(&inputs)
+}
+
+/// Build a schema-1 metadata payload from board-supplied values.
+pub fn build_metadata_payload_ref(
+    inputs: &TraceMetadataInputs<'_>,
 ) -> Result<heapless::Vec<u8, METADATA_PAYLOAD_MAX>, TraceMetadataError> {
     if inputs.sources.len() > METADATA_SOURCE_MAX {
         return Err(TraceMetadataError::TooManySources);
