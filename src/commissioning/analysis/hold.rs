@@ -366,7 +366,7 @@ fn finish_current_metrics(
     let sample_count = i64::from(sample_count);
     let mean = sum_count / sample_count;
     let centered_sum_square =
-        sum_square_count as i64 - 2 * mean * sum_count + sample_count * mean * mean;
+        sum_square_count.cast_signed() - 2 * mean * sum_count + sample_count * mean * mean;
     let variance = centered_sum_square / sample_count;
     let rms = integer_sqrt(variance.max(0) as u64).min(u32::from(u16::MAX)) as u16;
     let peak_to_peak_count = i32::from(max_count).abs_diff(i32::from(min_count)) as u16;
@@ -682,7 +682,7 @@ mod tests {
         }
         acc.push(HoldGateSample {
             elapsed_us: u32::from(HOLD_GATE_MAX_SAMPLES),
-            position_count: HOLD_GATE_POSITION_SPAN_LIMIT_COUNTS as i32 + 1,
+            position_count: HOLD_GATE_POSITION_SPAN_LIMIT_COUNTS.cast_signed() + 1,
             torque_count: 0,
             flux_count: 0,
             status_flags: 1 << 8,

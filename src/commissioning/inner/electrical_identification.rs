@@ -580,8 +580,8 @@ fn pack_ud_drive(ud_ext: i16) -> u32 {
 }
 
 fn decode_rotating_frame_current(actual: u32) -> (i16, i16) {
-    let id_count = (actual & 0xffff) as u16 as i16;
-    let iq_count = (actual >> 16) as u16 as i16;
+    let id_count = ((actual & 0xffff) as u16).cast_signed();
+    let iq_count = ((actual >> 16) as u16).cast_signed();
     (id_count, iq_count)
 }
 

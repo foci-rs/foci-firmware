@@ -863,7 +863,7 @@ async fn read_axis_directional_evidence_for_gate<B: CommissioningBackend>(
         }
     }
 
-    let count = SETTLED_FLUX_AVERAGE_SAMPLES as i32;
+    let count = i32::from(SETTLED_FLUX_AVERAGE_SAMPLES as u8);
     let averaged_sample = CurrentAxisSample {
         target,
         same_axis_actual: (same_axis_total / count) as i16,
@@ -961,7 +961,7 @@ fn advance_after_directional_sample(
             let evidence = combine_axis_pair_evidence(
                 axis,
                 axis_attempt(data, axis),
-                step_amplitude as i16,
+                step_amplitude.cast_signed(),
                 sample_delay_ms,
                 positive,
                 directional,
@@ -1408,7 +1408,7 @@ pub(crate) fn step_current_tune<B: CommissioningBackend>(
             inductance,
             resistance_result,
             timing,
-            resistance_gain_path_count_slope_milli: model.r_count_milli as i32,
+            resistance_gain_path_count_slope_milli: model.r_count_milli.cast_signed(),
             current_loop_evidence,
         },
     };
@@ -1554,8 +1554,8 @@ async fn current_validate_axis_step_setup<B: CommissioningBackend>(
 
     let step_amplitude = validation_step_amplitude(data, axis);
     let target = match dir {
-        CaptureDirection::Forward => step_amplitude as i16,
-        CaptureDirection::Reverse => -(step_amplitude as i16),
+        CaptureDirection::Forward => step_amplitude.cast_signed(),
+        CaptureDirection::Reverse => -step_amplitude.cast_signed(),
     };
     if backend
         .write_register(
@@ -1697,8 +1697,8 @@ async fn current_validate_axis_sample_read<B: CommissioningBackend>(
 
     let step_amplitude = validation_step_amplitude(data, axis);
     let target = match dir {
-        CaptureDirection::Forward => step_amplitude as i16,
-        CaptureDirection::Reverse => -(step_amplitude as i16),
+        CaptureDirection::Forward => step_amplitude.cast_signed(),
+        CaptureDirection::Reverse => -step_amplitude.cast_signed(),
     };
     let directional = match read_axis_directional_evidence_for_gate(
         backend,
@@ -3658,8 +3658,8 @@ pub(in crate::commissioning::inner) mod tests {
             self.assert_register_budget();
 
             let signed_target = match direction {
-                CaptureDirection::Forward => step_amplitude as i16,
-                CaptureDirection::Reverse => -(step_amplitude as i16),
+                CaptureDirection::Forward => step_amplitude.cast_signed(),
+                CaptureDirection::Reverse => -step_amplitude.cast_signed(),
             };
             let target_write = nonzero_validation_target_write(&self.backend.spi_log);
             assert_eq!(

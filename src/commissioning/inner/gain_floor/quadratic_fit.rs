@@ -233,7 +233,11 @@ mod tests {
         let mut v: heapless::Vec<(u32, i32), 200> = heapless::Vec::new();
         for i in 0..84u32 {
             let t = i * 60;
-            let pos = if i < 30 { (i * i) as i32 } else { 29 * 29 };
+            let pos = if i < 30 {
+                (i * i).cast_signed()
+            } else {
+                29 * 29
+            };
             v.push((t, pos)).unwrap();
         }
         assert!(matches!(

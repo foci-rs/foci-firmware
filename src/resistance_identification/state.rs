@@ -413,8 +413,8 @@ pub(super) fn acquisition_opportunities_through(
 }
 
 fn wrapped_encoder_delta(before: u32, after: u32, counts_per_rev: u32) -> i32 {
-    let raw = (after as i32).wrapping_sub(before as i32);
-    let counts_per_rev = counts_per_rev as i32;
+    let raw = after.cast_signed().wrapping_sub(before.cast_signed());
+    let counts_per_rev = counts_per_rev.cast_signed();
     if counts_per_rev <= 0 {
         return raw;
     }

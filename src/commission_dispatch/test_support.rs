@@ -570,7 +570,7 @@ impl CommissionRegisterIo for MockBackend {
             self.pid_velocity_error_sum_clears += 1;
         }
         if addr == foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET.addr() {
-            let target = (val >> 16) as u16 as i16;
+            let target = ((val >> 16) as u16).cast_signed();
             if target != 0 {
                 self.gain_floor_step_start_us = self.elapsed_us_value;
                 self.gain_floor_commanded_target = target;

@@ -1052,7 +1052,7 @@ mod tests {
                 .iter()
                 .filter_map(|op| match op {
                     SpiOp::Write(a, v) if *a == target_addr && *v != 0 => {
-                        Some((*v >> 16) as u16 as i16)
+                        Some(((*v >> 16) as u16).cast_signed())
                     }
                     _ => None,
                 })

@@ -72,7 +72,7 @@ where
         let slot_deadline = slot_start + u64::from(SAMPLE_PERIOD_US);
         let overran = backend.elapsed_us() > slot_deadline;
 
-        let position = position_raw as i32;
+        let position = position_raw.cast_signed();
         let position_0 = *position_0.get_or_insert(position);
         let displacement = position.wrapping_sub(position_0).unsigned_abs();
         if displacement > MOTION_ABORT_THRESHOLD {

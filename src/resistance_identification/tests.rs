@@ -329,7 +329,7 @@ impl ResistanceBackend for FakeResistanceBackend {
             .push(RecordedWrite { addr, value })
             .expect("write log overflow");
         if addr == UQ_UD_EXT.addr() {
-            self.last_ud = (value & 0xffff) as u16 as i16;
+            self.last_ud = ((value & 0xffff) as u16).cast_signed();
         }
         if addr == MODE_RAMP_MODE_MOTION.addr() {
             self.last_motion_mode = value;
@@ -1922,7 +1922,7 @@ fn energized_ud_writes(writes: &[RecordedWrite]) -> heapless::Vec<i16, 32> {
     writes
         .iter()
         .filter(|write| write.addr == UQ_UD_EXT.addr())
-        .map(|write| (write.value & 0xffff) as u16 as i16)
+        .map(|write| ((write.value & 0xffff) as u16).cast_signed())
         .filter(|ud| *ud != 0)
         .collect()
 }

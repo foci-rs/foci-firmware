@@ -38,11 +38,11 @@ fn residual_stage_chop_value(stage: AdcResidualStage) -> u32 {
 }
 
 fn signed_lower_half(raw: u32) -> i16 {
-    (raw & 0xFFFF) as u16 as i16
+    ((raw & 0xFFFF) as u16).cast_signed()
 }
 
 fn signed_upper_half(raw: u32) -> i16 {
-    ((raw >> 16) & 0xFFFF) as u16 as i16
+    (((raw >> 16) & 0xFFFF) as u16).cast_signed()
 }
 
 fn mean_i16(sum: i32, count: u16) -> i16 {
@@ -602,7 +602,7 @@ mod tests {
     const ADC_CALIBRATION_MAX_REGISTER_OPS_PER_ARM: usize = 26;
 
     fn offset_sum(offset: u16) -> i32 {
-        i32::from(offset as i16) * i32::from(ADC_CALIBRATION_SAMPLES)
+        i32::from(offset.cast_signed()) * i32::from(ADC_CALIBRATION_SAMPLES)
     }
 
     fn pack_signed_halves(low: i16, high: i16) -> u32 {

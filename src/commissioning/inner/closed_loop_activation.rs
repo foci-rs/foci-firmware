@@ -666,7 +666,7 @@ async fn closed_loop_velocity_settle<B: CommissioningBackend>(
     }
 
     let velocity = match backend.read_register(PID_VELOCITY_ACTUAL).await {
-        Ok(value) => value as i32,
+        Ok(value) => value.cast_signed(),
         Err(_) => return super::fail_inner(phase, CommissionError::Spi),
     };
     *quiet_samples = if velocity.unsigned_abs() <= CLOSED_LOOP_ACTIVATION_VELOCITY_QUIET_RPM {
@@ -755,7 +755,7 @@ async fn closed_loop_stability_check1<B: CommissioningBackend>(
     }
 
     let pos1 = match backend.read_register(PID_POSITION_ACTUAL).await {
-        Ok(val) => val as i32,
+        Ok(val) => val.cast_signed(),
         Err(_) => return super::fail_inner(phase, CommissionError::Spi),
     };
     let now = backend.elapsed_us();
@@ -879,7 +879,7 @@ async fn closed_loop_stability_check2<B: CommissioningBackend>(
     }
 
     let pos2 = match backend.read_register(PID_POSITION_ACTUAL).await {
-        Ok(val) => val as i32,
+        Ok(val) => val.cast_signed(),
         Err(_) => {
             return super::fail_inner(phase, CommissionError::Spi);
         }
@@ -1170,7 +1170,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
             };
             let position_count = if let Ok(value) = backend.read_register(PID_POSITION_ACTUAL).await
             {
-                value as i32
+                value.cast_signed()
             } else {
                 let _ = backend
                     .write_register(MODE_RAMP_MODE_MOTION, MOTION_STOPPED)

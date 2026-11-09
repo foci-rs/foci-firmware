@@ -82,7 +82,7 @@ pub fn fit_resistance_axis(
         selected_abs_y += y.abs();
     }
     let mean_abs_y = (selected_abs_y / n).max(1);
-    let rmse_count = int_sqrt((residual_sq / n) as u64) as i64;
+    let rmse_count = (int_sqrt((residual_sq / n) as u64)).cast_signed();
     let rmse_permille = Permille::checked_ratio(rmse_count as u64, mean_abs_y as u64)
         .expect("mean_abs_y is at least 1 via .max(1)");
 

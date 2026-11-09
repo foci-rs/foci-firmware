@@ -54,7 +54,6 @@ similar_names = "allow"
 struct_excessive_bools = "allow"
 struct_field_names = "allow"
 # Debt: lints that still fire; drop an entry once its findings are fixed.
-cast_possible_wrap = "allow"
 # Kept on purpose: its fix turns the async trait impls into `fn -> impl Future` returning
 # `core::future::ready(..)`, which runs the blocking register read when the method is called
 # instead of when the future is first polled and changes the future type the commissioning
