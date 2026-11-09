@@ -188,6 +188,7 @@ fn zero_current_limit(backend: &mut MockBackend) {
 fn failed_last_safe_state_pass(backend: &mut MockBackend) {
     backend
         .tmc_state
+        .arming
         .safe_state_last_pass_failed
         .store(true, core::sync::atomic::Ordering::Relaxed);
 }

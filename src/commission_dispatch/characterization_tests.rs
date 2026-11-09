@@ -18,6 +18,7 @@ fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {
 
 async fn seed_motor_sentinel(backend: &mut MockBackend) {
     tmc_state()
+        .arming
         .motor_sentinel
         .store(TEST_MOTOR_SENTINEL, core::sync::atomic::Ordering::Relaxed);
     tmc_state().limits.store_current_limit(

@@ -2483,6 +2483,7 @@ impl DiagnosticReplySink for RecordingDiagnosticSink {
 async fn resistance_test_request_dispatches_to_shared_runner() {
     let channel_state = crate::state::tmc::tmc_channel(0).unwrap();
     channel_state
+        .arming
         .motor_sentinel
         .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
 
@@ -2512,6 +2513,7 @@ async fn resistance_test_request_dispatches_to_shared_runner() {
     .await;
 
     channel_state
+        .arming
         .motor_sentinel
         .store(0, core::sync::atomic::Ordering::Relaxed);
 
@@ -2615,6 +2617,7 @@ fn resistance_trip_lowers_board_stage_before_clearing_shared_state() {
 async fn resistance_test_not_armed_reports_no_axes() {
     let channel_state = crate::state::tmc::tmc_channel(0).unwrap();
     channel_state
+        .arming
         .motor_sentinel
         .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
 
@@ -2644,6 +2647,7 @@ async fn resistance_test_not_armed_reports_no_axes() {
     .await;
 
     channel_state
+        .arming
         .motor_sentinel
         .store(0, core::sync::atomic::Ordering::Relaxed);
 
@@ -2664,6 +2668,7 @@ async fn resistance_test_not_armed_reports_no_axes() {
 async fn resistance_test_uses_board_monotonic_for_sample_timing() {
     let channel_state = crate::state::tmc::tmc_channel(0).unwrap();
     channel_state
+        .arming
         .motor_sentinel
         .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
     channel_state
@@ -2714,6 +2719,7 @@ async fn resistance_test_uses_board_monotonic_for_sample_timing() {
     .await;
 
     channel_state
+        .arming
         .motor_sentinel
         .store(0, core::sync::atomic::Ordering::Relaxed);
     channel_state
@@ -2736,6 +2742,7 @@ async fn resistance_test_uses_board_monotonic_for_sample_timing() {
 async fn resistance_test_rejects_during_homing_without_invoking_runner() {
     let channel_state = crate::state::tmc::tmc_channel(0).unwrap();
     channel_state
+        .arming
         .motor_sentinel
         .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
 
@@ -2765,6 +2772,7 @@ async fn resistance_test_rejects_during_homing_without_invoking_runner() {
     .await;
 
     channel_state
+        .arming
         .motor_sentinel
         .store(0, core::sync::atomic::Ordering::Relaxed);
 
@@ -2868,6 +2876,7 @@ fn resistance_terminal_status_uses_error_status_when_not_liveness_aborted() {
 async fn resistance_test_request_host_liveness_expiry_reports_dedicated_status() {
     let channel_state = crate::state::tmc::tmc_channel(0).unwrap();
     channel_state
+        .arming
         .motor_sentinel
         .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
 
@@ -2912,6 +2921,7 @@ async fn resistance_test_request_host_liveness_expiry_reports_dedicated_status()
     .await;
 
     channel_state
+        .arming
         .motor_sentinel
         .store(0, core::sync::atomic::Ordering::Relaxed);
 
@@ -2944,6 +2954,7 @@ async fn resistance_test_request_host_liveness_expiry_reports_dedicated_status()
 async fn resistance_test_request_genuine_spi_failure_reports_generic_status() {
     let channel_state = crate::state::tmc::tmc_channel(0).unwrap();
     channel_state
+        .arming
         .motor_sentinel
         .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
 
@@ -2984,6 +2995,7 @@ async fn resistance_test_request_genuine_spi_failure_reports_generic_status() {
     .await;
 
     channel_state
+        .arming
         .motor_sentinel
         .store(0, core::sync::atomic::Ordering::Relaxed);
 

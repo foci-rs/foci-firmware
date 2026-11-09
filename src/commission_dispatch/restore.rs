@@ -153,7 +153,7 @@ mod tests {
 
     fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {
         let state = crate::state::tmc::tmc_channel0();
-        state.mark_pi_representation_established();
+        state.arming.mark_pi_representation_established();
         state
     }
 
@@ -365,7 +365,7 @@ mod tests {
     #[fixture_test]
     async fn calibrate_gains_restore_step_rejects_pi_representation_mismatch_before_pid_write() {
         let mut backend = MockBackend::new();
-        tmc_state().mark_pi_representation_established();
+        tmc_state().arming.mark_pi_representation_established();
         backend.read_override = Some((
             foci_tmc4671::registers::CONFIG_ADVANCED_PI_REPRESENT
                 .data
@@ -392,7 +392,7 @@ mod tests {
                             == foci_tmc4671::registers::PID_POSITION_P_POSITION_I.addr()
             )
         }));
-        tmc_state().clear_pi_representation_established();
+        tmc_state().arming.clear_pi_representation_established();
     }
 
     #[fixture_test]
@@ -410,7 +410,7 @@ mod tests {
             foci_tmc4671::current_limit::PidTorqueFluxLimit::new(1234).unwrap(),
             Relaxed,
         );
-        tmc_state().mark_pi_representation_established();
+        tmc_state().arming.mark_pi_representation_established();
         let stored = crate::pid::test_inner_gains(100, 10, 200, 20);
 
         let mut backend = MockBackend::new();

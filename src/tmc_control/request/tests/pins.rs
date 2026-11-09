@@ -180,7 +180,10 @@ async fn enable_is_refused_while_the_host_auto_calibrate_gate_is_closed() {
 #[fixture_test]
 async fn enable_is_refused_without_a_verified_pi_representation_and_does_not_arm() {
     let board = RecordingBoard::fall_through();
-    board.tmc_state().clear_pi_representation_established();
+    board
+        .tmc_state()
+        .arming
+        .clear_pi_representation_established();
     let mut runtime = fresh_runtime();
     runtime.set_calibrated_for_test(true);
 
@@ -324,7 +327,10 @@ async fn calibrate_is_refused_when_the_offset_headroom_release_fails() {
 #[fixture_test]
 async fn calibrate_is_refused_without_a_verified_pi_representation() {
     let board = RecordingBoard::fall_through();
-    board.tmc_state().clear_pi_representation_established();
+    board
+        .tmc_state()
+        .arming
+        .clear_pi_representation_established();
     tmc_channel0()
         .commissioning
         .commission_in_flight
@@ -524,7 +530,10 @@ async fn selftest_is_refused_when_the_offset_headroom_release_fails() {
 #[fixture_test]
 async fn a_diagnostic_is_refused_without_a_verified_pi_representation_and_never_runs() {
     let board = RecordingBoard::fall_through();
-    board.tmc_state().clear_pi_representation_established();
+    board
+        .tmc_state()
+        .arming
+        .clear_pi_representation_established();
 
     let observed = std::boxed::Box::pin(drive(
         crate::tmc::tmc_voltage_step_test(0, 1, 10, 10, 5),
@@ -687,7 +696,10 @@ async fn selftest_is_refused_while_commissioning_is_blocked() {
 #[fixture_test]
 async fn commission_first_pi_check_refuses_with_a_commission_chip_reset_payload() {
     let board = RecordingBoard::fall_through();
-    board.tmc_state().clear_pi_representation_established();
+    board
+        .tmc_state()
+        .arming
+        .clear_pi_representation_established();
     tmc_channel0()
         .commissioning
         .commission_in_flight

@@ -137,7 +137,7 @@ fn apply_live_inner_gains_publishes_only_after_both_writes_succeed() {
             let mut runtime = TmcControlRuntime::new_for_channel(0);
             runtime.set_stored_gains(previous);
             let tmc_state = crate::state::tmc::TmcChannelState::new();
-            tmc_state.mark_pi_representation_established();
+            tmc_state.arming.mark_pi_representation_established();
             let mut spi = RuntimeMockSpi::default()
                 .with_read(foci_tmc4671::registers::ADVANCED_PI_REPRESENT_P_Q8_8_I_Q4_12);
             if fail_flux {
@@ -196,7 +196,7 @@ fn apply_live_outer_gains_publishes_only_after_both_writes_succeed() {
         for (fail_velocity, fail_position, expected_first_ok, expected_second_ok) in cases {
             let tmc_state = crate::state::tmc::TmcChannelState::new();
             tmc_state.host_config.store_outer_gains(previous, Relaxed);
-            tmc_state.mark_pi_representation_established();
+            tmc_state.arming.mark_pi_representation_established();
             let mut spi = RuntimeMockSpi::default()
                 .with_read(foci_tmc4671::registers::ADVANCED_PI_REPRESENT_P_Q8_8_I_Q4_12);
             if fail_velocity {
@@ -264,7 +264,7 @@ fn live_gain_write_refuses_mismatching_pi_representation_before_pid_write() {
     pollster::block_on(async {
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let tmc_state = crate::state::tmc::TmcChannelState::new();
-        tmc_state.mark_pi_representation_established();
+        tmc_state.arming.mark_pi_representation_established();
         let requested = InnerLoopGains {
             flux_p: crate::pid::p_gain(11),
             flux_i: crate::pid::i_gain(12),
@@ -281,7 +281,7 @@ fn live_gain_write_refuses_mismatching_pi_representation_before_pid_write() {
         assert!(!status.all_ok());
         assert!(!spi.attempted_write_to(PID_FLUX_P_FLUX_I));
         assert!(!spi.attempted_write_to(PID_TORQUE_P_TORQUE_I));
-        assert!(!tmc_state.pi_representation_established());
+        assert!(!tmc_state.arming.pi_representation_established());
     });
 }
 
@@ -840,10 +840,12 @@ fn scheduled_dispatch_preserves_accepted_commission_reply_and_actions() {
         let stepper = crate::state::stepper::stepper_channel0();
         tmc.reset();
         stepper.reset();
-        tmc.mark_pi_representation_established();
+        tmc.arming.mark_pi_representation_established();
         tmc.limits
             .store_current_limit(current_limit(0x10), Ordering::Relaxed);
-        tmc.motor_sentinel.store(MOTOR_SENTINEL, Ordering::Relaxed);
+        tmc.arming
+            .motor_sentinel
+            .store(MOTOR_SENTINEL, Ordering::Relaxed);
         let mut runtime = TmcControlRuntime::new_for_channel(0);
         let mut backend = MockBackend::new();
         backend
@@ -3511,7 +3513,7 @@ fn armed_runtime_with_restore_started(runtime: &mut TmcControlRuntime, backend: 
     use crate::commissioning::backend::CommissionMotorControl;
 
     let tmc = crate::state::tmc::tmc_channel0();
-    tmc.mark_pi_representation_established();
+    tmc.arming.mark_pi_representation_established();
     tmc.arming.motor_armed.store(true, Relaxed);
     tmc.commissioning.commission_in_flight.store(true, Relaxed);
     backend.set_enable_pin(true);
@@ -3769,7 +3771,7 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
 
         let tmc = crate::state::tmc::tmc_channel0();
         let stepper = crate::state::stepper::stepper_channel0();
-        tmc.mark_pi_representation_established();
+        tmc.arming.mark_pi_representation_established();
         tmc.arming.motor_armed.store(true, Relaxed);
         tmc.commissioning.commission_in_flight.store(true, Relaxed);
         tmc.commissioning.cancel_requested.store(true, Relaxed);

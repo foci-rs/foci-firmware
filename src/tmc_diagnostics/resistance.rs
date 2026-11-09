@@ -123,7 +123,7 @@ where
 
     fn adc_offsets_ready(&self) -> bool {
         crate::state::tmc::tmc_channel(self.ctx.runtime.channel())
-            .is_some_and(|state| state.motor_sentinel.load(Relaxed) != 0)
+            .is_some_and(|state| state.arming.motor_sentinel.load(Relaxed) != 0)
     }
 
     fn bus_voltage_sense(&self) -> Option<crate::resistance_identification::BusVoltageSense> {

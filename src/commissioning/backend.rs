@@ -435,6 +435,7 @@ where
 {
     fn store_motor_sentinel(&self, value: u32) {
         self.tmc_state
+            .arming
             .motor_sentinel
             .store(value, core::sync::atomic::Ordering::Relaxed);
     }
@@ -464,19 +465,27 @@ where
 
         let tmc = self.tmc_state;
         let last_pass_failed = report.failed_writes > 0;
-        tmc.safe_state_incomplete.store(true, Relaxed);
-        tmc.safe_state_last_pass_failed
+        tmc.arming.safe_state_incomplete.store(true, Relaxed);
+        tmc.arming
+            .safe_state_last_pass_failed
             .store(last_pass_failed, Relaxed);
-        tmc.safe_state_failed_writes
+        tmc.arming
+            .safe_state_failed_writes
             .store(report.failed_writes, Relaxed);
-        tmc.safe_state_first_failed_register
+        tmc.arming
+            .safe_state_first_failed_register
             .store(report.first_failed_register.unwrap_or(0xFF), Relaxed);
-        tmc.safe_state_first_failed_sub_addr
+        tmc.arming
+            .safe_state_first_failed_sub_addr
             .store(report.first_failed_sub_addr.unwrap_or(0xFF), Relaxed);
-        tmc.safe_state_failure_timestamp_ms
+        tmc.arming
+            .safe_state_failure_timestamp_ms
             .store(timestamp_ms, Relaxed);
-        tmc.safe_state_pass_count.store(
-            tmc.safe_state_pass_count.load(Relaxed).saturating_add(1),
+        tmc.arming.safe_state_pass_count.store(
+            tmc.arming
+                .safe_state_pass_count
+                .load(Relaxed)
+                .saturating_add(1),
             Relaxed,
         );
     }
@@ -549,6 +558,7 @@ where
     fn motor_pole_pairs(&self) -> u16 {
         MotorTypeNPolePairs::from(
             self.tmc_state
+                .arming
                 .motor_sentinel
                 .load(core::sync::atomic::Ordering::Relaxed),
         )
@@ -557,6 +567,7 @@ where
 
     fn adc_offsets_ready(&self) -> bool {
         self.tmc_state
+            .arming
             .motor_sentinel
             .load(core::sync::atomic::Ordering::Relaxed)
             != 0
@@ -839,22 +850,35 @@ mod tests {
         LAST_DELAY_US.store(0, Relaxed);
         LAST_TRACE_CHANNEL.store(u8::MAX, Relaxed);
         LAST_TRACE_EVENT_ID.store(0, Relaxed);
-        TEST_TMC_STATE.motor_sentinel.store(0, Relaxed);
-        TEST_TMC_STATE.safe_state_incomplete.store(false, Relaxed);
+        TEST_TMC_STATE.arming.motor_sentinel.store(0, Relaxed);
         TEST_TMC_STATE
+            .arming
+            .safe_state_incomplete
+            .store(false, Relaxed);
+        TEST_TMC_STATE
+            .arming
             .safe_state_last_pass_failed
             .store(false, Relaxed);
-        TEST_TMC_STATE.safe_state_failed_writes.store(0, Relaxed);
         TEST_TMC_STATE
+            .arming
+            .safe_state_failed_writes
+            .store(0, Relaxed);
+        TEST_TMC_STATE
+            .arming
             .safe_state_first_failed_register
             .store(0xFF, Relaxed);
         TEST_TMC_STATE
+            .arming
             .safe_state_first_failed_sub_addr
             .store(0xFF, Relaxed);
         TEST_TMC_STATE
+            .arming
             .safe_state_failure_timestamp_ms
             .store(0, Relaxed);
-        TEST_TMC_STATE.safe_state_pass_count.store(0, Relaxed);
+        TEST_TMC_STATE
+            .arming
+            .safe_state_pass_count
+            .store(0, Relaxed);
     }
 
     #[fixture_test]
@@ -909,30 +933,43 @@ mod tests {
         };
         backend.record_safe_state_report(report, 12_345);
 
-        assert!(TEST_TMC_STATE.safe_state_incomplete.load(Relaxed));
-        assert!(TEST_TMC_STATE.safe_state_last_pass_failed.load(Relaxed));
-        assert_eq!(TEST_TMC_STATE.safe_state_failed_writes.load(Relaxed), 2);
+        assert!(TEST_TMC_STATE.arming.safe_state_incomplete.load(Relaxed));
+        assert!(
+            TEST_TMC_STATE
+                .arming
+                .safe_state_last_pass_failed
+                .load(Relaxed)
+        );
+        assert_eq!(
+            TEST_TMC_STATE.arming.safe_state_failed_writes.load(Relaxed),
+            2
+        );
         assert_eq!(
             TEST_TMC_STATE
+                .arming
                 .safe_state_first_failed_register
                 .load(Relaxed),
             0x1A
         );
         assert_eq!(
             TEST_TMC_STATE
+                .arming
                 .safe_state_first_failed_sub_addr
                 .load(Relaxed),
             6
         );
         assert_eq!(
-            TEST_TMC_STATE.safe_state_failure_timestamp_ms.load(Relaxed),
+            TEST_TMC_STATE
+                .arming
+                .safe_state_failure_timestamp_ms
+                .load(Relaxed),
             12_345
         );
-        assert_eq!(TEST_TMC_STATE.safe_state_pass_count.load(Relaxed), 1);
+        assert_eq!(TEST_TMC_STATE.arming.safe_state_pass_count.load(Relaxed), 1);
 
         backend.record_safe_state_report(report, 12_346);
         assert_eq!(
-            TEST_TMC_STATE.safe_state_pass_count.load(Relaxed),
+            TEST_TMC_STATE.arming.safe_state_pass_count.load(Relaxed),
             2,
             "every completed pass counts, not just failed ones"
         );
@@ -944,11 +981,18 @@ mod tests {
             .lock()
             .expect("commissioning backend test lock is available");
         reset_hooks();
-        TEST_TMC_STATE.safe_state_incomplete.store(false, Relaxed);
         TEST_TMC_STATE
+            .arming
+            .safe_state_incomplete
+            .store(false, Relaxed);
+        TEST_TMC_STATE
+            .arming
             .safe_state_last_pass_failed
             .store(true, Relaxed);
-        TEST_TMC_STATE.safe_state_pass_count.store(3, Relaxed);
+        TEST_TMC_STATE
+            .arming
+            .safe_state_pass_count
+            .store(3, Relaxed);
 
         let mut tmc = Tmc4671Spi::new(RecordingSpi::default());
         let mut enable_pin = RecordingPin::default();
@@ -968,15 +1012,18 @@ mod tests {
         backend.record_safe_state_report(report, 0);
 
         assert!(
-            TEST_TMC_STATE.safe_state_incomplete.load(Relaxed),
+            TEST_TMC_STATE.arming.safe_state_incomplete.load(Relaxed),
             "only arm_motor_electrical's sentinel success may clear the compound latch"
         );
         assert!(
-            !TEST_TMC_STATE.safe_state_last_pass_failed.load(Relaxed),
+            !TEST_TMC_STATE
+                .arming
+                .safe_state_last_pass_failed
+                .load(Relaxed),
             "a clean pass should clear the last-pass-failed flag"
         );
         assert_eq!(
-            TEST_TMC_STATE.safe_state_pass_count.load(Relaxed),
+            TEST_TMC_STATE.arming.safe_state_pass_count.load(Relaxed),
             4,
             "a clean pass still counts as a completed restore attempt"
         );
@@ -992,7 +1039,10 @@ mod tests {
         let sentinel: u32 = foci_tmc4671::registers::MotorTypeNPolePairs::new()
             .with_n_pole_pairs(50)
             .into();
-        TEST_TMC_STATE.motor_sentinel.store(sentinel, Relaxed);
+        TEST_TMC_STATE
+            .arming
+            .motor_sentinel
+            .store(sentinel, Relaxed);
 
         let mut tmc = Tmc4671Spi::new(RecordingSpi::default());
         let mut enable_pin = RecordingPin::default();

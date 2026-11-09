@@ -16,7 +16,7 @@ fn pi_representation_bootstrap_writes_reads_and_publishes_in_order() {
             .await
             .unwrap();
 
-        assert!(state.pi_representation_established());
+        assert!(state.arming.pi_representation_established());
         assert_eq!(backend.spi_log.len(), 4);
         assert!(matches!(
             backend.spi_log[0],
@@ -78,7 +78,7 @@ fn pi_representation_bootstrap_fails_closed_for_each_io_failure_and_mismatch() {
 
         for (fail_write, fail_read, read_override, expected) in cases {
             let state = TmcChannelState::new();
-            state.mark_pi_representation_established();
+            state.arming.mark_pi_representation_established();
             let mut backend = MockBackend::new();
             backend.fail_on_write = fail_write;
             backend.fail_on_read = fail_read;
@@ -88,7 +88,7 @@ fn pi_representation_bootstrap_fails_closed_for_each_io_failure_and_mismatch() {
                 bootstrap_pi_representation(&mut backend, &state).await,
                 Err(expected)
             );
-            assert!(!state.pi_representation_established());
+            assert!(!state.arming.pi_representation_established());
             assert!(
                 !backend
                     .spi_log
@@ -112,7 +112,7 @@ fn pi_representation_bootstrap_is_deterministic_when_repeated_disarmed() {
             .await
             .unwrap();
 
-        assert!(state.pi_representation_established());
+        assert!(state.arming.pi_representation_established());
         assert_eq!(backend.spi_log.len(), 8);
         for pair in backend.spi_log.as_chunks::<4>().0 {
             assert!(matches!(

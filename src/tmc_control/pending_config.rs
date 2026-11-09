@@ -589,7 +589,7 @@ mod tests {
         pollster::block_on(async {
             let config = crate::config::TmcConfig::default_for_test();
 
-            tmc_state().mark_pi_representation_established();
+            tmc_state().arming.mark_pi_representation_established();
             let gains = InnerLoopGains {
                 flux_p: crate::pid::p_gain(11),
                 flux_i: crate::pid::i_gain(12),
@@ -631,7 +631,7 @@ mod tests {
                 "inner-gains bit should be cleared after a successful apply"
             );
 
-            tmc_state().clear_pi_representation_established();
+            tmc_state().arming.clear_pi_representation_established();
             tmc_state()
                 .host_config
                 .config_apply_pending
@@ -647,7 +647,7 @@ mod tests {
         pollster::block_on(async {
             let config = crate::config::TmcConfig::default_for_test();
 
-            tmc_state().mark_pi_representation_established();
+            tmc_state().arming.mark_pi_representation_established();
             let previous = InnerLoopGains {
                 flux_p: crate::pid::p_gain(1),
                 flux_i: crate::pid::i_gain(2),
@@ -697,7 +697,7 @@ mod tests {
                 "inner-gains bit should stay set for retry after a failed apply"
             );
 
-            tmc_state().clear_pi_representation_established();
+            tmc_state().arming.clear_pi_representation_established();
             tmc_state()
                 .host_config
                 .config_apply_pending
@@ -714,7 +714,7 @@ mod tests {
         pollster::block_on(async {
             let config = crate::config::TmcConfig::default_for_test();
 
-            tmc_state().mark_pi_representation_established();
+            tmc_state().arming.mark_pi_representation_established();
             let gains = OuterLoopGains {
                 position_p: crate::pid::p_gain(11),
                 position_i: crate::pid::i_gain(12),
@@ -756,7 +756,7 @@ mod tests {
                 "outer-gains bit should be cleared after a successful apply"
             );
 
-            tmc_state().clear_pi_representation_established();
+            tmc_state().arming.clear_pi_representation_established();
             tmc_state()
                 .host_config
                 .config_apply_pending
@@ -773,7 +773,7 @@ mod tests {
         pollster::block_on(async {
             let config = crate::config::TmcConfig::default_for_test();
 
-            tmc_state().mark_pi_representation_established();
+            tmc_state().arming.mark_pi_representation_established();
             let previous = OuterLoopGains {
                 position_p: crate::pid::p_gain(1),
                 position_i: crate::pid::i_gain(2),
@@ -828,7 +828,7 @@ mod tests {
                 "outer-gains bit should stay set for retry after a failed apply"
             );
 
-            tmc_state().clear_pi_representation_established();
+            tmc_state().arming.clear_pi_representation_established();
             tmc_state()
                 .host_config
                 .config_apply_pending

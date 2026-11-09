@@ -23,7 +23,7 @@ pub enum PiRepresentationError {
 }
 
 fn require_established(state: &TmcChannelState) -> Result<(), PiRepresentationError> {
-    if state.pi_representation_established() {
+    if state.arming.pi_representation_established() {
         Ok(())
     } else {
         Err(PiRepresentationError::NotEstablished)
@@ -51,7 +51,7 @@ pub async fn bootstrap_pi_representation<B: CommissionRegisterIo>(
     backend: &mut B,
     state: &TmcChannelState,
 ) -> Result<(), PiRepresentationError> {
-    state.clear_pi_representation_established();
+    state.arming.clear_pi_representation_established();
     backend
         .write_register(
             CONFIG_ADVANCED_PI_REPRESENT.addr,
@@ -78,7 +78,7 @@ pub async fn bootstrap_pi_representation<B: CommissionRegisterIo>(
         .await
         .map_err(|_| PiRepresentationError::Read)?;
     require_expected(actual)?;
-    state.mark_pi_representation_established();
+    state.arming.mark_pi_representation_established();
     Ok(())
 }
 
@@ -111,7 +111,7 @@ impl PiRepresentationVerifyStep {
                     .await
                     .is_err()
                 {
-                    state.clear_pi_representation_established();
+                    state.arming.clear_pi_representation_established();
                     return Some(Err(PiRepresentationError::Read));
                 }
                 *self = Self::ReadBack;
@@ -126,7 +126,7 @@ impl PiRepresentationVerifyStep {
                     Err(_) => Err(PiRepresentationError::Read),
                 };
                 if result.is_err() {
-                    state.clear_pi_representation_established();
+                    state.arming.clear_pi_representation_established();
                 }
                 Some(result)
             }
@@ -167,7 +167,7 @@ pub(crate) async fn verify_pi_representation_spi<Spi: SpiDevice<u8>>(
     }
     .await;
     if result.is_err() {
-        state.clear_pi_representation_established();
+        state.arming.clear_pi_representation_established();
     }
     result
 }

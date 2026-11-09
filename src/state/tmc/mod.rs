@@ -1,6 +1,6 @@
 //! TMC4671 protocol state shared across priorities.
 
-use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, Ordering};
+use core::sync::atomic::AtomicBool;
 
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
@@ -71,33 +71,6 @@ pub struct TmcChannelState {
     pub limits: LimitsState,
     /// Armed flag and pin-level mirrors.
     pub arming: ArmingState,
-    /// Captured at commission time from the `MOTOR_TYPE_N_POLE_PAIRS` write; zero means no
-    /// commission yet
-    /// (sentinel check inactive). Used by `arm_motor_electrical` to detect silent chip resets.
-    pub motor_sentinel: AtomicU32,
-    /// Set by every `restore_safe_state_via_backend` pass, clean or not; cleared only by
-    /// `arm_motor_electrical` after the sentinel and PI-representation readbacks succeed, or by
-    /// `reset()`.
-    /// A restore alone does not confirm the chip is safe to arm.
-    pub safe_state_incomplete: AtomicBool,
-    /// Set when the most recent restore pass had a verified-write or PID-error-sum-clear failure;
-    /// `arm_motor_electrical` refuses to arm while set. Cleared by the next failure-free restore
-    /// pass.
-    pub safe_state_last_pass_failed: AtomicBool,
-    pub safe_state_failed_writes: AtomicU8,
-    /// Address of the first write that failed in the most recent restore pass; `0xFF` means none.
-    pub safe_state_first_failed_register: AtomicU8,
-    /// Logical sub-register selector (4=torque, 5=flux, 6=velocity, 7=position) when the first
-    /// failure
-    /// was a PID error-sum clear, since all four share one physical selector; `0xFF` otherwise.
-    pub safe_state_first_failed_sub_addr: AtomicU8,
-    /// Board-monotonic ms timestamp of the most recent restore pass; diagnostic only, wraps every
-    /// ~49 days.
-    pub safe_state_failure_timestamp_ms: AtomicU32,
-    /// Completed restore passes, clean or not; saturating, cleared only by
-    /// [`TmcChannelState::reset`].
-    pub safe_state_pass_count: AtomicU16,
-    pi_representation_established: AtomicBool,
     /// Published encoder and planner resolution mirrors.
     pub motion_scale: MotionScaleState,
     /// Host mutators the control tick applied on this channel, queued for their frames. Counts
@@ -121,15 +94,6 @@ impl TmcChannelState {
         Self {
             limits: LimitsState::new(),
             arming: ArmingState::new(),
-            motor_sentinel: AtomicU32::new(0),
-            safe_state_incomplete: AtomicBool::new(false),
-            safe_state_last_pass_failed: AtomicBool::new(false),
-            safe_state_failed_writes: AtomicU8::new(0),
-            safe_state_first_failed_register: AtomicU8::new(0xFF),
-            safe_state_first_failed_sub_addr: AtomicU8::new(0xFF),
-            safe_state_failure_timestamp_ms: AtomicU32::new(0),
-            safe_state_pass_count: AtomicU16::new(0),
-            pi_representation_established: AtomicBool::new(false),
             motion_scale: MotionScaleState::new(),
             control_state: ControlStateRecord::new(),
             pid_error_sums_clear: AtomicBool::new(false),
@@ -141,41 +105,22 @@ impl TmcChannelState {
     }
 
     /// Reset channel-local runtime/configuration state to firmware defaults.
+    ///
+    /// Order matters. Motion scale goes first because its Release store unpublishes the mirrors.
+    /// Arming precedes the groups the P3 step ISR reads, because the ISR returns early on
+    /// `!motor_armed`. Feedforward precedes host config because a P2 handler can set a guard bit
+    /// after a P1 reset has cleared the value it guards.
     pub fn reset(&self) {
         use core::sync::atomic::Ordering::Relaxed;
 
         self.motion_scale.reset();
         self.limits.reset();
         self.arming.reset();
-        self.motor_sentinel.store(0, Relaxed);
-        self.safe_state_incomplete.store(false, Relaxed);
-        self.safe_state_last_pass_failed.store(false, Relaxed);
-        self.safe_state_failed_writes.store(0, Relaxed);
-        self.safe_state_first_failed_register.store(0xFF, Relaxed);
-        self.safe_state_first_failed_sub_addr.store(0xFF, Relaxed);
-        self.safe_state_failure_timestamp_ms.store(0, Relaxed);
-        self.safe_state_pass_count.store(0, Relaxed);
-        self.clear_pi_representation_established();
         self.feedforward.reset();
-        self.pid_error_sums_clear.store(false, Relaxed);
         self.host_config.reset();
         self.commissioning.reset();
         self.homing.reset();
-    }
-
-    /// Return whether startup established the fixed PI representation.
-    pub fn pi_representation_established(&self) -> bool {
-        self.pi_representation_established.load(Ordering::Acquire)
-    }
-
-    pub(crate) fn clear_pi_representation_established(&self) {
-        self.pi_representation_established
-            .store(false, Ordering::Release);
-    }
-
-    pub(crate) fn mark_pi_representation_established(&self) {
-        self.pi_representation_established
-            .store(true, Ordering::Release);
+        self.pid_error_sums_clear.store(false, Relaxed);
     }
 }
 
@@ -329,12 +274,12 @@ mod tests {
     #[test]
     fn motor_sentinel_defaults_to_zero_and_reset_clears_it() {
         let channel = TmcChannelState::new();
-        assert_eq!(channel.motor_sentinel.load(Relaxed), 0);
+        assert_eq!(channel.arming.motor_sentinel.load(Relaxed), 0);
 
-        channel.motor_sentinel.store(0x0002_0032, Relaxed);
+        channel.arming.motor_sentinel.store(0x0002_0032, Relaxed);
         channel.reset();
 
-        assert_eq!(channel.motor_sentinel.load(Relaxed), 0);
+        assert_eq!(channel.arming.motor_sentinel.load(Relaxed), 0);
     }
 
     #[test]
@@ -494,7 +439,7 @@ mod tests {
     #[test]
     fn enable_pin_asserted_defaults_false() {
         let ch = TmcChannelState::new();
-        assert!(!ch.arming.enable_pin_asserted.load(Ordering::Relaxed));
+        assert!(!ch.arming.enable_pin_asserted.load(Relaxed));
     }
 
     #[test]
@@ -559,15 +504,27 @@ mod reset_tests {
             .limits
             .store_pending_run_limit(PidTorqueFluxLimit::new(600).unwrap());
         state.arming.motor_armed.store(true, Relaxed);
-        state.motor_sentinel.store(0x0002_0032, Relaxed);
-        state.safe_state_incomplete.store(true, Relaxed);
-        state.safe_state_last_pass_failed.store(true, Relaxed);
-        state.safe_state_failed_writes.store(3, Relaxed);
-        state.safe_state_first_failed_register.store(0x12, Relaxed);
-        state.safe_state_first_failed_sub_addr.store(0x05, Relaxed);
-        state.safe_state_failure_timestamp_ms.store(777, Relaxed);
-        state.safe_state_pass_count.store(9, Relaxed);
-        state.mark_pi_representation_established();
+        state.arming.motor_sentinel.store(0x0002_0032, Relaxed);
+        state.arming.safe_state_incomplete.store(true, Relaxed);
+        state
+            .arming
+            .safe_state_last_pass_failed
+            .store(true, Relaxed);
+        state.arming.safe_state_failed_writes.store(3, Relaxed);
+        state
+            .arming
+            .safe_state_first_failed_register
+            .store(0x12, Relaxed);
+        state
+            .arming
+            .safe_state_first_failed_sub_addr
+            .store(0x05, Relaxed);
+        state
+            .arming
+            .safe_state_failure_timestamp_ms
+            .store(777, Relaxed);
+        state.arming.safe_state_pass_count.store(9, Relaxed);
+        state.arming.mark_pi_representation_established();
         state
             .motion_scale
             .configure(&StepperChannelState::new(), 1_000, 3_200)
@@ -701,38 +658,38 @@ mod reset_tests {
                 "motor_armed",
                 u32::from(state.arming.motor_armed.load(Relaxed))
             ),
-            ("motor_sentinel", state.motor_sentinel.load(Relaxed)),
+            ("motor_sentinel", state.arming.motor_sentinel.load(Relaxed)),
             (
                 "safe_state_incomplete",
-                u32::from(state.safe_state_incomplete.load(Relaxed))
+                u32::from(state.arming.safe_state_incomplete.load(Relaxed))
             ),
             (
                 "safe_state_last_pass_failed",
-                u32::from(state.safe_state_last_pass_failed.load(Relaxed)),
+                u32::from(state.arming.safe_state_last_pass_failed.load(Relaxed)),
             ),
             (
                 "safe_state_failed_writes",
-                u32::from(state.safe_state_failed_writes.load(Relaxed))
+                u32::from(state.arming.safe_state_failed_writes.load(Relaxed))
             ),
             (
                 "safe_state_first_failed_register",
-                u32::from(state.safe_state_first_failed_register.load(Relaxed)),
+                u32::from(state.arming.safe_state_first_failed_register.load(Relaxed)),
             ),
             (
                 "safe_state_first_failed_sub_addr",
-                u32::from(state.safe_state_first_failed_sub_addr.load(Relaxed)),
+                u32::from(state.arming.safe_state_first_failed_sub_addr.load(Relaxed)),
             ),
             (
                 "safe_state_failure_timestamp_ms",
-                state.safe_state_failure_timestamp_ms.load(Relaxed),
+                state.arming.safe_state_failure_timestamp_ms.load(Relaxed),
             ),
             (
                 "safe_state_pass_count",
-                u32::from(state.safe_state_pass_count.load(Relaxed))
+                u32::from(state.arming.safe_state_pass_count.load(Relaxed))
             ),
             (
                 "pi_representation_established",
-                u32::from(state.pi_representation_established.load(Relaxed)),
+                u32::from(state.arming.pi_representation_established()),
             ),
             ("encoder_ppr", state.motion_scale.encoder_ppr.load(Relaxed)),
             (

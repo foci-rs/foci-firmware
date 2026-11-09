@@ -870,7 +870,9 @@ pub fn dispatch_state<'a>(
     motor_enabled: &'a mut bool,
     stored_gains: &'a mut Option<crate::pid::InnerLoopGains>,
 ) -> crate::commission_dispatch::DispatchState<'a> {
-    crate::state::tmc::tmc_channel0().mark_pi_representation_established();
+    crate::state::tmc::tmc_channel0()
+        .arming
+        .mark_pi_representation_established();
     crate::commission_dispatch::DispatchState::new(
         0,
         crate::state::tmc::tmc_channel0(),

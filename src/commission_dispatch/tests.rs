@@ -10,7 +10,9 @@ fn dispatch_state<'a>(
     motor_enabled: &'a mut bool,
     stored_gains: &'a mut Option<crate::pid::InnerLoopGains>,
 ) -> DispatchState<'a> {
-    crate::state::tmc::tmc_channel0().mark_pi_representation_established();
+    crate::state::tmc::tmc_channel0()
+        .arming
+        .mark_pi_representation_established();
     DispatchState::new(
         0,
         crate::state::tmc::tmc_channel0(),
@@ -23,7 +25,7 @@ fn dispatch_state<'a>(
 
 fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {
     let state = crate::state::tmc::tmc_channel0();
-    state.mark_pi_representation_established();
+    state.arming.mark_pi_representation_established();
     state
 }
 
@@ -265,6 +267,7 @@ impl CommissionReplySink for ReplyRecorder {
 
 async fn seed_motor_sentinel(backend: &mut MockBackend) {
     tmc_state()
+        .arming
         .motor_sentinel
         .store(TEST_MOTOR_SENTINEL, core::sync::atomic::Ordering::Relaxed);
     tmc_state().limits.store_current_limit(
@@ -283,6 +286,7 @@ async fn seed_motor_sentinel(backend: &mut MockBackend) {
 
 fn clear_motor_sentinel() {
     tmc_state()
+        .arming
         .motor_sentinel
         .store(0, core::sync::atomic::Ordering::Relaxed);
 }

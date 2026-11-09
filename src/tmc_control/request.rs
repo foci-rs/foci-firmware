@@ -1103,7 +1103,7 @@ mod tests {
     impl RecordingBoard {
         fn new(normal_tail: TmcControlRequestTail) -> Self {
             reset_globals();
-            tmc_channel0().mark_pi_representation_established();
+            tmc_channel0().arming.mark_pi_representation_established();
             Self {
                 channel: 0,
                 commissioning_blocked: false,
@@ -1766,7 +1766,10 @@ mod tests {
             .tmc_state()
             .limits
             .store_current_limit(current_limit(2_816), Relaxed);
-        board.tmc_state().clear_pi_representation_established();
+        board
+            .tmc_state()
+            .arming
+            .clear_pi_representation_established();
         let mut tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
         let outcome = handle_tmc_control_request(

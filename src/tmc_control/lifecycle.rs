@@ -265,7 +265,7 @@ impl ArmMotorElectricalStep {
                 );
                 state.tmc.homing.stall_latched.store(false, Relaxed);
                 state.tmc.homing.homing_clamp_active.store(false, Relaxed);
-                if state.tmc.safe_state_last_pass_failed.load(Relaxed) {
+                if state.tmc.arming.safe_state_last_pass_failed.load(Relaxed) {
                     defmt::error!(
                         "arm_motor_electrical: safe-state cleanup incomplete, refusing arm"
                     );
@@ -288,7 +288,7 @@ impl ArmMotorElectricalStep {
             }
             Self::VerifySentinelReadback => {
                 use foci_tmc4671::registers::MOTOR_TYPE_N_POLE_PAIRS;
-                let expected = state.tmc.motor_sentinel.load(Relaxed);
+                let expected = state.tmc.arming.motor_sentinel.load(Relaxed);
                 if expected == 0 {
                     defmt::error!("arm_motor_electrical: missing MOTOR_TYPE sentinel");
                     return Some(Err(CommissionError::ChipResetDetected));
@@ -308,7 +308,7 @@ impl ArmMotorElectricalStep {
             Self::VerifyPiRepresentation(step) => match step.advance(backend, state.tmc).await {
                 None => None,
                 Some(Ok(())) => {
-                    state.tmc.safe_state_incomplete.store(false, Relaxed);
+                    state.tmc.arming.safe_state_incomplete.store(false, Relaxed);
                     *self = Self::ClearTorqueOffset;
                     None
                 }
@@ -390,7 +390,9 @@ mod tests {
         motor_enabled: &'a mut bool,
         stored_gains: &'a mut Option<crate::pid::InnerLoopGains>,
     ) -> DispatchState<'a> {
-        crate::state::tmc::tmc_channel0().mark_pi_representation_established();
+        crate::state::tmc::tmc_channel0()
+            .arming
+            .mark_pi_representation_established();
         DispatchState::new(
             0,
             crate::state::tmc::tmc_channel0(),
@@ -433,6 +435,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -455,7 +458,10 @@ mod tests {
         assert!(!*state.calibrated);
         assert!(!*state.motor_enabled);
         assert!(!tmc_state().arming.motor_armed.load(Ordering::Relaxed));
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -467,6 +473,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -512,6 +519,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -560,6 +568,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -600,6 +609,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -644,6 +654,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         let _ = backend
@@ -653,6 +664,7 @@ mod tests {
             )
             .await;
         tmc_state()
+            .arming
             .safe_state_last_pass_failed
             .store(true, Ordering::Relaxed);
         let spi_log_len_before = backend.spi_log.len();
@@ -674,8 +686,12 @@ mod tests {
         );
         assert!(!*state.motor_enabled);
 
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
         tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
             .safe_state_last_pass_failed
             .store(false, Ordering::Relaxed);
     }
@@ -688,6 +704,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         let _ = backend
@@ -697,9 +714,11 @@ mod tests {
             )
             .await;
         tmc_state()
+            .arming
             .safe_state_last_pass_failed
             .store(false, Ordering::Relaxed);
         tmc_state()
+            .arming
             .safe_state_incomplete
             .store(true, Ordering::Relaxed);
 
@@ -713,7 +732,10 @@ mod tests {
             Err(crate::commissioning::run_types::CommissionError::ChipResetDetected)
         );
         assert!(
-            tmc_state().safe_state_incomplete.load(Ordering::Relaxed),
+            tmc_state()
+                .arming
+                .safe_state_incomplete
+                .load(Ordering::Relaxed),
             "a failed sentinel check must not clear the compound latch"
         );
         backend.read_override = None;
@@ -726,12 +748,19 @@ mod tests {
             .await
             .expect("sentinel should match once the override is removed");
         assert!(
-            !tmc_state().safe_state_incomplete.load(Ordering::Relaxed),
+            !tmc_state()
+                .arming
+                .safe_state_incomplete
+                .load(Ordering::Relaxed),
             "a successful sentinel pass must clear the compound latch"
         );
 
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
         tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
             .safe_state_incomplete
             .store(false, Ordering::Relaxed);
         tmc_state().limits.store_current_limit(
@@ -764,6 +793,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -787,13 +817,17 @@ mod tests {
             .arming
             .motor_armed
             .store(false, Ordering::Relaxed);
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
     async fn arm_motor_electrical_refuses_when_sentinel_mismatches() {
         let mut backend = MockBackend::new();
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
         backend.read_override = Some((foci_tmc4671::registers::MOTOR_TYPE_N_POLE_PAIRS.addr(), 0));
@@ -810,6 +844,7 @@ mod tests {
             "enable pin must remain low on mismatch"
         );
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0, core::sync::atomic::Ordering::Relaxed);
     }
@@ -818,9 +853,10 @@ mod tests {
     async fn arm_motor_electrical_refuses_when_pi_representation_mismatches() {
         let mut backend = MockBackend::new();
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
-        tmc_state().mark_pi_representation_established();
+        tmc_state().arming.mark_pi_representation_established();
         let _ = backend
             .write_register(
                 foci_tmc4671::registers::MOTOR_TYPE_N_POLE_PAIRS,
@@ -845,9 +881,10 @@ mod tests {
         );
         assert!(!backend.enable_pin);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0, core::sync::atomic::Ordering::Relaxed);
-        tmc_state().clear_pi_representation_established();
+        tmc_state().arming.clear_pi_representation_established();
     }
 
     #[fixture_test]
@@ -855,6 +892,7 @@ mod tests {
         use foci_tmc4671::current_limit::PidTorqueFluxLimit;
         let mut backend = MockBackend::new();
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
         let run_limit = PidTorqueFluxLimit::new(0x1234).unwrap();
@@ -898,6 +936,7 @@ mod tests {
             .expect("arm should assert enable");
         assert!(torque_limit_write_index < enable_index);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0, core::sync::atomic::Ordering::Relaxed);
     }
@@ -905,6 +944,7 @@ mod tests {
     async fn arm_limit_writes(reserved: bool) -> std::vec::Vec<u32> {
         let mut backend = MockBackend::new();
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
         tmc_state().limits.store_current_limit(
@@ -956,7 +996,10 @@ mod tests {
         use core::sync::atomic::Ordering::Relaxed;
         use foci_tmc4671::current_limit::PidTorqueFluxLimit;
         let mut backend = MockBackend::new();
-        tmc_state().motor_sentinel.store(0x0002_0032, Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0x0002_0032, Relaxed);
         tmc_state()
             .limits
             .store_current_limit(PidTorqueFluxLimit::new(0x1234).unwrap(), Relaxed);
@@ -978,7 +1021,7 @@ mod tests {
 
         assert!(!tmc_state().homing.stall_latched.load(Relaxed));
         assert!(!tmc_state().homing.homing_clamp_active.load(Relaxed));
-        tmc_state().motor_sentinel.store(0, Relaxed);
+        tmc_state().arming.motor_sentinel.store(0, Relaxed);
     }
 
     #[fixture_test]
@@ -986,6 +1029,7 @@ mod tests {
         use foci_tmc4671::current_limit::PidTorqueFluxLimit;
         let mut backend = MockBackend::new();
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
         tmc_state().limits.store_current_limit(
@@ -1013,6 +1057,7 @@ mod tests {
             "enable pin must remain low without a configured run current"
         );
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0, core::sync::atomic::Ordering::Relaxed);
     }
@@ -1027,6 +1072,7 @@ mod tests {
         use foci_tmc4671::current_limit::PidTorqueFluxLimit;
         let mut backend = MockBackend::new();
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
         tmc_state().limits.store_current_limit(
@@ -1084,6 +1130,7 @@ mod tests {
         assert!(target_rewrite_index < enable_index);
         assert!(status_clear_index < enable_index);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0, core::sync::atomic::Ordering::Relaxed);
     }
@@ -1224,7 +1271,7 @@ mod tests {
         let (_, mut en, mut gains) = fresh_state_locals();
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
-        state.tmc.motor_sentinel.store(0x0002_0032, Relaxed);
+        state.tmc.arming.motor_sentinel.store(0x0002_0032, Relaxed);
         state
             .tmc
             .limits
@@ -1246,7 +1293,7 @@ mod tests {
         assert!(!backend.enable_pin);
         assert!(!*state.motor_enabled);
 
-        state.tmc.motor_sentinel.store(0, Relaxed);
+        state.tmc.arming.motor_sentinel.store(0, Relaxed);
     }
 
     #[fixture_test]
@@ -1322,6 +1369,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -1346,7 +1394,10 @@ mod tests {
         arm_motor_electrical(&mut backend, &mut state)
             .await
             .expect("arm must succeed against a healthy mock backend");
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
         backend.spi_log
     }
 
@@ -1420,6 +1471,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -1457,7 +1509,10 @@ mod tests {
                 break;
             }
         }
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -1468,6 +1523,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .safe_state_last_pass_failed
             .store(true, Ordering::Relaxed);
         let spi_log_len_before = backend.spi_log.len();
@@ -1491,6 +1547,7 @@ mod tests {
         );
         assert!(!backend.enable_pin);
         tmc_state()
+            .arming
             .safe_state_last_pass_failed
             .store(false, Ordering::Relaxed);
     }
@@ -1534,6 +1591,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         let _ = backend
@@ -1556,7 +1614,10 @@ mod tests {
             Err(crate::commissioning::run_types::CommissionError::ChipResetDetected)
         );
         assert!(!backend.enable_pin);
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -1567,6 +1628,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         let _ = backend
@@ -1589,7 +1651,10 @@ mod tests {
             Err(crate::commissioning::run_types::CommissionError::InvalidCurrentLimit)
         );
         assert!(!backend.enable_pin);
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -1600,6 +1665,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         let _ = backend
@@ -1608,7 +1674,7 @@ mod tests {
                 0x0002_0032,
             )
             .await;
-        tmc_state().clear_pi_representation_established();
+        tmc_state().arming.clear_pi_representation_established();
 
         let mut step = ArmMotorElectricalStep::start();
         let result = loop {
@@ -1623,8 +1689,11 @@ mod tests {
             Err(crate::commissioning::run_types::CommissionError::ChipResetDetected)
         );
         assert!(!backend.enable_pin);
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
-        tmc_state().mark_pi_representation_established();
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
+        tmc_state().arming.mark_pi_representation_established();
     }
 
     #[fixture_test]
@@ -1636,6 +1705,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -1662,7 +1732,10 @@ mod tests {
             Err(crate::commissioning::run_types::CommissionError::Spi)
         );
         assert!(!backend.enable_pin);
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -1674,6 +1747,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -1706,7 +1780,10 @@ mod tests {
             Err(crate::commissioning::run_types::CommissionError::Spi)
         );
         assert!(!backend.enable_pin);
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -1718,6 +1795,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -1750,7 +1828,10 @@ mod tests {
             Err(crate::commissioning::run_types::CommissionError::Spi)
         );
         assert!(!backend.enable_pin);
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -1762,6 +1843,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -1798,7 +1880,10 @@ mod tests {
             Err(crate::commissioning::run_types::CommissionError::Spi)
         );
         assert!(!backend.enable_pin);
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -1810,6 +1895,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -1842,7 +1928,10 @@ mod tests {
             Err(crate::commissioning::run_types::CommissionError::Spi)
         );
         assert!(!backend.enable_pin);
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -1854,6 +1943,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -1893,7 +1983,10 @@ mod tests {
             "an interlock-tripped status-clear must not write STATUS_FLAGS"
         );
         assert!(!backend.enable_pin);
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -1905,6 +1998,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -1945,7 +2039,10 @@ mod tests {
             Err(crate::commissioning::run_types::CommissionError::FaultInterlock)
         );
         assert!(!backend.enable_pin);
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
     }
 
     #[fixture_test]
@@ -1957,6 +2054,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -1987,7 +2085,10 @@ mod tests {
             "the pending check must sit after every awaiting step, not just after the drain"
         );
         assert!(!*state.motor_enabled);
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
         tmc_state()
             .host_config
             .config_apply_pending
@@ -2003,6 +2104,7 @@ mod tests {
         let mut cal = true;
         let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
         tmc_state()
+            .arming
             .motor_sentinel
             .store(0x0002_0032, Ordering::Relaxed);
         tmc_state()
@@ -2050,7 +2152,10 @@ mod tests {
             "the bit recorded between polls stays pending for the next control tick to drain"
         );
 
-        tmc_state().motor_sentinel.store(0, Ordering::Relaxed);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
         tmc_state()
             .host_config
             .config_apply_pending
@@ -2123,7 +2228,7 @@ mod tests {
             .host_config
             .flux_filter_hz
             .store(Some(500), Relaxed);
-        tmc_state.mark_pi_representation_established();
+        tmc_state.arming.mark_pi_representation_established();
 
         let mut stored_inner_gains = None;
         let raw_spi = RuntimeMockSpi::default()
@@ -2209,7 +2314,7 @@ mod tests {
         runtime.reset_runtime_state();
         crate::tmc_control::TmcControlRuntime::reset_channel_state(tmc, stepper);
         tmc.limits.store_current_limit(limit, Relaxed);
-        tmc.motor_sentinel.store(0x0002_0032, Relaxed);
+        tmc.arming.motor_sentinel.store(0x0002_0032, Relaxed);
         let _ = backend
             .write_register(MOTOR_TYPE_N_POLE_PAIRS, 0x0002_0032)
             .await;
@@ -2256,6 +2361,6 @@ mod tests {
             &writes,
             u32::from(limit.raw()),
         );
-        tmc.motor_sentinel.store(0, Relaxed);
+        tmc.arming.motor_sentinel.store(0, Relaxed);
     }
 }
