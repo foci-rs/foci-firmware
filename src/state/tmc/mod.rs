@@ -106,10 +106,14 @@ impl TmcChannelState {
 
     /// Reset channel-local runtime/configuration state to firmware defaults.
     ///
-    /// Order matters. Motion scale goes first because its Release store unpublishes the mirrors.
-    /// Arming precedes the groups the P3 step ISR reads, because the ISR returns early on
-    /// `!motor_armed`. Feedforward precedes host config because a P2 handler can set a guard bit
-    /// after a P1 reset has cleared the value it guards.
+    /// Order matters.
+    /// - `motion_scale` goes first: its Release store unpublishes the mirrors before they clear.
+    /// - `arming` clears `motor_armed` before the groups that follow it, because the P3 step ISR
+    ///   returns early on `!motor_armed` and so does not read them half-reset.
+    /// - Guards clear after the values they guard: `host_config` (which holds
+    ///   `config_apply_pending` and `filters_touched`) runs after `feedforward`, so no pending bit
+    ///   is cleared before the pending values it selects.
+    /// - `pid_error_sums_clear` goes last.
     pub fn reset(&self) {
         use core::sync::atomic::Ordering::Relaxed;
 
