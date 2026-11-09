@@ -2672,6 +2672,7 @@ async fn resistance_test_uses_board_monotonic_for_sample_timing() {
         .motor_sentinel
         .store(0x0002_0032, core::sync::atomic::Ordering::Relaxed);
     channel_state
+        .motion_scale
         .encoder_ppr
         .store(1_000, core::sync::atomic::Ordering::Relaxed);
 
@@ -2723,6 +2724,7 @@ async fn resistance_test_uses_board_monotonic_for_sample_timing() {
         .motor_sentinel
         .store(0, core::sync::atomic::Ordering::Relaxed);
     channel_state
+        .motion_scale
         .encoder_ppr
         .store(0, core::sync::atomic::Ordering::Relaxed);
 
