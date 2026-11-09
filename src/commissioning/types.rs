@@ -5,7 +5,7 @@ use crate::commissioning::run_types::{CommissionError, CommissionPhase, Commissi
 /// Compatibility re-export for existing `commissioning::types` backend users.
 pub use crate::commissioning::backend::CommissioningBackend;
 pub use crate::commissioning::inner_result::{
-    ClosedLoopActivationEvidence, CurrentHoldEvidence, CurrentValidationEvidence,
+    CandidateGains, ClosedLoopActivationEvidence, CurrentHoldEvidence, CurrentValidationEvidence,
     EncoderAlignmentEvidence, ResistanceEvidence,
 };
 
@@ -361,20 +361,7 @@ pub struct InnerResult {
     pub torque_p: u16,
     /// Computed torque I gain (raw Q4.12).
     pub torque_i: u16,
-    /// Candidate `CURRENT_GAINS_SOURCE_*` before validation verdict.
-    pub candidate_gains_source: u8,
-    /// Candidate `AXIS_SPLIT_SOURCE_*` before validation verdict.
-    pub candidate_axis_split_source: u8,
-    /// Candidate `CURRENT_GAINS_TIER_*` before validation verdict.
-    pub candidate_gains_tier: u8,
-    pub candidate_measured_axis_split_permille: u16,
-    pub candidate_applied_axis_split_permille: u16,
-    pub candidate_axis_split_clamped: u8,
-    pub candidate_flux_p: u16,
-    pub candidate_flux_i: u16,
-    pub candidate_torque_p: u16,
-    pub candidate_torque_i: u16,
-    pub candidate_attempt: u8,
+    pub candidate: CandidateGains,
     pub lambda_us: u32,
     pub theta_e_us: u32,
     /// Source of `theta_e_us`: 0 = the accepted inductance run's phase-delay estimate, 1 = board-

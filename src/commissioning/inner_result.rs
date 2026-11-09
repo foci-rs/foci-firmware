@@ -124,3 +124,22 @@ pub struct CurrentValidationEvidence {
     pub torque_samples: [CurrentValidationAxisEvidence;
         crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
 }
+
+/// Candidate current-loop gains and their provenance before the validation verdict.
+#[derive(Debug, Clone, defmt::Format)]
+pub struct CandidateGains {
+    /// Candidate `CURRENT_GAINS_SOURCE_*` before validation verdict.
+    pub gains_source: u8,
+    /// Candidate `AXIS_SPLIT_SOURCE_*` before validation verdict.
+    pub axis_split_source: u8,
+    /// Candidate `CURRENT_GAINS_TIER_*` before validation verdict.
+    pub gains_tier: u8,
+    pub measured_axis_split_permille: u16,
+    pub applied_axis_split_permille: u16,
+    pub axis_split_clamped: u8,
+    pub flux_p: u16,
+    pub flux_i: u16,
+    pub torque_p: u16,
+    pub torque_i: u16,
+    pub attempt: u8,
+}

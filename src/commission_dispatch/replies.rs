@@ -360,22 +360,22 @@ fn commission_current_loop_run_report(
         oid,
         status,
         gains_source: inner.current_gains_source,
-        candidate_gains_source: inner.candidate_gains_source,
+        candidate_gains_source: inner.candidate.gains_source,
         axis_split_source: inner.axis_split_source,
-        candidate_axis_split_source: inner.candidate_axis_split_source,
+        candidate_axis_split_source: inner.candidate.axis_split_source,
         gains_tier: inner.gains_tier,
-        candidate_gains_tier: inner.candidate_gains_tier,
+        candidate_gains_tier: inner.candidate.gains_tier,
         measured_axis_split_permille: inner.measured_axis_split_permille,
-        candidate_measured_axis_split_permille: inner.candidate_measured_axis_split_permille,
+        candidate_measured_axis_split_permille: inner.candidate.measured_axis_split_permille,
         applied_axis_split_permille: inner.applied_axis_split_permille,
-        candidate_applied_axis_split_permille: inner.candidate_applied_axis_split_permille,
+        candidate_applied_axis_split_permille: inner.candidate.applied_axis_split_permille,
         axis_split_clamped: inner.axis_split_clamped,
-        candidate_axis_split_clamped: inner.candidate_axis_split_clamped,
-        candidate_flux_p: inner.candidate_flux_p,
-        candidate_flux_i: inner.candidate_flux_i,
-        candidate_torque_p: inner.candidate_torque_p,
-        candidate_torque_i: inner.candidate_torque_i,
-        candidate_attempt: inner.candidate_attempt,
+        candidate_axis_split_clamped: inner.candidate.axis_split_clamped,
+        candidate_flux_p: inner.candidate.flux_p,
+        candidate_flux_i: inner.candidate.flux_i,
+        candidate_torque_p: inner.candidate.torque_p,
+        candidate_torque_i: inner.candidate.torque_i,
+        candidate_attempt: inner.candidate.attempt,
         current_validation_axes: inner.validation.axes,
         flux_validation_sample_count: inner.validation.flux_sample_count,
         torque_validation_sample_count: inner.validation.torque_sample_count,
@@ -978,17 +978,19 @@ mod tests {
                 flux_i: 16,
                 torque_p: 17,
                 torque_i: 18,
-                candidate_gains_source: CURRENT_GAINS_SOURCE_MEASURED,
-                candidate_axis_split_source: AXIS_SPLIT_SOURCE_NONE,
-                candidate_gains_tier: CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
-                candidate_measured_axis_split_permille: 1000,
-                candidate_applied_axis_split_permille: 1000,
-                candidate_axis_split_clamped: 0,
-                candidate_flux_p: 15,
-                candidate_flux_i: 16,
-                candidate_torque_p: 17,
-                candidate_torque_i: 18,
-                candidate_attempt: 0,
+                candidate: crate::commissioning::types::CandidateGains {
+                    gains_source: CURRENT_GAINS_SOURCE_MEASURED,
+                    axis_split_source: AXIS_SPLIT_SOURCE_NONE,
+                    gains_tier: CURRENT_GAINS_TIER_MEASURED_SYMMETRIC,
+                    measured_axis_split_permille: 1000,
+                    applied_axis_split_permille: 1000,
+                    axis_split_clamped: 0,
+                    flux_p: 15,
+                    flux_i: 16,
+                    torque_p: 17,
+                    torque_i: 18,
+                    attempt: 0,
+                },
                 lambda_us: 19,
                 theta_e_us: 20,
                 theta_source: 0,
@@ -1524,14 +1526,14 @@ mod tests {
         result.inner.status = CommissionStatus::Failed(CommissionError::CurrentValidationFailed);
         result.inner.current_gains_source = CURRENT_GAINS_SOURCE_FAILED;
         result.inner.gains_tier = CURRENT_GAINS_TIER_NONE;
-        result.inner.candidate_gains_source = CURRENT_GAINS_SOURCE_MEASURED;
-        result.inner.candidate_axis_split_source = AXIS_SPLIT_SOURCE_NONE;
-        result.inner.candidate_gains_tier = CURRENT_GAINS_TIER_MEASURED_SYMMETRIC;
-        result.inner.candidate_flux_p = 711;
-        result.inner.candidate_flux_i = 26;
-        result.inner.candidate_torque_p = 711;
-        result.inner.candidate_torque_i = 26;
-        result.inner.candidate_attempt = 1;
+        result.inner.candidate.gains_source = CURRENT_GAINS_SOURCE_MEASURED;
+        result.inner.candidate.axis_split_source = AXIS_SPLIT_SOURCE_NONE;
+        result.inner.candidate.gains_tier = CURRENT_GAINS_TIER_MEASURED_SYMMETRIC;
+        result.inner.candidate.flux_p = 711;
+        result.inner.candidate.flux_i = 26;
+        result.inner.candidate.torque_p = 711;
+        result.inner.candidate.torque_i = 26;
+        result.inner.candidate.attempt = 1;
         result.inner.validation.axes = CURRENT_VALIDATION_AXIS_FLUX;
         result.inner.retry_budget_exhausted = 1;
         result.inner.current_loop_failure_reason = CURRENT_LOOP_FAILURE_SATURATION;

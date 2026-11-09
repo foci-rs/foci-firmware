@@ -13,8 +13,8 @@ use crate::commissioning::run_types::{
 };
 use crate::commissioning::transient_buffer::{CaptureDirection, TransientBuffer};
 use crate::commissioning::types::{
-    ClosedLoopActivationEvidence, CommissionResult, CommissioningBackend, CurrentHoldEvidence,
-    CurrentValidationAxisEvidence, CurrentValidationEvidence,
+    CandidateGains, ClosedLoopActivationEvidence, CommissionResult, CommissioningBackend,
+    CurrentHoldEvidence, CurrentValidationAxisEvidence, CurrentValidationEvidence,
     CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, InductanceEvidence,
     InnerResult, ResistanceEvidence, StepResult,
 };
@@ -1986,21 +1986,23 @@ fn current_validate_finalize(
         flux_i: data.gains.flux_i.raw(),
         torque_p: data.gains.torque_p.raw(),
         torque_i: data.gains.torque_i.raw(),
-        candidate_gains_source: data.current_loop_evidence.candidate_gains_source,
-        candidate_axis_split_source: data.current_loop_evidence.candidate_axis_split_source,
-        candidate_gains_tier: data.current_loop_evidence.candidate_gains_tier,
-        candidate_measured_axis_split_permille: data
-            .current_loop_evidence
-            .candidate_measured_axis_split_permille,
-        candidate_applied_axis_split_permille: data
-            .current_loop_evidence
-            .candidate_applied_axis_split_permille,
-        candidate_axis_split_clamped: data.current_loop_evidence.candidate_axis_split_clamped,
-        candidate_flux_p: data.candidate_gains.flux_p.raw(),
-        candidate_flux_i: data.candidate_gains.flux_i.raw(),
-        candidate_torque_p: data.candidate_gains.torque_p.raw(),
-        candidate_torque_i: data.candidate_gains.torque_i.raw(),
-        candidate_attempt: data.candidate_attempt,
+        candidate: CandidateGains {
+            gains_source: data.current_loop_evidence.candidate_gains_source,
+            axis_split_source: data.current_loop_evidence.candidate_axis_split_source,
+            gains_tier: data.current_loop_evidence.candidate_gains_tier,
+            measured_axis_split_permille: data
+                .current_loop_evidence
+                .candidate_measured_axis_split_permille,
+            applied_axis_split_permille: data
+                .current_loop_evidence
+                .candidate_applied_axis_split_permille,
+            axis_split_clamped: data.current_loop_evidence.candidate_axis_split_clamped,
+            flux_p: data.candidate_gains.flux_p.raw(),
+            flux_i: data.candidate_gains.flux_i.raw(),
+            torque_p: data.candidate_gains.torque_p.raw(),
+            torque_i: data.candidate_gains.torque_i.raw(),
+            attempt: data.candidate_attempt,
+        },
         lambda_us: data.gains.lambda_us,
         theta_e_us: data.model.theta_e_us,
         theta_source: data.model.theta_source,
