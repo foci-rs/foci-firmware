@@ -387,16 +387,19 @@ where
         self.tmc.read_register(reg).await
     }
 
-    async fn read_capture_register(&mut self, reg: Register) -> Result<u32, Self::Error> {
-        self.tmc.read_register_blocking(reg)
+    fn read_capture_register(
+        &mut self,
+        reg: Register,
+    ) -> impl core::future::Future<Output = Result<u32, Self::Error>> {
+        core::future::ready(self.tmc.read_register_blocking(reg))
     }
 
-    async fn read_register_pair(
+    fn read_register_pair(
         &mut self,
         first: Register,
         second: Register,
-    ) -> Result<(u32, u32), Self::Error> {
-        self.tmc.read_register_pair_blocking(first, second)
+    ) -> impl core::future::Future<Output = Result<(u32, u32), Self::Error>> {
+        core::future::ready(self.tmc.read_register_pair_blocking(first, second))
     }
 
     async fn write_register(&mut self, reg: Register, val: u32) -> Result<(), Self::Error> {
