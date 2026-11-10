@@ -9,10 +9,6 @@ use crate::tmc_control::actions::ShutdownReason as RequestShutdownReason;
 use crate::tmc_control::control_loop::requests::RequestSelection;
 use crate::tmc_control::wake::{HomingReceive, HomingWakeEvent, TmcControlEvent};
 
-/// Registers `bootstrap_tmc_safety` writes on each channel: `ADC_VM_LIMITS`, `STATUS_MASK` and
-/// the `STATUS_FLAGS` clear.
-const BOOTSTRAP_WRITES: usize = 3;
-
 fn request(channel: u8, kind: TmcRequestKind) -> TmcControlEvent {
     TmcControlEvent::Request(TmcRequest::new(channel, kind))
 }
@@ -188,7 +184,7 @@ for_each_n!(
             "restore cancel was never requested and drained"
         );
         assert!(
-            control.board.spi_writes_on(ch as u8).len() > BOOTSTRAP_WRITES,
+            control.board.spi_writes_on(ch as u8).len() > bootstrap_writes().len(),
             "restore cancel never drove the channel to safe state"
         );
     }

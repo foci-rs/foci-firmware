@@ -8,7 +8,6 @@ use crate::tmc::{TmcRequest, TmcRequestKind};
 use crate::tmc_control::commission_poll::{
     CommissionWaitRequestDisposition, classify_wait_request,
 };
-use crate::tmc_control::containment::{CommissionWaitCancelRoute, classify_commission_wait_cancel};
 use crate::tmc_control::scheduler::ChannelMode;
 use crate::tmc_control::wake::{HomingReceive, HomingWait, HomingWakeEvent, TmcControlEvent};
 use crate::tmc_control::{ChannelDriver, TmcControlRequestTail};
@@ -132,13 +131,6 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<'_, B, N> {
         let channel = req.channel;
         let idx = usize::from(channel);
         if commissioning {
-            let route = classify_commission_wait_cancel(channel, req.channel, N as u8);
-            if route == CommissionWaitCancelRoute::Invalid {
-                self.board
-                    .enter_shutdown(ShutdownKind::InvalidChannel(req.channel));
-                self.drivers[idx].runtime.request_restore_cancel();
-                return false;
-            }
             self.board.lower_enable_pin(channel);
             tmc_state(channel)
                 .commissioning

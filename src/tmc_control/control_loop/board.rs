@@ -81,8 +81,8 @@ pub trait ChannelHandle {
 /// statics, its clocks and the wrapping of its shutdown path.
 #[allow(async_fn_in_trait)]
 pub trait ControlBoard<const N: usize> {
-    /// `STATUS_MASK` value for the safety bootstrap and the audit. [`Self::drive_ctx`] carries
-    /// the same value in `DriveCtx::status_mask`.
+    /// `STATUS_MASK` value for the safety bootstrap and the audit. The loop also applies it as
+    /// `DriveCtx::status_mask` of every driven unit.
     const STATUS_CRITICAL_MASK: u32;
 
     /// Device handle for one channel.
@@ -93,7 +93,7 @@ pub trait ControlBoard<const N: usize> {
     /// Borrow channel `ch`, or `None` when the channel has no device.
     fn channel(&mut self, ch: u8) -> Option<Self::Channel<'_>>;
 
-    /// Current level of every channel's STATUS pin.
+    /// Sample every channel's STATUS pin; `true` means the pin reads high.
     fn status_levels(&mut self) -> [bool; N];
 
     /// Monotonic time in microseconds.
@@ -123,19 +123,20 @@ pub trait ControlBoard<const N: usize> {
     /// Step the steppers to a stop, clear `commission_in_flight` and lower every enable pin.
     fn quiesce_all(&mut self, drivers: &mut [ChannelDriver; N]);
 
-    /// Discard every queued control event.
+    /// Discard queued control events.
     fn drain_events(&mut self);
 
-    /// Lower every channel's enable pin.
+    /// Drive every channel's enable pin low.
     fn lower_all_enable_pins(&mut self);
 
-    /// Lower the enable pin of channel `ch`.
+    /// Drive the enable pin of channel `ch` low.
     fn lower_enable_pin(&mut self, ch: u8);
 
     /// Enable the STATUS interrupt of channel `ch`, once its safety bootstrap has run.
     fn enable_status_interrupt(&mut self, ch: u8);
 
-    /// Build the per-unit drive context. Its `status_mask` is [`Self::STATUS_CRITICAL_MASK`].
+    /// Build the per-unit drive context. The loop overwrites its `status_mask` with
+    /// [`Self::STATUS_CRITICAL_MASK`].
     fn drive_ctx<'c>(
         &self,
         now_us: u64,
@@ -153,7 +154,8 @@ pub trait ControlBoard<const N: usize> {
     /// How a parked channel is reported to the host.
     fn park_shutdown(&self, ch: u8, reason: ParkReason) -> ShutdownKind;
 
-    /// Stop the stepper runtime of channel `ch`.
+    /// Stop the stepper of channel `ch` from the control task; P2 reconciles its timer state
+    /// afterwards.
     fn stop_stepper(&mut self, ch: u8);
 
     /// Perform the stepper-runtime transition that follows a terminal outcome.

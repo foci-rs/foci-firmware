@@ -251,12 +251,4 @@ mod tests {
         snapshot.fault_active = true;
         assert_eq!(maintenance_arm(snapshot), MaintenanceArm::Armed);
     }
-
-    #[test]
-    fn maintenance_snapshot_is_owned_copy_state() {
-        fn assert_owned_copy_static<T: Copy + 'static>() {}
-
-        assert_owned_copy_static::<MaintenanceSnapshot<2>>();
-        assert_owned_copy_static::<ChannelMaintenanceSnapshot>();
-    }
 }

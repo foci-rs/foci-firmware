@@ -76,11 +76,7 @@ impl<'d, B: ControlBoard<N>, const N: usize> TmcControlLoop<'d, B, N> {
 
     /// Run the control loop. Never returns.
     ///
-    /// Bootstraps every channel's safety registers in channel order, then repeats one
-    /// iteration: trace servicing, status-pin store, restore and operator cancel, shutdown
-    /// handling, lease check, queue flush, emergency disable, commissioning-wait exit,
-    /// scheduler mode sync, the wait for work, request admission and one scheduler unit, in that
-    /// order.
+    /// Bootstraps every channel's safety registers before the first iteration.
     pub async fn run(&mut self) -> ! {
         self.bootstrap_channels().await;
         loop {

@@ -43,6 +43,7 @@ use core::task::{Context, Poll, Waker};
 
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
+use foci_tmc4671::registers::{ADC_VM_LIMITS, STATUS_FLAGS, STATUS_MASK};
 use tokio::sync::MutexGuard;
 
 use super::mock::{BoardEvent, MockBoard};
@@ -60,6 +61,15 @@ static QUEUE_FLUSH: AtomicBool = AtomicBool::new(false);
 static FAULT_ACTIVE: AtomicBool = AtomicBool::new(false);
 static DISABLE_SIGNAL: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 static HOMING_START_PENDING: AtomicBool = AtomicBool::new(false);
+
+/// The SPI writes `bootstrap_tmc_safety` makes on every channel, in order.
+fn bootstrap_writes() -> std::vec::Vec<(u8, u32)> {
+    std::vec![
+        (ADC_VM_LIMITS.addr(), u32::MAX),
+        (STATUS_MASK.addr(), 1 << 26),
+        (STATUS_FLAGS.addr(), 0),
+    ]
+}
 
 /// Hold the shared-statics lock and return every static the loop reads to its power-on value.
 fn lock_and_reset() -> MutexGuard<'static, ()> {

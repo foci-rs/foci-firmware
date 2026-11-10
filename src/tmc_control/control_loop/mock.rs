@@ -59,7 +59,6 @@ pub(super) enum BoardEvent {
     VelocityScaleRefresh(u8),
 }
 
-/// Mock board with `N` channels.
 pub(super) struct MockBoard<const N: usize> {
     events: heapless::Vec<BoardEvent, EVENT_CAPACITY>,
     wait_script: heapless::Deque<Option<TmcControlEvent>, 64>,
@@ -144,12 +143,10 @@ impl<const N: usize> MockBoard<N> {
         self.flag_on_wait = Some(flag);
     }
 
-    /// Make `trace_commission_activation` report that the channel has no device.
     pub(super) fn fail_commission_activation_trace(&mut self) {
         self.commission_activation_ok = false;
     }
 
-    /// Make `channel(ch)` return `None`.
     pub(super) fn remove_device(&mut self, ch: usize) {
         self.device_present[ch] = false;
     }
@@ -193,12 +190,10 @@ impl<const N: usize> MockBoard<N> {
         self.signal_on_clock_call = Some((call, signal));
     }
 
-    /// Number of waits that have returned a `HomingStart` doorbell to the loop.
     pub(super) fn doorbells_delivered(&self) -> u32 {
         self.doorbells_delivered
     }
 
-    /// Calls recorded so far, in order.
     pub(super) fn events(&self) -> &[BoardEvent] {
         &self.events
     }
@@ -228,7 +223,6 @@ impl<const N: usize> MockBoard<N> {
     }
 }
 
-/// Channel handle over a mock SPI device.
 pub(super) struct MockChannel<'a> {
     ch: u8,
     tmc: Tmc4671Spi<RuntimeMockSpi>,

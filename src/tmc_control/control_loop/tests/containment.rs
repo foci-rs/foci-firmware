@@ -1,5 +1,3 @@
-use foci_tmc4671::registers::{ADC_VM_LIMITS, STATUS_FLAGS, STATUS_MASK};
-
 use super::*;
 use crate::commissioning::CommissioningEngine;
 use crate::commissioning::schedule::CommissionTerminal;
@@ -38,14 +36,6 @@ fn dirty_every_channel<const N: usize>(control: &mut TmcControlLoop<'_, MockBoar
         .commissioning
         .commission_in_flight
         .store(true, Relaxed);
-}
-
-fn bootstrap_writes() -> std::vec::Vec<(u8, u32)> {
-    std::vec![
-        (ADC_VM_LIMITS.addr(), u32::MAX),
-        (STATUS_MASK.addr(), 1 << 26),
-        (STATUS_FLAGS.addr(), 0),
-    ]
 }
 
 for_each_n!(queue_flush_during_active_commission_disarms_and_resets, {

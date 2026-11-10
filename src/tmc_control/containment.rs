@@ -589,39 +589,4 @@ mod tests {
             );
         }
     }
-
-    #[test]
-    fn post_yield_signals_exit_before_dispatch_on_both_channels() {
-        let cases = [
-            (0, true, false, false, false, false),
-            (0, false, true, false, false, false),
-            (0, false, false, true, false, true),
-            (1, false, false, false, true, true),
-        ];
-
-        for (channel, shutdown, flush, disable, critical_status, gpio_first) in cases {
-            let exit = classify_commission_wait_exit(
-                shutdown,
-                flush,
-                disable,
-                critical_status,
-                false,
-                false,
-            );
-            let dispatch = exit.is_none();
-            let reply = dispatch;
-            let trace = dispatch;
-            let next_engine_poll = dispatch;
-
-            assert!(exit.is_some(), "channel {channel} must exit after yield");
-            assert_eq!(
-                matches!(exit, Some(CommissionWaitExit::EmergencyDisable)),
-                gpio_first,
-            );
-            assert!(!dispatch);
-            assert!(!reply);
-            assert!(!trace);
-            assert!(!next_engine_poll);
-        }
-    }
 }

@@ -23,6 +23,10 @@ for_each_n!(run_with_no_events_bootstraps_every_channel_once, {
         .take_while(|event| matches!(event, BoardEvent::Channel(_)))
         .count();
     assert_eq!(bootstrap_channels, N);
+    for ch in 0..N as u8 {
+        let writes = board.spi_writes_on(ch);
+        assert_eq!(writes[..bootstrap_writes().len()], bootstrap_writes());
+    }
 });
 
 for_each_n!(

@@ -58,9 +58,10 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<'_, B, N> {
     ) -> Option<UnitOutcome> {
         let ch = unit.channel;
         let idx = usize::from(ch);
-        let ctx = self
+        let mut ctx = self
             .board
             .drive_ctx(now_us, homing_snapshot, levels[idx], &self.config);
+        ctx.status_mask = B::STATUS_CRITICAL_MASK;
         let Some(mut handle) = self.board.channel(ch) else {
             self.board.enter_shutdown(ShutdownKind::InvalidChannel(ch));
             return None;
@@ -128,7 +129,6 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<'_, B, N> {
         }
     }
 
-    /// Apply what a driven unit on channel `ch` produced.
     async fn apply_unit_outcome(
         &mut self,
         ch: u8,
@@ -245,7 +245,6 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<'_, B, N> {
             .set_mode(ch, self.drivers[idx].mode(), now_us);
     }
 
-    /// Log the scheduler counters, per channel and for the shared maintenance and audit sources.
     fn log_scheduler_stats(&self) {
         for ch in 0..N as u8 {
             let fast = self.scheduler.fast_stats(ch);

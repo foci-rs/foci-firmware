@@ -149,13 +149,11 @@ impl<T> HomingWakePolicy<T> {
         match event {
             HomingWakeEvent::HomingStart => HomingReceive::Doorbell,
             HomingWakeEvent::Request(request) => {
-                if homing_start_pending || self.retained_request.is_some() {
-                    if self.retained_request.is_some() {
-                        HomingReceive::RetainedSlotOccupied(request)
-                    } else {
-                        self.retained_request = Some(request);
-                        HomingReceive::Retained
-                    }
+                if self.retained_request.is_some() {
+                    HomingReceive::RetainedSlotOccupied(request)
+                } else if homing_start_pending {
+                    self.retained_request = Some(request);
+                    HomingReceive::Retained
                 } else {
                     HomingReceive::Process(request)
                 }

@@ -3,7 +3,6 @@ use crate::tmc_control::scheduler::{ChannelMode, MaintenanceArm};
 use crate::tmc_control::wake::{SendOutcome, TmcControlEvent, notify_homing_start};
 use crate::tmc_control::{HomingMaintenanceResult, UnitClass, UnitOutcome};
 
-/// The first wait the loop makes after bootstrap.
 fn first_wait<const N: usize>(control: &TmcControlLoop<'_, MockBoard<N>, N>) -> (HomingWait, u64) {
     control
         .board
@@ -64,13 +63,9 @@ for_each_n!(latch_without_due_work_waits_for_maintenance_only, {
 
 /// What one loop run did after a homing-start notification.
 struct NotifiedRun {
-    /// The wait the loop chose first.
     wait: HomingWait,
-    /// Whether the latch is still set afterwards.
     latch_after: bool,
-    /// Number of waits that returned a `HomingStart` doorbell to the loop.
     doorbells_delivered: u32,
-    /// Whether the loop dispatched any request to the board.
     handled_request: bool,
 }
 

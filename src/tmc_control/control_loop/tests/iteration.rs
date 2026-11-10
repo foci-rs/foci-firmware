@@ -7,7 +7,6 @@ for_each_n!(
     {
         let _guard = lock_and_reset();
 
-        // Baseline: quiescent channels and a dormant trace disarm maintenance.
         let mut board = MockBoard::<N>::new();
         board.script_wait(None);
         let mut drivers = ready_drivers();
