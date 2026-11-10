@@ -10,6 +10,7 @@ mod commission_pending_config;
 pub mod commission_poll;
 pub mod config;
 pub mod containment;
+pub mod control_loop;
 pub mod dispatch;
 pub mod driver;
 pub mod helpers;
@@ -48,6 +49,9 @@ pub use commission_poll::{
     PollDriverAction, classify_absolute_wait, classify_wait_request, nonterminal_continuation,
 };
 pub use config::{TmcControlConfig, TmcControlHomingRefs, TmcControlStateRefs};
+pub use control_loop::{
+    ChannelHandle, ControlBoard, MaintenanceExtras, ShutdownKind, TmcControlLoop,
+};
 pub use driver::{
     AuditResult, BootstrapStep, ChannelDriver, CommissionNext, DriveCtx, DriverPhase, ParkReason,
     UnitOutcome,

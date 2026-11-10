@@ -1,0 +1,338 @@
+//! Scriptable [`ControlBoard`] that records every call, for host tests of the shared loop.
+
+use core::future::Future;
+use core::marker::PhantomData;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::vec::Vec;
+
+use foci_tmc4671::registers::{ADC_VM_LIMITS, STATUS_FLAGS};
+use foci_tmc4671::spi::Tmc4671Spi;
+
+use super::{ChannelHandle, ControlBoard, MaintenanceExtras, ShutdownKind};
+use crate::commission_dispatch::{DispatchState, ReplyPayload, StepperPostAction};
+use crate::pid::InnerLoopGains;
+use crate::tmc::TmcRequest;
+use crate::tmc_control::maintenance::ChannelMaintenanceSnapshot;
+use crate::tmc_control::test_spi::{RuntimeMockSpi, TestBackend, TestPin};
+use crate::tmc_control::wake::{HomingWait, TmcControlEvent};
+use crate::tmc_control::{
+    ChannelDriver, DriveCtx, HomingClockWindow, ParkReason, TmcControlConfig,
+    TmcControlRequestOutcome, TmcControlRuntime,
+};
+use crate::trace::sampling::TraceMode;
+
+/// `STATUS_MASK` the mock board reports in its drive context.
+pub(super) const MOCK_STATUS_MASK: u32 = 1 << 26;
+
+const EVENT_CAPACITY: usize = 64;
+
+/// One recorded call to a mutating [`ControlBoard`] method.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum BoardEvent {
+    Channel(u8),
+    StatusLevels,
+    Wait(HomingWait, u64),
+    EnterShutdown(ShutdownKind),
+    QuiesceAll,
+    DrainEvents,
+    LowerAllEnablePins,
+    LowerEnablePin(u8),
+    EnableStatusInterrupt(u8),
+    StopStepper(u8),
+    ApplyStepperPostAction(u8, StepperPostAction),
+    EmitTerminalReply(u8),
+    TraceEmergencyDisable(u8, Result<u32, ()>),
+    ServiceTrace,
+    EmitControlStateFrame(u8),
+    TraceAfterMaintenance(u8),
+    TraceCommissionActivation(u8, u64),
+    HandleRequest(u8, bool),
+    VelocityScaleRefresh(u8),
+}
+
+/// Mock board with `N` channels.
+pub(super) struct MockBoard<const N: usize> {
+    events: heapless::Vec<BoardEvent, EVENT_CAPACITY>,
+    wait_script: heapless::Deque<Option<TmcControlEvent>, 8>,
+    device_present: [bool; N],
+    adc_vm_limits_write_fails: [bool; N],
+    spi_writes: Rc<RefCell<Vec<(u8, u8, u32)>>>,
+}
+
+impl<const N: usize> MockBoard<N> {
+    /// Board with every device present, no scripted waits and a clean SPI log.
+    pub(super) fn new() -> Self {
+        Self {
+            events: heapless::Vec::new(),
+            wait_script: heapless::Deque::new(),
+            device_present: [true; N],
+            adc_vm_limits_write_fails: [false; N],
+            spi_writes: Rc::new(RefCell::new(Vec::new())),
+        }
+    }
+
+    /// Queue the result of the next `wait`. Once the script is empty, `wait` never completes.
+    pub(super) fn script_wait(&mut self, result: Option<TmcControlEvent>) {
+        assert!(
+            self.wait_script.push_back(result).is_ok(),
+            "wait script full"
+        );
+    }
+
+    /// Make `channel(ch)` return `None`.
+    pub(super) fn remove_device(&mut self, ch: usize) {
+        self.device_present[ch] = false;
+    }
+
+    /// Make every `ADC_VM_LIMITS` write on channel `ch` fail at the SPI layer.
+    pub(super) fn fail_adc_vm_limits_write(&mut self, ch: usize) {
+        self.adc_vm_limits_write_fails[ch] = true;
+    }
+
+    /// Calls recorded so far, in order.
+    pub(super) fn events(&self) -> &[BoardEvent] {
+        &self.events
+    }
+
+    /// `(channel, value)` of every successful SPI write to register `addr`, in order.
+    pub(super) fn spi_writes_to(&self, addr: u8) -> Vec<(u8, u32)> {
+        self.spi_writes
+            .borrow()
+            .iter()
+            .filter(|(_, written, _)| *written == addr)
+            .map(|(ch, _, value)| (*ch, *value))
+            .collect()
+    }
+
+    fn record(&mut self, event: BoardEvent) {
+        assert!(self.events.push(event).is_ok(), "event log full");
+    }
+}
+
+/// Channel handle over a mock SPI device.
+pub(super) struct MockChannel<'a> {
+    ch: u8,
+    tmc: Tmc4671Spi<RuntimeMockSpi>,
+    pin: TestPin,
+    board: PhantomData<&'a mut ()>,
+}
+
+impl ChannelHandle for MockChannel<'_> {
+    type Backend<'b>
+        = TestBackend<'b>
+    where
+        Self: 'b;
+
+    fn backend(&mut self) -> TestBackend<'_> {
+        TestBackend::new(
+            self.ch,
+            &mut self.tmc,
+            &mut self.pin,
+            crate::state::tmc::tmc_channel(self.ch).expect("validated TMC channel"),
+        )
+    }
+
+    async fn read_status_flags(&mut self) -> Result<u32, ()> {
+        self.tmc
+            .read_register_retried(STATUS_FLAGS)
+            .await
+            .map_err(|_| ())
+    }
+}
+
+impl<const N: usize> ControlBoard<N> for MockBoard<N> {
+    type Channel<'a>
+        = MockChannel<'a>
+    where
+        Self: 'a;
+
+    fn channel(&mut self, ch: u8) -> Option<MockChannel<'_>> {
+        self.record(BoardEvent::Channel(ch));
+        if !self
+            .device_present
+            .get(usize::from(ch))
+            .copied()
+            .unwrap_or(false)
+        {
+            return None;
+        }
+        let log = Rc::clone(&self.spi_writes);
+        let mut spi = RuntimeMockSpi::default()
+            .echo_writes()
+            .observe_writes(move |addr, value| log.borrow_mut().push((ch, addr, value)));
+        if self.adc_vm_limits_write_fails[usize::from(ch)] {
+            spi = spi.fail_writes_to(ADC_VM_LIMITS.addr());
+        }
+        Some(MockChannel {
+            ch,
+            tmc: Tmc4671Spi::new(spi),
+            pin: TestPin::default(),
+            board: PhantomData,
+        })
+    }
+
+    fn status_levels(&mut self) -> [bool; N] {
+        self.record(BoardEvent::StatusLevels);
+        [false; N]
+    }
+
+    fn now_us(&self) -> u64 {
+        0
+    }
+
+    fn clock_ticks(&self) -> u32 {
+        0
+    }
+
+    async fn wait(&mut self, wait: HomingWait, deadline_us: u64) -> Option<TmcControlEvent> {
+        self.record(BoardEvent::Wait(wait, deadline_us));
+        match self.wait_script.pop_front() {
+            Some(result) => result,
+            None => core::future::pending().await,
+        }
+    }
+
+    fn enter_shutdown(&mut self, kind: ShutdownKind) {
+        self.record(BoardEvent::EnterShutdown(kind));
+    }
+
+    fn quiesce_all(&mut self, _drivers: &mut [ChannelDriver; N]) {
+        self.record(BoardEvent::QuiesceAll);
+    }
+
+    fn drain_events(&mut self) {
+        self.record(BoardEvent::DrainEvents);
+    }
+
+    fn lower_all_enable_pins(&mut self) {
+        self.record(BoardEvent::LowerAllEnablePins);
+    }
+
+    fn lower_enable_pin(&mut self, ch: u8) {
+        self.record(BoardEvent::LowerEnablePin(ch));
+    }
+
+    fn enable_status_interrupt(&mut self, ch: u8) {
+        self.record(BoardEvent::EnableStatusInterrupt(ch));
+    }
+
+    fn drive_ctx<'c>(
+        &self,
+        now_us: u64,
+        homing_snapshot: u8,
+        status_asserted: bool,
+        config: &'c TmcControlConfig,
+    ) -> DriveCtx<'c> {
+        DriveCtx {
+            now_us,
+            homing_active: false,
+            homing_snapshot,
+            homing_clock: HomingClockWindow { now: 0, start: 0 },
+            status_pin_asserted: status_asserted,
+            status_mask: MOCK_STATUS_MASK,
+            config,
+        }
+    }
+
+    fn maintenance_channel(&self, _ch: u8, driver: &ChannelDriver) -> ChannelMaintenanceSnapshot {
+        ChannelMaintenanceSnapshot {
+            mode: driver.mode(),
+            driver_obligations_clear: driver.maintenance_obligations_clear(),
+            enable_pin_asserted: false,
+            motor_armed: false,
+            commission_in_flight: false,
+            config_apply_pending: 0,
+            feedforward_reset: false,
+            pid_error_sums_clear: false,
+            homing_clamp_active: false,
+            stall_latched: false,
+            step_timer_active: false,
+            step_queue_empty: true,
+        }
+    }
+
+    fn maintenance_extras(&self) -> MaintenanceExtras {
+        MaintenanceExtras {
+            homing_state: 0,
+            homing_triggered: 0xFF,
+            trace_mode: TraceMode::Dormant,
+        }
+    }
+
+    fn park_shutdown(&self, ch: u8, reason: ParkReason) -> ShutdownKind {
+        match reason {
+            ParkReason::SafetyBootstrap(stage) => ShutdownKind::Reason(
+                crate::tmc_control::TmcSafetyBootstrapFailure { stage }.shutdown_reason(ch),
+            ),
+            ParkReason::SpiUnavailable => ShutdownKind::Message("TMC4671 SPI unavailable at boot"),
+            ParkReason::ChipIdMismatch(_) => ShutdownKind::Message("TMC4671 chip ID mismatch"),
+            ParkReason::PiRepresentation => {
+                ShutdownKind::Message("TMC4671 PI representation failed at boot")
+            }
+        }
+    }
+
+    fn stop_stepper(&mut self, ch: u8) {
+        self.record(BoardEvent::StopStepper(ch));
+    }
+
+    fn apply_stepper_post_action(
+        &mut self,
+        ch: u8,
+        action: StepperPostAction,
+        _state: &mut DispatchState<'_>,
+    ) {
+        self.record(BoardEvent::ApplyStepperPostAction(ch, action));
+    }
+
+    fn emit_terminal_reply(&mut self, ch: u8, _reply: ReplyPayload) {
+        self.record(BoardEvent::EmitTerminalReply(ch));
+    }
+
+    fn trace_emergency_disable(&mut self, ch: u8, status_flags: Result<u32, ()>) {
+        self.record(BoardEvent::TraceEmergencyDisable(ch, status_flags));
+    }
+
+    fn service_trace(&mut self) {
+        self.record(BoardEvent::ServiceTrace);
+    }
+
+    fn emit_control_state_frame(&mut self, ch: u8, _gains: Option<InnerLoopGains>) {
+        self.record(BoardEvent::EmitControlStateFrame(ch));
+    }
+
+    async fn trace_after_maintenance(&mut self, ch: u8, _driver: &mut ChannelDriver) {
+        self.record(BoardEvent::TraceAfterMaintenance(ch));
+    }
+
+    fn trace_commission_activation(
+        &mut self,
+        ch: u8,
+        _driver: &mut ChannelDriver,
+        deadline_us: u64,
+    ) -> impl Future<Output = bool> {
+        self.record(BoardEvent::TraceCommissionActivation(ch, deadline_us));
+        core::future::ready(
+            self.device_present
+                .get(usize::from(ch))
+                .copied()
+                .unwrap_or(false),
+        )
+    }
+
+    fn handle_request(
+        &mut self,
+        ch: u8,
+        _req: TmcRequest,
+        commissioning_blocked: bool,
+        _drivers: &mut [ChannelDriver; N],
+    ) -> impl Future<Output = Option<TmcControlRequestOutcome>> {
+        self.record(BoardEvent::HandleRequest(ch, commissioning_blocked));
+        core::future::ready(Some(TmcControlRequestOutcome::fall_through()))
+    }
+
+    fn velocity_scale_refresh(&mut self, ch: u8, _runtime: &mut TmcControlRuntime) {
+        self.record(BoardEvent::VelocityScaleRefresh(ch));
+    }
+}
