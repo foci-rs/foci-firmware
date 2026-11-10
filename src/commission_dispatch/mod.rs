@@ -160,9 +160,9 @@ fn zero_adc_cal_result() -> AdcCalResult {
 fn zero_commission_result() -> CommissionResult {
     use crate::commissioning::types::{
         CandidateGains, ClosedLoopActivationEvidence, CommissionTimingSummary, CurrentHoldEvidence,
-        CurrentValidationAxisEvidence, CurrentValidationEvidence,
-        CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, GainsVerdict,
-        InductanceEvidence, InductanceIdentificationEvidence, InnerResult, ResistanceEvidence,
+        CurrentValidationAxisEvidence, CurrentValidationEvidence, EncoderAlignmentEvidence,
+        GainsVerdict, InductanceEvidence, InductanceIdentificationEvidence, InnerResult,
+        ResistanceEvidence,
     };
 
     let inner = InnerResult {
@@ -236,16 +236,6 @@ fn zero_commission_result() -> CommissionResult {
         },
         validation: CurrentValidationEvidence {
             axes: 0,
-            step_amplitude: 0,
-            flux_step_amplitude: 0,
-            torque_step_amplitude: 0,
-            pidout_limit: 0,
-            current_limited: 0,
-            voltage_limited: 0,
-            max_p: 0,
-            settled_sample_count: 0,
-            settled_samples: [CurrentValidationSettledSampleEvidence::EMPTY;
-                crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
             flux_sample_count: 0,
             flux_samples: [CurrentValidationAxisEvidence::EMPTY;
                 crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],

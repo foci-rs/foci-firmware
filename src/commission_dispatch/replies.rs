@@ -476,8 +476,8 @@ mod tests {
     };
     use crate::commissioning::run_types::{CommissionError, CommissionPhase, CommissionStatus};
     use crate::commissioning::types::{
-        AdcCalResult, CommissionResult, CurrentValidationAxisEvidence,
-        CurrentValidationSettledSampleEvidence, InductanceEvidence, InnerResult,
+        AdcCalResult, CommissionResult, CurrentValidationAxisEvidence, InductanceEvidence,
+        InnerResult,
     };
     use crate::selftest::{
         COMMISSION_DIAGNOSTIC_CAPACITY, CommissionDiagnostic, CommissionDiagnostics,
@@ -951,23 +951,6 @@ mod tests {
             negative_encoder_delta_counts: -2,
             status_flags_or: 4,
         };
-        let mut settled_validation = [CurrentValidationSettledSampleEvidence::EMPTY;
-            crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES];
-        settled_validation[0] = CurrentValidationSettledSampleEvidence {
-            axis: CURRENT_AXIS_FLUX,
-            sample_index: 3,
-            direction: 0,
-            raw_index: 0,
-            attempt: 0,
-            target: 128,
-            sample_delay_ms: 100,
-            same_axis_count: 120,
-            cross_axis_count: 45,
-            cross_axis_permille: 351,
-            voltage_output_permille: 410,
-            encoder_delta_counts: 1,
-            status_flags: 0x40,
-        };
 
         CommissionResult {
             inner: InnerResult {
@@ -1047,15 +1030,6 @@ mod tests {
                 },
                 validation: crate::commissioning::types::CurrentValidationEvidence {
                     axes: CURRENT_VALIDATION_AXIS_FLUX | CURRENT_VALIDATION_AXIS_TORQUE,
-                    step_amplitude: 128,
-                    flux_step_amplitude: 128,
-                    torque_step_amplitude: 128,
-                    pidout_limit: 2400,
-                    current_limited: 422,
-                    voltage_limited: 128,
-                    max_p: 3474,
-                    settled_sample_count: 1,
-                    settled_samples: settled_validation,
                     flux_sample_count: 1,
                     flux_samples: flux_validation,
                     torque_sample_count: 1,

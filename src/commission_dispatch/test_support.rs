@@ -993,17 +993,6 @@ pub fn accepted_commission_result() -> crate::commissioning::types::CommissionRe
             },
             validation: crate::commissioning::types::CurrentValidationEvidence {
                 axes: crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_TORQUE,
-                step_amplitude: 128,
-                flux_step_amplitude: 128,
-                torque_step_amplitude: 128,
-                pidout_limit: 2400,
-                current_limited: 422,
-                voltage_limited: 128,
-                max_p: 3474,
-                settled_sample_count: 0,
-                settled_samples:
-                    [crate::commissioning::types::CurrentValidationSettledSampleEvidence::EMPTY;
-                        crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
                 flux_sample_count: 0,
                 flux_samples: [crate::commissioning::types::CurrentValidationAxisEvidence::EMPTY;
                     crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],

@@ -26,9 +26,6 @@ use super::integral_gain::{
     CURRENT_I_Q4_12_DETUNED_NUMERATOR, IntegralGainError, synthesize_i_gain,
 };
 
-/// Raw settled-flux current-validation reads retained for audit.
-pub const CURRENT_VALIDATION_SETTLED_MAX_SAMPLES: usize = 8;
-
 /// Axis sample passed validation.
 pub const CURRENT_AXIS_VALIDATION_PASS: u8 = 0;
 /// Same-axis current response had the opposite sign from the target.

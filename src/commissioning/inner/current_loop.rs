@@ -1,10 +1,10 @@
 //! Phases 6 and 7: Current-loop gain synthesis and step-response validation.
 
 use crate::commissioning::analysis::{
-    CURRENT_AXIS_FLUX, CURRENT_AXIS_TORQUE, CurrentAxisRetryDecision, CurrentAxisSample,
-    CurrentAxisSampleClassification, CurrentAxisSampleCriteria, CurrentGainSynthesisInput,
-    CurrentGains, CurrentLoopEvidence, ElectricalModel, classify_current_axis_sample,
-    current_axis_retry_decision, retry_current_loop_gains,
+    CurrentAxisRetryDecision, CurrentAxisSample, CurrentAxisSampleClassification,
+    CurrentAxisSampleCriteria, CurrentGainSynthesisInput, CurrentGains, CurrentLoopEvidence,
+    ElectricalModel, classify_current_axis_sample, current_axis_retry_decision,
+    retry_current_loop_gains,
 };
 use crate::commissioning::encoder_domain::{EncoderDelta, EncoderDomain, EncoderMathError};
 use crate::commissioning::inner::InnerPhase;
@@ -15,9 +15,8 @@ use crate::commissioning::transient_buffer::{CaptureDirection, TransientBuffer};
 use crate::commissioning::types::{
     CandidateGains, ClosedLoopActivationEvidence, CommissionResult, CommissioningBackend,
     CurrentHoldEvidence, CurrentValidationAxisEvidence, CurrentValidationEvidence,
-    CurrentValidationSettledSampleEvidence, EncoderAlignmentEvidence, GainsVerdict,
-    InductanceEvidence, InductanceIdentificationEvidence, InnerResult, ResistanceEvidence,
-    StepResult,
+    EncoderAlignmentEvidence, GainsVerdict, InductanceEvidence, InductanceIdentificationEvidence,
+    InnerResult, ResistanceEvidence, StepResult,
 };
 use crate::permille::Permille;
 use crate::tmc_register_values::{
@@ -78,15 +77,9 @@ pub(crate) struct CurrentValidateData {
     pub(crate) torque_step_amplitude: u16,
     pub(crate) final_status: CommissionStatus,
     pub(crate) pidout_limit: u32,
-    pub(crate) current_limited: u32,
-    pub(crate) voltage_limited: u32,
-    pub(crate) max_p: u32,
     pub(crate) encoder_domain: Option<EncoderDomain>,
     pub(crate) sample_encoder_start: u32,
     pub(crate) pending_positive_sample: Option<AxisDirectionalEvidence>,
-    pub(crate) current_settled_validation_count: u8,
-    pub(crate) current_settled_validation: [CurrentValidationSettledSampleEvidence;
-        crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
     pub(crate) current_flux_validation_count: u8,
     pub(crate) current_flux_validation: [CurrentValidationAxisEvidence;
         crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
@@ -117,8 +110,6 @@ pub(crate) struct AxisDirectionalEvidence {
     encoder_delta_counts: i32,
     cross_axis_peak_permille: Permille,
     status_flags: u32,
-    settled_sample_count: u8,
-    settled_samples: [CurrentValidationSettledSampleEvidence; SETTLED_FLUX_AVERAGE_SAMPLES],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,9 +180,6 @@ struct ValidationEnvelope {
     flux_step_amplitude: u16,
     torque_step_amplitude: u16,
     pidout_limit: u32,
-    current_limited: u32,
-    voltage_limited: u32,
-    max_p: u32,
 }
 
 fn voltage_limited_validation_target(pidout_limit: u32, max_p: u32) -> u32 {
@@ -260,9 +248,6 @@ fn validation_envelope(
         flux_step_amplitude: flux_requested.min(u32::from(u16::MAX)) as u16,
         torque_step_amplitude: torque_requested.min(u32::from(u16::MAX)) as u16,
         pidout_limit,
-        current_limited,
-        voltage_limited,
-        max_p,
     })
 }
 
@@ -270,9 +255,6 @@ fn apply_validation_envelope(data: &mut CurrentValidateData, validation: Validat
     data.flux_step_amplitude = validation.flux_step_amplitude;
     data.torque_step_amplitude = validation.torque_step_amplitude;
     data.pidout_limit = validation.pidout_limit;
-    data.current_limited = validation.current_limited;
-    data.voltage_limited = validation.voltage_limited;
-    data.max_p = validation.max_p;
 }
 
 fn validation_step_amplitude(data: &CurrentValidateData, axis: CurrentValidationAxis) -> u16 {
@@ -351,46 +333,6 @@ fn cross_axis_permille(sample: &CurrentAxisSample) -> Permille {
         target_abs,
     )
     .expect("target_abs is at least 1 via .max(1)")
-}
-
-fn current_validation_axis_code(axis: CurrentValidationAxis) -> u8 {
-    match axis {
-        CurrentValidationAxis::Flux => CURRENT_AXIS_FLUX,
-        CurrentValidationAxis::Torque => CURRENT_AXIS_TORQUE,
-    }
-}
-
-fn settled_sample_evidence_from_sample(
-    backend: &impl CommissioningBackend,
-    axis: CurrentValidationAxis,
-    sample_delay_ms: u16,
-    sample: &CurrentAxisSample,
-) -> CurrentValidationSettledSampleEvidence {
-    let gate = classify_current_axis_sample(
-        sample,
-        &validation_gate(
-            backend.tmc_config(),
-            backend.feedback_config(),
-            axis,
-            sample_delay_ms,
-        ),
-    );
-
-    CurrentValidationSettledSampleEvidence {
-        axis: current_validation_axis_code(axis),
-        sample_index: 0,
-        direction: 0,
-        raw_index: 0,
-        attempt: 0,
-        target: sample.target,
-        sample_delay_ms,
-        same_axis_count: sample.same_axis_actual,
-        cross_axis_count: sample.cross_axis_actual,
-        cross_axis_permille: gate.cross_axis_permille.raw(),
-        voltage_output_permille: gate.voltage_output_permille.raw(),
-        encoder_delta_counts: sample.encoder_delta_counts,
-        status_flags: sample.status_flags,
-    }
 }
 
 fn max_abs_i16(current: i16, candidate: i16) -> i16 {
@@ -771,9 +713,6 @@ fn directional_evidence_from_sample<B: CommissioningBackend>(
         gate,
         encoder_delta_counts: sample.encoder_delta_counts,
         status_flags: sample.status_flags,
-        settled_sample_count: 0,
-        settled_samples: [CurrentValidationSettledSampleEvidence::EMPTY;
-            SETTLED_FLUX_AVERAGE_SAMPLES],
     }
 }
 
@@ -833,10 +772,7 @@ async fn read_axis_directional_evidence_for_gate<B: CommissioningBackend>(
     let mut encoder_delta_peak = 0i32;
     let mut status_flags_or = 0u32;
     let mut cross_axis_peak_permille = Permille::ZERO;
-    let mut settled_samples =
-        [CurrentValidationSettledSampleEvidence::EMPTY; SETTLED_FLUX_AVERAGE_SAMPLES];
-
-    for (index, settled_sample) in settled_samples.iter_mut().enumerate() {
+    for index in 0..SETTLED_FLUX_AVERAGE_SAMPLES {
         let sample = read_axis_sample(
             backend,
             axis,
@@ -854,9 +790,6 @@ async fn read_axis_directional_evidence_for_gate<B: CommissioningBackend>(
         encoder_delta_peak = max_abs_i32(encoder_delta_peak, sample.encoder_delta_counts);
         status_flags_or |= sample.status_flags;
         cross_axis_peak_permille = cross_axis_peak_permille.max(cross_axis_permille(&sample));
-        *settled_sample =
-            settled_sample_evidence_from_sample(backend, axis, sample_delay_ms, &sample);
-        settled_sample.raw_index = index as u8;
 
         if index + 1 < SETTLED_FLUX_AVERAGE_SAMPLES {
             backend.delay_us(SETTLED_FLUX_AVERAGE_INTERVAL_US).await;
@@ -880,45 +813,7 @@ async fn read_axis_directional_evidence_for_gate<B: CommissioningBackend>(
     evidence.cross_axis_total = cross_axis_total;
     evidence.cross_axis_sample_count = same_axis_sample_count;
     evidence.cross_axis_peak_permille = cross_axis_peak_permille;
-    evidence.settled_sample_count = SETTLED_FLUX_AVERAGE_SAMPLES as u8;
-    evidence.settled_samples = settled_samples;
     Ok(evidence)
-}
-
-fn append_directional_settled_samples(
-    data: &mut CurrentValidateData,
-    axis: CurrentValidationAxis,
-    sample_index: u8,
-    direction: u8,
-    directional: &AxisDirectionalEvidence,
-) {
-    let count = directional.settled_sample_count as usize;
-    let attempt = axis_attempt(data, axis);
-    for (raw_index, raw) in directional.settled_samples.iter().take(count).enumerate() {
-        let slot_index = data.current_settled_validation_count as usize;
-        if let Some(slot) = data.current_settled_validation.get_mut(slot_index) {
-            let mut sample = *raw;
-            sample.axis = current_validation_axis_code(axis);
-            sample.sample_index = sample_index;
-            sample.direction = direction;
-            sample.raw_index = raw_index as u8;
-            sample.attempt = attempt;
-            *slot = sample;
-            data.current_settled_validation_count =
-                data.current_settled_validation_count.saturating_add(1);
-        }
-    }
-}
-
-fn append_settled_samples(
-    data: &mut CurrentValidateData,
-    axis: CurrentValidationAxis,
-    sample_index: u8,
-    positive: &AxisDirectionalEvidence,
-    negative: &AxisDirectionalEvidence,
-) {
-    append_directional_settled_samples(data, axis, sample_index, 0, positive);
-    append_directional_settled_samples(data, axis, sample_index, 1, negative);
 }
 
 struct DirectionalSampleStep {
@@ -956,7 +851,6 @@ fn advance_after_directional_sample(
                 .pending_positive_sample
                 .take()
                 .ok_or(CommissionError::CurrentValidationFailed)?;
-            append_settled_samples(data, axis, sample_index, &positive, &directional);
             let step_amplitude = validation_step_amplitude(data, axis);
             let evidence = combine_axis_pair_evidence(
                 axis,
@@ -1389,15 +1283,9 @@ pub(crate) fn step_current_tune<B: CommissioningBackend>(
             torque_step_amplitude: validation.torque_step_amplitude,
             final_status: CommissionStatus::Accepted,
             pidout_limit: validation.pidout_limit,
-            current_limited: validation.current_limited,
-            voltage_limited: validation.voltage_limited,
-            max_p: validation.max_p,
             encoder_domain: None,
             sample_encoder_start: 0,
             pending_positive_sample: None,
-            current_settled_validation_count: 0,
-            current_settled_validation: [CurrentValidationSettledSampleEvidence::EMPTY;
-                crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
             current_flux_validation_count: 0,
             current_flux_validation: [CurrentValidationAxisEvidence::EMPTY;
                 crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
@@ -1480,9 +1368,6 @@ async fn current_validate_write_gains<B: CommissioningBackend>(
         };
 
     data.pending_positive_sample = None;
-    data.current_settled_validation_count = 0;
-    data.current_settled_validation = [CurrentValidationSettledSampleEvidence::EMPTY;
-        crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES];
     data.current_flux_validation_count = 0;
     data.current_flux_validation = [CurrentValidationAxisEvidence::EMPTY;
         crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
@@ -2070,15 +1955,6 @@ fn current_validate_finalize(
         },
         validation: CurrentValidationEvidence {
             axes: data.current_loop_evidence.current_validation_axes,
-            step_amplitude: data.flux_step_amplitude,
-            flux_step_amplitude: data.flux_step_amplitude,
-            torque_step_amplitude: data.torque_step_amplitude,
-            pidout_limit: data.pidout_limit.min(u32::from(u16::MAX)) as u16,
-            current_limited: data.current_limited.min(u32::from(u16::MAX)) as u16,
-            voltage_limited: data.voltage_limited.min(u32::from(u16::MAX)) as u16,
-            max_p: data.max_p.min(u32::from(u16::MAX)) as u16,
-            settled_sample_count: data.current_settled_validation_count,
-            settled_samples: data.current_settled_validation,
             flux_sample_count: data.current_flux_validation_count,
             flux_samples: data.current_flux_validation,
             torque_sample_count: data.current_torque_validation_count,
@@ -2358,9 +2234,6 @@ pub(in crate::commissioning::inner) mod tests {
                     assert_eq!(data.flux_step_amplitude, 224);
                     assert_eq!(data.torque_step_amplitude, VALIDATION_MIN_STEP_AMPLITUDE);
                     assert_eq!(data.pidout_limit, CURRENT_VALIDATE_PIDOUT_LIMIT);
-                    assert_eq!(data.current_limited, 422);
-                    assert_eq!(data.voltage_limited, 322);
-                    assert_eq!(data.max_p, 1269);
                     assert!(
                         u32::from(data.gains.flux_p) * u32::from(data.flux_step_amplitude)
                             <= CURRENT_VALIDATE_PIDOUT_LIMIT * 256 * 8 / 10
@@ -2402,9 +2275,6 @@ pub(in crate::commissioning::inner) mod tests {
                     assert_eq!(data.flux_step_amplitude, 224);
                     assert_eq!(data.torque_step_amplitude, VALIDATION_MIN_STEP_AMPLITUDE);
                     assert_eq!(data.pidout_limit, 3800);
-                    assert_eq!(data.current_limited, 422);
-                    assert_eq!(data.voltage_limited, u32::from(data.flux_step_amplitude));
-                    assert_eq!(data.max_p, 3474);
                     assert!(
                         data.flux_step_amplitude > data.torque_step_amplitude,
                         "flux settled gate should use the reviewed higher-SNR target"
@@ -3434,9 +3304,6 @@ pub(in crate::commissioning::inner) mod tests {
                 data.flux_step_amplitude = VALIDATION_MIN_STEP_AMPLITUDE;
                 data.torque_step_amplitude = VALIDATION_MIN_STEP_AMPLITUDE;
                 data.pidout_limit = 2190;
-                data.current_limited = 422;
-                data.voltage_limited = u32::from(VALIDATION_MIN_STEP_AMPLITUDE);
-                data.max_p = 3504;
                 data.current_flux_validation_count = 4;
                 data.current_flux_validation = [CurrentValidationAxisEvidence::EMPTY;
                     crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS];
@@ -3477,9 +3344,7 @@ pub(in crate::commissioning::inner) mod tests {
                     assert!(matches!(state, CurrentValidateState::WriteGains));
                     assert_eq!(data.candidate_attempt, 1);
                     assert_eq!(data.gains.flux_p.raw(), 1752);
-                    assert_eq!(data.max_p, 1752);
                     assert_eq!(data.pidout_limit, CURRENT_VALIDATE_PIDOUT_LIMIT);
-                    assert_eq!(data.voltage_limited, 233);
                     assert_eq!(data.flux_step_amplitude, 224);
                     assert_eq!(data.torque_step_amplitude, VALIDATION_MIN_STEP_AMPLITUDE);
                 }
@@ -4101,7 +3966,6 @@ pub(in crate::commissioning::inner) mod tests {
             };
             assert!(matches!(state, CurrentValidateState::SafeState { .. }));
             assert_eq!(data.current_flux_validation_count, 0);
-            assert_eq!(data.current_settled_validation_count, 0);
             assert!(data.pending_positive_sample.is_none());
             assert_eq!(
                 data.current_loop_evidence.failure_reason,
@@ -4501,11 +4365,6 @@ pub(in crate::commissioning::inner) mod tests {
                 evidence.gate.status,
                 crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS
             );
-            assert_eq!(evidence.settled_sample_count, 4);
-            assert_eq!(evidence.settled_samples[0].cross_axis_count, 45);
-            assert_eq!(evidence.settled_samples[1].cross_axis_count, 5);
-            assert_eq!(evidence.settled_samples[0].cross_axis_permille, 180);
-            assert_eq!(evidence.settled_samples[1].cross_axis_permille, 20);
             assert_eq!(evidence.gate.response_permille, Permille::new(1000));
             assert_eq!(evidence.gate.cross_axis_permille, Permille::new(60));
             assert_eq!(evidence.cross_axis_peak_permille, Permille::new(180));
@@ -4550,45 +4409,6 @@ pub(in crate::commissioning::inner) mod tests {
         });
     }
 
-    #[test]
-    fn settled_flux_raw_samples_are_retained_across_polarities() {
-        let mut positive =
-            axis_directional_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
-        positive.settled_sample_count = 2;
-        positive.settled_samples[0].target = 250;
-        positive.settled_samples[0].cross_axis_count = 45;
-        positive.settled_samples[1].target = 250;
-        positive.settled_samples[1].cross_axis_count = 5;
-        let mut negative =
-            axis_directional_evidence(crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS);
-        negative.settled_sample_count = 2;
-        negative.settled_samples[0].target = -250;
-        negative.settled_samples[0].cross_axis_count = -35;
-        negative.settled_samples[1].target = -250;
-        negative.settled_samples[1].cross_axis_count = -7;
-        let InnerPhase::CurrentValidate { mut data, .. } = current_validate_phase() else {
-            panic!("current validation fixture expected");
-        };
-
-        append_settled_samples(
-            &mut data,
-            CurrentValidationAxis::Flux,
-            3,
-            &positive,
-            &negative,
-        );
-
-        assert_eq!(data.current_settled_validation_count, 4);
-        assert_eq!(data.current_settled_validation[0].direction, 0);
-        assert_eq!(data.current_settled_validation[0].raw_index, 0);
-        assert_eq!(data.current_settled_validation[0].target, 250);
-        assert_eq!(data.current_settled_validation[0].cross_axis_count, 45);
-        assert_eq!(data.current_settled_validation[2].direction, 1);
-        assert_eq!(data.current_settled_validation[2].raw_index, 0);
-        assert_eq!(data.current_settled_validation[2].target, -250);
-        assert_eq!(data.current_settled_validation[2].cross_axis_count, -35);
-    }
-
     fn axis_directional_evidence(status: u8) -> AxisDirectionalEvidence {
         AxisDirectionalEvidence {
             same_axis_total: 0,
@@ -4608,9 +4428,6 @@ pub(in crate::commissioning::inner) mod tests {
             status_flags: u32::from(
                 status == crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_STATUS_FLAGS,
             ),
-            settled_sample_count: 0,
-            settled_samples: [CurrentValidationSettledSampleEvidence::EMPTY;
-                SETTLED_FLUX_AVERAGE_SAMPLES],
         }
     }
 
@@ -4806,15 +4623,9 @@ pub(in crate::commissioning::inner) mod tests {
                 torque_step_amplitude: 250,
                 final_status: CommissionStatus::Accepted,
                 pidout_limit: CURRENT_SAFE_PIDOUT_LIMIT,
-                current_limited: 250,
-                voltage_limited: 250,
-                max_p: 13,
                 encoder_domain: Some(EncoderDomain::new(4000).unwrap()),
                 sample_encoder_start: 0,
                 pending_positive_sample: None,
-                current_settled_validation_count: 0,
-                current_settled_validation: [CurrentValidationSettledSampleEvidence::EMPTY;
-                    crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
                 current_flux_validation_count: 0,
                 current_flux_validation: [CurrentValidationAxisEvidence::EMPTY;
                     crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],
@@ -4864,15 +4675,9 @@ pub(in crate::commissioning::inner) mod tests {
                 torque_step_amplitude: 250,
                 final_status: CommissionStatus::Failed(CommissionError::CurrentValidationFailed),
                 pidout_limit: CURRENT_SAFE_PIDOUT_LIMIT,
-                current_limited: 250,
-                voltage_limited: 250,
-                max_p: 13,
                 encoder_domain: Some(EncoderDomain::new(4000).unwrap()),
                 sample_encoder_start: 0,
                 pending_positive_sample: None,
-                current_settled_validation_count: 0,
-                current_settled_validation: [CurrentValidationSettledSampleEvidence::EMPTY;
-                    crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
                 current_flux_validation_count: 1,
                 current_flux_validation: [CurrentValidationAxisEvidence {
                     status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,
@@ -4955,15 +4760,9 @@ pub(in crate::commissioning::inner) mod tests {
                 torque_step_amplitude: 250,
                 final_status: CommissionStatus::Accepted,
                 pidout_limit: CURRENT_SAFE_PIDOUT_LIMIT,
-                current_limited: 250,
-                voltage_limited: 250,
-                max_p: 13,
                 encoder_domain: Some(EncoderDomain::new(4000).unwrap()),
                 sample_encoder_start: 0,
                 pending_positive_sample: None,
-                current_settled_validation_count: 0,
-                current_settled_validation: [CurrentValidationSettledSampleEvidence::EMPTY;
-                    crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
                 current_flux_validation_count: 1,
                 current_flux_validation: [CurrentValidationAxisEvidence {
                     status: crate::commissioning::analysis::CURRENT_AXIS_VALIDATION_PASS,

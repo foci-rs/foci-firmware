@@ -138,9 +138,6 @@ fn start_phase() -> InnerPhase {
         data.flux_step_amplitude = 224;
         data.torque_step_amplitude = 224;
         data.pidout_limit = 2190;
-        data.current_limited = 422;
-        data.voltage_limited = 224;
-        data.max_p = 3504;
     }
     phase
 }

@@ -1,8 +1,7 @@
 //! Per-phase evidence groups held by [`InnerResult`](crate::commissioning::types::InnerResult).
 
 use crate::commissioning::types::{
-    AdcResidualEvidence, CommissionTimingSummary, CurrentValidationAxisEvidence,
-    CurrentValidationSettledSampleEvidence, InductanceEvidence,
+    AdcResidualEvidence, CommissionTimingSummary, CurrentValidationAxisEvidence, InductanceEvidence,
 };
 
 /// Encoder-alignment evidence with the ADC residual blocks sampled around it.
@@ -112,16 +111,6 @@ pub struct ClosedLoopActivationEvidence {
 pub struct CurrentValidationEvidence {
     /// Bitmask of `CURRENT_VALIDATION_AXIS_*` axes that passed validation.
     pub axes: u8,
-    pub step_amplitude: u16,
-    pub flux_step_amplitude: u16,
-    pub torque_step_amplitude: u16,
-    pub pidout_limit: u16,
-    pub current_limited: u16,
-    pub voltage_limited: u16,
-    pub max_p: u16,
-    pub settled_sample_count: u8,
-    pub settled_samples: [CurrentValidationSettledSampleEvidence;
-        crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
     pub flux_sample_count: u8,
     pub flux_samples: [CurrentValidationAxisEvidence;
         crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],

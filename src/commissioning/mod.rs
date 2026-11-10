@@ -548,14 +548,14 @@ mod tests {
 
         // These sizes include tail padding from the nested evidence groups in `InnerResult`.
         assert_eq!(size_of::<TraceRunState>(), 12);
-        assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 936);
+        assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 696);
         assert_eq!(
             size_of::<inner::InnerPhase>(),
-            3_408,
+            3_168,
             "InnerPhase size changed; the evidence groups in InnerResult add tail padding"
         );
-        assert_eq!(size_of::<CommissioningEngine>(), 4_944);
-        assert!(size_of::<CommissioningEngine>() <= 4_944);
+        assert_eq!(size_of::<CommissioningEngine>(), 4_704);
+        assert!(size_of::<CommissioningEngine>() <= 4_704);
         assert!(size_of::<CommissioningEngine>() <= 6_144);
         assert!(size_of::<capture_timing::CaptureTiming>() <= 64);
         assert!(size_of::<capture_timing::CaptureTimingEvidence>() <= 32);
@@ -567,15 +567,15 @@ mod tests {
             size_of::<crate::commissioning::transient_buffer::DelayTimestampOffsets>(),
             514
         );
-        assert_eq!(engine_step, 4_352);
-        assert!(engine_step <= 4_352);
-        assert_eq!(step_inner, 4_304);
-        assert!(step_inner <= 4_304);
+        assert_eq!(engine_step, 3_392);
+        assert!(engine_step <= 3_392);
+        assert_eq!(step_inner, 3_344);
+        assert!(step_inner <= 3_344);
         assert_eq!(electrical_id, 640);
         assert!(electrical_id <= 640);
         assert!(electrical_id <= 720);
-        assert_eq!(scheduled_step, 4_432);
-        assert!(scheduled_step <= 4_432);
+        assert_eq!(scheduled_step, 3_472);
+        assert!(scheduled_step <= 3_472);
     }
 
     fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {
@@ -654,17 +654,6 @@ mod tests {
             },
             validation: crate::commissioning::types::CurrentValidationEvidence {
                 axes: crate::commissioning::analysis::CURRENT_VALIDATION_AXIS_TORQUE,
-                step_amplitude: 128,
-                flux_step_amplitude: 128,
-                torque_step_amplitude: 128,
-                pidout_limit: 2400,
-                current_limited: 422,
-                voltage_limited: 128,
-                max_p: 3474,
-                settled_sample_count: 0,
-                settled_samples:
-                    [crate::commissioning::types::CurrentValidationSettledSampleEvidence::EMPTY;
-                        crate::commissioning::analysis::CURRENT_VALIDATION_SETTLED_MAX_SAMPLES],
                 flux_sample_count: 0,
                 flux_samples: [crate::commissioning::types::CurrentValidationAxisEvidence::EMPTY;
                     crate::commissioning::analysis::CURRENT_VALIDATION_MAX_SAMPLES_PER_AXIS],

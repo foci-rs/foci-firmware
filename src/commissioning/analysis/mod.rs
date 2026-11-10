@@ -17,10 +17,9 @@ pub use current::{
     CURRENT_AXIS_VALIDATION_LOW_RESPONSE, CURRENT_AXIS_VALIDATION_MOTION,
     CURRENT_AXIS_VALIDATION_PASS, CURRENT_AXIS_VALIDATION_SATURATION,
     CURRENT_AXIS_VALIDATION_STATUS_FLAGS, CURRENT_AXIS_VALIDATION_WRONG_SIGN,
-    CURRENT_AXIS_VALIDATION_ZERO_TARGET, CURRENT_VALIDATION_SETTLED_MAX_SAMPLES,
-    CurrentAxisRetryDecision, CurrentAxisSample, CurrentAxisSampleClassification,
-    CurrentAxisSampleCriteria, classify_current_axis_sample, current_axis_retry_decision,
-    retry_current_loop_gains, synthesize_current_gains,
+    CURRENT_AXIS_VALIDATION_ZERO_TARGET, CurrentAxisRetryDecision, CurrentAxisSample,
+    CurrentAxisSampleClassification, CurrentAxisSampleCriteria, classify_current_axis_sample,
+    current_axis_retry_decision, retry_current_loop_gains, synthesize_current_gains,
 };
 pub use hold::{
     HOLD_GATE_DWELL_US, HOLD_GATE_FINE_DWELL_US, HOLD_GATE_FINE_SAMPLE_PERIOD_US,

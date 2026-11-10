@@ -52,50 +52,6 @@ impl CurrentValidationAxisEvidence {
     };
 }
 
-/// One raw read contributing to the settled-flux current-validation gate.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub struct CurrentValidationSettledSampleEvidence {
-    /// Stable `CURRENT_AXIS_*` axis identifier.
-    pub axis: u8,
-    pub sample_index: u8,
-    pub direction: u8,
-    pub raw_index: u8,
-    pub attempt: u8,
-    /// Signed current target used for this pulse.
-    pub target: i16,
-    pub sample_delay_ms: u16,
-    /// Same-axis current count from `PID_TORQUE_FLUX_ACTUAL`.
-    pub same_axis_count: i16,
-    /// Cross-axis current count from `PID_TORQUE_FLUX_ACTUAL`.
-    pub cross_axis_count: i16,
-    /// Cross-axis response normalized to target, in permille.
-    pub cross_axis_permille: u16,
-    /// Voltage output normalized to the configured limit, in permille.
-    pub voltage_output_permille: u16,
-    /// Signed encoder movement observed at this raw read.
-    pub encoder_delta_counts: i32,
-    /// TMC4671 `STATUS_FLAGS` captured at this raw read.
-    pub status_flags: u32,
-}
-
-impl CurrentValidationSettledSampleEvidence {
-    pub const EMPTY: Self = Self {
-        axis: 0,
-        sample_index: 0,
-        direction: 0,
-        raw_index: 0,
-        attempt: 0,
-        target: 0,
-        sample_delay_ms: 0,
-        same_axis_count: 0,
-        cross_axis_count: 0,
-        cross_axis_permille: 0,
-        voltage_output_permille: 0,
-        encoder_delta_counts: 0,
-        status_flags: 0,
-    };
-}
-
 /// No accepted production inductance source.
 pub const INDUCTANCE_SOURCE_NONE: u8 = 0;
 /// Accepted production inductance source: rotating-field estimator.
