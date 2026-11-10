@@ -4,51 +4,21 @@ calibrate | AdcCalibrate/Sample | c:elapsed_us R12 | At(252000) | AdcCalibrate/S
   ... 127 identical-shape polls, digest 12b8593b9c3ac6ac, last:
 calibrate | AdcCalibrate/Sample | c:elapsed_us R12 | At(378000) | AdcCalibrate/Sample
 calibrate | AdcCalibrate/Sample | c:elapsed_us R12 | ReadyNow | AdcCalibrate/Finalize
-calibrate | AdcCalibrate/Finalize | W09=01007d64 R09 W08=01007dc8 R08 W63=00000000 W64=00000000 W24=00000000 W1a=00000000 R1a c:elapsed_us | At(628000) | AdcCalibrate/ResidualSettle
-calibrate | AdcCalibrate/ResidualSettle | c:elapsed_us R1a R19 R09 R08 | At(629000) | AdcCalibrate/ResidualSample
-calibrate | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 | At(630000) | AdcCalibrate/ResidualSample
-  ... 127 identical-shape polls, digest a47dde2c660e3ddb, last:
-calibrate | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 | At(756000) | AdcCalibrate/ResidualSample
-calibrate | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 W1a=00000007 R1a c:elapsed_us | At(1006000) | AdcCalibrate/ResidualSettle
-calibrate | AdcCalibrate/ResidualSettle | c:elapsed_us R1a R19 R09 R08 | At(1007000) | AdcCalibrate/ResidualSample
-calibrate | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 | At(1008000) | AdcCalibrate/ResidualSample
-  ... 127 identical-shape polls, digest 6644c5df98f482f6, last:
-calibrate | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 | At(1134000) | AdcCalibrate/ResidualSample
-calibrate | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 c:read_mechanical_encoder_position_counts | PhaseChanged(EncoderCheck) | EncoderCheck/Setup
-end calibrate: PhaseChanged(EncoderCheck) EncoderCheck/Setup adc=(i0 32100 i1 32200 enc 0 chop0 AdcResidualEvidence { stage: 0, sample_count: 128, pwm_sv_chop: 0, pwm_bbm: 0, adc_i0_scale_offset: 16809316, adc_i1_scale_offset: 16809416, adc_iux_mean_count: 32100, adc_iwy_mean_count: 32200, pid_flux_mean_count: 3, pid_torque_mean_count: 7 } chop7 AdcResidualEvidence { stage: 1, sample_count: 128, pwm_sv_chop: 7, pwm_bbm: 0, adc_i0_scale_offset: 16809316, adc_i1_scale_offset: 16809416, adc_iux_mean_count: 32100, adc_iwy_mean_count: 32200, pid_flux_mean_count: 3, pid_torque_mean_count: 7 }) selftest=None en=1
+calibrate | AdcCalibrate/Finalize | W09=01007d64 R09 W08=01007dc8 R08 W63=00000000 W64=00000000 W24=00000000 W1a=00000007 R1a c:read_mechanical_encoder_position_counts | PhaseChanged(EncoderCheck) | EncoderCheck/Setup
+end calibrate: PhaseChanged(EncoderCheck) EncoderCheck/Setup adc=(i0 32100 i1 32200 enc 0) selftest=None en=1
 selftest | AdcCalibrate/Setup | EN0 W63=00000000 W5d=00000400 R5d W64=00000000 R64 W24=00000000 R24 W17=00000000 R17 W18=00000fff R18 W19=00000000 R19 W1a=00000000 R63 R1a W07=00000000 R07 W0a=18000100 R0a W1b=00020032 R1b c:store_motor_sentinel W09=01000000 R09 W08=01000000 R08 EN1 c:elapsed_us | At(250000) | AdcCalibrate/Settle
 selftest | AdcCalibrate/Settle | c:elapsed_us | At(251000) | AdcCalibrate/Sample
 selftest | AdcCalibrate/Sample | c:elapsed_us R12 | At(252000) | AdcCalibrate/Sample
   ... 127 identical-shape polls, digest adbd3c7479e5cb63, last:
 selftest | AdcCalibrate/Sample | c:elapsed_us R12 | At(378000) | AdcCalibrate/Sample
 selftest | AdcCalibrate/Sample | c:elapsed_us R12 | ReadyNow | AdcCalibrate/Finalize
-selftest | AdcCalibrate/Finalize | W09=01007d64 R09 W08=01007dc8 R08 W63=00000000 W64=00000000 W24=00000000 W1a=00000000 R1a c:elapsed_us | At(628000) | AdcCalibrate/ResidualSettle
-selftest | AdcCalibrate/ResidualSettle | c:elapsed_us R1a R19 R09 R08 | At(629000) | AdcCalibrate/ResidualSample
-selftest | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 | At(630000) | AdcCalibrate/ResidualSample
-  ... 127 identical-shape polls, digest 66e7c752dc674e9c, last:
-selftest | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 | At(756000) | AdcCalibrate/ResidualSample
-selftest | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 W1a=00000007 R1a c:elapsed_us | At(1006000) | AdcCalibrate/ResidualSettle
-selftest | AdcCalibrate/ResidualSettle | c:elapsed_us R1a R19 R09 R08 | At(1007000) | AdcCalibrate/ResidualSample
-selftest | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 | At(1008000) | AdcCalibrate/ResidualSample
-  ... 127 identical-shape polls, digest 463dc85cea13eb93, last:
-selftest | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 | At(1134000) | AdcCalibrate/ResidualSample
-selftest | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 c:read_mechanical_encoder_position_counts | PhaseChanged(CoilCheck) | CoilCheck/CoilA
-end selftest: PhaseChanged(CoilCheck) CoilCheck/CoilA adc=(i0 32100 i1 32200 enc 0 chop0 AdcResidualEvidence { stage: 0, sample_count: 128, pwm_sv_chop: 0, pwm_bbm: 0, adc_i0_scale_offset: 16809316, adc_i1_scale_offset: 16809416, adc_iux_mean_count: 32100, adc_iwy_mean_count: 32200, pid_flux_mean_count: 3, pid_torque_mean_count: 7 } chop7 AdcResidualEvidence { stage: 1, sample_count: 128, pwm_sv_chop: 7, pwm_bbm: 0, adc_i0_scale_offset: 16809316, adc_i1_scale_offset: 16809416, adc_iux_mean_count: 32100, adc_iwy_mean_count: 32200, pid_flux_mean_count: 3, pid_torque_mean_count: 7 }) selftest=Some((0, 2110291300)) en=1
+selftest | AdcCalibrate/Finalize | W09=01007d64 R09 W08=01007dc8 R08 W63=00000000 W64=00000000 W24=00000000 W1a=00000007 R1a c:read_mechanical_encoder_position_counts | PhaseChanged(CoilCheck) | CoilCheck/CoilA
+end selftest: PhaseChanged(CoilCheck) CoilCheck/CoilA adc=(i0 32100 i1 32200 enc 0) selftest=Some((0, 2110291300)) en=1
 commission | AdcCalibrate/Setup | EN0 W63=00000000 W5d=00000400 R5d W64=00000000 R64 W24=00000000 R24 W17=00000000 R17 W18=00000fff R18 W19=00000000 R19 W1a=00000000 R63 R1a W07=00000000 R07 W0a=18000100 R0a W1b=00020032 R1b c:store_motor_sentinel W09=01000000 R09 W08=01000000 R08 EN1 c:elapsed_us | At(250000) | AdcCalibrate/Settle
 commission | AdcCalibrate/Settle | c:elapsed_us | At(251000) | AdcCalibrate/Sample
 commission | AdcCalibrate/Sample | c:elapsed_us R12 | At(252000) | AdcCalibrate/Sample
   ... 127 identical-shape polls, digest 556981f2fbd147cc, last:
 commission | AdcCalibrate/Sample | c:elapsed_us R12 | At(378000) | AdcCalibrate/Sample
 commission | AdcCalibrate/Sample | c:elapsed_us R12 | ReadyNow | AdcCalibrate/Finalize
-commission | AdcCalibrate/Finalize | W09=01007d64 R09 W08=01007dc8 R08 W63=00000000 W64=00000000 W24=00000000 W1a=00000000 R1a c:elapsed_us | At(628000) | AdcCalibrate/ResidualSettle
-commission | AdcCalibrate/ResidualSettle | c:elapsed_us R1a R19 R09 R08 | At(629000) | AdcCalibrate/ResidualSample
-commission | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 | At(630000) | AdcCalibrate/ResidualSample
-  ... 127 identical-shape polls, digest c40720a1c0278d47, last:
-commission | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 | At(756000) | AdcCalibrate/ResidualSample
-commission | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 W1a=00000007 R1a c:elapsed_us | At(1006000) | AdcCalibrate/ResidualSettle
-commission | AdcCalibrate/ResidualSettle | c:elapsed_us R1a R19 R09 R08 | At(1007000) | AdcCalibrate/ResidualSample
-commission | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 | At(1008000) | AdcCalibrate/ResidualSample
-  ... 127 identical-shape polls, digest 7911874616d854b4, last:
-commission | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 | At(1134000) | AdcCalibrate/ResidualSample
-commission | AdcCalibrate/ResidualSample | c:elapsed_us R12 R69 c:read_mechanical_encoder_position_counts | PhaseChanged(CoilCheck) | CoilCheck/CoilA
-end commission: PhaseChanged(CoilCheck) CoilCheck/CoilA adc=(i0 32100 i1 32200 enc 0 chop0 AdcResidualEvidence { stage: 0, sample_count: 128, pwm_sv_chop: 0, pwm_bbm: 0, adc_i0_scale_offset: 16809316, adc_i1_scale_offset: 16809416, adc_iux_mean_count: 32100, adc_iwy_mean_count: 32200, pid_flux_mean_count: 3, pid_torque_mean_count: 7 } chop7 AdcResidualEvidence { stage: 1, sample_count: 128, pwm_sv_chop: 7, pwm_bbm: 0, adc_i0_scale_offset: 16809316, adc_i1_scale_offset: 16809416, adc_iux_mean_count: 32100, adc_iwy_mean_count: 32200, pid_flux_mean_count: 3, pid_torque_mean_count: 7 }) selftest=None en=1
+commission | AdcCalibrate/Finalize | W09=01007d64 R09 W08=01007dc8 R08 W63=00000000 W64=00000000 W24=00000000 W1a=00000007 R1a c:read_mechanical_encoder_position_counts | PhaseChanged(CoilCheck) | CoilCheck/CoilA
+end commission: PhaseChanged(CoilCheck) CoilCheck/CoilA adc=(i0 32100 i1 32200 enc 0) selftest=None en=1

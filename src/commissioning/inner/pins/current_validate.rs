@@ -13,7 +13,7 @@ use crate::commissioning::inner::current_loop::tests::current_validate_phase;
 use crate::commissioning::inner::{CurrentValidateState, InnerPhase};
 use crate::commissioning::run_types::{CommissionProfile, InnerSequence};
 use crate::commissioning::transient_buffer::TransientBuffer;
-use crate::commissioning::types::{AdcCalResult, AdcResidualEvidence, StepResult};
+use crate::commissioning::types::{AdcCalResult, StepResult};
 use foci_tmc4671::registers::{ABN_DECODER_PPR, INTERIM_FOC_UQ_UD_LIMITED, PID_TORQUE_FLUX_ACTUAL};
 
 const GOLDEN_TRACE: &str = include_str!("golden/current_validate.txt");
@@ -147,10 +147,6 @@ fn adc_result() -> AdcCalResult {
         adc_i0: 32_100,
         adc_i1: 32_200,
         encoder_count: 123,
-        residuals: crate::commissioning::types::AdcCalResiduals {
-            chop0: AdcResidualEvidence::EMPTY,
-            chop7: AdcResidualEvidence::EMPTY,
-        },
     }
 }
 

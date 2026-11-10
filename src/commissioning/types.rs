@@ -5,8 +5,8 @@ use crate::commissioning::run_types::{CommissionError, CommissionPhase, Commissi
 /// Compatibility re-export for existing `commissioning::types` backend users.
 pub use crate::commissioning::backend::CommissioningBackend;
 pub use crate::commissioning::inner_result::{
-    AdcCalResiduals, CandidateGains, ClosedLoopActivationEvidence, CurrentHoldEvidence,
-    CurrentValidationEvidence, GainsVerdict, InductanceIdentificationEvidence, ResistanceEvidence,
+    CandidateGains, ClosedLoopActivationEvidence, CurrentHoldEvidence, CurrentValidationEvidence,
+    GainsVerdict, InductanceIdentificationEvidence, ResistanceEvidence,
 };
 
 /// One current-axis validation evidence item for a single sample delay.
@@ -329,57 +329,12 @@ pub struct InnerResult {
     pub hold: CurrentHoldEvidence,
 }
 
-/// ADC residual stage sampled with PWM chopping disabled after offset programming.
-pub const ADC_RESIDUAL_STAGE_CHOP_OFF: u8 = 0;
-/// ADC residual stage sampled with PWM chopping restored after offset programming.
-pub const ADC_RESIDUAL_STAGE_CHOP_ON: u8 = 1;
-
-/// Zero-current ADC residual evidence captured after programming ADC offsets.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub struct AdcResidualEvidence {
-    /// `ADC_RESIDUAL_STAGE_*` discriminator.
-    pub stage: u8,
-    pub sample_count: u8,
-    /// `PWM_SV_CHOP` readback for this residual block.
-    pub pwm_sv_chop: u8,
-    /// `PWM_BBM_H_BBM_L` readback for this residual block.
-    pub pwm_bbm: u32,
-    /// `ADC_I0_SCALE_OFFSET` readback after programming.
-    pub adc_i0_scale_offset: u32,
-    /// `ADC_I1_SCALE_OFFSET` readback after programming.
-    pub adc_i1_scale_offset: u32,
-    /// Mean low-half raw phase-current monitor from `ADC_IWY_IUX`.
-    pub adc_iux_mean_count: i16,
-    /// Mean high-half raw phase-current monitor from `ADC_IWY_IUX`.
-    pub adc_iwy_mean_count: i16,
-    /// Mean low-half measured flux current from `PID_TORQUE_FLUX_ACTUAL`.
-    pub pid_flux_mean_count: i16,
-    /// Mean high-half measured torque current from `PID_TORQUE_FLUX_ACTUAL`.
-    pub pid_torque_mean_count: i16,
-}
-
-impl AdcResidualEvidence {
-    pub const EMPTY: Self = Self {
-        stage: ADC_RESIDUAL_STAGE_CHOP_OFF,
-        sample_count: 0,
-        pwm_sv_chop: 0,
-        pwm_bbm: 0,
-        adc_i0_scale_offset: 0,
-        adc_i1_scale_offset: 0,
-        adc_iux_mean_count: 0,
-        adc_iwy_mean_count: 0,
-        pid_flux_mean_count: 0,
-        pid_torque_mean_count: 0,
-    };
-}
-
 /// Result of the calibration subset requested by a calibrate engine.
 #[derive(Debug, Clone, defmt::Format)]
 pub struct AdcCalResult {
     pub adc_i0: u16,
     pub adc_i1: u16,
     pub encoder_count: u32,
-    pub residuals: AdcCalResiduals,
 }
 
 /// Result of current-loop commissioning.

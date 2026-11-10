@@ -13,7 +13,7 @@ use crate::commissioning::inner::closed_loop_activation::tests::{
     closed_loop_phase_at, seed_armed_state_registers,
 };
 use crate::commissioning::run_types::{ClosedLoopActivationState, InnerSequence};
-use crate::commissioning::types::{AdcCalResult, AdcResidualEvidence, StepResult};
+use crate::commissioning::types::{AdcCalResult, StepResult};
 use crate::selftest::CommissionDiagnostics;
 use foci_tmc4671::registers::{
     PID_POSITION_ACTUAL, PID_TORQUE_FLUX_ACTUAL, PID_VELOCITY_ACTUAL, STATUS_FLAGS,
@@ -140,10 +140,6 @@ fn adc_result() -> AdcCalResult {
         adc_i0: 32_100,
         adc_i1: 32_200,
         encoder_count: 123,
-        residuals: crate::commissioning::types::AdcCalResiduals {
-            chop0: AdcResidualEvidence::EMPTY,
-            chop7: AdcResidualEvidence::EMPTY,
-        },
     }
 }
 

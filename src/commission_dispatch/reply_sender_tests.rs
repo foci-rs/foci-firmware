@@ -12,7 +12,7 @@ use crate::ankyra::replies::{
     FociTraceModeState,
 };
 use crate::commissioning::run_types::CommissionPhase;
-use crate::commissioning::types::{AdcCalResult, AdcResidualEvidence};
+use crate::commissioning::types::AdcCalResult;
 use crate::selftest::{CommissionDiagnostic, SelftestStageValue};
 use crate::tmc_diagnostics::{
     ClosedLoopActivationReport, CommissionTimingReport, CurrentLoopFiltersReport,
@@ -683,10 +683,6 @@ fn calibrate_result_reaches_the_sender_field_for_field() {
         adc_i0: 103,
         adc_i1: 104,
         encoder_count: 105,
-        residuals: crate::commissioning::types::AdcCalResiduals {
-            chop0: AdcResidualEvidence::EMPTY,
-            chop7: AdcResidualEvidence::EMPTY,
-        },
     };
     let mut sender = RecordingSender::default();
     SenderReplySink::new(&mut sender).foci_calibrate_result(101, 102, &result);

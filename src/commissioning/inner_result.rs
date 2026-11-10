@@ -1,24 +1,8 @@
 //! Per-phase evidence groups held by [`InnerResult`](crate::commissioning::types::InnerResult).
 
 use crate::commissioning::types::{
-    AdcResidualEvidence, CommissionTimingSummary, CurrentValidationAxisEvidence, InductanceEvidence,
+    CommissionTimingSummary, CurrentValidationAxisEvidence, InductanceEvidence,
 };
-
-/// Zero-current ADC residual blocks sampled after offset programming, with PWM chopping off and
-/// then restored.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub struct AdcCalResiduals {
-    pub chop0: AdcResidualEvidence,
-    pub chop7: AdcResidualEvidence,
-}
-
-impl AdcCalResiduals {
-    /// Residuals for a run that never reached the ADC residual sampling.
-    pub const EMPTY: Self = Self {
-        chop0: AdcResidualEvidence::EMPTY,
-        chop7: AdcResidualEvidence::EMPTY,
-    };
-}
 
 /// Resistance-run fit results per axis (slopes, intercepts, RMSE, signed-anchor checks) and
 /// power-stage limits, copied from the run that selects `r_count_milli` and reported in the

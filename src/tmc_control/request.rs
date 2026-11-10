@@ -927,7 +927,6 @@ fn calibrate_failure_payload(oid: u8, status: u8) -> ReplyPayload {
             adc_i0: 0,
             adc_i1: 0,
             encoder_count: 0,
-            residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
         },
         diagnostics: CommissionDiagnostics::default(),
     }

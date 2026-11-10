@@ -1,14 +1,9 @@
 //! Phase 1: ADC offset calibration.
 //! programs them back into `ADC_I0/I1_SCALE_OFFSET`.
 
-use super::{
-    AdcCalState, AdcResidualStage, CoilCheckState, CoilTestState, EncoderCheckState, InnerPhase,
-};
+use super::{AdcCalState, CoilCheckState, CoilTestState, EncoderCheckState, InnerPhase};
 use crate::commissioning::run_types::{CommissionError, CommissionPhase, InnerSequence};
-use crate::commissioning::types::{
-    ADC_RESIDUAL_STAGE_CHOP_OFF, ADC_RESIDUAL_STAGE_CHOP_ON, AdcCalResult, AdcResidualEvidence,
-    CommissioningBackend, StepResult,
-};
+use crate::commissioning::types::{AdcCalResult, CommissioningBackend, StepResult};
 use crate::tmc_register_values::{
     MOTION_STOPPED, PWM_CHOP_CENTERED_FOC, PWM_CHOP_OFF, STEPPER_MOTOR_TYPE_N_POLE_PAIRS,
     adc_i0_scale_offset, adc_i1_scale_offset,
@@ -22,67 +17,6 @@ const ADC_CALIBRATION_SAMPLE_PERIOD_US: u64 = 1_000;
 
 const ADC_OFFSET_MIN: u16 = 30_000;
 const ADC_OFFSET_MAX: u16 = 36_000;
-
-fn residual_stage_code(stage: AdcResidualStage) -> u8 {
-    match stage {
-        AdcResidualStage::ChopOff => ADC_RESIDUAL_STAGE_CHOP_OFF,
-        AdcResidualStage::ChopOn => ADC_RESIDUAL_STAGE_CHOP_ON,
-    }
-}
-
-fn residual_stage_chop_value(stage: AdcResidualStage) -> u32 {
-    match stage {
-        AdcResidualStage::ChopOff => 0,
-        AdcResidualStage::ChopOn => 7,
-    }
-}
-
-fn signed_lower_half(raw: u32) -> i16 {
-    ((raw & 0xFFFF) as u16).cast_signed()
-}
-
-fn signed_upper_half(raw: u32) -> i16 {
-    (((raw >> 16) & 0xFFFF) as u16).cast_signed()
-}
-
-fn mean_i16(sum: i32, count: u16) -> i16 {
-    let count = i32::from(count.max(1));
-    (sum / count).clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16
-}
-
-struct ResidualRegisters {
-    pwm_sv_chop: u8,
-    pwm_bbm: u32,
-    adc_i0_scale_offset: u32,
-    adc_i1_scale_offset: u32,
-}
-
-struct ResidualSums {
-    adc_iux: i32,
-    adc_iwy: i32,
-    pid_flux: i32,
-    pid_torque: i32,
-}
-
-fn residual_evidence(
-    stage: AdcResidualStage,
-    count: u16,
-    registers: &ResidualRegisters,
-    sums: &ResidualSums,
-) -> AdcResidualEvidence {
-    AdcResidualEvidence {
-        stage: residual_stage_code(stage),
-        sample_count: count.min(u16::from(u8::MAX)) as u8,
-        pwm_sv_chop: registers.pwm_sv_chop,
-        pwm_bbm: registers.pwm_bbm,
-        adc_i0_scale_offset: registers.adc_i0_scale_offset,
-        adc_i1_scale_offset: registers.adc_i1_scale_offset,
-        adc_iux_mean_count: mean_i16(sums.adc_iux, count),
-        adc_iwy_mean_count: mean_i16(sums.adc_iwy, count),
-        pid_flux_mean_count: mean_i16(sums.pid_flux, count),
-        pid_torque_mean_count: mean_i16(sums.pid_torque, count),
-    }
-}
 
 async fn adc_calibrate_setup<B: CommissioningBackend>(
     phase: &mut InnerPhase,
@@ -288,6 +222,7 @@ async fn adc_calibrate_sample<B: CommissioningBackend>(
 async fn adc_calibrate_finalize<B: CommissioningBackend>(
     phase: &mut InnerPhase,
     sequence: InnerSequence,
+    adc_cal: &mut Option<AdcCalResult>,
     selftest_results: &mut crate::selftest::SelftestResults,
     backend: &mut B,
 ) -> StepResult {
@@ -349,211 +284,33 @@ async fn adc_calibrate_finalize<B: CommissioningBackend>(
             .is_err()
         || backend.write_register(UQ_UD_EXT, 0).await.is_err()
         || backend
-            .write_register_verified(PWM_SV_CHOP, PWM_CHOP_OFF)
+            .write_register_verified(PWM_SV_CHOP, PWM_CHOP_CENTERED_FOC)
             .await
             .is_err()
     {
         return super::fail_inner(phase, CommissionError::Spi);
     }
 
-    let Some(deadline) = backend.elapsed_us().checked_add(ADC_CALIBRATION_SETTLE_US) else {
-        return super::fail_inner(phase, CommissionError::InvalidSchedule);
-    };
-    *cal_state = AdcCalState::ResidualSettle {
-        stage: AdcResidualStage::ChopOff,
-        offset_i0,
-        offset_i1,
-        chop0: None,
-        deadline_us: deadline,
-    };
-    StepResult::At(deadline)
-}
+    let encoder_count = backend.read_mechanical_encoder_position_counts().await;
+    *adc_cal = Some(AdcCalResult {
+        adc_i0: offset_i0,
+        adc_i1: offset_i1,
+        encoder_count,
+    });
 
-async fn adc_calibrate_residual_settle<B: CommissioningBackend>(
-    phase: &mut InnerPhase,
-    backend: &mut B,
-) -> StepResult {
-    use foci_tmc4671::registers::{
-        ADC_I0_SCALE_OFFSET, ADC_I1_SCALE_OFFSET, PWM_BBM_H_BBM_L, PWM_SV_CHOP,
-    };
-
-    let InnerPhase::AdcCalibrate(cal_state) = phase else {
-        unreachable!("matched by the dispatcher");
-    };
-    let AdcCalState::ResidualSettle {
-        stage,
-        offset_i0,
-        offset_i1,
-        chop0,
-        deadline_us,
-    } = cal_state
-    else {
-        unreachable!("matched by the dispatcher");
-    };
-    let now_us = backend.elapsed_us();
-    if now_us < *deadline_us {
-        return StepResult::At(*deadline_us);
-    }
-    let pwm_sv_chop = match backend.read_register(PWM_SV_CHOP).await {
-        Ok(value) if value == residual_stage_chop_value(*stage) => value as u8,
-        _ => return super::fail_inner(phase, CommissionError::Spi),
-    };
-    let Ok(pwm_bbm) = backend.read_register(PWM_BBM_H_BBM_L).await else {
-        return super::fail_inner(phase, CommissionError::Spi);
-    };
-    let Ok(adc_i0_scale_offset) = backend.read_register(ADC_I0_SCALE_OFFSET).await else {
-        return super::fail_inner(phase, CommissionError::Spi);
-    };
-    let Ok(adc_i1_scale_offset) = backend.read_register(ADC_I1_SCALE_OFFSET).await else {
-        return super::fail_inner(phase, CommissionError::Spi);
-    };
-    let Some(next_sample_us) = now_us.checked_add(ADC_CALIBRATION_SAMPLE_PERIOD_US) else {
-        return super::fail_inner(phase, CommissionError::InvalidSchedule);
-    };
-    *cal_state = AdcCalState::ResidualSample {
-        stage: *stage,
-        offset_i0: *offset_i0,
-        offset_i1: *offset_i1,
-        adc_i0_scale_offset,
-        adc_i1_scale_offset,
-        pwm_sv_chop,
-        pwm_bbm,
-        adc_iux_sum: 0,
-        adc_iwy_sum: 0,
-        pid_flux_sum: 0,
-        pid_torque_sum: 0,
-        count: 0,
-        chop0: *chop0,
-        next_sample_us,
-    };
-    StepResult::At(next_sample_us)
-}
-
-async fn adc_calibrate_residual_sample<B: CommissioningBackend>(
-    phase: &mut InnerPhase,
-    sequence: InnerSequence,
-    adc_cal: &mut Option<AdcCalResult>,
-    backend: &mut B,
-) -> StepResult {
-    use foci_tmc4671::registers::{ADC_IWY_IUX, PID_TORQUE_FLUX_ACTUAL, PWM_SV_CHOP};
-
-    let InnerPhase::AdcCalibrate(cal_state) = phase else {
-        unreachable!("matched by the dispatcher");
-    };
-    let AdcCalState::ResidualSample {
-        stage,
-        offset_i0,
-        offset_i1,
-        adc_i0_scale_offset,
-        adc_i1_scale_offset,
-        pwm_sv_chop,
-        pwm_bbm,
-        adc_iux_sum,
-        adc_iwy_sum,
-        pid_flux_sum,
-        pid_torque_sum,
-        count,
-        chop0,
-        next_sample_us,
-    } = cal_state
-    else {
-        unreachable!("matched by the dispatcher");
-    };
-    let now_us = backend.elapsed_us();
-    if now_us < *next_sample_us {
-        return StepResult::At(*next_sample_us);
-    }
-    let Ok(adc_raw) = backend.read_register(ADC_IWY_IUX).await else {
-        return super::fail_inner(phase, CommissionError::Spi);
-    };
-    let Ok(pid_raw) = backend.read_register(PID_TORQUE_FLUX_ACTUAL).await else {
-        return super::fail_inner(phase, CommissionError::Spi);
-    };
-    *adc_iux_sum += i32::from(signed_lower_half(adc_raw));
-    *adc_iwy_sum += i32::from(signed_upper_half(adc_raw));
-    *pid_flux_sum += i32::from(signed_lower_half(pid_raw));
-    *pid_torque_sum += i32::from(signed_upper_half(pid_raw));
-    *count += 1;
-
-    if *count < ADC_CALIBRATION_SAMPLES {
-        let next_deadline = match crate::commissioning::schedule::next_grid_deadline(
-            *next_sample_us,
-            ADC_CALIBRATION_SAMPLE_PERIOD_US,
-            now_us,
-        ) {
-            Ok(deadline) => deadline,
-            Err(error) => return super::fail_inner(phase, error),
-        };
-        *next_sample_us = next_deadline;
-        return StepResult::At(next_deadline);
-    }
-
-    let evidence = residual_evidence(
-        *stage,
-        *count,
-        &ResidualRegisters {
-            pwm_sv_chop: *pwm_sv_chop,
-            pwm_bbm: *pwm_bbm,
-            adc_i0_scale_offset: *adc_i0_scale_offset,
-            adc_i1_scale_offset: *adc_i1_scale_offset,
-        },
-        &ResidualSums {
-            adc_iux: *adc_iux_sum,
-            adc_iwy: *adc_iwy_sum,
-            pid_flux: *pid_flux_sum,
-            pid_torque: *pid_torque_sum,
-        },
-    );
-
-    match *stage {
-        AdcResidualStage::ChopOff => {
-            if backend
-                .write_register_verified(PWM_SV_CHOP, PWM_CHOP_CENTERED_FOC)
-                .await
-                .is_err()
-            {
-                return super::fail_inner(phase, CommissionError::Spi);
-            }
-            let Some(deadline) = backend.elapsed_us().checked_add(ADC_CALIBRATION_SETTLE_US) else {
-                return super::fail_inner(phase, CommissionError::InvalidSchedule);
+    match sequence {
+        InnerSequence::Calibrate => {
+            *phase = InnerPhase::EncoderCheck {
+                state: EncoderCheckState::Setup,
             };
-            *cal_state = AdcCalState::ResidualSettle {
-                stage: AdcResidualStage::ChopOn,
-                offset_i0: *offset_i0,
-                offset_i1: *offset_i1,
-                chop0: Some(evidence),
-                deadline_us: deadline,
-            };
-            StepResult::At(deadline)
+            StepResult::PhaseChanged(CommissionPhase::EncoderCheck)
         }
-        AdcResidualStage::ChopOn => {
-            let encoder_count = backend.read_mechanical_encoder_position_counts().await;
-            let result = AdcCalResult {
-                adc_i0: *offset_i0,
-                adc_i1: *offset_i1,
-                encoder_count,
-                residuals: crate::commissioning::types::AdcCalResiduals {
-                    chop0: chop0.unwrap_or(AdcResidualEvidence::EMPTY),
-                    chop7: evidence,
-                },
+        InnerSequence::Selftest | InnerSequence::Commission => {
+            *phase = InnerPhase::CoilCheck {
+                state: CoilCheckState::CoilA(CoilTestState::Setup { phase: 0 }),
+                coil_a: None,
             };
-            *adc_cal = Some(result.clone());
-
-            match sequence {
-                InnerSequence::Calibrate => {
-                    *phase = InnerPhase::EncoderCheck {
-                        state: EncoderCheckState::Setup,
-                    };
-                    StepResult::PhaseChanged(CommissionPhase::EncoderCheck)
-                }
-                InnerSequence::Selftest | InnerSequence::Commission => {
-                    *phase = InnerPhase::CoilCheck {
-                        state: CoilCheckState::CoilA(CoilTestState::Setup { phase: 0 }),
-                        coil_a: None,
-                    };
-                    StepResult::PhaseChanged(CommissionPhase::CoilCheck)
-                }
-            }
+            StepResult::PhaseChanged(CommissionPhase::CoilCheck)
         }
     }
 }
@@ -577,13 +334,7 @@ pub(crate) async fn step_adc_calibrate<B: CommissioningBackend>(
         AdcCalState::Sample { .. } => adc_calibrate_sample(phase, backend).await,
 
         AdcCalState::Finalize { .. } => {
-            adc_calibrate_finalize(phase, sequence, selftest_results, backend).await
-        }
-
-        AdcCalState::ResidualSettle { .. } => adc_calibrate_residual_settle(phase, backend).await,
-
-        AdcCalState::ResidualSample { .. } => {
-            adc_calibrate_residual_sample(phase, sequence, adc_cal, backend).await
+            adc_calibrate_finalize(phase, sequence, adc_cal, selftest_results, backend).await
         }
     }
 }
@@ -598,10 +349,6 @@ mod tests {
 
     fn offset_sum(offset: u16) -> i32 {
         i32::from(offset.cast_signed()) * i32::from(ADC_CALIBRATION_SAMPLES)
-    }
-
-    fn pack_signed_halves(low: i16, high: i16) -> u32 {
-        (u32::from(high as u16) << 16) | u32::from(low as u16)
     }
 
     fn register_op_count(backend: &MockBackend) -> usize {
@@ -767,52 +514,6 @@ mod tests {
     }
 
     #[test]
-    fn late_adc_residual_sample_reads_one_bundle_and_skips_elapsed_slots() {
-        pollster::block_on(async {
-            let mut backend = MockBackend::new();
-            backend.elapsed_us_value = 3_500;
-            let mut phase = InnerPhase::AdcCalibrate(AdcCalState::ResidualSample {
-                stage: AdcResidualStage::ChopOff,
-                offset_i0: 33_000,
-                offset_i1: 33_100,
-                adc_i0_scale_offset: (256 << 16) | 33_000,
-                adc_i1_scale_offset: (256 << 16) | 33_100,
-                pwm_sv_chop: 0,
-                pwm_bbm: 0,
-                adc_iux_sum: 0,
-                adc_iwy_sum: 0,
-                pid_flux_sum: 0,
-                pid_torque_sum: 0,
-                count: 0,
-                chop0: None,
-                next_sample_us: 1_000,
-            });
-            let mut adc_cal = None;
-            let mut selftest_results = crate::selftest::SelftestResults::default();
-
-            let result = step_adc_calibrate(
-                &mut phase,
-                InnerSequence::Calibrate,
-                &mut adc_cal,
-                &mut selftest_results,
-                &mut backend,
-            )
-            .await;
-
-            assert!(matches!(result, StepResult::At(4_000)));
-            assert_eq!(register_op_count(&backend), 2);
-            assert!(matches!(
-                phase,
-                InnerPhase::AdcCalibrate(AdcCalState::ResidualSample {
-                    count: 1,
-                    next_sample_us: 4_000,
-                    ..
-                })
-            ));
-        });
-    }
-
-    #[test]
     fn adc_cal_stores_sentinel_after_motor_type_write() {
         pollster::block_on(async {
             let mut backend = MockBackend::new();
@@ -870,136 +571,65 @@ mod tests {
     }
 
     #[test]
-    fn adc_cal_records_open_loop_residuals_before_and_after_chop_restore() {
-        pollster::block_on(async {
-            use crate::commissioning::types::{
-                ADC_RESIDUAL_STAGE_CHOP_OFF, ADC_RESIDUAL_STAGE_CHOP_ON,
-            };
-            use foci_tmc4671::registers::{ADC_IWY_IUX, PID_TORQUE_FLUX_ACTUAL, PWM_BBM_H_BBM_L};
+    fn finalize_restores_chop_after_the_offsets_and_hands_off_to_the_next_phase() {
+        use foci_tmc4671::registers::{ADC_I0_SCALE_OFFSET, ADC_I1_SCALE_OFFSET, PWM_SV_CHOP};
 
-            let mut backend = MockBackend::new();
-            backend
-                .registers
-                .insert(ADC_IWY_IUX.addr(), pack_signed_halves(12, -34))
-                .unwrap();
-            backend
-                .registers
-                .insert(PID_TORQUE_FLUX_ACTUAL.addr(), pack_signed_halves(5, -7))
-                .unwrap();
-            backend
-                .registers
-                .insert(PWM_BBM_H_BBM_L.addr(), 0x0009_0009)
-                .unwrap();
+        for (sequence, expected_phase) in [
+            (InnerSequence::Calibrate, CommissionPhase::EncoderCheck),
+            (InnerSequence::Commission, CommissionPhase::CoilCheck),
+            (InnerSequence::Selftest, CommissionPhase::CoilCheck),
+        ] {
+            pollster::block_on(async {
+                let mut backend = MockBackend::new();
+                let mut phase = InnerPhase::AdcCalibrate(AdcCalState::Finalize {
+                    sum_i0: offset_sum(33_000),
+                    sum_i1: offset_sum(33_100),
+                });
+                let mut adc_cal = None;
+                let mut selftest_results = crate::selftest::SelftestResults::default();
 
-            let mut phase = InnerPhase::AdcCalibrate(AdcCalState::Finalize {
-                sum_i0: offset_sum(33_000),
-                sum_i1: offset_sum(33_100),
+                let result = step_adc_calibrate(
+                    &mut phase,
+                    sequence,
+                    &mut adc_cal,
+                    &mut selftest_results,
+                    &mut backend,
+                )
+                .await;
+
+                assert!(
+                    matches!(result, StepResult::PhaseChanged(phase_id) if phase_id == expected_phase),
+                    "{sequence:?}"
+                );
+                assert!(register_op_count(&backend) <= ADC_CALIBRATION_MAX_REGISTER_OPS_PER_ARM);
+                let cal = adc_cal.expect("ADC calibration result should be recorded");
+                assert_eq!(cal.adc_i0, 33_000);
+                assert_eq!(cal.adc_i1, 33_100);
+
+                let writes: std::vec::Vec<(u8, u32)> = backend
+                    .spi_log
+                    .iter()
+                    .filter_map(|op| match op {
+                        SpiOp::Write(addr, value) => Some((*addr, *value)),
+                        _ => None,
+                    })
+                    .collect();
+                let last_chop = writes
+                    .iter()
+                    .rposition(|(addr, _)| *addr == PWM_SV_CHOP.addr())
+                    .expect("finalize must write PWM_SV_CHOP");
+                assert_eq!(writes[last_chop].1, PWM_CHOP_CENTERED_FOC);
+                let last_offset = writes
+                    .iter()
+                    .rposition(|(addr, _)| {
+                        *addr == ADC_I0_SCALE_OFFSET.addr() || *addr == ADC_I1_SCALE_OFFSET.addr()
+                    })
+                    .expect("finalize must program the offsets");
+                assert!(
+                    last_offset < last_chop,
+                    "chop is restored only after the offsets are programmed"
+                );
             });
-            let mut adc_cal = None;
-            let mut selftest_results = crate::selftest::SelftestResults::default();
-
-            let mut scheduled = step_adc_calibrate(
-                &mut phase,
-                InnerSequence::Calibrate,
-                &mut adc_cal,
-                &mut selftest_results,
-                &mut backend,
-            )
-            .await;
-            assert!(matches!(scheduled, StepResult::At(250_000)));
-            assert!(register_op_count(&backend) <= ADC_CALIBRATION_MAX_REGISTER_OPS_PER_ARM);
-            assert!(adc_cal.is_none());
-
-            backend.elapsed_us_value = 250_000;
-            backend.spi_log.clear();
-            scheduled = step_adc_calibrate(
-                &mut phase,
-                InnerSequence::Calibrate,
-                &mut adc_cal,
-                &mut selftest_results,
-                &mut backend,
-            )
-            .await;
-            assert!(matches!(scheduled, StepResult::At(251_000)));
-            assert!(register_op_count(&backend) <= ADC_CALIBRATION_MAX_REGISTER_OPS_PER_ARM);
-
-            for _ in 0..ADC_CALIBRATION_SAMPLES {
-                let StepResult::At(deadline_us) = scheduled else {
-                    panic!("residual sampling should retain an absolute schedule");
-                };
-                backend.elapsed_us_value = deadline_us;
-                backend.spi_log.clear();
-                scheduled = step_adc_calibrate(
-                    &mut phase,
-                    InnerSequence::Calibrate,
-                    &mut adc_cal,
-                    &mut selftest_results,
-                    &mut backend,
-                )
-                .await;
-                assert!(register_op_count(&backend) <= ADC_CALIBRATION_MAX_REGISTER_OPS_PER_ARM);
-            }
-
-            let StepResult::At(deadline_us) = scheduled else {
-                panic!("chop restore should enter a scheduled settle");
-            };
-            backend.elapsed_us_value = deadline_us;
-            backend.spi_log.clear();
-            scheduled = step_adc_calibrate(
-                &mut phase,
-                InnerSequence::Calibrate,
-                &mut adc_cal,
-                &mut selftest_results,
-                &mut backend,
-            )
-            .await;
-            assert!(matches!(scheduled, StepResult::At(_)));
-            assert!(register_op_count(&backend) <= ADC_CALIBRATION_MAX_REGISTER_OPS_PER_ARM);
-
-            for _ in 0..ADC_CALIBRATION_SAMPLES {
-                let StepResult::At(deadline_us) = scheduled else {
-                    panic!("residual sampling should retain an absolute schedule");
-                };
-                backend.elapsed_us_value = deadline_us;
-                backend.spi_log.clear();
-                scheduled = step_adc_calibrate(
-                    &mut phase,
-                    InnerSequence::Calibrate,
-                    &mut adc_cal,
-                    &mut selftest_results,
-                    &mut backend,
-                )
-                .await;
-                assert!(register_op_count(&backend) <= ADC_CALIBRATION_MAX_REGISTER_OPS_PER_ARM);
-            }
-
-            assert!(matches!(
-                scheduled,
-                StepResult::PhaseChanged(CommissionPhase::EncoderCheck)
-            ));
-            let cal = adc_cal.expect("ADC calibration result should be recorded");
-            assert_eq!(cal.residuals.chop0.stage, ADC_RESIDUAL_STAGE_CHOP_OFF);
-            assert_eq!(cal.residuals.chop0.sample_count, 128);
-            assert_eq!(cal.residuals.chop0.pwm_sv_chop, 0);
-            assert_eq!(cal.residuals.chop0.pwm_bbm, 0x0009_0009);
-            assert_eq!(
-                cal.residuals.chop0.adc_i0_scale_offset,
-                (256 << 16) | 33_000
-            );
-            assert_eq!(
-                cal.residuals.chop0.adc_i1_scale_offset,
-                (256 << 16) | 33_100
-            );
-            assert_eq!(cal.residuals.chop0.adc_iux_mean_count, 12);
-            assert_eq!(cal.residuals.chop0.adc_iwy_mean_count, -34);
-            assert_eq!(cal.residuals.chop0.pid_flux_mean_count, 5);
-            assert_eq!(cal.residuals.chop0.pid_torque_mean_count, -7);
-
-            assert_eq!(cal.residuals.chop7.stage, ADC_RESIDUAL_STAGE_CHOP_ON);
-            assert_eq!(cal.residuals.chop7.sample_count, 128);
-            assert_eq!(cal.residuals.chop7.pwm_sv_chop, 7);
-            assert_eq!(cal.residuals.chop7.adc_iux_mean_count, 12);
-            assert_eq!(cal.residuals.chop7.pid_flux_mean_count, 5);
-        });
+        }
     }
 }

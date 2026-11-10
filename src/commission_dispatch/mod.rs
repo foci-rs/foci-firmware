@@ -24,7 +24,7 @@ pub use replies::{CommissionReplySink, emit_phase_reply, emit_terminal_reply};
 pub use restore_machine::{RestoreStep, TerminalRestoreMachine};
 
 use crate::commissioning::run_types::CommissionPhase;
-use crate::commissioning::types::{AdcCalResiduals, AdcCalResult, CommissionResult, EngineKind};
+use crate::commissioning::types::{AdcCalResult, CommissionResult, EngineKind};
 #[cfg(test)]
 use crate::commissioning::{
     CommissioningEngine,
@@ -156,7 +156,6 @@ fn zero_adc_cal_result() -> AdcCalResult {
         adc_i0: 0,
         adc_i1: 0,
         encoder_count: 0,
-        residuals: AdcCalResiduals::EMPTY,
     }
 }
 

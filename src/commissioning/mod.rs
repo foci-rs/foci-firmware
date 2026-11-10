@@ -558,8 +558,8 @@ mod tests {
             3_104,
             "InnerPhase size changed; the evidence groups in InnerResult add tail padding"
         );
-        assert_eq!(size_of::<CommissioningEngine>(), 4_624);
-        assert!(size_of::<CommissioningEngine>() <= 4_624);
+        assert_eq!(size_of::<CommissioningEngine>(), 4_576);
+        assert!(size_of::<CommissioningEngine>() <= 4_576);
         assert!(size_of::<CommissioningEngine>() <= 6_144);
         assert!(size_of::<capture_timing::CaptureTiming>() <= 64);
         assert!(size_of::<capture_timing::CaptureTimingEvidence>() <= 32);
@@ -790,7 +790,6 @@ mod tests {
             adc_i0: 11,
             adc_i1: 13,
             encoder_count: 17,
-            residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
         }
     }
 

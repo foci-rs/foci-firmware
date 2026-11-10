@@ -37,35 +37,6 @@ pub(crate) enum AdcCalState {
         sum_i0: i32,
         sum_i1: i32,
     },
-    ResidualSettle {
-        stage: AdcResidualStage,
-        offset_i0: u16,
-        offset_i1: u16,
-        chop0: Option<crate::commissioning::types::AdcResidualEvidence>,
-        deadline_us: u64,
-    },
-    ResidualSample {
-        stage: AdcResidualStage,
-        offset_i0: u16,
-        offset_i1: u16,
-        adc_i0_scale_offset: u32,
-        adc_i1_scale_offset: u32,
-        pwm_sv_chop: u8,
-        pwm_bbm: u32,
-        adc_iux_sum: i32,
-        adc_iwy_sum: i32,
-        pid_flux_sum: i32,
-        pid_torque_sum: i32,
-        count: u16,
-        chop0: Option<crate::commissioning::types::AdcResidualEvidence>,
-        next_sample_us: u64,
-    },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub(crate) enum AdcResidualStage {
-    ChopOff,
-    ChopOn,
 }
 
 #[derive(Debug, defmt::Format)]

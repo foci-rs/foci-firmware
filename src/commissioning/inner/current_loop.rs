@@ -3038,10 +3038,6 @@ pub(in crate::commissioning::inner) mod tests {
                 adc_i0: 0,
                 adc_i1: 0,
                 encoder_count: 163,
-                residuals: crate::commissioning::types::AdcCalResiduals {
-                    chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-                    chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-                },
             });
 
             let result = step_current_validate(

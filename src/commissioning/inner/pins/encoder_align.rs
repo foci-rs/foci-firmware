@@ -10,7 +10,7 @@ use crate::commissioning::encoder_domain::{EncoderCount, EncoderDomain};
 use crate::commissioning::inner::encoder::step_encoder_align;
 use crate::commissioning::inner::{EncoderAlignState, InnerPhase};
 use crate::commissioning::run_types::InnerSequence;
-use crate::commissioning::types::{AdcCalResiduals, AdcCalResult, StepResult};
+use crate::commissioning::types::{AdcCalResult, StepResult};
 use crate::selftest::{CommissionDiagnostics, SelftestResults};
 
 const GOLDEN_TRACE: &str = include_str!("golden/encoder_align.txt");
@@ -42,7 +42,6 @@ fn adc_result() -> AdcCalResult {
         adc_i0: 1,
         adc_i1: 2,
         encoder_count: 0,
-        residuals: AdcCalResiduals::EMPTY,
     }
 }
 

@@ -1944,7 +1944,6 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2077,7 +2076,6 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2127,7 +2125,6 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 77,
-                residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2173,7 +2170,6 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2259,7 +2255,6 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2296,7 +2291,6 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();

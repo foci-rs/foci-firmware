@@ -1749,7 +1749,6 @@ mod tests {
                     adc_i0: 0,
                     adc_i1: 0,
                     encoder_count: 0,
-                    residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
                 },
                 diagnostics: diagnostics([CommissionDiagnostic {
                     phase: CommissionPhase::EncoderCheck.to_u8(),
@@ -1819,7 +1818,6 @@ mod tests {
                     adc_i0: 3,
                     adc_i1: 4,
                     encoder_count: 5,
-                    residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
                 },
                 diagnostics: CommissionDiagnostics::default(),
             },

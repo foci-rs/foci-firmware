@@ -131,7 +131,6 @@ async fn calibrate_done_success_arms_electrical_before_steps() {
         adc_i0: 0,
         adc_i1: 0,
         encoder_count: 0,
-        residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
     };
 
     let trace = run_variant(
@@ -193,7 +192,6 @@ async fn calibrate_done_gain_restore_failure_disarms_without_arming() {
         adc_i0: 0,
         adc_i1: 0,
         encoder_count: 0,
-        residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
     };
 
     let trace = run_variant(
@@ -247,7 +245,6 @@ async fn calibrate_arm_pending_config_drain_failure_takes_the_existing_error_pat
         adc_i0: 0,
         adc_i1: 0,
         encoder_count: 0,
-        residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
     };
 
     let trace = run_variant(
