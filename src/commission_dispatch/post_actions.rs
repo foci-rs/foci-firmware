@@ -28,7 +28,7 @@ pub fn apply_stepper_post_action_state(
             StepperTaskDirective::StopCheck
         }
         StepperPostAction::ArmPreservePosition => {
-            crate::tmc_control::lifecycle::arm_motor_for_steps(state);
+            crate::commission_dispatch::lifecycle::arm_motor_for_steps(state);
             StepperTaskDirective::ArmCheck
         }
     }

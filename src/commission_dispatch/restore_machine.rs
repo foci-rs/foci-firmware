@@ -2,6 +2,7 @@
 
 use core::sync::atomic::Ordering::Relaxed;
 
+use crate::commission_dispatch::lifecycle::ArmMotorElectricalStep;
 use crate::commission_dispatch::{
     CommissionOutcome, DispatchState, PostActions, ReplyPayload, StepperPostAction, restore,
     validate_outer_gains, zero_adc_cal_result, zero_commission_result,
@@ -13,7 +14,6 @@ use crate::commissioning::types::{
     AdcCalResult, CommissionResult, CommissioningBackend, EngineKind, StepResult,
 };
 use crate::pid::OuterLoopGains;
-use crate::tmc_control::lifecycle::ArmMotorElectricalStep;
 use crate::tmc_safe_state::SafeStateRestoreStep;
 
 /// One advance of a terminal restore.
@@ -769,7 +769,7 @@ impl TerminalRestoreMachine {
         backend: &mut B,
         state: &mut DispatchState<'_>,
     ) -> RestoreStep {
-        crate::tmc_control::lifecycle::disarm_motor(backend, state).await;
+        crate::commission_dispatch::lifecycle::disarm_motor(backend, state).await;
         state
             .tmc
             .commissioning
@@ -789,7 +789,7 @@ impl TerminalRestoreMachine {
     /// Run the remaining mandatory disarm/safe-state steps and consume the
     /// machine, discarding whatever restore progress was in flight.
     ///
-    /// Always de-energizes through [`crate::tmc_control::lifecycle::disarm_motor`].
+    /// Always de-energizes through [`crate::commission_dispatch::lifecycle::disarm_motor`].
     pub async fn force_safe_terminal<B: CommissioningBackend>(
         &mut self,
         engine: &mut Option<CommissioningEngine>,
@@ -898,7 +898,8 @@ mod poll_disarm_motor_tests {
             &mut oracle_motor_enabled,
             &mut oracle_gains,
         );
-        crate::tmc_control::lifecycle::disarm_motor(&mut oracle_backend, &mut oracle_state).await;
+        crate::commission_dispatch::lifecycle::disarm_motor(&mut oracle_backend, &mut oracle_state)
+            .await;
 
         let mut backend = MockBackend::new();
         let mut calibrated = true;

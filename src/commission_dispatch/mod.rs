@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod characterization_tests;
 pub mod filters;
+pub mod lifecycle;
 pub mod pi_representation;
 #[cfg(test)]
 mod pi_representation_tests;
