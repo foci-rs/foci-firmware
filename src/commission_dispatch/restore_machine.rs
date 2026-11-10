@@ -784,9 +784,17 @@ impl TerminalRestoreMachine {
             .store(false, Relaxed);
         let status_error = self.terminal.status_error;
         let mut consumed = self.take_engine(engine);
+        let kind = consumed.kind();
+        let diagnostics = consumed.take_diagnostics();
         let gain_floor_timing = consumed.take_gain_floor_timing();
         RestoreStep::Done(CommissionOutcome::Terminal {
-            reply: self.cancelled_reply(consumed.oid(), status_error, gain_floor_timing),
+            reply: self.cancelled_reply(
+                consumed.oid(),
+                kind,
+                status_error,
+                diagnostics,
+                gain_floor_timing,
+            ),
             actions: PostActions {
                 stop_trace: true,
                 stepper: StepperPostAction::Stop,
@@ -831,7 +839,9 @@ impl TerminalRestoreMachine {
     fn cancelled_reply(
         &self,
         oid: u8,
+        kind: EngineKind,
         status_error: CommissionError,
+        diagnostics: crate::selftest::CommissionDiagnostics,
         gain_floor_timing: crate::commissioning::types::GainFloorTimingLog,
     ) -> ReplyPayload {
         let status = status_error.status_code();
@@ -842,6 +852,15 @@ impl TerminalRestoreMachine {
                 diagnostics: crate::selftest::CommissionDiagnostics::default(),
                 done_status: status,
             },
+            TerminalPayload::InnerFailed(error) if kind == EngineKind::Commission => {
+                ReplyPayload::CommissionPhase {
+                    oid,
+                    phase: 0,
+                    status: error.status_code(),
+                    diagnostics,
+                    gain_floor_timing,
+                }
+            }
             TerminalPayload::InnerFailed(_) | TerminalPayload::CalibrateDone(_) => {
                 ReplyPayload::CalibrateResult {
                     oid,

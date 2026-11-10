@@ -551,15 +551,14 @@ async fn a_cancelled_selftest_restore_reports_cancelled_in_a_selftest_reply() {
 }
 
 /// A cancelled restore that was draining an inner failure replies with a calibrate result for
-/// every engine kind, including selftest and commission. That is how it behaves today.
+/// calibrate and selftest engines. A commissioning engine replies in its own vocabulary.
 #[fixture_test]
-async fn a_cancelled_inner_failed_restore_replies_with_a_calibrate_result_for_every_engine() {
+async fn a_cancelled_inner_failed_restore_replies_with_calibrate_result_for_non_commission() {
     type EngineFactory = fn() -> CommissioningEngine;
     let cancelled = crate::commissioning::run_types::CommissionError::Cancelled;
-    let engines: [(&str, EngineFactory); 3] = [
+    let engines: [(&str, EngineFactory); 2] = [
         ("calibrate", calibrate_engine),
         ("selftest", selftest_engine),
-        ("commission", commission_engine),
     ];
     for (kind, engine) in engines {
         let mut machine = TerminalRestoreMachine::start(inner_failed_spi(), 0, 4095);
@@ -580,4 +579,65 @@ async fn a_cancelled_inner_failed_restore_replies_with_a_calibrate_result_for_ev
         assert!(actions.stop_trace, "{kind}");
         assert_eq!(actions.stepper, StepperPostAction::Stop, "{kind}");
     }
+}
+
+/// A shutdown during the restore that follows a failed gain-floor capture must still tell the
+/// host the real commissioning failure and hand over the gain-floor timing log.
+#[fixture_test]
+async fn a_cancelled_inner_failed_commission_restore_reports_the_inner_failure() {
+    let inner = crate::commissioning::run_types::CommissionError::GainFloorInsufficientCoverage;
+    let cancelled = crate::commissioning::run_types::CommissionError::Cancelled;
+    let mut engine = commission_engine();
+    let timing = crate::commissioning::types::GainFloorCaptureTiming {
+        capture_index: 2,
+        result: 3,
+        dropped_slots: 4,
+        valid_samples: 5,
+        first_dropped_slot: 6,
+        max_lateness_us: 7,
+        max_service_us: 8,
+        max_spi_wall_us: 9,
+        interference: crate::capture_interference::InterferenceSnapshot::default(),
+    };
+    engine
+        .gain_floor_timing_mut()
+        .push(timing)
+        .expect("log has room");
+    engine
+        .diagnostics_mut()
+        .push(crate::selftest::CommissionDiagnostic {
+            phase: crate::commissioning::run_types::CommissionPhase::ElectricalIdentification
+                .to_u8(),
+            code: 28,
+            status: 1,
+            value0: 820,
+            value1: 500,
+            value2: 0,
+        });
+    let mut machine = TerminalRestoreMachine::start(StepResult::InnerFailed(inner), 0, 4095);
+    machine.set_status_error(cancelled);
+    let outcome = cancel_with(&mut machine, engine).await;
+
+    let CommissionOutcome::Terminal { reply, actions } = outcome else {
+        panic!("expected a terminal outcome");
+    };
+    let ReplyPayload::CommissionPhase {
+        phase,
+        status,
+        diagnostics,
+        gain_floor_timing,
+        ..
+    } = reply
+    else {
+        panic!("expected CommissionPhase, got {}", reply_kind(&reply));
+    };
+    assert_eq!(phase, 0);
+    assert_eq!(status, inner.status_code());
+    assert_eq!(status, 113);
+    assert_eq!(gain_floor_timing.as_slice(), [timing]);
+    let items: heapless::Vec<_, 4> = diagnostics.iter().collect();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].code, 28);
+    assert!(actions.stop_trace);
+    assert_eq!(actions.stepper, StepperPostAction::Stop);
 }
