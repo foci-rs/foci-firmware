@@ -1,17 +1,30 @@
 //! Board-agnostic TMC control loop, parameterised over the board's hardware seam.
 
 mod board;
+mod cancel;
 #[cfg(test)]
 mod mock;
+mod shutdown;
 
 use core::sync::atomic::AtomicBool;
+use core::sync::atomic::Ordering::Relaxed;
 
 pub use board::{ChannelHandle, ControlBoard, MaintenanceExtras, ShutdownKind};
 
+use crate::state::stepper::{StepperChannelState, stepper_channel};
+use crate::state::tmc::{TmcChannelState, tmc_channel};
 use crate::tmc::TmcRequest;
 use crate::tmc_control::signals::TmcControlSignals;
 use crate::tmc_control::wake::{HomingWait, HomingWakePolicy};
 use crate::tmc_control::{ChannelDriver, ChannelScheduler, TmcControlConfig, bootstrap_tmc_safety};
+
+fn tmc_state(ch: u8) -> &'static TmcChannelState {
+    tmc_channel(ch).expect("validated TMC channel")
+}
+
+fn stepper_state(ch: u8) -> &'static StepperChannelState {
+    stepper_channel(ch).expect("validated TMC channel")
+}
 
 /// Shared control loop for `N` TMC channels.
 #[expect(dead_code)]
@@ -53,16 +66,55 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
 
     /// Run the control loop. Never returns.
     ///
-    /// Bootstraps every channel's safety registers in channel order, then waits on the board.
+    /// Bootstraps every channel's safety registers in channel order, then repeats one
+    /// iteration: trace servicing, status-pin store, restore and operator cancel, shutdown
+    /// handling, in that order.
     pub async fn run(&mut self) -> ! {
         self.bootstrap_channels().await;
         loop {
+            self.board.service_trace();
+            for ch in 0..N {
+                let gains = self.drivers[ch].runtime.stored_gains();
+                self.board.emit_control_state_frame(ch as u8, gains);
+            }
+
+            let levels = self.store_status_levels();
+
+            if !self.drive_restore_cancels().await {
+                continue;
+            }
+
+            let emergency_pending = self.signals.disable_signal.signaled()
+                || self.signals.fault_active.load(Relaxed)
+                || levels.contains(&true);
+            if !self.drive_operator_cancels(emergency_pending).await {
+                continue;
+            }
+
+            if self.signals.shutdown_active.load(Relaxed) {
+                self.handle_shutdown().await;
+                continue;
+            }
+            self.shutdown_handled = false;
+
             let deadline_us = self.board.now_us() + 1_000;
             let _ = self
                 .board
                 .wait(HomingWait::ReceiverOrDeadline, deadline_us)
                 .await;
         }
+    }
+
+    /// Sample every STATUS pin and publish the levels to the channel states.
+    fn store_status_levels(&mut self) -> [bool; N] {
+        let levels = self.board.status_levels();
+        for (ch, level) in levels.iter().enumerate() {
+            tmc_state(ch as u8)
+                .arming
+                .status_pin_asserted
+                .store(*level, Relaxed);
+        }
+        levels
     }
 
     async fn bootstrap_channels(&mut self) {
@@ -86,110 +138,4 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
 }
 
 #[cfg(test)]
-mod tests {
-    use core::future::Future;
-    use core::pin::pin;
-    use core::sync::atomic::AtomicBool;
-    use core::task::{Context, Poll, Waker};
-
-    use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
-    use embassy_sync::signal::Signal;
-    use foci_tmc4671::registers::{ADC_VM_LIMITS, STATUS_MASK};
-
-    use super::mock::{BoardEvent, MockBoard};
-    use super::*;
-    use crate::shutdown::ShutdownReason;
-    use crate::tmc_control::test_spi::TEST_CONFIG;
-
-    static SHUTDOWN_ACTIVE: AtomicBool = AtomicBool::new(false);
-    static QUEUE_FLUSH: AtomicBool = AtomicBool::new(false);
-    static FAULT_ACTIVE: AtomicBool = AtomicBool::new(false);
-    static DISABLE_SIGNAL: Signal<CriticalSectionRawMutex, ()> = Signal::new();
-    static HOMING_START_PENDING: AtomicBool = AtomicBool::new(false);
-
-    fn control_loop<const N: usize>(board: MockBoard<N>) -> TmcControlLoop<MockBoard<N>, N> {
-        TmcControlLoop::new(
-            board,
-            TmcControlSignals::new(
-                &SHUTDOWN_ACTIVE,
-                &QUEUE_FLUSH,
-                &FAULT_ACTIVE,
-                &DISABLE_SIGNAL,
-            ),
-            TmcControlConfig::new(168_000_000, 25_000, 1.0, TEST_CONFIG),
-            &HOMING_START_PENDING,
-        )
-    }
-
-    fn poll_until_blocked<const N: usize>(control: &mut TmcControlLoop<MockBoard<N>, N>) {
-        let mut run = pin!(control.run());
-        let mut cx = Context::from_waker(Waker::noop());
-        assert!(matches!(run.as_mut().poll(&mut cx), Poll::Pending));
-    }
-
-    #[test]
-    fn run_with_no_events_bootstraps_every_channel_once() {
-        let mut board = MockBoard::<2>::new();
-        board.script_wait(None);
-        board.script_wait(None);
-        let mut control = control_loop(board);
-
-        poll_until_blocked(&mut control);
-
-        let board = &control.board;
-        assert_eq!(
-            board.spi_writes_to(ADC_VM_LIMITS.addr()),
-            [(0, u32::MAX), (1, u32::MAX)]
-        );
-        assert_eq!(
-            board.spi_writes_to(STATUS_MASK.addr()),
-            [(0, 1 << 26), (1, 1 << 26)]
-        );
-        assert!(matches!(
-            board.events(),
-            [
-                BoardEvent::Channel(0),
-                BoardEvent::Channel(1),
-                BoardEvent::Wait(HomingWait::ReceiverOrDeadline, _),
-                BoardEvent::Wait(HomingWait::ReceiverOrDeadline, _),
-                BoardEvent::Wait(HomingWait::ReceiverOrDeadline, _),
-            ]
-        ));
-    }
-
-    #[test]
-    fn run_with_a_missing_device_enters_the_invalid_channel_shutdown() {
-        let mut board = MockBoard::<2>::new();
-        board.remove_device(1);
-        let mut control = control_loop(board);
-
-        poll_until_blocked(&mut control);
-
-        let board = &control.board;
-        assert_eq!(board.spi_writes_to(ADC_VM_LIMITS.addr()), [(0, u32::MAX)]);
-        assert!(
-            board
-                .events()
-                .contains(&BoardEvent::EnterShutdown(ShutdownKind::InvalidChannel(1)))
-        );
-    }
-
-    #[test]
-    fn run_with_a_failed_bootstrap_enters_the_stage_shutdown_and_bootstraps_the_next_channel() {
-        let mut board = MockBoard::<2>::new();
-        board.fail_adc_vm_limits_write(0);
-        let mut control = control_loop(board);
-
-        poll_until_blocked(&mut control);
-
-        let board = &control.board;
-        assert!(
-            board
-                .events()
-                .contains(&BoardEvent::EnterShutdown(ShutdownKind::Reason(
-                    ShutdownReason::TmcBootstrapCh0AdcVmLimitsWriteFailed
-                )))
-        );
-        assert_eq!(board.spi_writes_to(STATUS_MASK.addr()), [(1, 1 << 26)]);
-    }
-}
+mod tests;

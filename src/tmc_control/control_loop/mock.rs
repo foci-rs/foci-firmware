@@ -22,7 +22,7 @@ use crate::tmc_control::{
 };
 use crate::trace::sampling::TraceMode;
 
-const EVENT_CAPACITY: usize = 64;
+const EVENT_CAPACITY: usize = 256;
 
 /// One recorded call to a mutating [`ControlBoard`] method.
 #[derive(Debug, Clone, PartialEq, Eq)]

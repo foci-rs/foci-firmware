@@ -1,0 +1,97 @@
+//! Host tests of the shared control loop against the scripted [`MockBoard`].
+//!
+//! Every test is generic over the channel count and runs for `N = 1` and `N = 2` through
+//! [`for_each_n`]; a test that needs a second channel says so with an `_n2` suffix and is a
+//! plain `#[test]`.
+
+/// Define a test module `$name` whose `check::<N>()` body runs for `N = 1` and `N = 2`.
+macro_rules! for_each_n {
+    ($name:ident, $body:block) => {
+        mod $name {
+            use super::*;
+
+            fn check<const N: usize>() $body
+
+            #[test]
+            fn n1() {
+                check::<1>();
+            }
+
+            #[test]
+            fn n2() {
+                check::<2>();
+            }
+        }
+    };
+}
+
+mod bootstrap;
+mod cancel;
+mod iteration;
+mod shutdown;
+
+use core::future::Future;
+use core::pin::pin;
+use core::sync::atomic::AtomicBool;
+use core::sync::atomic::Ordering::Relaxed;
+use core::task::{Context, Poll, Waker};
+
+use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
+use embassy_sync::signal::Signal;
+use tokio::sync::MutexGuard;
+
+use super::mock::{BoardEvent, MockBoard};
+use super::*;
+use crate::commission_dispatch::test_support::SHARED_STATE_MUTEX;
+use crate::state::stepper::{NO_STEPPER_CHANNEL, STEPPER_DEADLINE_MISS_CHANNEL};
+use crate::tmc_control::TmcControlRuntime;
+use crate::tmc_control::test_spi::TEST_CONFIG;
+
+static SHUTDOWN_ACTIVE: AtomicBool = AtomicBool::new(false);
+static QUEUE_FLUSH: AtomicBool = AtomicBool::new(false);
+static FAULT_ACTIVE: AtomicBool = AtomicBool::new(false);
+static DISABLE_SIGNAL: Signal<CriticalSectionRawMutex, ()> = Signal::new();
+static HOMING_START_PENDING: AtomicBool = AtomicBool::new(false);
+
+/// Hold the shared-statics lock and return every static the loop reads to its power-on value.
+fn lock_and_reset() -> MutexGuard<'static, ()> {
+    let guard = SHARED_STATE_MUTEX.blocking_lock();
+    SHUTDOWN_ACTIVE.store(false, Relaxed);
+    QUEUE_FLUSH.store(false, Relaxed);
+    FAULT_ACTIVE.store(false, Relaxed);
+    DISABLE_SIGNAL.reset();
+    HOMING_START_PENDING.store(false, Relaxed);
+    STEPPER_DEADLINE_MISS_CHANNEL.store(NO_STEPPER_CHANNEL, Relaxed);
+    for ch in 0..2 {
+        TmcControlRuntime::reset_channel_state(
+            crate::state::tmc::tmc_channel(ch).expect("test channel"),
+            crate::state::stepper::stepper_channel(ch).expect("test channel"),
+        );
+        crate::state::tmc::tmc_channel(ch)
+            .expect("test channel")
+            .arming
+            .motor_armed
+            .store(false, Relaxed);
+    }
+    guard
+}
+
+fn control_loop<const N: usize>(board: MockBoard<N>) -> TmcControlLoop<MockBoard<N>, N> {
+    TmcControlLoop::new(
+        board,
+        TmcControlSignals::new(
+            &SHUTDOWN_ACTIVE,
+            &QUEUE_FLUSH,
+            &FAULT_ACTIVE,
+            &DISABLE_SIGNAL,
+        ),
+        TmcControlConfig::new(168_000_000, 25_000, 1.0, TEST_CONFIG),
+        &HOMING_START_PENDING,
+    )
+}
+
+fn poll_until_blocked<const N: usize>(control: &mut TmcControlLoop<MockBoard<N>, N>) {
+    let mut run = pin!(control.run());
+    let mut cx = Context::from_waker(Waker::noop());
+    assert!(matches!(run.as_mut().poll(&mut cx), Poll::Pending));
+}
