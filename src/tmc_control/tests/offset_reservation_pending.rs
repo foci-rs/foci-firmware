@@ -393,8 +393,7 @@ impl ReservationRig {
             .store(run_ma, Relaxed);
         self.tmc_state
             .host_config
-            .config_apply_pending
-            .fetch_or(crate::state::tmc::PENDING_CURRENT, Relaxed);
+            .raise_pending(crate::state::tmc::PENDING_CURRENT);
         let mut stored_inner_gains = None;
         let mut tmc = Tmc4671Spi::new(self.observed(RuntimeMockSpi::default()));
         let result = crate::tmc_control::pending_config::drain_pending_config(
@@ -431,8 +430,7 @@ fn drained_set_current_while_held_converges(run_ma: u32) {
         assert!(limit_offset_writes(&rig.log[drain_start..]).is_empty());
         assert_eq!(rig.committed(), 1_000);
         assert_eq!(
-            rig.tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_CURRENT,
+            rig.tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_CURRENT,
             0
         );
         assert_eq!(

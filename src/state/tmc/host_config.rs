@@ -39,7 +39,7 @@ pub struct HostConfigState {
     /// Config-time setters record state here instead of enqueueing requests, keeping the
     /// connect-time burst off the bounded TMC request channel (a dropped `#[klipper_command]` is
     /// an MCU shutdown).
-    pub config_apply_pending: AtomicU8,
+    config_apply_pending: AtomicU8,
     /// PID velocity limit that caps the position PID output; set by `tmc_set_velocity_limit`.
     pub velocity_limit_cfg: AtomicU32,
     /// Operational `PIDOUT_UQ_UD_LIMITS` value, recorded once the live diagnostic write succeeds.
@@ -124,6 +124,28 @@ impl HostConfigState {
     /// task that observes the bits. Config handlers must raise bits through this method.
     pub fn raise_pending(&self, bits: u8) {
         self.config_apply_pending.fetch_or(bits, Ordering::Release);
+    }
+
+    /// The `PENDING_*` bits currently recorded.
+    pub fn pending_bits(&self) -> u8 {
+        self.config_apply_pending.load(Ordering::Relaxed)
+    }
+
+    /// Clear `bits` before applying the items they name, so a handler that raises one of them
+    /// again while the drain runs is not lost.
+    pub(crate) fn claim_pending(&self, bits: u8) {
+        self.config_apply_pending.fetch_and(!bits, Ordering::AcqRel);
+    }
+
+    /// Put `bits` back after the item they name failed to apply, so the next drain retries it.
+    pub(crate) fn restore_pending(&self, bits: u8) {
+        self.config_apply_pending.fetch_or(bits, Ordering::Relaxed);
+    }
+
+    /// Replace the recorded `PENDING_*` bits, for tests that set up or reset drain state.
+    #[cfg(test)]
+    pub(crate) fn set_pending_for_test(&self, bits: u8) {
+        self.config_apply_pending.store(bits, Ordering::Relaxed);
     }
 
     /// Load and validate the retained outer-loop gains.

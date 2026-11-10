@@ -859,14 +859,13 @@ mod tests {
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
         tmc_state.host_config.run_current_ma_cfg.store(0, Relaxed);
-        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
 
         tmc_set_current(&mut ctx, &mut sender, 10, 800);
 
         assert_eq!(tmc_state.host_config.run_current_ma_cfg.load(Relaxed), 800);
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_CURRENT,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_CURRENT,
             0
         );
         assert!(ctx.last_request.borrow().is_none());
@@ -881,7 +880,7 @@ mod tests {
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
         tmc_state.host_config.run_current_ma_cfg.store(0, Relaxed);
-        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
 
         tmc_set_current(&mut ctx, &mut sender, 10, 10_000);
 
@@ -890,8 +889,7 @@ mod tests {
             10_000
         );
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_CURRENT,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_CURRENT,
             0
         );
         assert_eq!(ctx.last_shutdown, None);
@@ -905,7 +903,7 @@ mod tests {
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
         tmc_state.host_config.run_current_ma_cfg.store(800, Relaxed);
-        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
 
         tmc_set_current(&mut ctx, &mut sender, 10, 10_001);
 
@@ -915,8 +913,7 @@ mod tests {
         );
         assert_eq!(tmc_state.host_config.run_current_ma_cfg.load(Relaxed), 800);
         assert_eq!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_CURRENT,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_CURRENT,
             0
         );
     }
@@ -930,14 +927,13 @@ mod tests {
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
         tmc_state.host_config.run_current_ma_cfg.store(0, Relaxed);
-        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
 
         tmc_set_current(&mut ctx, &mut sender, 10, 1500);
 
         assert_eq!(tmc_state.host_config.run_current_ma_cfg.load(Relaxed), 1500);
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_CURRENT,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_CURRENT,
             0
         );
         assert!(ctx.last_request.borrow().is_none());
@@ -955,7 +951,7 @@ mod tests {
             .host_config
             .encoder_invert_cfg
             .store(None, Relaxed);
-        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
 
         tmc_set_encoder_dir(&mut ctx, &mut sender, 10, 1, 1);
 
@@ -964,8 +960,7 @@ mod tests {
             Some(true)
         );
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_ENCODER_DIR,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_ENCODER_DIR,
             0
         );
         assert!(ctx.last_request.borrow().is_none());
@@ -984,7 +979,7 @@ mod tests {
             .host_config
             .encoder_invert_cfg
             .store(None, Relaxed);
-        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
 
         tmc_set_encoder_dir(&mut ctx, &mut sender, 10, 1, 0);
 
@@ -993,8 +988,7 @@ mod tests {
             Some(false)
         );
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_ENCODER_DIR,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_ENCODER_DIR,
             0
         );
         assert!(ctx.last_request.borrow().is_none());
@@ -1008,7 +1002,7 @@ mod tests {
         let mut sender = ();
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
-        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
 
         tmc_set_pid_gains(&mut ctx, &mut sender, 10, 0x7fff, 0x7fff, 0x7fff, 0x7fff);
 
@@ -1021,8 +1015,7 @@ mod tests {
         assert_eq!(gains.torque_p.raw(), 0x7fff);
         assert_eq!(gains.torque_i.raw(), 0x7fff);
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_INNER_GAINS,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_INNER_GAINS,
             0
         );
         assert!(ctx.last_request.borrow().is_none());
@@ -1037,7 +1030,7 @@ mod tests {
         let mut sender = ();
         config_stepper_channel(ctx.state(), 10, 1).unwrap();
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
-        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
 
         tmc_set_pid_gains(&mut ctx, &mut sender, 10, 21, 22, 23, 24);
 
@@ -1050,8 +1043,7 @@ mod tests {
         assert_eq!(gains.torque_p.raw(), 23);
         assert_eq!(gains.torque_i.raw(), 24);
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_INNER_GAINS,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_INNER_GAINS,
             0
         );
         assert!(ctx.last_request.borrow().is_none());
@@ -1090,7 +1082,7 @@ mod tests {
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
         let confirmed = crate::pid::DEFAULT_OUTER_GAINS;
         tmc_state.host_config.store_outer_gains(confirmed, Relaxed);
-        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
 
         tmc_set_position_gains(&mut ctx, &mut sender, 10, 256, 3, 768, 4);
 
@@ -1103,8 +1095,7 @@ mod tests {
         assert_eq!(pending.velocity_p.raw(), 768);
         assert_eq!(pending.velocity_i.raw(), 4);
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_OUTER_GAINS,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_OUTER_GAINS,
             0
         );
         assert_eq!(
@@ -1126,7 +1117,7 @@ mod tests {
         let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
         let confirmed = crate::pid::test_outer_gains(641, 1, 1153, 2);
         tmc_state.host_config.store_outer_gains(confirmed, Relaxed);
-        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
 
         tmc_set_position_gains(&mut ctx, &mut sender, 10, 256, 3, 768, 4);
 
@@ -1139,8 +1130,7 @@ mod tests {
         assert_eq!(pending.velocity_p.raw(), 768);
         assert_eq!(pending.velocity_i.raw(), 4);
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_OUTER_GAINS,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_OUTER_GAINS,
             0
         );
         assert_eq!(
@@ -1217,7 +1207,7 @@ mod tests {
             .host_config
             .velocity_filter_hz
             .store(None, Relaxed);
-        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
 
         tmc_set_velocity_filter(&mut ctx, &mut sender, 10, 200);
 
@@ -1226,8 +1216,7 @@ mod tests {
             Some(200)
         );
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_FILTERS,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_FILTERS,
             0
         );
         assert!(ctx.last_request.borrow().is_none());
@@ -1248,7 +1237,7 @@ mod tests {
             .host_config
             .voltage_limit_cfg
             .store(16_000, Relaxed);
-        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
 
         tmc_set_voltage_limit(&mut ctx, &mut sender, 10, 29_000);
 
@@ -1257,8 +1246,7 @@ mod tests {
             29_000
         );
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_VOLTAGE_LIMIT,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_VOLTAGE_LIMIT,
             0
         );
         assert!(ctx.last_request.borrow().is_none());
@@ -1310,8 +1298,7 @@ mod tests {
             20_000
         );
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_VOLTAGE_LIMIT,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_VOLTAGE_LIMIT,
             0
         );
         assert!(ctx.last_request.borrow().is_none());
@@ -1336,8 +1323,7 @@ mod tests {
 
         assert_eq!(tmc_state.host_config.voltage_limit_cfg.load(Relaxed), 0);
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_VOLTAGE_LIMIT,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_VOLTAGE_LIMIT,
             0
         );
         assert_eq!(ctx.last_shutdown, None);
@@ -1750,8 +1736,7 @@ mod tests {
             1_300
         );
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_VELOCITY_FEEDFORWARD,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_VELOCITY_FEEDFORWARD,
             0
         );
         assert!(!tmc_state.feedforward.velocity_feedforward.load(Relaxed));
@@ -1799,8 +1784,7 @@ mod tests {
             300
         );
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_ACCEL_FEEDFORWARD,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_ACCEL_FEEDFORWARD,
             0
         );
         assert!(!tmc_state.feedforward.accel_feedforward.load(Relaxed));
@@ -1836,8 +1820,7 @@ mod tests {
 
         assert_eq!(tmc_state.host_config.filters_touched.load(Relaxed), 0b1010);
         assert_ne!(
-            tmc_state.host_config.config_apply_pending.load(Relaxed)
-                & crate::state::tmc::PENDING_FILTERS,
+            tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_FILTERS,
             0
         );
 
@@ -1857,11 +1840,11 @@ mod tests {
             .host_config
             .velocity_filter_hz
             .store(None, Relaxed);
-        tmc_state.host_config.config_apply_pending.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
 
         tmc_set_velocity_filter(&mut ctx, &mut sender, 10, 200);
 
-        let pending = tmc_state.host_config.config_apply_pending.load(Relaxed);
+        let pending = tmc_state.host_config.pending_bits();
         assert_ne!(
             pending & crate::state::tmc::PENDING_FILTERS,
             0,

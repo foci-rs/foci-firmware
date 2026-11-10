@@ -395,19 +395,18 @@ mod tests {
         channel
             .host_config
             .store_pending_outer_gains(crate::pid::test_outer_gains(4, 5, 6, 200), Relaxed);
-        channel.host_config.config_apply_pending.store(
+        channel.host_config.set_pending_for_test(
             PENDING_CURRENT
                 | PENDING_ENCODER_DIR
                 | PENDING_FILTERS
                 | PENDING_INNER_GAINS
                 | PENDING_OUTER_GAINS,
-            Relaxed,
         );
 
         channel.reset();
 
         assert_eq!(
-            channel.host_config.config_apply_pending.load(Relaxed),
+            channel.host_config.pending_bits(),
             0,
             "a bit surviving the reset that wiped its recorded value points \
              the drain at a value the host never sent"
@@ -598,10 +597,7 @@ mod reset_tests {
         state
             .host_config
             .store_pending_outer_gains(test_outer_gains(21, 22, 23, 24), Relaxed);
-        state
-            .host_config
-            .config_apply_pending
-            .store(PENDING_CURRENT, Relaxed);
+        state.host_config.set_pending_for_test(PENDING_CURRENT);
         state.commissioning.encoder_reversed.store(true, Relaxed);
         state
             .commissioning
@@ -711,7 +707,7 @@ mod reset_tests {
             ),
             (
                 "config_apply_pending",
-                u32::from(state.host_config.config_apply_pending.load(Relaxed))
+                u32::from(state.host_config.pending_bits())
             ),
             (
                 "status_pin_asserted",

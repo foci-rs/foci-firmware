@@ -1113,8 +1113,7 @@ mod tests {
                 .store(1_000, Relaxed);
             TEST_TMC_STATE
                 .host_config
-                .config_apply_pending
-                .store(crate::state::tmc::PENDING_CURRENT, Relaxed);
+                .set_pending_for_test(crate::state::tmc::PENDING_CURRENT);
 
             let mut tmc = Tmc4671Spi::new(RecordingSpi::default());
             let mut enable_pin = RecordingPin::default();
@@ -1147,13 +1146,7 @@ mod tests {
                 std::vec![(PID_TORQUE_FLUX_LIMITS.addr(), expected)],
                 "the delegation must reach the real drain, not report success without writing"
             );
-            assert_eq!(
-                TEST_TMC_STATE
-                    .host_config
-                    .config_apply_pending
-                    .load(Relaxed),
-                0
-            );
+            assert_eq!(TEST_TMC_STATE.host_config.pending_bits(), 0);
 
             TEST_TMC_STATE
                 .host_config
