@@ -27,7 +27,7 @@ use crate::tmc_control::{
 };
 use crate::trace::sampling::TraceMode;
 
-const EVENT_CAPACITY: usize = 256;
+const EVENT_CAPACITY: usize = 1024;
 
 /// One recorded call to a mutating [`ControlBoard`] method.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,7 +56,11 @@ pub(super) enum BoardEvent {
 /// Mock board with `N` channels.
 pub(super) struct MockBoard<const N: usize> {
     events: heapless::Vec<BoardEvent, EVENT_CAPACITY>,
-    wait_script: heapless::Deque<Option<TmcControlEvent>, 8>,
+    wait_script: heapless::Deque<Option<TmcControlEvent>, 64>,
+    /// Monotonic clock; `MaintenanceOnly` waits advance it to their deadline.
+    now_us: Cell<u64>,
+    trace_mode: TraceMode,
+    pending_trace_mode: Option<TraceMode>,
     device_present: [bool; N],
     adc_vm_limits_write_fails: [bool; N],
     status_flags: [Option<Result<u32, ()>>; N],
@@ -74,6 +78,9 @@ impl<const N: usize> MockBoard<N> {
         Self {
             events: heapless::Vec::new(),
             wait_script: heapless::Deque::new(),
+            now_us: Cell::new(0),
+            trace_mode: TraceMode::Dormant,
+            pending_trace_mode: None,
             device_present: [true; N],
             adc_vm_limits_write_fails: [false; N],
             status_flags: [None; N],
@@ -86,12 +93,19 @@ impl<const N: usize> MockBoard<N> {
         }
     }
 
-    /// Queue the result of the next `wait`. Once the script is empty, `wait` never completes.
+    /// Queue the result of the next `ReceiverOrDeadline` or `MaintenanceOnly` wait. Once the
+    /// script is empty, those waits never complete. `RunScheduler` and `ProcessRetained` return
+    /// `None` at once without consuming the script, as the trait documents.
     pub(super) fn script_wait(&mut self, result: Option<TmcControlEvent>) {
         assert!(
             self.wait_script.push_back(result).is_ok(),
             "wait script full"
         );
+    }
+
+    /// Make the next `service_trace` apply `mode`, as a host trace-mode request would.
+    pub(super) fn request_trace_mode(&mut self, mode: TraceMode) {
+        self.pending_trace_mode = Some(mode);
     }
 
     /// Make `channel(ch)` return `None`.
@@ -244,7 +258,7 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
     }
 
     fn now_us(&self) -> u64 {
-        0
+        self.now_us.get()
     }
 
     fn clock_ticks(&self) -> u32 {
@@ -264,9 +278,17 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
 
     async fn wait(&mut self, wait: HomingWait, deadline_us: u64) -> Option<TmcControlEvent> {
         self.record(BoardEvent::Wait(wait, deadline_us));
-        match self.wait_script.pop_front() {
-            Some(result) => result,
-            None => core::future::pending().await,
+        match wait {
+            HomingWait::RunScheduler | HomingWait::ProcessRetained => None,
+            HomingWait::ReceiverOrDeadline | HomingWait::MaintenanceOnly => {
+                if wait == HomingWait::MaintenanceOnly {
+                    self.now_us.set(self.now_us.get().max(deadline_us));
+                }
+                match self.wait_script.pop_front() {
+                    Some(result) => result,
+                    None => core::future::pending().await,
+                }
+            }
         }
     }
 
@@ -281,6 +303,7 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
         self.record(BoardEvent::QuiesceAll);
     }
 
+    /// Discard the queued events. A scripted timeout is not an event, so it survives the drain.
     fn drain_events(&mut self) {
         self.record(BoardEvent::DrainEvents);
         for _ in 0..self.wait_script.len() {
@@ -342,7 +365,7 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
         MaintenanceExtras {
             homing_state: 0,
             homing_triggered: 0xFF,
-            trace_mode: TraceMode::Dormant,
+            trace_mode: self.trace_mode,
         }
     }
 
@@ -385,6 +408,9 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
 
     fn service_trace(&mut self) {
         self.record(BoardEvent::ServiceTrace);
+        if let Some(mode) = self.pending_trace_mode.take() {
+            self.trace_mode = mode;
+        }
     }
 
     fn emit_control_state_frame(&mut self, ch: u8, _gains: Option<InnerLoopGains>) {

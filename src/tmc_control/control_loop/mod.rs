@@ -7,6 +7,7 @@ mod emergency;
 #[cfg(test)]
 mod mock;
 mod shutdown;
+mod wait;
 
 use core::sync::atomic::AtomicBool;
 use core::sync::atomic::Ordering::Relaxed;
@@ -17,7 +18,7 @@ use crate::state::stepper::{StepperChannelState, stepper_channel};
 use crate::state::tmc::{TmcChannelState, tmc_channel};
 use crate::tmc::TmcRequest;
 use crate::tmc_control::signals::TmcControlSignals;
-use crate::tmc_control::wake::{HomingWait, HomingWakePolicy};
+use crate::tmc_control::wake::HomingWakePolicy;
 use crate::tmc_control::{ChannelDriver, ChannelScheduler, TmcControlConfig, bootstrap_tmc_safety};
 
 fn tmc_state(ch: u8) -> &'static TmcChannelState {
@@ -70,8 +71,8 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
     ///
     /// Bootstraps every channel's safety registers in channel order, then repeats one
     /// iteration: trace servicing, status-pin store, restore and operator cancel, shutdown
-    /// handling, lease check, queue flush, emergency disable and commissioning-wait exit, in that
-    /// order.
+    /// handling, lease check, queue flush, emergency disable, commissioning-wait exit,
+    /// scheduler mode sync and the wait for work, in that order.
     pub async fn run(&mut self) -> ! {
         self.bootstrap_channels().await;
         loop {
@@ -112,11 +113,8 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
                 continue;
             }
 
-            let deadline_us = self.board.now_us() + 1_000;
-            let _ = self
-                .board
-                .wait(HomingWait::ReceiverOrDeadline, deadline_us)
-                .await;
+            self.sync_scheduler_modes();
+            let _ = self.wait_for_work().await;
         }
     }
 

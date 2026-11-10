@@ -31,6 +31,7 @@ mod containment;
 mod emergency;
 mod iteration;
 mod shutdown;
+mod wake;
 
 use core::future::Future;
 use core::pin::pin;
@@ -49,6 +50,7 @@ use crate::state::lifecycle::{HAS_RECEIVED_VALID_CLOCK, LAST_HOST_LIVENESS_TICKS
 use crate::state::stepper::{NO_STEPPER_CHANNEL, STEPPER_DEADLINE_MISS_CHANNEL};
 use crate::tmc_control::TmcControlRuntime;
 use crate::tmc_control::test_spi::TEST_CONFIG;
+use crate::tmc_control::wake::HomingWait;
 
 static SHUTDOWN_ACTIVE: AtomicBool = AtomicBool::new(false);
 static QUEUE_FLUSH: AtomicBool = AtomicBool::new(false);
@@ -93,6 +95,15 @@ fn control_loop<const N: usize>(board: MockBoard<N>) -> TmcControlLoop<MockBoard
         TmcControlConfig::new(168_000_000, 25_000, 1.0, TEST_CONFIG),
         &HOMING_START_PENDING,
     )
+}
+
+/// Control loop whose every driver has finished its bootstrap, so no bootstrap unit is due.
+fn ready_control_loop<const N: usize>(board: MockBoard<N>) -> TmcControlLoop<MockBoard<N>, N> {
+    let mut control = control_loop(board);
+    for driver in &mut control.drivers {
+        driver.force_ready_phase();
+    }
+    control
 }
 
 /// Board whose shutdown entry raises `SHUTDOWN_ACTIVE`, like the real boards.
