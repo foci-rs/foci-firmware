@@ -6,6 +6,7 @@
 
 pub mod actions;
 pub mod bootstrap;
+mod commission_pending_config;
 pub mod commission_poll;
 pub mod config;
 pub mod dispatch;

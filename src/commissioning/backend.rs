@@ -320,9 +320,9 @@ pub trait CommissionBackendHooks {
 /// Shared production commissioning backend core used by board crates.
 pub struct SharedCommissioningBackend<'a, Spi, Pin, Hooks> {
     channel: u8,
-    tmc: &'a mut Tmc4671Spi<Spi>,
+    pub(crate) tmc: &'a mut Tmc4671Spi<Spi>,
     enable_pin: &'a mut Pin,
-    tmc_state: &'static crate::state::tmc::TmcChannelState,
+    pub(crate) tmc_state: &'static crate::state::tmc::TmcChannelState,
     _hooks: PhantomData<fn() -> Hooks>,
 }
 
@@ -355,25 +355,6 @@ impl<'a, Spi, Pin, Hooks> SharedCommissioningBackend<'a, Spi, Pin, Hooks> {
             tmc_state,
             _hooks: PhantomData,
         }
-    }
-}
-
-impl<Spi, Pin, Hooks> CommissionPendingConfig for SharedCommissioningBackend<'_, Spi, Pin, Hooks>
-where
-    Spi: SpiDevice<u8>,
-    Hooks: CommissionBackendHooks,
-{
-    async fn drain_pending_config(
-        &mut self,
-        sink: PendingConfigSink<'_>,
-    ) -> Result<(), PendingConfigItem> {
-        crate::tmc_control::pending_config::drain_pending_config(
-            self.tmc,
-            self.tmc_state,
-            *Hooks::commission_tmc_config(),
-            sink,
-        )
-        .await
     }
 }
 
