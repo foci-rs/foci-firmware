@@ -1,5 +1,8 @@
 //! Pure homing-wake policy for the TMC control task.
 
+use core::sync::atomic::AtomicBool;
+use core::sync::atomic::Ordering::{AcqRel, Release};
+
 use crate::tmc::TmcRequest;
 
 /// Message consumed by the TMC control task.
@@ -9,6 +12,46 @@ pub enum TmcControlEvent {
     Request(TmcRequest),
     /// A coalescing doorbell for urgent homing preparation.
     HomingStart,
+}
+
+/// Result of one attempt to queue a [`TmcControlEvent`] for the control task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SendOutcome {
+    /// The event was queued.
+    Sent,
+    /// The queue was full; the event was dropped.
+    Full,
+    /// The control task's receiver is gone; the event was dropped.
+    NoReceiver,
+}
+
+/// Raise the homing-start latch and ring the control task's doorbell.
+///
+/// The latch is the authority on urgency: the control loop reads it on every iteration, so a
+/// dropped doorbell only costs wake latency. `send` queues the event and reports the outcome, or
+/// returns `None` when the board's sender is not initialised yet. It is not called when the latch
+/// was already set, which coalesces repeated notifications.
+///
+/// # Errors
+///
+/// Returns `Err(())` when `send` reports no sender. The latch is cleared first, so a retry
+/// cannot report success while no wake path exists. A full queue or a missing receiver keeps the
+/// latch and returns `Ok(())`.
+#[allow(clippy::result_unit_err)]
+pub fn notify_homing_start(
+    latch: &AtomicBool,
+    send: impl FnOnce(TmcControlEvent) -> Option<SendOutcome>,
+) -> Result<(), ()> {
+    if latch.swap(true, AcqRel) {
+        return Ok(());
+    }
+    match send(TmcControlEvent::HomingStart) {
+        Some(SendOutcome::Sent | SendOutcome::Full | SendOutcome::NoReceiver) => Ok(()),
+        None => {
+            latch.store(false, Release);
+            Err(())
+        }
+    }
 }
 
 /// Source selected by the control task for its next wait.
@@ -143,7 +186,94 @@ impl<T> HomingWakePolicy<T> {
 
 #[cfg(test)]
 mod tests {
+    use core::sync::atomic::AtomicBool;
+    use core::sync::atomic::Ordering::Relaxed;
+
     use super::*;
+
+    /// Run `notify_homing_start` with a sender answering `outcome` and count the sends.
+    fn notify_with(latch: &AtomicBool, outcome: Option<SendOutcome>) -> (Result<(), ()>, usize) {
+        let mut sends = 0;
+        let result = notify_homing_start(latch, |event| {
+            assert!(matches!(event, TmcControlEvent::HomingStart));
+            sends += 1;
+            outcome
+        });
+        (result, sends)
+    }
+
+    #[test]
+    fn notify_sets_latch_and_sends_once() {
+        let latch = AtomicBool::new(false);
+
+        let (result, sends) = notify_with(&latch, Some(SendOutcome::Sent));
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(sends, 1);
+        assert!(latch.load(Relaxed));
+    }
+
+    #[test]
+    fn notify_with_latch_already_set_does_not_send() {
+        let latch = AtomicBool::new(true);
+
+        let (result, sends) = notify_with(&latch, Some(SendOutcome::Sent));
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(sends, 0);
+        assert!(latch.load(Relaxed));
+    }
+
+    #[test]
+    fn notify_with_full_queue_keeps_latch_and_returns_ok() {
+        let latch = AtomicBool::new(false);
+
+        let (result, sends) = notify_with(&latch, Some(SendOutcome::Full));
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(sends, 1);
+        assert!(
+            latch.load(Relaxed),
+            "the loop reads the latch every iteration"
+        );
+    }
+
+    #[test]
+    fn notify_with_no_receiver_keeps_latch_and_returns_ok() {
+        let latch = AtomicBool::new(false);
+
+        let (result, sends) = notify_with(&latch, Some(SendOutcome::NoReceiver));
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(sends, 1);
+        assert!(latch.load(Relaxed));
+    }
+
+    #[test]
+    fn notify_with_uninitialised_sender_clears_latch_and_returns_err() {
+        let latch = AtomicBool::new(false);
+
+        let (result, sends) = notify_with(&latch, None);
+
+        assert_eq!(result, Err(()));
+        assert_eq!(sends, 1);
+        assert!(!latch.load(Relaxed));
+    }
+
+    #[test]
+    fn retry_after_uninitialised_sender_returns_err_again() {
+        let latch = AtomicBool::new(false);
+        assert_eq!(notify_with(&latch, None).0, Err(()));
+
+        let (result, _) = notify_with(&latch, None);
+
+        assert_eq!(
+            result,
+            Err(()),
+            "a cleared latch must not turn a retry into Ok"
+        );
+        assert!(!latch.load(Relaxed));
+    }
 
     #[test]
     fn homing_wake_dispatches_unlatched_requests_and_doorbells() {
