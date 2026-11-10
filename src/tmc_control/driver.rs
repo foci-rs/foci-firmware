@@ -198,6 +198,12 @@ impl ChannelDriver {
         self.phase
     }
 
+    /// Skip the bootstrap sequence so a loop test can start from a ready channel.
+    #[cfg(test)]
+    pub(crate) fn force_ready_phase(&mut self) {
+        self.phase = DriverPhase::Ready;
+    }
+
     /// Scheduler mode for this channel right now.
     pub fn mode(&self) -> ChannelMode {
         match self.phase {

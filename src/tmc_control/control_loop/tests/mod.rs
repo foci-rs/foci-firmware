@@ -27,6 +27,7 @@ macro_rules! for_each_n {
 
 mod bootstrap;
 mod cancel;
+mod containment;
 mod emergency;
 mod iteration;
 mod shutdown;
@@ -44,6 +45,7 @@ use tokio::sync::MutexGuard;
 use super::mock::{BoardEvent, MockBoard};
 use super::*;
 use crate::commission_dispatch::test_support::SHARED_STATE_MUTEX;
+use crate::state::lifecycle::{HAS_RECEIVED_VALID_CLOCK, LAST_HOST_LIVENESS_TICKS};
 use crate::state::stepper::{NO_STEPPER_CHANNEL, STEPPER_DEADLINE_MISS_CHANNEL};
 use crate::tmc_control::TmcControlRuntime;
 use crate::tmc_control::test_spi::TEST_CONFIG;
@@ -62,6 +64,8 @@ fn lock_and_reset() -> MutexGuard<'static, ()> {
     FAULT_ACTIVE.store(false, Relaxed);
     DISABLE_SIGNAL.reset();
     HOMING_START_PENDING.store(false, Relaxed);
+    HAS_RECEIVED_VALID_CLOCK.store(false, Relaxed);
+    LAST_HOST_LIVENESS_TICKS.store(0, Relaxed);
     STEPPER_DEADLINE_MISS_CHANNEL.store(NO_STEPPER_CHANNEL, Relaxed);
     for ch in 0..2 {
         TmcControlRuntime::reset_channel_state(

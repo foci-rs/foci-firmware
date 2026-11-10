@@ -1,5 +1,6 @@
 //! Scriptable [`ControlBoard`] that records every call, for host tests of the shared loop.
 
+use core::cell::Cell;
 use core::future::Future;
 use core::marker::PhantomData;
 use core::sync::atomic::AtomicBool;
@@ -62,6 +63,8 @@ pub(super) struct MockBoard<const N: usize> {
     status_levels: [bool; N],
     shutdown_flag: Option<&'static AtomicBool>,
     disable_signal_on_emergency_trace: Option<&'static Signal<CriticalSectionRawMutex, ()>>,
+    signal_on_clock_call: Option<(u32, &'static Signal<CriticalSectionRawMutex, ()>)>,
+    clock_calls: Cell<u32>,
     spi_writes: Rc<RefCell<Vec<(u8, u8, u32)>>>,
 }
 
@@ -77,6 +80,8 @@ impl<const N: usize> MockBoard<N> {
             status_levels: [false; N],
             shutdown_flag: None,
             disable_signal_on_emergency_trace: None,
+            signal_on_clock_call: None,
+            clock_calls: Cell::new(0),
             spi_writes: Rc::new(RefCell::new(Vec::new())),
         }
     }
@@ -123,6 +128,16 @@ impl<const N: usize> MockBoard<N> {
         self.disable_signal_on_emergency_trace = Some(signal);
     }
 
+    /// Make the `call`-th `clock_ticks` call (1-based) signal `signal`, as a STATUS interrupt
+    /// firing between two phases of one iteration would.
+    pub(super) fn signal_on_clock_call(
+        &mut self,
+        call: u32,
+        signal: &'static Signal<CriticalSectionRawMutex, ()>,
+    ) {
+        self.signal_on_clock_call = Some((call, signal));
+    }
+
     /// Calls recorded so far, in order.
     pub(super) fn events(&self) -> &[BoardEvent] {
         &self.events
@@ -135,6 +150,16 @@ impl<const N: usize> MockBoard<N> {
             .iter()
             .filter(|(_, written, _)| *written == addr)
             .map(|(ch, _, value)| (*ch, *value))
+            .collect()
+    }
+
+    /// `(register address, value)` of every successful SPI write on channel `ch`, in order.
+    pub(super) fn spi_writes_on(&self, ch: u8) -> Vec<(u8, u32)> {
+        self.spi_writes
+            .borrow()
+            .iter()
+            .filter(|(written_ch, _, _)| *written_ch == ch)
+            .map(|(_, addr, value)| (*addr, *value))
             .collect()
     }
 
@@ -223,6 +248,13 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
     }
 
     fn clock_ticks(&self) -> u32 {
+        let call = self.clock_calls.get() + 1;
+        self.clock_calls.set(call);
+        if let Some((signal_call, signal)) = self.signal_on_clock_call
+            && signal_call == call
+        {
+            signal.signal(());
+        }
         0
     }
 
@@ -251,6 +283,12 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
 
     fn drain_events(&mut self) {
         self.record(BoardEvent::DrainEvents);
+        for _ in 0..self.wait_script.len() {
+            let entry = self.wait_script.pop_front().expect("length checked");
+            if entry.is_none() {
+                assert!(self.wait_script.push_back(entry).is_ok());
+            }
+        }
     }
 
     fn lower_all_enable_pins(&mut self) {

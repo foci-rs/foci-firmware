@@ -2,6 +2,7 @@
 
 mod board;
 mod cancel;
+mod containment_phase;
 mod emergency;
 #[cfg(test)]
 mod mock;
@@ -69,7 +70,8 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
     ///
     /// Bootstraps every channel's safety registers in channel order, then repeats one
     /// iteration: trace servicing, status-pin store, restore and operator cancel, shutdown
-    /// handling and emergency disable, in that order.
+    /// handling, lease check, queue flush, emergency disable and commissioning-wait exit, in that
+    /// order.
     pub async fn run(&mut self) -> ! {
         self.bootstrap_channels().await;
         loop {
@@ -98,7 +100,15 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
             }
             self.shutdown_handled = false;
 
+            if self.check_lease() {
+                continue;
+            }
+            self.handle_queue_flush().await;
+
             if self.handle_emergency_disable(levels).await {
+                continue;
+            }
+            if self.exit_commission_wait() {
                 continue;
             }
 

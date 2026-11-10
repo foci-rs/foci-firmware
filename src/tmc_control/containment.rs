@@ -1,34 +1,68 @@
-//! Pure containment decisions for commissioning wait boundaries.
+//! Containment decisions for commissioning wait boundaries and the host-liveness lease.
 
-//! Pure containment decisions for commissioning wait boundaries.
+/// Breakdown of the host-liveness lease decision at one instant, for logging.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
+pub struct LeaseSnapshot {
+    /// Whether any of the first `N` channels is physically enabled.
+    pub any_enabled: bool,
+    /// Whether a valid `get_clock` has ever been received.
+    pub has_received_valid_clock: bool,
+    /// Timer value of the last host liveness proof.
+    pub last_liveness_ticks: u32,
+    /// Ticks elapsed from `last_liveness_ticks` to the sampled `now`.
+    pub elapsed_ticks: u32,
+    /// Whether the lease has expired.
+    pub expired: bool,
+}
 
-/// Whether the host-liveness lease has expired: any of the first `N` channels is
-/// physically enabled, and either no valid `get_clock` has ever been
-/// received, or more than five seconds (`5 * clock_freq` ticks) have elapsed
-/// since the last one. `now` must be a freshly sampled timer value at the
-/// call site, never a value captured once and reused across iterations.
-/// The lease is shared across all channels: it is armed whenever *any*
-/// channel is enabled, and does not disarm just because one channel
-/// disables while another remains enabled.
+impl LeaseSnapshot {
+    /// Read the shared lease statics and decide whether the lease has expired at `now`.
+    ///
+    /// The lease is shared across all channels: it is armed whenever any of the first `N`
+    /// channels is enabled, and does not disarm just because one channel disables while
+    /// another remains enabled. It has expired when no valid `get_clock` has ever been received,
+    /// or more than five seconds (`5 * clock_freq` ticks) have elapsed since the last one. `now`
+    /// must be a freshly sampled timer value, never one captured once and reused across
+    /// iterations.
+    pub fn capture<const N: usize>(now: u32, clock_freq: u32) -> Self {
+        use crate::state::lifecycle::{HAS_RECEIVED_VALID_CLOCK, LAST_HOST_LIVENESS_TICKS};
+        use core::sync::atomic::Ordering::Relaxed;
+
+        let any_enabled = (0..N).any(|channel| {
+            crate::state::tmc::tmc_channel(channel as u8)
+                .expect("validated TMC channel")
+                .arming
+                .enable_pin_asserted
+                .load(Relaxed)
+        });
+        let has_received_valid_clock = HAS_RECEIVED_VALID_CLOCK.load(Relaxed);
+        let last_liveness_ticks = LAST_HOST_LIVENESS_TICKS.load(Relaxed);
+        let elapsed_ticks = crate::helpers::clock::elapsed_ticks(now, last_liveness_ticks);
+        Self {
+            any_enabled,
+            has_received_valid_clock,
+            last_liveness_ticks,
+            elapsed_ticks,
+            expired: any_enabled && (!has_received_valid_clock || elapsed_ticks > 5 * clock_freq),
+        }
+    }
+}
+
+/// Whether the host-liveness lease has expired at `now`; see [`LeaseSnapshot::capture`].
 pub fn lease_expired<const N: usize>(now: u32, clock_freq: u32) -> bool {
-    use crate::state::lifecycle::{HAS_RECEIVED_VALID_CLOCK, LAST_HOST_LIVENESS_TICKS};
+    LeaseSnapshot::capture::<N>(now, clock_freq).expired
+}
+
+/// Whether channel `channel` holds state that must be driven to the safe state: the motor is
+/// enabled or armed, or a commissioning run is active or in flight.
+pub fn channel_needs_safe_state(channel: u8, driver: &super::ChannelDriver) -> bool {
     use core::sync::atomic::Ordering::Relaxed;
 
-    let any_enabled = (0..N).any(|channel| {
-        crate::state::tmc::tmc_channel(channel as u8)
-            .expect("validated TMC channel")
-            .arming
-            .enable_pin_asserted
-            .load(Relaxed)
-    });
-    if !any_enabled {
-        return false;
-    }
-    if !HAS_RECEIVED_VALID_CLOCK.load(Relaxed) {
-        return true;
-    }
-    let elapsed = crate::helpers::clock::elapsed_ticks(now, LAST_HOST_LIVENESS_TICKS.load(Relaxed));
-    elapsed > 5 * clock_freq
+    let tmc = crate::state::tmc::tmc_channel(channel).expect("validated TMC channel");
+    driver.runtime.is_motor_enabled()
+        || driver.runtime.is_commission_active()
+        || tmc.arming.motor_armed.load(Relaxed)
+        || tmc.commissioning.commission_in_flight.load(Relaxed)
 }
 
 /// What the P1 loop should do with the clock-sync lease this iteration.
