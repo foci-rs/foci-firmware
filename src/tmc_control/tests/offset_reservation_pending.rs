@@ -386,7 +386,7 @@ impl ReservationRig {
     async fn drain_set_current(
         &mut self,
         run_ma: u32,
-    ) -> Result<(), crate::tmc_control::pending_config::PendingConfigItem> {
+    ) -> Result<(), crate::commissioning::pending_config::PendingConfigItem> {
         self.tmc_state
             .host_config
             .run_current_ma_cfg
@@ -401,7 +401,7 @@ impl ReservationRig {
             &mut tmc,
             self.tmc_state,
             self.config.tmc,
-            crate::tmc_control::pending_config::PendingConfigSink {
+            crate::commissioning::pending_config::PendingConfigSink {
                 stored_inner_gains: &mut stored_inner_gains,
             },
         )

@@ -6,34 +6,10 @@
 use embedded_hal_async::spi::SpiDevice;
 use foci_tmc4671::spi::Tmc4671Spi;
 
-use crate::pid::InnerLoopGains;
+use crate::commissioning::pending_config::{PendingConfigItem, PendingConfigSink};
 use crate::state::tmc::TmcChannelState;
 use crate::tmc_control::filters::{BiquadFilterTarget, apply_drained_filter_keeping_newer_update};
 use crate::trace::control_state::AppliedRequest;
-
-/// Where the pending-config drain publishes state that must only be updated
-/// after a confirmed successful write.
-pub struct PendingConfigSink<'a> {
-    /// Where confirmed inner gains are published after a successful write.
-    pub stored_inner_gains: &'a mut Option<InnerLoopGains>,
-}
-
-/// Which recorded configuration item the pending-config drain failed on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
-pub enum PendingConfigItem {
-    /// `PIDOUT_UQ_UD_LIMITS`.
-    VoltageLimit,
-    /// `PID_TORQUE_FLUX_LIMITS`.
-    Current,
-    /// `ABN_DECODER_MODE`.
-    EncoderDir,
-    /// Flux and torque PI gains.
-    InnerGains,
-    /// Velocity and position PI gains.
-    OuterGains,
-    /// Biquad feedback filters.
-    Filters,
-}
 
 fn claim(tmc_state: &TmcChannelState, bit: u8) {
     tmc_state
@@ -272,6 +248,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pid::InnerLoopGains;
     use crate::tmc_control::test_spi::MockRawSpi;
     use foci_firmware_macros::fixture_test;
     use foci_tmc4671::spi::Tmc4671Spi;

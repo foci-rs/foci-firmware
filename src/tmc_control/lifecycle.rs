@@ -272,7 +272,7 @@ impl ArmMotorElectricalStep {
                     return Some(Err(CommissionError::SafeStateIncomplete));
                 }
                 if let Err(item) = backend
-                    .drain_pending_config(crate::tmc_control::pending_config::PendingConfigSink {
+                    .drain_pending_config(crate::commissioning::pending_config::PendingConfigSink {
                         stored_inner_gains: state.stored_gains,
                     })
                     .await
@@ -397,7 +397,7 @@ mod tests {
     use super::*;
     use crate::commission_dispatch::test_support::in_flight_commission_engine;
     use crate::commission_dispatch::test_support::{MockBackend, SpiOp, fresh_state_locals};
-    use crate::tmc_control::pending_config::PendingConfigItem;
+    use crate::commissioning::pending_config::PendingConfigItem;
     use foci_firmware_macros::fixture_test;
 
     fn dispatch_state<'a>(
@@ -1532,7 +1532,7 @@ mod tests {
 
     #[fixture_test]
     async fn arm_motor_electrical_step_refuses_when_the_pending_config_drain_fails() {
-        use crate::tmc_control::pending_config::PendingConfigItem;
+        use crate::commissioning::pending_config::PendingConfigItem;
         use core::sync::atomic::Ordering;
         let mut backend = MockBackend::new();
         let (_, mut en, mut gains) = fresh_state_locals();
@@ -2142,7 +2142,8 @@ mod tests {
 
     #[fixture_test]
     async fn drain_pending_config_worst_case_op_count_is_bounded() {
-        use crate::tmc_control::pending_config::{PendingConfigSink, drain_pending_config};
+        use crate::commissioning::pending_config::PendingConfigSink;
+        use crate::tmc_control::pending_config::drain_pending_config;
         use crate::tmc_control::test_spi::RuntimeMockSpi;
         use core::sync::atomic::Ordering::Relaxed;
         use foci_tmc4671::registers::ADVANCED_PI_REPRESENT_P_Q8_8_I_Q4_12;

@@ -4,8 +4,8 @@ use core::convert::Infallible;
 use core::marker::PhantomData;
 
 use crate::commissioning::current_limit::LimitWrite;
+use crate::commissioning::pending_config::{PendingConfigItem, PendingConfigSink};
 use crate::config::TmcConfig;
-use crate::tmc_control::pending_config::{PendingConfigItem, PendingConfigSink};
 use embedded_hal::digital::OutputPin;
 use embedded_hal_async::spi::{ErrorType, SpiDevice};
 use foci_tmc4671::current_limit::PidTorqueFluxLimit;

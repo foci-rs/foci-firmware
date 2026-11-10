@@ -243,7 +243,7 @@ async fn calibrate_arm_pending_config_drain_failure_takes_the_existing_error_pat
         core::sync::atomic::Ordering::Relaxed,
     );
     backend.pending_config_result =
-        Err(crate::tmc_control::pending_config::PendingConfigItem::Current);
+        Err(crate::commissioning::pending_config::PendingConfigItem::Current);
     let cal_result = crate::commissioning::types::AdcCalResult {
         adc_i0: 0,
         adc_i1: 0,

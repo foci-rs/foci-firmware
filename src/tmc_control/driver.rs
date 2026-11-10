@@ -368,7 +368,7 @@ impl ChannelDriver {
                 backend.tmc_spi(),
                 tmc_state,
                 ctx.config.tmc,
-                crate::tmc_control::pending_config::PendingConfigSink {
+                crate::commissioning::pending_config::PendingConfigSink {
                     stored_inner_gains: self.runtime.stored_gains_mut(),
                 },
             )
