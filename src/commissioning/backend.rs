@@ -755,6 +755,7 @@ mod tests {
     #[derive(Default)]
     struct RecordingSpi {
         writes: Vec<(u8, u32)>,
+        read_addrs: Vec<u8>,
     }
 
     impl embedded_hal_async::spi::ErrorType for RecordingSpi {
@@ -774,6 +775,7 @@ mod tests {
                             let value = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]);
                             self.writes.push((addr, value));
                         }
+                        Operation::Write(buf) if buf.len() == 1 => self.read_addrs.push(buf[0]),
                         Operation::Read(buf) => {
                             buf.fill(0);
                         }
@@ -794,6 +796,7 @@ mod tests {
                         let value = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]);
                         self.writes.push((addr, value));
                     }
+                    Operation::Write(buf) if buf.len() == 1 => self.read_addrs.push(buf[0]),
                     Operation::Read(buf) => {
                         buf.fill(0);
                     }
@@ -1247,5 +1250,47 @@ mod tests {
                 std::vec![(PID_POSITION_TARGET.addr(), 0x0102_0304)]
             );
         });
+    }
+
+    #[fixture_test]
+    fn capture_reads_reach_the_bus_in_program_order() {
+        let _guard = TEST_LOCK
+            .lock()
+            .expect("commissioning backend test lock is available");
+        reset_hooks();
+        let mut tmc = Tmc4671Spi::new(RecordingSpi::default());
+        let mut enable_pin = RecordingPin::default();
+
+        pollster::block_on(async {
+            let mut backend = SharedCommissioningBackend::<
+                RecordingSpi,
+                RecordingPin,
+                RecordingHooks,
+            >::new(0, &mut tmc, &mut enable_pin, &TEST_TMC_STATE);
+
+            backend
+                .read_register_pair(PID_POSITION_TARGET, ABN_DECODER_COUNT)
+                .await
+                .expect("recording SPI read succeeds");
+            backend
+                .read_capture_register(foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS)
+                .await
+                .expect("recording SPI read succeeds");
+            backend
+                .read_register_pair(ABN_DECODER_COUNT, PID_POSITION_TARGET)
+                .await
+                .expect("recording SPI read succeeds");
+        });
+
+        assert_eq!(
+            tmc.into_inner().read_addrs,
+            std::vec![
+                PID_POSITION_TARGET.addr(),
+                ABN_DECODER_COUNT.addr(),
+                foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS.addr(),
+                ABN_DECODER_COUNT.addr(),
+                PID_POSITION_TARGET.addr(),
+            ]
+        );
     }
 }
