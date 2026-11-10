@@ -39,6 +39,9 @@ pub struct AnalogSpan {
 }
 
 /// Lock-free counters shared between the USB pump and the analog tick.
+///
+/// Deltas are exact only when snapshots are taken from the lowest-priority task and every
+/// accounted span is synchronous (no `.await` inside).
 pub struct InterferenceCounters {
     analog_spans: AtomicU32,
     analog_busy_us: AtomicU32,
@@ -57,13 +60,31 @@ impl InterferenceCounters {
         }
     }
 
-    /// Reads all counters. The fields are not read as one atomic unit.
+    /// Reads all counters. The USB pair is retried until no USB span lands between its reads;
+    /// the analog fields change only at the lowest priority and need no retry.
     pub fn snapshot(&self) -> InterferenceSnapshot {
-        InterferenceSnapshot {
-            analog_spans: self.analog_spans.load(Ordering::Relaxed),
-            analog_busy_us: self.analog_busy_us.load(Ordering::Relaxed),
-            usb_spans: self.usb_spans.load(Ordering::Relaxed),
-            usb_busy_us: self.usb_busy_us.load(Ordering::Relaxed),
+        loop {
+            let usb_spans = self.usb_spans.load(Ordering::Relaxed);
+            let usb_busy_us = self.usb_busy_us.load(Ordering::Relaxed);
+            if usb_spans == self.usb_spans.load(Ordering::Relaxed) {
+                return InterferenceSnapshot {
+                    analog_spans: self.analog_spans.load(Ordering::Relaxed),
+                    analog_busy_us: self.analog_busy_us.load(Ordering::Relaxed),
+                    usb_spans,
+                    usb_busy_us,
+                };
+            }
+        }
+    }
+
+    /// Reads `now_us` and the USB total such that no USB span was recorded in between.
+    fn clock_with_usb_busy(&self, now_us: &impl Fn() -> u64) -> (u64, u32) {
+        loop {
+            let before = self.usb_busy_us.load(Ordering::Relaxed);
+            let now = now_us();
+            if before == self.usb_busy_us.load(Ordering::Relaxed) {
+                return (now, before);
+            }
         }
     }
 
@@ -74,26 +95,25 @@ impl InterferenceCounters {
             .fetch_add(duration_us(start_us, end_us), Ordering::Relaxed);
     }
 
-    /// Marks the start of an analog tick at `now_us`.
-    pub fn begin_analog_span(&self, now_us: u64) -> AnalogSpan {
+    /// Marks the start of an analog tick, reading the clock through `now_us`.
+    pub fn begin_analog_span(&self, now_us: impl Fn() -> u64) -> AnalogSpan {
+        let (start_us, usb_busy_at_start_us) = self.clock_with_usb_busy(&now_us);
         AnalogSpan {
-            start_us: now_us,
-            usb_busy_at_start_us: self.usb_busy_us.load(Ordering::Relaxed),
+            start_us,
+            usb_busy_at_start_us,
         }
     }
 
     /// Ends an analog tick. Only `sampled` ticks are counted. USB time recorded since
     /// [`Self::begin_analog_span`] is subtracted, because the USB pump preempts the tick.
     #[expect(clippy::needless_pass_by_value, reason = "consuming the span ends it")]
-    pub fn finish_analog_span(&self, span: AnalogSpan, now_us: u64, sampled: bool) {
+    pub fn finish_analog_span(&self, span: AnalogSpan, now_us: impl Fn() -> u64, sampled: bool) {
         if !sampled {
             return;
         }
-        let usb_during = self
-            .usb_busy_us
-            .load(Ordering::Relaxed)
-            .wrapping_sub(span.usb_busy_at_start_us);
-        let busy = duration_us(span.start_us, now_us).saturating_sub(usb_during);
+        let (end_us, usb_busy_now_us) = self.clock_with_usb_busy(&now_us);
+        let usb_during = usb_busy_now_us.wrapping_sub(span.usb_busy_at_start_us);
+        let busy = duration_us(span.start_us, end_us).saturating_sub(usb_during);
         self.analog_spans.fetch_add(1, Ordering::Relaxed);
         self.analog_busy_us.fetch_add(busy, Ordering::Relaxed);
     }
@@ -128,9 +148,9 @@ mod tests {
     #[test]
     fn analog_span_excludes_usb_time_that_preempted_it() {
         let counters = InterferenceCounters::new();
-        let span = counters.begin_analog_span(0);
+        let span = counters.begin_analog_span(|| 0);
         counters.record_usb_span(10, 40);
-        counters.finish_analog_span(span, 100, true);
+        counters.finish_analog_span(span, || 100, true);
         let snap = counters.snapshot();
         assert_eq!(snap.analog_spans, 1);
         assert_eq!(snap.analog_busy_us, 70);
@@ -140,8 +160,8 @@ mod tests {
     #[test]
     fn unsampled_analog_tick_is_not_counted() {
         let counters = InterferenceCounters::new();
-        let span = counters.begin_analog_span(0);
-        counters.finish_analog_span(span, 50, false);
+        let span = counters.begin_analog_span(|| 0);
+        counters.finish_analog_span(span, || 50, false);
         let snap = counters.snapshot();
         assert_eq!(snap.analog_spans, 0);
         assert_eq!(snap.analog_busy_us, 0);
@@ -153,8 +173,8 @@ mod tests {
         counters.record_usb_span(0, 10);
         let first = counters.snapshot();
         counters.record_usb_span(20, 25);
-        let span = counters.begin_analog_span(30);
-        counters.finish_analog_span(span, 38, true);
+        let span = counters.begin_analog_span(|| 30);
+        counters.finish_analog_span(span, || 38, true);
         let second = counters.snapshot();
         counters.record_usb_span(50, 90);
         let delta = second.delta_since(first);
@@ -167,6 +187,27 @@ mod tests {
                 usb_busy_us: 5,
             }
         );
+    }
+
+    #[test]
+    fn usb_span_recorded_while_reading_the_clock_is_not_booked_as_analog_time() {
+        let counters = InterferenceCounters::new();
+        let span = counters.begin_analog_span(|| 0);
+        let preempted = core::cell::Cell::new(false);
+        counters.finish_analog_span(
+            span,
+            || {
+                if !preempted.replace(true) {
+                    counters.record_usb_span(10, 40);
+                    return 50;
+                }
+                100
+            },
+            true,
+        );
+        let snap = counters.snapshot();
+        assert_eq!(snap.analog_busy_us, 70);
+        assert_eq!(snap.usb_busy_us, 30);
     }
 
     #[test]
