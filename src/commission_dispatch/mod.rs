@@ -160,9 +160,8 @@ fn zero_adc_cal_result() -> AdcCalResult {
 fn zero_commission_result() -> CommissionResult {
     use crate::commissioning::types::{
         CandidateGains, ClosedLoopActivationEvidence, CommissionTimingSummary, CurrentHoldEvidence,
-        CurrentValidationAxisEvidence, CurrentValidationEvidence, EncoderAlignmentEvidence,
-        GainsVerdict, InductanceEvidence, InductanceIdentificationEvidence, InnerResult,
-        ResistanceEvidence,
+        CurrentValidationAxisEvidence, CurrentValidationEvidence, GainsVerdict, InductanceEvidence,
+        InductanceIdentificationEvidence, InnerResult, ResistanceEvidence,
     };
 
     let inner = InnerResult {
@@ -223,7 +222,6 @@ fn zero_commission_result() -> CommissionResult {
             power_stage_tripped: false,
         },
         encoder_alignment_count: 0,
-        encoder_alignment: EncoderAlignmentEvidence::EMPTY,
         gains: GainsVerdict {
             gains_source: 0,
             axis_split_source: 0,

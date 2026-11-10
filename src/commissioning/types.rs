@@ -322,7 +322,6 @@ pub struct InnerResult {
     pub resistance: ResistanceEvidence,
 
     pub encoder_alignment_count: u32,
-    pub encoder_alignment: EncoderAlignmentEvidence,
 
     pub gains: GainsVerdict,
     pub validation: CurrentValidationEvidence,

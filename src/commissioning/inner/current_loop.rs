@@ -14,9 +14,9 @@ use crate::commissioning::run_types::{
 use crate::commissioning::transient_buffer::{CaptureDirection, TransientBuffer};
 use crate::commissioning::types::{
     CandidateGains, ClosedLoopActivationEvidence, CommissionResult, CommissioningBackend,
-    CurrentHoldEvidence, CurrentValidationAxisEvidence, CurrentValidationEvidence,
-    EncoderAlignmentEvidence, GainsVerdict, InductanceEvidence, InductanceIdentificationEvidence,
-    InnerResult, ResistanceEvidence, StepResult,
+    CurrentHoldEvidence, CurrentValidationAxisEvidence, CurrentValidationEvidence, GainsVerdict,
+    InductanceEvidence, InductanceIdentificationEvidence, InnerResult, ResistanceEvidence,
+    StepResult,
 };
 use crate::permille::Permille;
 use crate::tmc_register_values::{
@@ -1940,9 +1940,6 @@ fn current_validate_finalize(
             power_stage_tripped: resistance.current.power_stage_tripped(),
         },
         encoder_alignment_count: alignment.map_or(0, |result| result.encoder_count),
-        encoder_alignment: alignment.map_or(EncoderAlignmentEvidence::EMPTY, |result| {
-            result.encoder_alignment
-        }),
         gains: GainsVerdict {
             gains_source: data.current_loop_evidence.gains_source,
             axis_split_source: data.current_loop_evidence.axis_split_source,
@@ -3078,9 +3075,6 @@ pub(in crate::commissioning::inner) mod tests {
                     );
                     assert_eq!(result.inner.validation.axes, CURRENT_VALIDATION_AXIS_FLUX);
                     assert_eq!(result.inner.encoder_alignment_count, 163);
-                    assert_eq!(result.inner.encoder_alignment.electrical_residual_counts, 3);
-                    assert_eq!(result.inner.encoder_alignment.stability_counts, 1);
-                    assert_eq!(result.inner.encoder_alignment.counts_per_electrical_rev, 80);
                     assert_eq!(result.inner.resistance.peak_abs_current_count, 1_440);
                     assert_eq!(
                         result.inner.resistance.max_abs_steady_mean_current_count,

@@ -980,7 +980,6 @@ pub fn accepted_commission_result() -> crate::commissioning::types::CommissionRe
                 power_stage_tripped: false,
             },
             encoder_alignment_count: 0,
-            encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
             gains: crate::commissioning::types::GainsVerdict {
                 gains_source: crate::commissioning::analysis::CURRENT_GAINS_SOURCE_MEASURED,
                 axis_split_source: crate::commissioning::analysis::AXIS_SPLIT_SOURCE_NONE,

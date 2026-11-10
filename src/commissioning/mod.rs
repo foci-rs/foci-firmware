@@ -548,14 +548,14 @@ mod tests {
 
         // These sizes include tail padding from the nested evidence groups in `InnerResult`.
         assert_eq!(size_of::<TraceRunState>(), 12);
-        assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 696);
+        assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 640);
         assert_eq!(
             size_of::<inner::InnerPhase>(),
-            3_168,
+            3_104,
             "InnerPhase size changed; the evidence groups in InnerResult add tail padding"
         );
-        assert_eq!(size_of::<CommissioningEngine>(), 4_704);
-        assert!(size_of::<CommissioningEngine>() <= 4_704);
+        assert_eq!(size_of::<CommissioningEngine>(), 4_640);
+        assert!(size_of::<CommissioningEngine>() <= 4_640);
         assert!(size_of::<CommissioningEngine>() <= 6_144);
         assert!(size_of::<capture_timing::CaptureTiming>() <= 64);
         assert!(size_of::<capture_timing::CaptureTimingEvidence>() <= 32);
@@ -567,15 +567,15 @@ mod tests {
             size_of::<crate::commissioning::transient_buffer::DelayTimestampOffsets>(),
             514
         );
-        assert_eq!(engine_step, 3_392);
-        assert!(engine_step <= 3_392);
-        assert_eq!(step_inner, 3_344);
-        assert!(step_inner <= 3_344);
+        assert_eq!(engine_step, 3_152);
+        assert!(engine_step <= 3_152);
+        assert_eq!(step_inner, 3_104);
+        assert!(step_inner <= 3_104);
         assert_eq!(electrical_id, 640);
         assert!(electrical_id <= 640);
         assert!(electrical_id <= 720);
-        assert_eq!(scheduled_step, 3_472);
-        assert!(scheduled_step <= 3_472);
+        assert_eq!(scheduled_step, 3_232);
+        assert!(scheduled_step <= 3_232);
     }
 
     fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {
@@ -641,7 +641,6 @@ mod tests {
                 power_stage_tripped: false,
             },
             encoder_alignment_count: 0,
-            encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
             gains: crate::commissioning::types::GainsVerdict {
                 gains_source: crate::commissioning::analysis::CURRENT_GAINS_SOURCE_MEASURED,
                 axis_split_source: crate::commissioning::analysis::AXIS_SPLIT_SOURCE_NONE,
