@@ -116,6 +116,8 @@ pub struct MockBackend {
     /// Snapshots returned by `interference_snapshot` in order; the default once exhausted.
     pub interference_snapshots: Vec<crate::capture_interference::InterferenceSnapshot, 4>,
     interference_snapshot_pos: core::cell::Cell<usize>,
+    /// Deadlines passed to `defer_analog_until`, in call order.
+    pub analog_defer_calls: core::cell::RefCell<std::vec::Vec<u64>>,
     pub shutdown_requested: bool,
     pub current_limit_value: PidTorqueFluxLimit,
     pub pwm_maxcnt_value: u16,
@@ -244,6 +246,7 @@ impl MockBackend {
             spi_elapsed_step_us: 0,
             interference_snapshots: Vec::new(),
             interference_snapshot_pos: core::cell::Cell::new(0),
+            analog_defer_calls: core::cell::RefCell::new(std::vec::Vec::new()),
             shutdown_requested: false,
             current_limit_value: PidTorqueFluxLimit::ZERO,
             pwm_maxcnt_value: 4095,
@@ -800,6 +803,10 @@ impl CommissionTiming for MockBackend {
             .get(position)
             .copied()
             .unwrap_or_default()
+    }
+
+    fn defer_analog_until(&self, deadline_us: u64) {
+        self.analog_defer_calls.borrow_mut().push(deadline_us);
     }
 
     fn delay_us(&mut self, us: u32) -> impl core::future::Future<Output = ()> {

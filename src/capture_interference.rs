@@ -48,7 +48,11 @@ pub struct InterferenceCounters {
     analog_busy_us: AtomicU32,
     usb_spans: AtomicU32,
     usb_busy_us: AtomicU32,
+    analog_defer_deadline_us: AtomicU32,
 }
+
+/// Longest deferral window accepted; a deadline further ahead is wrap or garbage and is ignored.
+const MAX_DEFER_AHEAD_US: u32 = 10_000;
 
 impl InterferenceCounters {
     /// Creates zeroed counters; `const` so the counters can live in a `static`.
@@ -58,7 +62,28 @@ impl InterferenceCounters {
             analog_busy_us: AtomicU32::new(0),
             usb_spans: AtomicU32::new(0),
             usb_busy_us: AtomicU32::new(0),
+            analog_defer_deadline_us: AtomicU32::new(0),
         }
+    }
+
+    /// Defers analog sampling until `deadline_us` (monotonic microseconds), so a capture's
+    /// timed slots are not overrun by blocking ADC reads; the deadline expires on its own if
+    /// the capture is dropped before it can clear it.
+    pub fn defer_analog_until(&self, deadline_us: u64) {
+        // Zero means "never armed", so a deadline that truncates to zero is nudged to one.
+        let low = (deadline_us as u32).max(1);
+        self.analog_defer_deadline_us.store(low, Ordering::Relaxed);
+    }
+
+    /// True while `now_us` is before an armed deadline at most 10 ms ahead; anything else is a
+    /// stale or garbage deadline and must not suppress thermistor sampling.
+    pub fn analog_deferred(&self, now_us: u64) -> bool {
+        let deadline = self.analog_defer_deadline_us.load(Ordering::Relaxed);
+        if deadline == 0 {
+            return false;
+        }
+        let remaining = deadline.wrapping_sub(now_us as u32);
+        remaining != 0 && remaining <= MAX_DEFER_AHEAD_US
     }
 
     /// Reads all counters. The USB pair is retried until no USB span lands between its reads;
@@ -138,6 +163,42 @@ fn duration_us(start_us: u64, end_us: u64) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn analog_is_deferred_before_the_deadline_and_not_at_or_after_it() {
+        let counters = InterferenceCounters::new();
+        counters.defer_analog_until(6_000);
+        assert!(counters.analog_deferred(1_000));
+        assert!(counters.analog_deferred(5_999));
+        assert!(!counters.analog_deferred(6_000));
+        assert!(!counters.analog_deferred(6_001));
+    }
+
+    #[test]
+    fn analog_is_not_deferred_when_never_armed() {
+        let counters = InterferenceCounters::new();
+        assert!(!counters.analog_deferred(0));
+        assert!(!counters.analog_deferred(123_456));
+    }
+
+    #[test]
+    fn analog_deferral_is_correct_across_the_u32_wrap() {
+        let counters = InterferenceCounters::new();
+        let start = u64::from(u32::MAX) - 2_000;
+        counters.defer_analog_until(start + 6_000);
+        assert!(counters.analog_deferred(start));
+        assert!(counters.analog_deferred(u64::from(u32::MAX) + 1_000));
+        assert!(!counters.analog_deferred(start + 6_000));
+        assert!(!counters.analog_deferred(start + 7_000));
+    }
+
+    #[test]
+    fn stale_deadline_after_a_long_time_is_not_deferred() {
+        let counters = InterferenceCounters::new();
+        counters.defer_analog_until(6_000);
+        assert!(!counters.analog_deferred(6_000 + 3_000_000_000));
+        assert!(!counters.analog_deferred(6_000 + 1_000_000));
+    }
 
     #[test]
     fn usb_span_adds_one_span_and_its_duration() {

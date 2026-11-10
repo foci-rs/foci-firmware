@@ -6,6 +6,7 @@ use crate::commissioning::types::{GainFloorCaptureTiming, NO_DROPPED_SLOT};
 
 const SAMPLE_PERIOD_US: u32 = 60;
 pub(crate) const CAPTURE_DURATION_US: u32 = 5_000;
+const ANALOG_DEFER_MARGIN_US: u64 = 1_000;
 const MAX_SAMPLES: usize = 200;
 const MOTION_ABORT_THRESHOLD: u32 = 32_760;
 const MAX_OVERRUN_SLOTS: u32 = 8;
@@ -35,6 +36,7 @@ where
     let interference_start = backend.interference_snapshot();
     let capture_start = backend.elapsed_us();
     let capture_deadline = capture_start + u64::from(CAPTURE_DURATION_US);
+    backend.defer_analog_until(capture_deadline + ANALOG_DEFER_MARGIN_US);
     let mut position_0: Option<i32> = None;
     let mut overrun_slots: u32 = 0;
     let mut first_dropped_slot = NO_DROPPED_SLOT;
@@ -115,6 +117,7 @@ where
         .interference_snapshot()
         .delta_since(interference_start);
     backend.set_enable_pin(false);
+    backend.defer_analog_until(backend.elapsed_us());
 
     *timing = GainFloorCaptureTiming {
         dropped_slots: overrun_slots.min(u32::from(u8::MAX)) as u8,
@@ -200,6 +203,22 @@ mod tests {
             .with_pid_flux_actual(flux)
             .with_pid_torque_actual(torque)
             .into()
+    }
+
+    #[test]
+    fn capture_opens_the_analog_deferral_first_and_closes_it_last() {
+        let mut backend = MockBackend::new();
+        backend.elapsed_us_value = 10_000;
+        backend.advance_elapsed_on_delay = true;
+        let (result, _) = timed_capture(&mut backend);
+        assert_eq!(result, Ok(()));
+        let calls = backend.analog_defer_calls.borrow();
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[0], 10_000 + u64::from(CAPTURE_DURATION_US) + 1_000);
+        assert!(
+            calls[1] < calls[0],
+            "close must be earlier than the open deadline"
+        );
     }
 
     #[test]

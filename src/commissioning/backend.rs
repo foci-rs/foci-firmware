@@ -203,6 +203,10 @@ pub trait CommissionTiming {
         crate::capture_interference::InterferenceSnapshot::default()
     }
 
+    /// Suppresses analog sampling until `deadline_us` on the `elapsed_us` clock; the default
+    /// does nothing.
+    fn defer_analog_until(&self, _deadline_us: u64) {}
+
     /// Cooperative microsecond delay that yields to higher-priority tasks.
     ///
     /// Implementations must override; the default panics.
@@ -641,6 +645,10 @@ where
 
     fn interference_snapshot(&self) -> crate::capture_interference::InterferenceSnapshot {
         crate::capture_interference::CAPTURE_INTERFERENCE.snapshot()
+    }
+
+    fn defer_analog_until(&self, deadline_us: u64) {
+        crate::capture_interference::CAPTURE_INTERFERENCE.defer_analog_until(deadline_us);
     }
 
     async fn delay_us(&mut self, us: u32) {
