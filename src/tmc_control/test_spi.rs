@@ -43,16 +43,22 @@ impl RuntimeMockSpi {
         self
     }
 
-    pub(crate) fn attempted_write_to(&self, register: foci_tmc4671::registers::Register) -> bool {
+    pub(crate) fn attempted_write_to(
+        &self,
+        register: impl foci_tmc4671::registers::ReadableRegister,
+    ) -> bool {
         self.write_attempts
             .iter()
-            .any(|(addr, _)| *addr == register.addr())
+            .any(|(addr, _)| *addr == register.read_addr())
     }
 
-    pub(crate) fn read_requested(&self, register: foci_tmc4671::registers::Register) -> bool {
+    pub(crate) fn read_requested(
+        &self,
+        register: impl foci_tmc4671::registers::ReadableRegister,
+    ) -> bool {
         self.read_requests
             .iter()
-            .any(|addr| *addr == register.addr())
+            .any(|addr| *addr == register.read_addr())
     }
 
     pub(crate) fn echo_writes(mut self) -> Self {

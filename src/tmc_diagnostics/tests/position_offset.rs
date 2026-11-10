@@ -579,9 +579,10 @@ async fn offset_diagnostic_restores_on_every_failure_path() {
             &spi.writes,
             OFFSET_SAMPLE_LIMIT,
         );
-        let limit_or_offset_blocked = [PID_TORQUE_FLUX_LIMITS, PID_TORQUE_FLUX_OFFSET]
-            .iter()
-            .any(|register| spi.fail_writes_to == Some(register.addr()));
+        let limit_or_offset_blocked =
+            [PID_TORQUE_FLUX_LIMITS.addr(), PID_TORQUE_FLUX_OFFSET.addr()]
+                .iter()
+                .any(|addr| spi.fail_writes_to == Some(*addr));
         if limit_or_offset_blocked {
             assert!(runtime.offset_headroom_engaged(), "{case}");
             continue;

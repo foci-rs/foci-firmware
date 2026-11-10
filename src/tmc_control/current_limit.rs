@@ -97,8 +97,8 @@ pub fn operational_limit_register(state: &TmcChannelState) -> u32 {
 
 /// A value approved for writing to `PID_TORQUE_FLUX_LIMITS`.
 ///
-/// The register has no other write path: `Tmc4671Spi` refuses a generic write to it with
-/// `SpiError::LimitRegisterWrite`, and the commissioning backend takes only this type. Each
+/// The register has no other write path: its `LimitRegister` type is not a `Register`, so no
+/// generic writer accepts it, and the commissioning backend takes only this type. Each
 /// constructor names one situation in which a value other than the operational limit may reach
 /// the chip, so a new bypass shows up in review as a new constructor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

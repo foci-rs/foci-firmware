@@ -140,15 +140,18 @@ where
     match kind {
         #[cfg(feature = "dev")]
         TmcRequestKind::Write { addr, value } => {
-            let reg = foci_tmc4671::registers::Register::new(addr);
-            let result = if reg == foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS {
-                let Ok(limit) = foci_tmc4671::current_limit::PidTorqueFluxLimit::new(value) else {
-                    defmt::error!("TMC4671 limit write rejected: value={:#x}", value);
-                    return Ok(());
-                };
-                tmc.write_torque_flux_limit(limit).await
-            } else {
-                tmc.write_register(reg, value).await
+            let result = match foci_tmc4671::registers::AnyRegister::from_addr(addr) {
+                foci_tmc4671::registers::AnyRegister::Limit(_) => {
+                    let Ok(limit) = foci_tmc4671::current_limit::PidTorqueFluxLimit::new(value)
+                    else {
+                        defmt::error!("TMC4671 limit write rejected: value={:#x}", value);
+                        return Ok(());
+                    };
+                    tmc.write_torque_flux_limit(limit).await
+                }
+                foci_tmc4671::registers::AnyRegister::Generic(reg) => {
+                    tmc.write_register(reg, value).await
+                }
             };
             if result.is_err() {
                 defmt::error!("TMC4671 SPI write failed: addr={:#04x}", addr);
@@ -156,7 +159,7 @@ where
         }
         #[cfg(feature = "dev")]
         TmcRequestKind::Read { oid, addr } => {
-            let reg = foci_tmc4671::registers::Register::new(addr);
+            let reg = foci_tmc4671::registers::AnyRegister::from_addr(addr);
             match tmc.read_register(reg).await {
                 Ok(value) => {
                     ::ankyra::klipper_reply_from!(
@@ -199,7 +202,7 @@ where
             for &addr in crate::dump::DUMP_REGISTERS {
                 env.delay.delay_ms(1).await;
 
-                let reg = foci_tmc4671::registers::Register::new(addr);
+                let reg = foci_tmc4671::registers::AnyRegister::from_addr(addr);
                 let value = if let Ok(v) = tmc.read_register_blocking(reg) {
                     v
                 } else {

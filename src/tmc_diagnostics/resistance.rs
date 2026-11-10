@@ -3,7 +3,7 @@
 
 use core::sync::atomic::Ordering::Relaxed;
 
-use foci_tmc4671::registers::Register;
+use foci_tmc4671::registers::{AnyRegister, Register};
 
 use crate::permille::Permille;
 use crate::resistance_identification::{
@@ -51,7 +51,7 @@ where
         }
         self.ctx
             .tmc
-            .read_register(Register::new(addr))
+            .read_register(AnyRegister::from_addr(addr))
             .await
             .map_err(|_| ResistanceBackendError::Spi)
     }
@@ -62,7 +62,10 @@ where
         }
         self.ctx
             .tmc
-            .write_register(Register::new(addr), value)
+            .write_register(
+                Register::try_new(addr).map_err(|_| ResistanceBackendError::Spi)?,
+                value,
+            )
             .await
             .map_err(|_| ResistanceBackendError::Spi)
     }

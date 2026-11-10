@@ -9,7 +9,7 @@ use crate::tmc_control::pending_config::{PendingConfigItem, PendingConfigSink};
 use embedded_hal::digital::OutputPin;
 use embedded_hal_async::spi::{ErrorType, SpiDevice};
 use foci_tmc4671::current_limit::PidTorqueFluxLimit;
-use foci_tmc4671::registers::{ABN_DECODER_COUNT, MotorTypeNPolePairs, Register};
+use foci_tmc4671::registers::{ABN_DECODER_COUNT, MotorTypeNPolePairs, ReadableRegister, Register};
 use foci_tmc4671::spi::{SpiError, Tmc4671Spi};
 
 /// Register I/O capability for TMC4671 commissioning operations.
@@ -17,7 +17,7 @@ use foci_tmc4671::spi::{SpiError, Tmc4671Spi};
 pub trait CommissionRegisterIo {
     type Error;
 
-    async fn read_register(&mut self, reg: Register) -> Result<u32, Self::Error>;
+    async fn read_register(&mut self, reg: impl ReadableRegister) -> Result<u32, Self::Error>;
 
     /// Read one register for a fixed-rate capture observation.
     async fn read_capture_register(&mut self, reg: Register) -> Result<u32, Self::Error> {
@@ -383,7 +383,7 @@ where
 {
     type Error = SpiError<<Spi as ErrorType>::Error>;
 
-    async fn read_register(&mut self, reg: Register) -> Result<u32, Self::Error> {
+    async fn read_register(&mut self, reg: impl ReadableRegister) -> Result<u32, Self::Error> {
         self.tmc.read_register(reg).await
     }
 
@@ -1276,7 +1276,7 @@ mod tests {
                 .await
                 .expect("recording SPI read succeeds");
             backend
-                .read_capture_register(foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS)
+                .read_capture_register(foci_tmc4671::registers::PID_VELOCITY_ACTUAL)
                 .await
                 .expect("recording SPI read succeeds");
             backend
@@ -1290,7 +1290,7 @@ mod tests {
             std::vec![
                 PID_POSITION_TARGET.addr(),
                 ABN_DECODER_COUNT.addr(),
-                foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS.addr(),
+                foci_tmc4671::registers::PID_VELOCITY_ACTUAL.addr(),
                 ABN_DECODER_COUNT.addr(),
                 PID_POSITION_TARGET.addr(),
             ]

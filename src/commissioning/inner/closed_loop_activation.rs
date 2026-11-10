@@ -70,9 +70,9 @@ async fn verify_closed_loop_armed_state<B: CommissioningBackend>(
     backend: &mut B,
 ) -> Result<(), ()> {
     use foci_tmc4671::registers::{
-        ABN_DECODER_PPR, ADC_I_SELECT, MODE_RAMP_MODE_MOTION, MOTOR_TYPE_N_POLE_PAIRS,
+        ABN_DECODER_PPR, ADC_I_SELECT, AnyRegister, MODE_RAMP_MODE_MOTION, MOTOR_TYPE_N_POLE_PAIRS,
         PHI_E_SELECTION, PID_TORQUE_FLUX_LIMITS, PIDOUT_UQ_UD_LIMITS, POSITION_SELECTION,
-        PWM_SV_CHOP, STEP_WIDTH, VELOCITY_SELECTION,
+        PWM_SV_CHOP, ReadableRegister, STEP_WIDTH, VELOCITY_SELECTION,
     };
 
     let physical_step_width = match backend.configured_physical_step_width() {
@@ -88,21 +88,27 @@ async fn verify_closed_loop_armed_state<B: CommissioningBackend>(
         return Err(());
     }
 
-    let checks = [
-        (PIDOUT_UQ_UD_LIMITS, backend.operational_voltage_limit()),
-        (PWM_SV_CHOP, PWM_CHOP_CENTERED_FOC),
-        (MODE_RAMP_MODE_MOTION, MOTION_POSITION_ADVANCED_PI),
-        (MOTOR_TYPE_N_POLE_PAIRS, STEPPER_MOTOR_TYPE_N_POLE_PAIRS),
-        (PHI_E_SELECTION, CLOSED_LOOP_PHI_E_SELECTION),
-        (POSITION_SELECTION, CLOSED_LOOP_POSITION_SELECTION),
-        (VELOCITY_SELECTION, CLOSED_LOOP_VELOCITY_SELECTION),
-        (ABN_DECODER_PPR, encoder_ppr),
-        (ADC_I_SELECT, backend.tmc_config().adc_i_select),
+    let checks: [(AnyRegister, u32); 11] = [
         (
-            PID_TORQUE_FLUX_LIMITS,
+            PIDOUT_UQ_UD_LIMITS.into(),
+            backend.operational_voltage_limit(),
+        ),
+        (PWM_SV_CHOP.into(), PWM_CHOP_CENTERED_FOC),
+        (MODE_RAMP_MODE_MOTION.into(), MOTION_POSITION_ADVANCED_PI),
+        (
+            MOTOR_TYPE_N_POLE_PAIRS.into(),
+            STEPPER_MOTOR_TYPE_N_POLE_PAIRS,
+        ),
+        (PHI_E_SELECTION.into(), CLOSED_LOOP_PHI_E_SELECTION),
+        (POSITION_SELECTION.into(), CLOSED_LOOP_POSITION_SELECTION),
+        (VELOCITY_SELECTION.into(), CLOSED_LOOP_VELOCITY_SELECTION),
+        (ABN_DECODER_PPR.into(), encoder_ppr),
+        (ADC_I_SELECT.into(), backend.tmc_config().adc_i_select),
+        (
+            PID_TORQUE_FLUX_LIMITS.into(),
             backend.current_limit().register_value(),
         ),
-        (STEP_WIDTH, physical_step_width),
+        (STEP_WIDTH.into(), physical_step_width),
     ];
 
     for (register, expected) in checks {
@@ -111,14 +117,14 @@ async fn verify_closed_loop_armed_state<B: CommissioningBackend>(
             Ok(value) => {
                 defmt::error!(
                     "closed-loop: register {} readback {}, expected {}",
-                    register.addr(),
+                    register.read_addr(),
                     value,
                     expected
                 );
                 return Err(());
             }
             Err(_) => {
-                defmt::error!("closed-loop: register {} read failed", register.addr());
+                defmt::error!("closed-loop: register {} read failed", register.read_addr());
                 return Err(());
             }
         }

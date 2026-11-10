@@ -24,7 +24,7 @@ use crate::permille::Permille;
 use crate::tmc_register_values::{
     MOTION_STOPPED, MOTION_UQ_UD_EXT, PWM_CHOP_CENTERED_FOC, PWM_CHOP_OFF,
 };
-use foci_tmc4671::registers::Register;
+use foci_tmc4671::registers::{AnyRegister, Register};
 
 const ELECTRICAL_COOLDOWN_US: u64 = 50_000;
 
@@ -393,7 +393,7 @@ impl<B: CommissioningBackend> crate::resistance_identification::ResistanceBacken
         addr: u8,
     ) -> Result<u32, crate::resistance_identification::ResistanceBackendError> {
         self.backend
-            .read_register(Register::new(addr))
+            .read_register(AnyRegister::from_addr(addr))
             .await
             .map_err(|_| crate::resistance_identification::ResistanceBackendError::Spi)
     }
@@ -404,7 +404,11 @@ impl<B: CommissioningBackend> crate::resistance_identification::ResistanceBacken
         value: u32,
     ) -> Result<(), crate::resistance_identification::ResistanceBackendError> {
         self.backend
-            .write_register(Register::new(addr), value)
+            .write_register(
+                Register::try_new(addr)
+                    .map_err(|_| crate::resistance_identification::ResistanceBackendError::Spi)?,
+                value,
+            )
             .await
             .map_err(|_| crate::resistance_identification::ResistanceBackendError::Spi)
     }

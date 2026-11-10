@@ -70,8 +70,12 @@ impl DiagnosticMockSpi {
         self
     }
 
-    fn with_register(mut self, register: foci_tmc4671::registers::Register, value: u32) -> Self {
-        self.register_values.insert(register.addr(), value);
+    fn with_register(
+        mut self,
+        register: impl foci_tmc4671::registers::ReadableRegister,
+        value: u32,
+    ) -> Self {
+        self.register_values.insert(register.read_addr(), value);
         self
     }
 }

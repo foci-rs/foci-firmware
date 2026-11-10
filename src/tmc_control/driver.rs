@@ -915,13 +915,14 @@ mod tests {
             let _ = rig.drive(UnitClass::Bootstrap).await;
         }
         assert_eq!(rig.driver.phase(), DriverPhase::Ready);
-        for reg in [
-            MODE_RAMP_MODE_MOTION,
-            PID_TORQUE_FLUX_LIMITS,
-            PIDOUT_UQ_UD_LIMITS,
-            PWM_POLARITIES,
-            PWM_SV_CHOP,
-        ] {
+        let registers: [foci_tmc4671::registers::AnyRegister; 5] = [
+            MODE_RAMP_MODE_MOTION.into(),
+            PID_TORQUE_FLUX_LIMITS.into(),
+            PIDOUT_UQ_UD_LIMITS.into(),
+            PWM_POLARITIES.into(),
+            PWM_SV_CHOP.into(),
+        ];
+        for reg in registers {
             assert!(
                 !rig.spi().attempted_write_to(reg),
                 "{reg:?} written during bootstrap"
