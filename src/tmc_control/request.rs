@@ -189,7 +189,7 @@ async fn pi_representation_available<Spi: SpiDevice<u8>>(
     tmc: &mut Tmc4671Spi<Spi>,
     state: &TmcChannelState,
 ) -> bool {
-    crate::tmc_control::pi_representation::verify_pi_representation_spi(tmc, state)
+    crate::commission_dispatch::pi_representation::verify_pi_representation_spi(tmc, state)
         .await
         .is_ok()
 }

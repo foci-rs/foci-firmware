@@ -57,7 +57,7 @@ enum RestoreCursor {
     InnerFailedRestoreGains(Option<restore::CalibrateGainsRestoreStep>),
 
     CalibrateRestoreGains(Option<restore::CalibrateGainsRestoreStep>),
-    CalibrateApplyFilters(Option<crate::tmc_control::filters::FilterCutoffsStep>),
+    CalibrateApplyFilters(Option<crate::commission_dispatch::filters::FilterCutoffsStep>),
     CalibrateArm(Option<ArmMotorElectricalStep>),
     CalibrateDisarm(SafeStateRestoreStep, u8),
 
@@ -504,12 +504,15 @@ impl TerminalRestoreMachine {
     /// Re-apply the stored filter cutoffs after a calibrate, one operation per poll.
     async fn poll_calibrate_apply_filters<B: CommissioningBackend>(
         &mut self,
-        step: Option<&crate::tmc_control::filters::FilterCutoffsStep>,
+        step: Option<&crate::commission_dispatch::filters::FilterCutoffsStep>,
         backend: &mut B,
         state: &mut DispatchState<'_>,
     ) -> RestoreStep {
         let mut step = step.copied().unwrap_or_else(|| {
-            crate::tmc_control::filters::FilterCutoffsStep::from_stored(state.tmc, self.pwm_maxcnt)
+            crate::commission_dispatch::filters::FilterCutoffsStep::from_stored(
+                state.tmc,
+                self.pwm_maxcnt,
+            )
         });
         match step.advance(backend).await {
             None => {

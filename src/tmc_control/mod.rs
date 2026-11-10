@@ -10,11 +10,9 @@ pub mod commission_poll;
 pub mod config;
 pub mod dispatch;
 pub mod driver;
-pub mod filters;
 pub mod helpers;
 pub mod lifecycle;
 pub mod pending_config;
-pub mod pi_representation;
 pub mod register_dispatch;
 pub mod request;
 pub mod request_writes;
@@ -24,8 +22,6 @@ pub mod signals;
 pub mod stall_detector;
 pub mod state;
 
-#[cfg(test)]
-mod pi_representation_tests;
 #[cfg(test)]
 mod register_dispatch_tests;
 #[cfg(test)]

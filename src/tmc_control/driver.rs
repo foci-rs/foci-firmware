@@ -280,7 +280,7 @@ impl ChannelDriver {
                 }
             }
             BootstrapStep::PiRepresentation => {
-                match crate::tmc_control::pi_representation::bootstrap_pi_representation(
+                match crate::commission_dispatch::pi_representation::bootstrap_pi_representation(
                     backend, tmc_state,
                 )
                 .await

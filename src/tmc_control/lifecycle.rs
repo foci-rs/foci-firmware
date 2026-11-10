@@ -115,7 +115,9 @@ pub async fn apply_shutdown_safe_state<B: CommissioningBackend>(
 pub(crate) enum ArmMotorElectricalStep {
     Drain,
     VerifySentinelReadback,
-    VerifyPiRepresentation(crate::tmc_control::pi_representation::PiRepresentationVerifyStep),
+    VerifyPiRepresentation(
+        crate::commission_dispatch::pi_representation::PiRepresentationVerifyStep,
+    ),
     ClearTorqueOffset,
     WriteCurrentLimit,
     Settle(ClosedLoopHoldSettleStep),
@@ -180,7 +182,7 @@ impl ArmMotorElectricalStep {
                     return Some(Err(CommissionError::ChipResetDetected));
                 }
                 *self = Self::VerifyPiRepresentation(
-                    crate::tmc_control::pi_representation::PiRepresentationVerifyStep::start(),
+                    crate::commission_dispatch::pi_representation::PiRepresentationVerifyStep::start(),
                 );
                 None
             }

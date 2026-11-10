@@ -3,9 +3,9 @@
 use embedded_hal_async::spi::SpiDevice;
 use foci_tmc4671::spi::Tmc4671Spi;
 
+use crate::commission_dispatch::filters::{BiquadFilterTarget, apply_live_filter};
 use crate::state::tmc::TmcChannelState;
 use crate::tmc::TmcRequestKind;
-use crate::tmc_control::filters::{BiquadFilterTarget, apply_live_filter};
 use crate::tmc_control::request_writes::{
     SetCurrentError, apply_set_current, apply_set_encoder_dir, apply_set_voltage_limit,
 };

@@ -97,7 +97,7 @@ pub async fn apply_live_inner_gains<Spi>(
 where
     Spi: SpiDevice<u8>,
 {
-    if crate::tmc_control::pi_representation::verify_pi_representation_spi(tmc, tmc_state)
+    if crate::commission_dispatch::pi_representation::verify_pi_representation_spi(tmc, tmc_state)
         .await
         .is_err()
     {
@@ -135,7 +135,7 @@ pub async fn apply_live_outer_gains<Spi>(
 where
     Spi: SpiDevice<u8>,
 {
-    if crate::tmc_control::pi_representation::verify_pi_representation_spi(tmc, tmc_state)
+    if crate::commission_dispatch::pi_representation::verify_pi_representation_spi(tmc, tmc_state)
         .await
         .is_err()
     {

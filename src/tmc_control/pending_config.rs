@@ -6,9 +6,11 @@
 use embedded_hal_async::spi::SpiDevice;
 use foci_tmc4671::spi::Tmc4671Spi;
 
+use crate::commission_dispatch::filters::{
+    BiquadFilterTarget, apply_drained_filter_keeping_newer_update,
+};
 use crate::commissioning::pending_config::{PendingConfigItem, PendingConfigSink};
 use crate::state::tmc::TmcChannelState;
-use crate::tmc_control::filters::{BiquadFilterTarget, apply_drained_filter_keeping_newer_update};
 use crate::trace::control_state::AppliedRequest;
 
 fn claim(tmc_state: &TmcChannelState, bit: u8) {
@@ -1328,7 +1330,9 @@ mod tests {
             let newer = crate::biquad::butterworth_lowpass(
                 200,
                 4095,
-                crate::tmc_control::filters::cutoff_ceiling_hz(BiquadFilterTarget::Velocity),
+                crate::commission_dispatch::filters::cutoff_ceiling_hz(
+                    BiquadFilterTarget::Velocity,
+                ),
             )
             .expect("200 Hz is a valid velocity cutoff");
             let velocity_a_1 = spi

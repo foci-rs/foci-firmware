@@ -2,6 +2,10 @@
 
 #[cfg(test)]
 mod characterization_tests;
+pub mod filters;
+pub mod pi_representation;
+#[cfg(test)]
+mod pi_representation_tests;
 pub mod post_actions;
 pub mod replies;
 pub mod reply_sender;

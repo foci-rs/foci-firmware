@@ -157,9 +157,12 @@ fn pi_representation_verify_step_advances_one_raw_op_per_call() {
     pollster::block_on(async {
         let state = TmcChannelState::new();
         let mut backend = MockBackend::new();
-        crate::tmc_control::pi_representation::bootstrap_pi_representation(&mut backend, &state)
-            .await
-            .expect("bootstrap should succeed");
+        crate::commission_dispatch::pi_representation::bootstrap_pi_representation(
+            &mut backend,
+            &state,
+        )
+        .await
+        .expect("bootstrap should succeed");
 
         let mut step = PiRepresentationVerifyStep::start();
         let mut calls = 0u32;

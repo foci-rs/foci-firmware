@@ -14,7 +14,7 @@ pub(crate) enum GainsRestoreErrorKind {
 pub(crate) enum CalibrateGainsRestoreStep {
     VerifyPiRepresentation {
         stored: Option<crate::pid::InnerLoopGains>,
-        step: crate::tmc_control::pi_representation::PiRepresentationVerifyStep,
+        step: crate::commission_dispatch::pi_representation::PiRepresentationVerifyStep,
     },
     WriteFlux {
         gains: crate::pid::InnerLoopGains,
@@ -34,7 +34,8 @@ impl CalibrateGainsRestoreStep {
     pub(crate) fn start(stored: Option<crate::pid::InnerLoopGains>) -> Self {
         Self::VerifyPiRepresentation {
             stored,
-            step: crate::tmc_control::pi_representation::PiRepresentationVerifyStep::start(),
+            step: crate::commission_dispatch::pi_representation::PiRepresentationVerifyStep::start(
+            ),
         }
     }
 
