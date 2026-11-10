@@ -59,6 +59,12 @@ pub trait ResistanceBackend {
     async fn read_register(&mut self, addr: u8) -> Result<u32, ResistanceBackendError>;
     /// Write a raw TMC4671 register by 7-bit address.
     async fn write_register(&mut self, addr: u8, value: u32) -> Result<(), ResistanceBackendError>;
+    /// Clear `STATUS_FLAGS`. The raw-address writer cannot name that register; the permit proves
+    /// the caller consulted the fault interlock (see `commissioning::interlock`).
+    async fn clear_status_flags(
+        &mut self,
+        permit: &impl foci_tmc4671::spi::StatusClearPermit,
+    ) -> Result<(), ResistanceBackendError>;
     /// Delay for the given number of milliseconds.
     async fn delay_ms(&mut self, ms: u64);
     /// Monotonic microsecond timestamp.

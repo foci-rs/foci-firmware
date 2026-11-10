@@ -398,6 +398,16 @@ impl<B: CommissioningBackend> crate::resistance_identification::ResistanceBacken
             .map_err(|_| crate::resistance_identification::ResistanceBackendError::Spi)
     }
 
+    async fn clear_status_flags(
+        &mut self,
+        permit: &impl foci_tmc4671::spi::StatusClearPermit,
+    ) -> Result<(), crate::resistance_identification::ResistanceBackendError> {
+        self.backend
+            .clear_status_flags(permit)
+            .await
+            .map_err(|_| crate::resistance_identification::ResistanceBackendError::Spi)
+    }
+
     async fn write_register(
         &mut self,
         addr: u8,
@@ -2765,16 +2775,16 @@ pub(in crate::commissioning::inner) mod tests {
     }
 
     fn write_position(log: &[SpiOp], register: Register, value: u32) -> usize {
+        write_position_at(log, register.addr(), value)
+    }
+
+    fn write_position_at(log: &[SpiOp], register_addr: u8, value: u32) -> usize {
         log.iter()
             .position(|op| {
-                matches!(op, SpiOp::Write(addr, val) if *addr == register.addr() && *val == value)
+                matches!(op, SpiOp::Write(addr, val) if *addr == register_addr && *val == value)
             })
             .unwrap_or_else(|| {
-                panic!(
-                    "expected write of register {:#x} to {:#x}",
-                    register.addr(),
-                    value
-                )
+                panic!("expected write of register {register_addr:#x} to {value:#x}")
             })
     }
 
@@ -3104,7 +3114,6 @@ pub(in crate::commissioning::inner) mod tests {
                 ),
                 (PHI_E_SELECTION, PHI_E_SELECTION_OPENLOOP),
                 (PWM_SV_CHOP, 7),
-                (STATUS_FLAGS, 0),
             ] {
                 let position = write_position(&backend.spi_log, register, value);
                 assert!(
@@ -3113,6 +3122,10 @@ pub(in crate::commissioning::inner) mod tests {
                     register.addr()
                 );
             }
+            assert!(
+                write_position_at(&backend.spi_log, STATUS_FLAGS.addr(), 0) < enable_high,
+                "STATUS_FLAGS clear must precede enable-high"
+            );
         });
     }
 

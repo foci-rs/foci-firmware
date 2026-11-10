@@ -255,6 +255,13 @@ fn poll_runner(
 }
 
 impl ResistanceBackend for FakeResistanceBackend {
+    async fn clear_status_flags(
+        &mut self,
+        _permit: &impl foci_tmc4671::spi::StatusClearPermit,
+    ) -> Result<(), ResistanceBackendError> {
+        self.write_register(STATUS_FLAGS.addr(), 0).await
+    }
+
     fn read_register(
         &mut self,
         addr: u8,

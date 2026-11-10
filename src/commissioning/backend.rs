@@ -10,7 +10,7 @@ use embedded_hal::digital::OutputPin;
 use embedded_hal_async::spi::{ErrorType, SpiDevice};
 use foci_tmc4671::current_limit::PidTorqueFluxLimit;
 use foci_tmc4671::registers::{ABN_DECODER_COUNT, MotorTypeNPolePairs, ReadableRegister, Register};
-use foci_tmc4671::spi::{SpiError, Tmc4671Spi};
+use foci_tmc4671::spi::{SpiError, StatusClearPermit, Tmc4671Spi};
 
 /// Register I/O capability for TMC4671 commissioning operations.
 #[allow(async_fn_in_trait)]
@@ -36,6 +36,15 @@ pub trait CommissionRegisterIo {
     }
 
     async fn write_register(&mut self, reg: Register, val: u32) -> Result<(), Self::Error>;
+
+    /// Clear `STATUS_FLAGS`, the only path that may write that register.
+    ///
+    /// The permit proves the caller owns the clear's preconditions; see
+    /// `commissioning::interlock` and `tmc_control::bootstrap`.
+    async fn clear_status_flags(
+        &mut self,
+        permit: &impl StatusClearPermit,
+    ) -> Result<(), Self::Error>;
 
     /// Write `PID_TORQUE_FLUX_LIMITS`, the only path that may touch that register.
     async fn write_torque_flux_limit(&mut self, limit: LimitWrite) -> Result<(), Self::Error>;
@@ -389,6 +398,13 @@ where
 
     async fn write_torque_flux_limit(&mut self, limit: LimitWrite) -> Result<(), Self::Error> {
         self.tmc.write_torque_flux_limit(limit.limit()).await
+    }
+
+    async fn clear_status_flags(
+        &mut self,
+        permit: &impl StatusClearPermit,
+    ) -> Result<(), Self::Error> {
+        self.tmc.clear_status_flags(permit).await
     }
 
     async fn write_register_verified(

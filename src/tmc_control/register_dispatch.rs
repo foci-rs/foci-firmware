@@ -149,6 +149,12 @@ where
                     };
                     tmc.write_torque_flux_limit(limit).await
                 }
+                foci_tmc4671::registers::AnyRegister::Status(_) => {
+                    defmt::error!(
+                        "TMC4671 STATUS_FLAGS write rejected: clears go through the interlock"
+                    );
+                    return Ok(());
+                }
                 foci_tmc4671::registers::AnyRegister::Generic(reg) => {
                     tmc.write_register(reg, value).await
                 }

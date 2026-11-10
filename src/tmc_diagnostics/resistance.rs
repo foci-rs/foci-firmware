@@ -56,6 +56,20 @@ where
             .map_err(|_| ResistanceBackendError::Spi)
     }
 
+    async fn clear_status_flags(
+        &mut self,
+        permit: &impl foci_tmc4671::spi::StatusClearPermit,
+    ) -> Result<(), ResistanceBackendError> {
+        if core::mem::take(&mut self.pending_liveness_injection) {
+            return Err(ResistanceBackendError::Spi);
+        }
+        self.ctx
+            .tmc
+            .clear_status_flags(permit)
+            .await
+            .map_err(|_| ResistanceBackendError::Spi)
+    }
+
     async fn write_register(&mut self, addr: u8, value: u32) -> Result<(), ResistanceBackendError> {
         if core::mem::take(&mut self.pending_liveness_injection) {
             return Err(ResistanceBackendError::Spi);

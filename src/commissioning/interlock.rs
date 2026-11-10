@@ -4,14 +4,24 @@
 use core::sync::atomic::Ordering::Relaxed;
 
 use embedded_hal_async::spi::SpiDevice;
-use foci_tmc4671::registers::STATUS_FLAGS;
-use foci_tmc4671::spi::Tmc4671Spi;
+use foci_tmc4671::spi::{StatusClearPermit, Tmc4671Spi};
 
 use crate::commissioning::backend::{CommissionMotorControl, CommissionRegisterIo};
 use crate::commissioning::run_types::CommissionError;
 use crate::resistance_identification::{ResistanceBackend, ResistanceError};
 use crate::state::lifecycle::FAULT_ACTIVE;
 use crate::state::tmc::{TMC_DISABLE_SIGNAL, TmcChannelState};
+
+/// Permit for a `STATUS_FLAGS` clear that has passed the fault interlock.
+///
+/// Only the helpers in this module construct it, and only after [`fault_interlock_tripped`] or the
+/// backend's equivalent reported clear, so holding one means the interlock was consulted. The one
+/// other legitimate clear is the boot-time bootstrap, which has its own token in
+/// `tmc_control::bootstrap`. Implementing `StatusClearPermit` anywhere else defeats this and
+/// should not pass review.
+pub struct InterlockClear(());
+
+impl StatusClearPermit for InterlockClear {}
 
 /// True when a fault is latched in firmware, a disable is pending, or the
 /// channel's STATUS pin is asserted.
@@ -38,7 +48,9 @@ where
     if fault_interlock_tripped(tmc_state) {
         return Err(());
     }
-    tmc.write_register(STATUS_FLAGS, 0).await.map_err(|_| ())
+    tmc.clear_status_flags(&InterlockClear(()))
+        .await
+        .map_err(|_| ())
 }
 
 /// Clear `STATUS_FLAGS` through a commissioning backend, refusing when the
@@ -56,7 +68,7 @@ where
         return Err(CommissionError::FaultInterlock);
     }
     backend
-        .write_register(STATUS_FLAGS, 0)
+        .clear_status_flags(&InterlockClear(()))
         .await
         .map_err(|_| CommissionError::Spi)
 }
@@ -78,7 +90,7 @@ where
         return Err(ResistanceError::CriticalStatus);
     }
     backend
-        .write_register(STATUS_FLAGS.addr(), 0)
+        .clear_status_flags(&InterlockClear(()))
         .await
         .map_err(|_| ResistanceError::BackendIo)
 }
@@ -88,6 +100,7 @@ mod tests {
     use super::*;
     use crate::commission_dispatch::test_support::{MockBackend, SpiOp};
     use foci_firmware_macros::fixture_test;
+    use foci_tmc4671::registers::STATUS_FLAGS;
 
     fn tmc_state() -> &'static TmcChannelState {
         crate::state::tmc::tmc_channel0()

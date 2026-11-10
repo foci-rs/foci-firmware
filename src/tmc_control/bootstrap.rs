@@ -2,8 +2,8 @@
 
 use crate::commissioning::backend::CommissionRegisterIo;
 use crate::shutdown::ShutdownReason;
-use foci_tmc4671::registers::{ADC_VM_LIMITS, Register, STATUS_FLAGS, STATUS_MASK};
-use foci_tmc4671::spi::RetryPolicy;
+use foci_tmc4671::registers::{ADC_VM_LIMITS, ReadableRegister, STATUS_FLAGS, STATUS_MASK};
+use foci_tmc4671::spi::{RetryPolicy, StatusClearPermit};
 
 /// Safety-bootstrap operation that exhausted its retry budget.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
@@ -70,7 +70,7 @@ impl TmcSafetyBootstrapFailure {
 
 async fn retry_plain_read<B: CommissionRegisterIo>(
     backend: &mut B,
-    register: Register,
+    register: impl ReadableRegister,
 ) -> Result<u32, ()> {
     let max_attempts = RetryPolicy::production().max_attempts.max(1);
     for attempt in 0..max_attempts {
@@ -83,14 +83,22 @@ async fn retry_plain_read<B: CommissionRegisterIo>(
     Err(())
 }
 
-async fn retry_plain_write<B: CommissionRegisterIo>(
+/// Permit for the boot-time `STATUS_FLAGS` clear.
+///
+/// The bootstrap clear runs before the fault interlock has any state to consult, so it does not go
+/// through `commissioning::interlock`. Its precondition is the retained-critical-fault check in
+/// [`bootstrap_tmc_safety`], and only that function constructs this token.
+struct BootstrapClear(());
+
+impl StatusClearPermit for BootstrapClear {}
+
+async fn retry_status_flags_clear<B: CommissionRegisterIo>(
     backend: &mut B,
-    register: Register,
-    value: u32,
+    permit: &BootstrapClear,
 ) -> Result<(), ()> {
     let max_attempts = RetryPolicy::production().max_attempts.max(1);
     for attempt in 0..max_attempts {
-        match backend.write_register(register, value).await {
+        match backend.clear_status_flags(permit).await {
             Ok(()) => return Ok(()),
             Err(_) if attempt + 1 == max_attempts => return Err(()),
             Err(_) => {}
@@ -144,7 +152,7 @@ pub async fn bootstrap_tmc_safety<B: CommissionRegisterIo>(
             stage: TmcSafetyBootstrapStage::RetainedCriticalFault { flags },
         });
     }
-    retry_plain_write(backend, STATUS_FLAGS, 0)
+    retry_status_flags_clear(backend, &BootstrapClear(()))
         .await
         .map_err(|()| TmcSafetyBootstrapFailure {
             stage: TmcSafetyBootstrapStage::StatusFlagsClear,

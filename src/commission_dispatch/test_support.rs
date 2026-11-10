@@ -649,6 +649,13 @@ impl CommissionRegisterIo for MockBackend {
         core::future::ready(self.write_addr(reg.addr(), val))
     }
 
+    fn clear_status_flags(
+        &mut self,
+        _permit: &impl foci_tmc4671::spi::StatusClearPermit,
+    ) -> impl core::future::Future<Output = Result<(), Self::Error>> {
+        core::future::ready(self.write_addr(foci_tmc4671::registers::STATUS_FLAGS.addr(), 0))
+    }
+
     async fn write_register_verified(
         &mut self,
         reg: Register,
@@ -1057,19 +1064,19 @@ mod tests {
     fn timed_register_helpers_measure_existing_awaits() {
         pollster::block_on(async {
             use crate::commissioning::backend::{timed_read_register, timed_write_register};
-            use foci_tmc4671::registers::STATUS_FLAGS;
+            use foci_tmc4671::registers::STATUS_MASK;
 
             let mut backend = MockBackend::new();
             backend.elapsed_us_value = 100;
             backend.spi_elapsed_step_us = 7;
-            let _ = backend.registers.insert(STATUS_FLAGS.addr(), 0x1234_5678);
+            let _ = backend.registers.insert(STATUS_MASK.addr(), 0x1234_5678);
 
-            let read = timed_read_register(&mut backend, STATUS_FLAGS).await;
+            let read = timed_read_register(&mut backend, STATUS_MASK).await;
             assert_eq!(read.result, Ok(0x1234_5678));
             assert_eq!(read.wall_us, 7);
             assert!(!read.overflowed);
 
-            let write = timed_write_register(&mut backend, STATUS_FLAGS, 0).await;
+            let write = timed_write_register(&mut backend, STATUS_MASK, 0).await;
             assert_eq!(write.result, Ok(()));
             assert_eq!(write.wall_us, 7);
             assert!(!write.overflowed);
@@ -1080,14 +1087,14 @@ mod tests {
     fn timed_register_helpers_preserve_backend_errors_without_retry() {
         pollster::block_on(async {
             use crate::commissioning::backend::{timed_read_register, timed_write_register};
-            use foci_tmc4671::registers::STATUS_FLAGS;
+            use foci_tmc4671::registers::STATUS_MASK;
 
             let mut read_backend = MockBackend::new();
             read_backend.elapsed_us_value = 100;
             read_backend.spi_elapsed_step_us = 7;
-            read_backend.fail_on_read = Some(STATUS_FLAGS.addr());
+            read_backend.fail_on_read = Some(STATUS_MASK.addr());
 
-            let read = timed_read_register(&mut read_backend, STATUS_FLAGS).await;
+            let read = timed_read_register(&mut read_backend, STATUS_MASK).await;
             assert_eq!(read.result, Err(MockSpiError));
             assert_eq!(read.wall_us, 7);
             assert!(!read.overflowed);
@@ -1097,16 +1104,16 @@ mod tests {
             let mut write_backend = MockBackend::new();
             write_backend.elapsed_us_value = 200;
             write_backend.spi_elapsed_step_us = 11;
-            write_backend.fail_on_write = Some(STATUS_FLAGS.addr());
+            write_backend.fail_on_write = Some(STATUS_MASK.addr());
 
-            let write = timed_write_register(&mut write_backend, STATUS_FLAGS, 0x1234_5678).await;
+            let write = timed_write_register(&mut write_backend, STATUS_MASK, 0x1234_5678).await;
             assert_eq!(write.result, Err(MockSpiError));
             assert_eq!(write.wall_us, 11);
             assert!(!write.overflowed);
             assert_eq!(write_backend.spi_log.len(), 1);
             assert!(matches!(
                 write_backend.spi_log[0],
-                SpiOp::Write(addr, 0x1234_5678) if addr == STATUS_FLAGS.addr()
+                SpiOp::Write(addr, 0x1234_5678) if addr == STATUS_MASK.addr()
             ));
         });
     }
