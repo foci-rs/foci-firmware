@@ -5,6 +5,7 @@ use std::string::String;
 use ankyra::encoding::ReadError;
 use ankyra::transport::{Config, ShutdownState, Transport};
 use ankyra::{InputBuffer, ScratchOutput, SliceInputBuffer, TransportOutput};
+use foci_firmware::capture_interference::InterferenceCounters;
 use foci_firmware::usb_pump::{UsbPumpBackend, UsbPumpCounters, run_once};
 
 const SYNC: u8 = 0x7E;
@@ -322,6 +323,12 @@ impl UsbPumpBackend for Backend<'_> {
     }
     fn on_wake(&mut self) {}
     fn on_drain_complete(&mut self) {}
+    fn now_us(&self) -> u64 {
+        0
+    }
+    fn take_output_sent(&mut self) -> bool {
+        false
+    }
 }
 
 struct Host {
@@ -495,6 +502,7 @@ fn run(
     host.zero_length_packets = zlp;
     let mut rng = Rng(seed | 1);
     let counters = UsbPumpCounters::new();
+    let interference = InterferenceCounters::new();
     let transport: Transport<Cfg> = Transport::new(&CFG, Out);
     let mut backend = Backend {
         dev: Dev::new(),
@@ -516,7 +524,7 @@ fn run(
         d.isr();
         let mut guard = 0;
         while USB_WAKE.with(std::cell::Cell::get) {
-            pollster::block_on(run_once(&mut backend, &counters));
+            pollster::block_on(run_once(&mut backend, &counters, &interference));
             backend.dev.deliver();
             backend.dev.isr();
             guard += 1;
@@ -682,13 +690,14 @@ fn a_zero_length_packet_followed_by_a_frame_is_dispatched() {
         transport: &transport,
     };
     let counters = UsbPumpCounters::new();
+    let interference = InterferenceCounters::new();
     backend.dev.inflight.push_back(Vec::new());
     backend.dev.inflight.push_back(frame(0, &[(7, 1), (8, 2)]));
     backend.dev.deliver();
     backend.dev.isr();
     let mut guard = 0;
     while USB_WAKE.with(std::cell::Cell::get) {
-        pollster::block_on(run_once(&mut backend, &counters));
+        pollster::block_on(run_once(&mut backend, &counters, &interference));
         backend.dev.deliver();
         backend.dev.isr();
         guard += 1;

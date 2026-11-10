@@ -2,6 +2,7 @@
 //! yield constants, and best-effort diagnostic counters. Board crates supply
 //! the transport, protocol dispatch, wake, and yield through `UsbPumpBackend`.
 
+use crate::capture_interference::InterferenceCounters;
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 /// Max RX bytes per drain quantum before yielding; the actual bound is this plus one 128-byte
@@ -115,17 +116,31 @@ pub trait UsbPumpBackend {
     fn on_wake(&mut self);
     /// Board hook at the tail of a drain quantum (trace drains).
     fn on_drain_complete(&mut self);
+    /// Free-running microsecond clock used to time the synchronous spans of a drain quantum.
+    fn now_us(&self) -> u64;
+    /// Whether `final_poll` or `on_drain_complete` moved any TX or trace bytes since the last
+    /// call; clears the flag. Called once per quantum, after `on_drain_complete`.
+    fn take_output_sent(&mut self) -> bool;
 }
 
 /// One drain quantum: await wake, drain up to the byte budget, flush TX, record counters. On
 /// budget exhaustion with RX remaining, re-signal and yield so P1 makes progress.
-pub async fn run_once<B: UsbPumpBackend>(backend: &mut B, counters: &UsbPumpCounters) {
+///
+/// Each synchronous stretch (wake to yield, yield to end) is recorded in `interference` when it
+/// dispatched RX bytes; the final stretch also counts when it sent output.
+pub async fn run_once<B: UsbPumpBackend>(
+    backend: &mut B,
+    counters: &UsbPumpCounters,
+    interference: &InterferenceCounters,
+) {
     backend.wait_wake().await;
+    let mut span_start_us = backend.now_us();
     backend.on_wake();
 
     let mut budget = USB_RX_BYTE_BUDGET;
     let mut activation_bytes: u32 = 0;
     let mut exhausted = false;
+    let mut span_has_rx = false;
 
     while backend.poll() {
         let len = backend.rx_data().len().min(128);
@@ -141,6 +156,7 @@ pub async fn run_once<B: UsbPumpBackend>(backend: &mut B, counters: &UsbPumpCoun
             break;
         }
         activation_bytes = activation_bytes.saturating_add(consumed as u32);
+        span_has_rx = true;
         if backend.report_pending() {
             break;
         }
@@ -149,7 +165,10 @@ pub async fn run_once<B: UsbPumpBackend>(backend: &mut B, counters: &UsbPumpCoun
             if backend.poll() && !backend.rx_data().is_empty() {
                 exhausted = true;
                 backend.wake();
+                interference.record_usb_span(span_start_us, backend.now_us());
                 backend.yield_now().await;
+                span_start_us = backend.now_us();
+                span_has_rx = false;
             }
             break;
         }
@@ -160,6 +179,10 @@ pub async fn run_once<B: UsbPumpBackend>(backend: &mut B, counters: &UsbPumpCoun
         backend.wake();
     }
     backend.on_drain_complete();
+    let output_sent = backend.take_output_sent();
+    if span_has_rx || output_sent {
+        interference.record_usb_span(span_start_us, backend.now_us());
+    }
     if activation_bytes > 0 {
         counters.record(activation_bytes, exhausted);
     }
@@ -217,6 +240,7 @@ mod tests {
 #[cfg(test)]
 mod loop_tests {
     use super::*;
+    use crate::capture_interference::InterferenceCounters;
     use core::cell::Cell;
     use core::task::{Context, Poll, RawWaker, RawWakerVTable, Waker};
 
@@ -251,6 +275,8 @@ mod loop_tests {
         pub yielded: Cell<bool>,
         pub yield_was_pending: Cell<bool>,
         driver_wake: Cell<bool>,
+        clock: std::cell::RefCell<std::collections::VecDeque<u64>>,
+        output_sent: bool,
     }
     impl FakeBackend {
         fn new(rx: std::vec::Vec<u8>) -> Self {
@@ -264,6 +290,8 @@ mod loop_tests {
                 yielded: Cell::new(false),
                 yield_was_pending: Cell::new(false),
                 driver_wake: Cell::new(false),
+                clock: std::cell::RefCell::new(std::iter::repeat_n(0, 16).collect()),
+                output_sent: false,
             }
         }
         fn with_plan(rx: std::vec::Vec<u8>, plan: &[usize]) -> Self {
@@ -319,6 +347,64 @@ mod loop_tests {
         }
         fn on_wake(&mut self) {}
         fn on_drain_complete(&mut self) {}
+        fn now_us(&self) -> u64 {
+            self.clock
+                .borrow_mut()
+                .pop_front()
+                .expect("clock script exhausted")
+        }
+        fn take_output_sent(&mut self) -> bool {
+            core::mem::take(&mut self.output_sent)
+        }
+    }
+
+    fn scripted(mut b: FakeBackend, times: &[u64]) -> FakeBackend {
+        b.clock = std::cell::RefCell::new(times.iter().copied().collect());
+        b
+    }
+
+    #[test]
+    fn one_drain_quantum_records_one_usb_span() {
+        let c = UsbPumpCounters::new();
+        let i = InterferenceCounters::new();
+        let mut b = scripted(FakeBackend::new(std::vec![0u8; 20]), &[1000, 1030]);
+        block_on(run_once(&mut b, &c, &i));
+        let s = i.snapshot();
+        assert_eq!((s.usb_spans, s.usb_busy_us), (1, 30));
+    }
+
+    #[test]
+    fn budget_exhaustion_splits_the_quantum_at_the_yield() {
+        let c = UsbPumpCounters::new();
+        let i = InterferenceCounters::new();
+        let mut b = scripted(
+            FakeBackend::new(std::vec![0u8; 1280]),
+            &[1000, 1100, 1500, 1540],
+        );
+        b.output_sent = true;
+        block_on(run_once(&mut b, &c, &i));
+        let s = i.snapshot();
+        assert_eq!((s.usb_spans, s.usb_busy_us), (2, 140));
+    }
+
+    #[test]
+    fn idle_wake_is_not_counted() {
+        let c = UsbPumpCounters::new();
+        let i = InterferenceCounters::new();
+        let mut b = scripted(FakeBackend::new(std::vec![]), &[1000, 1030]);
+        block_on(run_once(&mut b, &c, &i));
+        assert_eq!(i.snapshot(), InterferenceCounters::new().snapshot());
+    }
+
+    #[test]
+    fn output_only_wake_is_counted() {
+        let c = UsbPumpCounters::new();
+        let i = InterferenceCounters::new();
+        let mut b = scripted(FakeBackend::new(std::vec![]), &[1000, 1030]);
+        b.output_sent = true;
+        block_on(run_once(&mut b, &c, &i));
+        let s = i.snapshot();
+        assert_eq!((s.usb_spans, s.usb_busy_us), (1, 30));
     }
 
     #[test]
@@ -326,7 +412,7 @@ mod loop_tests {
         let c = UsbPumpCounters::new();
         let mut b = FakeBackend::with_plan(std::vec![0u8; 20], &[0]);
         b.driver_wake.set(true);
-        block_on(run_once(&mut b, &c));
+        block_on(run_once(&mut b, &c, &InterferenceCounters::new()));
         assert!(
             b.woke.get(),
             "pump must re-run while the driver has a pending notify"
@@ -338,7 +424,7 @@ mod loop_tests {
     fn no_driver_notify_lets_the_pump_sleep() {
         let c = UsbPumpCounters::new();
         let mut b = FakeBackend::with_plan(std::vec![0u8; 20], &[0]);
-        block_on(run_once(&mut b, &c));
+        block_on(run_once(&mut b, &c, &InterferenceCounters::new()));
         assert!(!b.woke.get());
     }
 
@@ -346,7 +432,7 @@ mod loop_tests {
     fn sustained_stream_stops_at_budget_and_yields() {
         let c = UsbPumpCounters::new();
         let mut b = FakeBackend::new(std::vec![0u8; 1280]);
-        block_on(run_once(&mut b, &c));
+        block_on(run_once(&mut b, &c, &InterferenceCounters::new()));
         let s = c.snapshot();
         assert_eq!(s.exhaustion_count, 1);
         assert!(s.last_activation_bytes >= USB_RX_BYTE_BUDGET as u32);
@@ -360,7 +446,7 @@ mod loop_tests {
         let mut b = FakeBackend::new(std::vec![0u8; 1280]);
         let mut quanta = 0;
         while b.poll() {
-            block_on(run_once(&mut b, &c));
+            block_on(run_once(&mut b, &c, &InterferenceCounters::new()));
             quanta += 1;
             if quanta > 100 {
                 break;
@@ -373,7 +459,7 @@ mod loop_tests {
     fn exact_budget_drain_with_empty_rx_is_not_exhaustion() {
         let c = UsbPumpCounters::new();
         let mut b = FakeBackend::new(std::vec![0u8; 256]);
-        block_on(run_once(&mut b, &c));
+        block_on(run_once(&mut b, &c, &InterferenceCounters::new()));
         let s = c.snapshot();
         assert_eq!(s.exhaustion_count, 0);
         assert!(!b.woke.get() && !b.yielded.get());
@@ -384,7 +470,7 @@ mod loop_tests {
         let c = UsbPumpCounters::new();
         let mut b = FakeBackend::new(std::vec![0u8; 128]);
         b.over_consume = true;
-        block_on(run_once(&mut b, &c));
+        block_on(run_once(&mut b, &c, &InterferenceCounters::new()));
         assert!(b.rx.is_empty());
         assert!(c.snapshot().last_activation_bytes <= 128);
     }
@@ -394,7 +480,7 @@ mod loop_tests {
         let c = UsbPumpCounters::new();
         let mut b = FakeBackend::new(std::vec![0u8; 1280]);
         b.report_after = Some(1);
-        block_on(run_once(&mut b, &c));
+        block_on(run_once(&mut b, &c, &InterferenceCounters::new()));
         assert_eq!(c.snapshot().exhaustion_count, 0);
         assert!(!b.woke.get());
     }
@@ -403,7 +489,7 @@ mod loop_tests {
     fn positive_partial_consumption_continues_then_makes_progress() {
         let c = UsbPumpCounters::new();
         let mut b = FakeBackend::with_plan(std::vec![0u8; 200], &[40]);
-        block_on(run_once(&mut b, &c));
+        block_on(run_once(&mut b, &c, &InterferenceCounters::new()));
         assert!(b.rx.is_empty());
         assert!(b.dispatches >= 2);
         assert_eq!(c.snapshot().exhaustion_count, 0);
@@ -413,7 +499,7 @@ mod loop_tests {
     fn zero_consumption_retains_all_bytes_without_wake() {
         let c = UsbPumpCounters::new();
         let mut b = FakeBackend::with_plan(std::vec![0u8; 200], &[0]);
-        block_on(run_once(&mut b, &c));
+        block_on(run_once(&mut b, &c, &InterferenceCounters::new()));
         assert_eq!(b.rx.len(), 200);
         assert!(!b.woke.get() && !b.yielded.get());
         assert_eq!(c.snapshot().activation_count, 0);
@@ -449,9 +535,19 @@ mod loop_tests {
             }
             fn on_wake(&mut self) {}
             fn on_drain_complete(&mut self) {}
+            fn now_us(&self) -> u64 {
+                0
+            }
+            fn take_output_sent(&mut self) -> bool {
+                false
+            }
         }
         let c = UsbPumpCounters::new();
-        block_on(run_once(&mut EmptyOnce { polled: false }, &c));
+        block_on(run_once(
+            &mut EmptyOnce { polled: false },
+            &c,
+            &InterferenceCounters::new(),
+        ));
         assert_eq!(c.snapshot().activation_count, 0);
     }
 }
