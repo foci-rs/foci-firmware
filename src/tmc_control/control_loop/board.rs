@@ -65,6 +65,10 @@ pub trait ChannelHandle {
 /// statics, its clocks and the wrapping of its shutdown path.
 #[allow(async_fn_in_trait)]
 pub trait ControlBoard<const N: usize> {
+    /// `STATUS_MASK` value for the safety bootstrap and the audit. [`Self::drive_ctx`] carries
+    /// the same value in `DriveCtx::status_mask`.
+    const STATUS_CRITICAL_MASK: u32;
+
     /// Device handle for one channel.
     type Channel<'a>: ChannelHandle
     where
@@ -81,6 +85,11 @@ pub trait ControlBoard<const N: usize> {
 
     /// Free-running clock the shutdown stamps and the host lease use, in timer ticks.
     fn clock_ticks(&self) -> u32;
+
+    /// Current time in the trace timestamp domain, in timer ticks.
+    ///
+    /// Control-state frames are stamped with this value after every driven unit.
+    fn trace_now_ticks(&self) -> u64;
 
     /// Wait for the source selected by `wait`.
     ///
@@ -107,7 +116,7 @@ pub trait ControlBoard<const N: usize> {
     /// Enable the STATUS interrupt of channel `ch`, once its safety bootstrap has run.
     fn enable_status_interrupt(&mut self, ch: u8);
 
-    /// Build the per-unit drive context.
+    /// Build the per-unit drive context. Its `status_mask` is [`Self::STATUS_CRITICAL_MASK`].
     fn drive_ctx<'c>(
         &self,
         now_us: u64,

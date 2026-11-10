@@ -66,16 +66,12 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
     }
 
     async fn bootstrap_channels(&mut self) {
-        let status_mask = self
-            .board
-            .drive_ctx(self.board.now_us(), 0, false, &self.config)
-            .status_mask;
         for ch in 0..N {
             let ch = ch as u8;
             let result = match self.board.channel(ch) {
-                Some(mut handle) => {
-                    Some(bootstrap_tmc_safety(&mut handle.backend(), ch, status_mask).await)
-                }
+                Some(mut handle) => Some(
+                    bootstrap_tmc_safety(&mut handle.backend(), ch, B::STATUS_CRITICAL_MASK).await,
+                ),
                 None => None,
             };
             match result {

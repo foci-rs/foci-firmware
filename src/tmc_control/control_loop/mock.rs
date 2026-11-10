@@ -22,9 +22,6 @@ use crate::tmc_control::{
 };
 use crate::trace::sampling::TraceMode;
 
-/// `STATUS_MASK` the mock board reports in its drive context.
-pub(super) const MOCK_STATUS_MASK: u32 = 1 << 26;
-
 const EVENT_CAPACITY: usize = 64;
 
 /// One recorded call to a mutating [`ControlBoard`] method.
@@ -142,6 +139,8 @@ impl ChannelHandle for MockChannel<'_> {
 }
 
 impl<const N: usize> ControlBoard<N> for MockBoard<N> {
+    const STATUS_CRITICAL_MASK: u32 = 1 << 26;
+
     type Channel<'a>
         = MockChannel<'a>
     where
@@ -182,6 +181,10 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
     }
 
     fn clock_ticks(&self) -> u32 {
+        0
+    }
+
+    fn trace_now_ticks(&self) -> u64 {
         0
     }
 
@@ -230,7 +233,7 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
             homing_snapshot,
             homing_clock: HomingClockWindow { now: 0, start: 0 },
             status_pin_asserted: status_asserted,
-            status_mask: MOCK_STATUS_MASK,
+            status_mask: Self::STATUS_CRITICAL_MASK,
             config,
         }
     }
@@ -265,7 +268,7 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
             ParkReason::SafetyBootstrap(stage) => ShutdownKind::Reason(
                 crate::tmc_control::TmcSafetyBootstrapFailure { stage }.shutdown_reason(ch),
             ),
-            ParkReason::SpiUnavailable => ShutdownKind::Message("TMC4671 SPI unavailable at boot"),
+            ParkReason::SpiUnavailable => ShutdownKind::Message("TMC4671 SPI failed at boot"),
             ParkReason::ChipIdMismatch(_) => ShutdownKind::Message("TMC4671 chip ID mismatch"),
             ParkReason::PiRepresentation => {
                 ShutdownKind::Message("TMC4671 PI representation failed at boot")
