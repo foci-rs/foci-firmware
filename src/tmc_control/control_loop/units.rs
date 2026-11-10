@@ -3,6 +3,7 @@
 use core::sync::atomic::Ordering::{Relaxed, Release};
 
 use super::{ChannelHandle, ControlBoard, ShutdownKind, TmcControlLoop, stepper_state, tmc_state};
+use crate::commissioning::schedule::CommissionEvent;
 use crate::state::trsync::{HOMING_REENTER_PENDING, HOMING_STATE, HOMING_TRIGGERED};
 use crate::tmc::TmcRequest;
 use crate::tmc_control::wake::{HomingPreparationProgress, HomingWakePolicy};
@@ -209,12 +210,10 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<'_, B, N> {
     async fn apply_commission_poll(
         &mut self,
         ch: u8,
-        event: Option<crate::commissioning::schedule::CommissionEvent>,
+        event: Option<CommissionEvent>,
         next: CommissionNext,
         engine_tick_deadline_us: u64,
     ) {
-        use crate::commissioning::schedule::CommissionEvent;
-
         let idx = usize::from(ch);
         if let Some(CommissionEvent::PhaseChanged { oid, phase_id, .. }) = event {
             self.board.emit_phase_reply(oid, phase_id);

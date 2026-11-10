@@ -340,7 +340,7 @@ for_each_n!(homing_latch_follows_reference_policy, {
     }
 });
 
-for_each_n!(maintenance_arm_is_decided_again_after_the_wait, {
+for_each_n!(maintenance_arm_follows_a_latch_raised_during_the_wait, {
     let _guard = lock_and_reset();
     let mut board = MockBoard::<N>::new();
     board.raise_during_wait(&HOMING_START_PENDING);

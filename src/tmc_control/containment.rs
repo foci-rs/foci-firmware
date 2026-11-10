@@ -43,7 +43,8 @@ impl LeaseSnapshot {
             has_received_valid_clock,
             last_liveness_ticks,
             elapsed_ticks,
-            expired: any_enabled && (!has_received_valid_clock || elapsed_ticks > 5 * clock_freq),
+            expired: any_enabled
+                && (!has_received_valid_clock || elapsed_ticks > clock_freq.saturating_mul(5)),
         }
     }
 }
@@ -211,6 +212,7 @@ mod tests {
         let _guard = reset_lease_state();
         assert!(!lease_expired::<2>(0, TEST_CLOCK_FREQ));
     }
+
     #[test]
     fn lease_expired_false_when_no_channel_enabled() {
         let _guard = reset_lease_state();
@@ -414,6 +416,7 @@ mod tests {
             Some(CommissionWaitExit::Cancelled)
         );
     }
+
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     struct CancelOwnershipModel {
         engine_active: [bool; 2],

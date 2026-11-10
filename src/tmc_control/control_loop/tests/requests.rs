@@ -154,7 +154,7 @@ for_each_n!(
 );
 
 for_each_n!(
-    commission_wait_cancel_on_wrong_channel_requests_restore_cancel,
+    commission_wait_cancel_on_the_commissioning_channel_drains_restore_cancel,
     {
         let _guard = lock_and_reset();
         let ch = N - 1;
