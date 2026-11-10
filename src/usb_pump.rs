@@ -119,9 +119,9 @@ pub trait UsbPumpBackend {
     fn on_drain_complete(&mut self);
     /// Free-running microsecond clock used to time the synchronous spans of a drain quantum.
     fn now_us(&self) -> u64;
-    /// True if any producer staged TX or trace bytes since the last call; clears the flag.
-    /// Follow-on drain wakes with no new output are not counted. Called once per quantum,
-    /// after `on_drain_complete`.
+    /// True if the quantum moved TX or trace bytes, whether staged by any producer since the
+    /// last call or already queued when the quantum started. Called once per quantum, after
+    /// `on_drain_complete`.
     fn take_output_sent(&mut self) -> bool;
 }
 
