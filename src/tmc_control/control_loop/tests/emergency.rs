@@ -21,7 +21,8 @@ fn emergency_disable_combines_faults_across_channels_n2() {
     board.set_status_flags(0, Err(()));
     board.set_status_flags(1, Ok(ADC_CLIPPED));
     board.script_wait(None);
-    let mut control = control_loop(board);
+    let mut drivers = new_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -55,7 +56,8 @@ for_each_n!(
         let mut board = shutdown_raising_board::<N>();
         board.set_status_flags(0, Err(()));
         board.script_wait(None);
-        let mut control = control_loop(board);
+        let mut drivers = new_drivers();
+        let mut control = control_loop(board, &mut drivers);
 
         poll_until_blocked(&mut control);
 
@@ -74,7 +76,8 @@ for_each_n!(
         let mut board = shutdown_raising_board::<N>();
         board.set_status_flags(0, Ok(0));
         board.script_wait(None);
-        let mut control = control_loop(board);
+        let mut drivers = new_drivers();
+        let mut control = control_loop(board, &mut drivers);
 
         poll_until_blocked(&mut control);
 
@@ -94,7 +97,8 @@ for_each_n!(
         let mut board = shutdown_raising_board::<N>();
         board.set_status_flags(0, Ok(0));
         board.script_wait(None);
-        let mut control = control_loop(board);
+        let mut drivers = new_drivers();
+        let mut control = control_loop(board, &mut drivers);
 
         poll_until_blocked(&mut control);
 
@@ -116,7 +120,8 @@ for_each_n!(
         FAULT_ACTIVE.store(true, Relaxed);
         let mut board = shutdown_raising_board::<N>();
         board.script_wait(None);
-        let mut control = control_loop(board);
+        let mut drivers = new_drivers();
+        let mut control = control_loop(board, &mut drivers);
 
         poll_until_blocked(&mut control);
 
@@ -132,7 +137,8 @@ for_each_n!(
         let mut board = shutdown_raising_board::<N>();
         board.hold_status_levels([true; N]);
         board.script_wait(None);
-        let mut control = control_loop(board);
+        let mut drivers = new_drivers();
+        let mut control = control_loop(board, &mut drivers);
 
         poll_until_blocked(&mut control);
 
@@ -148,7 +154,8 @@ for_each_n!(
         let mut board = shutdown_raising_board::<N>();
         board.signal_on_emergency_trace(&DISABLE_SIGNAL);
         board.script_wait(None);
-        let mut control = control_loop(board);
+        let mut drivers = new_drivers();
+        let mut control = control_loop(board, &mut drivers);
 
         poll_until_blocked(&mut control);
 

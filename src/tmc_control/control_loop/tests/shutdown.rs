@@ -20,7 +20,8 @@ for_each_n!(shutdown_with_missing_device_is_not_marked_handled, {
     let mut board = MockBoard::<N>::new();
     board.remove_device(missing);
     board.script_wait(None);
-    let mut control = control_loop(board);
+    let mut drivers = new_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -51,7 +52,8 @@ for_each_n!(shutdown_with_every_device_present_is_applied_once, {
     let mut board = MockBoard::<N>::new();
     board.script_wait(None);
     board.script_wait(None);
-    let mut control = control_loop(board);
+    let mut drivers = new_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 

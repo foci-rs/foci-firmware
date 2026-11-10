@@ -27,7 +27,8 @@ for_each_n!(first_ready_enables_status_interrupt_once_per_channel, {
     for _ in 0..N * 4 + 2 {
         board.script_wait(None);
     }
-    let mut control = control_loop(board);
+    let mut drivers = new_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -51,7 +52,8 @@ for_each_n!(parked_outcome_enters_the_boards_park_shutdown, {
         UnitOutcome::Parked(ParkReason::SpiUnavailable),
     );
     board.script_wait(None);
-    let mut control = control_loop(board);
+    let mut drivers = new_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -73,7 +75,8 @@ for_each_n!(maintenance_outcome_calls_trace_after_maintenance, {
         maintenance(HomingMaintenanceResult::ReadyToAdvance),
     );
     board.script_wait(None);
-    let mut control = ready_control_loop(board);
+    let mut drivers = ready_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -106,7 +109,8 @@ for_each_n!(
             },
         );
         board.script_wait(None);
-        let mut control = ready_control_loop(board);
+        let mut drivers = ready_drivers();
+        let mut control = control_loop(board, &mut drivers);
         control.drivers[0].commission_trace_phase = Some(activation_phase());
 
         poll_until_blocked(&mut control);
@@ -139,7 +143,8 @@ for_each_n!(
             },
         );
         board.script_wait(None);
-        let mut control = ready_control_loop(board);
+        let mut drivers = ready_drivers();
+        let mut control = control_loop(board, &mut drivers);
         control.drivers[0].commission_trace_phase =
             Some((EngineKind::Calibrate, CommissionPhase::ClosedLoopActivation));
 
@@ -170,7 +175,8 @@ for_each_n!(commission_phase_change_emits_the_phase_reply, {
         },
     );
     board.script_wait(None);
-    let mut control = ready_control_loop(board);
+    let mut drivers = ready_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -197,7 +203,8 @@ for_each_n!(
             },
         );
         board.script_wait(None);
-        let mut control = ready_control_loop(board);
+        let mut drivers = ready_drivers();
+        let mut control = control_loop(board, &mut drivers);
         control.drivers[0].commission_trace_phase = Some(activation_phase());
 
         poll_until_blocked(&mut control);
@@ -217,7 +224,8 @@ for_each_n!(critical_audit_outcome_triggers_emergency_containment, {
     let mut board = MockBoard::<N>::new();
     script_first_unit(&mut board, UnitOutcome::Audit(AuditResult::ReadFailed));
     board.script_wait(None);
-    let mut control = ready_control_loop(board);
+    let mut drivers = ready_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -243,7 +251,8 @@ for_each_n!(unit_shutdown_outcome_enters_the_request_shutdown, {
         UnitOutcome::Shutdown(crate::tmc_control::actions::ShutdownReason::TmcFault),
     );
     board.script_wait(None);
-    let mut control = ready_control_loop(board);
+    let mut drivers = ready_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -266,7 +275,8 @@ for_each_n!(homing_fail_closed_clears_clamp_and_signals_disable, {
     tmc.homing.stall_latched.store(true, Relaxed);
     let mut board = MockBoard::<N>::new();
     script_first_unit(&mut board, maintenance(HomingMaintenanceResult::FailClosed));
-    let mut control = ready_control_loop(board);
+    let mut drivers = ready_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -301,7 +311,8 @@ fn latch_after_homing_group<const N: usize>(result: HomingMaintenanceResult) -> 
         board.script_unit_outcome(UnitClass::Maintenance, ch, maintenance(homing));
     }
     board.script_wait(None);
-    let mut control = ready_control_loop(board);
+    let mut drivers = ready_drivers();
+    let mut control = control_loop(board, &mut drivers);
     for ch in 0..N as u8 {
         control.scheduler.set_mode(ch, ChannelMode::Ready, 0);
         control.scheduler.set_fast_period(ch, 5_000, 0);
@@ -334,7 +345,8 @@ for_each_n!(maintenance_arm_is_decided_again_after_the_wait, {
     let mut board = MockBoard::<N>::new();
     board.raise_during_wait(&HOMING_START_PENDING);
     board.script_wait(None);
-    let mut control = ready_control_loop(board);
+    let mut drivers = ready_drivers();
+    let mut control = control_loop(board, &mut drivers);
     for ch in 0..N as u8 {
         control.scheduler.set_mode(ch, ChannelMode::Ready, 0);
         control.scheduler.set_fast_period(ch, 5_000, 0);

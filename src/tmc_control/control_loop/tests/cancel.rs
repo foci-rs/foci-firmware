@@ -8,7 +8,8 @@ for_each_n!(
         let _guard = lock_and_reset();
         let mut board = MockBoard::<N>::new();
         board.script_wait(None);
-        let mut control = control_loop(board);
+        let mut drivers = new_drivers();
+        let mut control = control_loop(board, &mut drivers);
         control.drivers[0]
             .runtime
             .set_commission_engine(CommissioningEngine::test_calibrate(0).build());
@@ -31,7 +32,8 @@ for_each_n!(operator_cancel_is_consumed_when_no_emergency_is_pending, {
     tmc.commissioning.cancel_requested.store(true, Relaxed);
     let mut board = MockBoard::<N>::new();
     board.script_wait(None);
-    let mut control = control_loop(board);
+    let mut drivers = new_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -46,7 +48,8 @@ for_each_n!(operator_cancel_is_skipped_during_emergency, {
     let mut board = shutdown_raising_board::<N>();
     board.hold_status_levels([true; N]);
     board.script_wait(None);
-    let mut control = control_loop(board);
+    let mut drivers = new_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 

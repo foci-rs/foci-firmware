@@ -23,7 +23,7 @@ fn dirty_gains() -> InnerLoopGains {
 
 /// Channel 0 mid-commissioning, armed and in flight; every channel holds runtime and channel
 /// state a config reset must clear.
-fn dirty_every_channel<const N: usize>(control: &mut TmcControlLoop<MockBoard<N>, N>) {
+fn dirty_every_channel<const N: usize>(control: &mut TmcControlLoop<'_, MockBoard<N>, N>) {
     control.drivers[0]
         .runtime
         .set_commission_engine(CommissioningEngine::test_calibrate(0).build());
@@ -54,7 +54,8 @@ for_each_n!(queue_flush_during_active_commission_disarms_and_resets, {
     HOMING_START_PENDING.store(true, Relaxed);
     let mut board = MockBoard::<N>::new();
     board.script_wait(None);
-    let mut control = control_loop(board);
+    let mut drivers = new_drivers();
+    let mut control = control_loop(board, &mut drivers);
     dirty_every_channel(&mut control);
 
     poll_until_blocked(&mut control);
@@ -110,7 +111,8 @@ for_each_n!(queue_flush_is_consumed_once, {
     QUEUE_FLUSH.store(true, Relaxed);
     let mut board = MockBoard::<N>::new();
     board.script_wait(None);
-    let mut control = control_loop(board);
+    let mut drivers = new_drivers();
+    let mut control = control_loop(board, &mut drivers);
     dirty_every_channel(&mut control);
 
     poll_until_blocked(&mut control);
@@ -137,7 +139,8 @@ for_each_n!(queue_flush_discards_events_queued_before_it, {
         0,
         TmcRequestKind::SetEnable(false),
     ))));
-    let mut control = control_loop(board);
+    let mut drivers = new_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -186,7 +189,8 @@ for_each_n!(lease_expiry_enters_clock_sync_shutdown_once, {
     expire_lease();
     let mut board = shutdown_raising_board::<N>();
     board.script_wait(None);
-    let mut control = control_loop(board);
+    let mut drivers = new_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -199,7 +203,8 @@ for_each_n!(lease_expiry_during_shutdown_does_not_reenter_shutdown, {
     SHUTDOWN_ACTIVE.store(true, Relaxed);
     let mut board = MockBoard::<N>::new();
     board.script_wait(None);
-    let mut control = control_loop(board);
+    let mut drivers = new_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -213,7 +218,8 @@ for_each_n!(
         let mut board = shutdown_raising_board::<N>();
         board.signal_on_clock_call(2, &DISABLE_SIGNAL);
         board.script_wait(None);
-        let mut control = control_loop(board);
+        let mut drivers = new_drivers();
+        let mut control = control_loop(board, &mut drivers);
         control.drivers[0].force_ready_phase();
         control.drivers[0]
             .runtime

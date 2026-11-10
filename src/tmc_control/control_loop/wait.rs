@@ -10,7 +10,7 @@ use crate::tmc_control::wake::{HomingWait, TmcControlEvent};
 /// Deadline of a wait with no armed scheduler source.
 const IDLE_WAIT_US: u64 = 1_000;
 
-impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
+impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<'_, B, N> {
     /// Move every channel's scheduler slot to its driver's current mode.
     pub(super) fn sync_scheduler_modes(&mut self) {
         let now_us = self.board.now_us();

@@ -9,7 +9,7 @@ use crate::tmc_control::{
     EmergencyDisableFault, classify_emergency_disable_fault, combine_emergency_disable_fault,
 };
 
-impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
+impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<'_, B, N> {
     /// Contain a pending fault: quiesce, poll every channel's `STATUS_FLAGS` and shut down.
     ///
     /// A fault is pending when the disable signal was raised, the fault latch is set or a
@@ -25,8 +25,8 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
         }
 
         let deadline_channel = STEPPER_DEADLINE_MISS_CHANNEL.swap(NO_STEPPER_CHANNEL, Relaxed);
-        self.board.quiesce_all(&mut self.drivers);
-        for driver in &mut self.drivers {
+        self.board.quiesce_all(self.drivers);
+        for driver in self.drivers.iter_mut() {
             driver.commission_trace_phase = None;
         }
 

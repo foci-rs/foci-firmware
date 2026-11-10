@@ -2,7 +2,7 @@ use super::*;
 use crate::tmc_control::scheduler::{ChannelMode, MaintenanceArm};
 
 /// The first wait the loop makes after bootstrap.
-fn first_wait<const N: usize>(control: &TmcControlLoop<MockBoard<N>, N>) -> (HomingWait, u64) {
+fn first_wait<const N: usize>(control: &TmcControlLoop<'_, MockBoard<N>, N>) -> (HomingWait, u64) {
     control
         .board
         .events()
@@ -15,7 +15,7 @@ fn first_wait<const N: usize>(control: &TmcControlLoop<MockBoard<N>, N>) -> (Hom
 }
 
 /// Anchor every channel's fast tick 5 ms out, so no scheduler source is due at time 0.
-fn defer_fast_ticks<const N: usize>(control: &mut TmcControlLoop<MockBoard<N>, N>) {
+fn defer_fast_ticks<const N: usize>(control: &mut TmcControlLoop<'_, MockBoard<N>, N>) {
     for ch in 0..N as u8 {
         control.scheduler.set_mode(ch, ChannelMode::Ready, 0);
         control.scheduler.set_fast_period(ch, 5_000, 0);
@@ -28,7 +28,8 @@ for_each_n!(
         let _guard = lock_and_reset();
         let mut board = MockBoard::<N>::new();
         board.script_wait(None);
-        let mut control = ready_control_loop(board);
+        let mut drivers = ready_drivers();
+        let mut control = control_loop(board, &mut drivers);
         defer_fast_ticks(&mut control);
 
         poll_until_blocked(&mut control);
@@ -44,7 +45,8 @@ for_each_n!(latch_without_due_work_waits_for_maintenance_only, {
     let _guard = lock_and_reset();
     HOMING_START_PENDING.store(true, Relaxed);
     let board = MockBoard::<N>::new();
-    let mut control = ready_control_loop(board);
+    let mut drivers = ready_drivers();
+    let mut control = control_loop(board, &mut drivers);
     defer_fast_ticks(&mut control);
 
     poll_until_blocked(&mut control);

@@ -7,7 +7,8 @@ for_each_n!(run_with_no_events_bootstraps_every_channel_once, {
     let _guard = lock_and_reset();
     let mut board = MockBoard::<N>::new();
     board.script_wait(None);
-    let mut control = control_loop(board);
+    let mut drivers = new_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 
@@ -31,7 +32,8 @@ for_each_n!(
         let missing = N - 1;
         let mut board = MockBoard::<N>::new();
         board.remove_device(missing);
-        let mut control = control_loop(board);
+        let mut drivers = new_drivers();
+        let mut control = control_loop(board, &mut drivers);
 
         poll_until_blocked(&mut control);
 
@@ -54,7 +56,8 @@ for_each_n!(
         let _guard = lock_and_reset();
         let mut board = MockBoard::<N>::new();
         board.fail_adc_vm_limits_write(0);
-        let mut control = control_loop(board);
+        let mut drivers = new_drivers();
+        let mut control = control_loop(board, &mut drivers);
 
         poll_until_blocked(&mut control);
 

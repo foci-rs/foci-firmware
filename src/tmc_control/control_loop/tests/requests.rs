@@ -17,7 +17,10 @@ fn request(channel: u8, kind: TmcRequestKind) -> TmcControlEvent {
     TmcControlEvent::Request(TmcRequest::new(channel, kind))
 }
 
-fn start_commissioning<const N: usize>(control: &mut TmcControlLoop<MockBoard<N>, N>, ch: usize) {
+fn start_commissioning<const N: usize>(
+    control: &mut TmcControlLoop<'_, MockBoard<N>, N>,
+    ch: usize,
+) {
     control.drivers[ch]
         .runtime
         .set_commission_engine(CommissioningEngine::test_calibrate(0).build());
@@ -47,7 +50,8 @@ fn handled_requests(events: &[BoardEvent]) -> std::vec::Vec<(u8, bool)> {
 for_each_n!(retained_slot_overflow_enters_validation_shutdown, {
     let _guard = lock_and_reset();
     HOMING_START_PENDING.store(true, Relaxed);
-    let mut control = ready_control_loop(MockBoard::<N>::new());
+    let mut drivers = ready_drivers();
+    let mut control = control_loop(MockBoard::<N>::new(), &mut drivers);
     let retained = control.select_request(
         HomingWait::ReceiverOrDeadline,
         Some(request(0, TmcRequestKind::SetEnable(false))),
@@ -72,7 +76,8 @@ for_each_n!(
     retained_request_is_processed_before_the_receiver_is_polled,
     {
         let _guard = lock_and_reset();
-        let mut control = ready_control_loop(MockBoard::<N>::new());
+        let mut drivers = ready_drivers();
+        let mut control = control_loop(MockBoard::<N>::new(), &mut drivers);
         let retained = control.homing_wake.on_event(
             HomingWakeEvent::Request(TmcRequest::new(0, TmcRequestKind::SetEnable(false))),
             true,
@@ -102,7 +107,8 @@ for_each_n!(
         let _guard = lock_and_reset();
         let mut board = MockBoard::<N>::new();
         board.script_wait(Some(request(N as u8, TmcRequestKind::SetEnable(false))));
-        let mut control = ready_control_loop(board);
+        let mut drivers = ready_drivers();
+        let mut control = control_loop(board, &mut drivers);
 
         poll_until_blocked(&mut control);
 
@@ -123,7 +129,8 @@ fn commissioning_request_is_blocked_while_any_channel_commissions_n2() {
     let _guard = lock_and_reset();
     let mut board = MockBoard::<2>::new();
     board.script_wait(Some(request(0, TmcRequestKind::Calibrate { oid: 1 })));
-    let mut control = ready_control_loop(board);
+    let mut drivers = ready_drivers();
+    let mut control = control_loop(board, &mut drivers);
     start_commissioning(&mut control, 1);
 
     poll_until_blocked(&mut control);
@@ -137,7 +144,8 @@ for_each_n!(
         let _guard = lock_and_reset();
         let mut board = MockBoard::<N>::new();
         board.script_wait(Some(request(0, TmcRequestKind::Calibrate { oid: 1 })));
-        let mut control = ready_control_loop(board);
+        let mut drivers = ready_drivers();
+        let mut control = control_loop(board, &mut drivers);
 
         poll_until_blocked(&mut control);
 
@@ -154,7 +162,8 @@ for_each_n!(
         tmc.commissioning.commission_in_flight.store(true, Relaxed);
         let mut board = MockBoard::<N>::new();
         board.script_wait(Some(request(ch as u8, TmcRequestKind::SetEnable(false))));
-        let mut control = ready_control_loop(board);
+        let mut drivers = ready_drivers();
+        let mut control = control_loop(board, &mut drivers);
         start_commissioning(&mut control, ch);
         control.drivers[ch]
             .runtime
@@ -192,7 +201,8 @@ for_each_n!(
         let ch = N - 1;
         let mut board = MockBoard::<N>::new();
         board.script_wait(Some(request(ch as u8, TmcRequestKind::SelfTest { oid: 1 })));
-        let mut control = ready_control_loop(board);
+        let mut drivers = ready_drivers();
+        let mut control = control_loop(board, &mut drivers);
         start_commissioning(&mut control, ch);
 
         poll_until_blocked(&mut control);
@@ -219,7 +229,8 @@ for_each_n!(request_outcome_shutdown_and_velocity_refresh_are_applied, {
     ));
     board.script_wait(Some(request(0, TmcRequestKind::SetEnable(false))));
     board.script_wait(Some(request(0, TmcRequestKind::SetEnable(false))));
-    let mut control = ready_control_loop(board);
+    let mut drivers = ready_drivers();
+    let mut control = control_loop(board, &mut drivers);
 
     poll_until_blocked(&mut control);
 

@@ -6,7 +6,7 @@ use super::{ChannelHandle, ControlBoard, ShutdownKind, TmcControlLoop, stepper_s
 use crate::commission_dispatch::CommissionOutcome;
 use crate::commissioning::run_types::CommissionError;
 
-impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
+impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<'_, B, N> {
     /// Drain every latched restore cancel to safe state.
     ///
     /// Returns `false` after entering the invalid-channel shutdown for a channel that has no

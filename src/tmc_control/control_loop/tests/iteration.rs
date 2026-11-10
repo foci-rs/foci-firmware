@@ -10,7 +10,8 @@ for_each_n!(
         // Baseline: quiescent channels and a dormant trace disarm maintenance.
         let mut board = MockBoard::<N>::new();
         board.script_wait(None);
-        let mut control = ready_control_loop(board);
+        let mut drivers = ready_drivers();
+        let mut control = control_loop(board, &mut drivers);
         poll_until_blocked(&mut control);
         assert_eq!(
             control.scheduler.maintenance_arm_stats().state,
@@ -22,7 +23,8 @@ for_each_n!(
         let mut board = MockBoard::<N>::new();
         board.request_trace_mode(TraceMode::Critical);
         board.script_wait(None);
-        let mut control = ready_control_loop(board);
+        let mut drivers = ready_drivers();
+        let mut control = control_loop(board, &mut drivers);
         poll_until_blocked(&mut control);
 
         let stats = control.scheduler.maintenance_arm_stats();
@@ -37,7 +39,8 @@ for_each_n!(
         let _guard = lock_and_reset();
         let mut board = MockBoard::<N>::new();
         board.script_wait(None);
-        let mut control = ready_control_loop(board);
+        let mut drivers = ready_drivers();
+        let mut control = control_loop(board, &mut drivers);
 
         poll_until_blocked(&mut control);
 

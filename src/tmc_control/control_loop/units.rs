@@ -15,7 +15,7 @@ use crate::trace::commissioning::commission_trace_phase_samples_closed_loop_acti
 /// Time a commissioning unit may spend sampling closed-loop activation, in microseconds.
 const ENGINE_TICK_BUDGET_US: u64 = 1_000;
 
-impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
+impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<'_, B, N> {
     /// Pick the next due scheduler unit, run it and apply its outcome.
     ///
     /// `levels` are the STATUS pin levels sampled at the start of the iteration.

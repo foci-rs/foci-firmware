@@ -89,9 +89,27 @@ fn lock_and_reset() -> MutexGuard<'static, ()> {
     guard
 }
 
-fn control_loop<const N: usize>(board: MockBoard<N>) -> TmcControlLoop<MockBoard<N>, N> {
+/// Fresh channel drivers, in the state a board's static holds them at power-on.
+fn new_drivers<const N: usize>() -> [ChannelDriver; N] {
+    core::array::from_fn(|ch| ChannelDriver::new(ch as u8))
+}
+
+/// Channel drivers that have finished their bootstrap, so no bootstrap unit is due.
+fn ready_drivers<const N: usize>() -> [ChannelDriver; N] {
+    let mut drivers = new_drivers();
+    for driver in &mut drivers {
+        driver.force_ready_phase();
+    }
+    drivers
+}
+
+fn control_loop<const N: usize>(
+    board: MockBoard<N>,
+    drivers: &mut [ChannelDriver; N],
+) -> TmcControlLoop<'_, MockBoard<N>, N> {
     TmcControlLoop::new(
         board,
+        drivers,
         TmcControlSignals::new(
             &SHUTDOWN_ACTIVE,
             &QUEUE_FLUSH,
@@ -103,15 +121,6 @@ fn control_loop<const N: usize>(board: MockBoard<N>) -> TmcControlLoop<MockBoard
     )
 }
 
-/// Control loop whose every driver has finished its bootstrap, so no bootstrap unit is due.
-fn ready_control_loop<const N: usize>(board: MockBoard<N>) -> TmcControlLoop<MockBoard<N>, N> {
-    let mut control = control_loop(board);
-    for driver in &mut control.drivers {
-        driver.force_ready_phase();
-    }
-    control
-}
-
 /// Board whose shutdown entry raises `SHUTDOWN_ACTIVE`, like the real boards.
 fn shutdown_raising_board<const N: usize>() -> MockBoard<N> {
     let mut board = MockBoard::new();
@@ -119,7 +128,7 @@ fn shutdown_raising_board<const N: usize>() -> MockBoard<N> {
     board
 }
 
-fn poll_until_blocked<const N: usize>(control: &mut TmcControlLoop<MockBoard<N>, N>) {
+fn poll_until_blocked<const N: usize>(control: &mut TmcControlLoop<'_, MockBoard<N>, N>) {
     let mut run = pin!(control.run());
     let mut cx = Context::from_waker(Waker::noop());
     assert!(matches!(run.as_mut().poll(&mut cx), Poll::Pending));

@@ -12,7 +12,7 @@ use crate::tmc_control::containment::{
 use crate::tmc_control::lifecycle::disarm_motor;
 use crate::tmc_control::scheduler::ChannelMode;
 
-impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
+impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<'_, B, N> {
     /// Enter the clock-sync shutdown when the host-liveness lease has expired outside shutdown.
     ///
     /// Returns `true` when the shutdown was entered and the caller restarts the iteration.
@@ -60,8 +60,8 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
         self.board.drain_events();
         let needs_disarm: [bool; N] =
             core::array::from_fn(|ch| channel_needs_safe_state(ch as u8, &self.drivers[ch]));
-        self.board.quiesce_all(&mut self.drivers);
-        for driver in &mut self.drivers {
+        self.board.quiesce_all(self.drivers);
+        for driver in self.drivers.iter_mut() {
             driver.commission_trace_phase = None;
         }
         for ch in 0..N {

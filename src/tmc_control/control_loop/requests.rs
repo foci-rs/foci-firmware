@@ -31,7 +31,7 @@ fn commissioning_request_blocked<const N: usize>(drivers: &[ChannelDriver; N]) -
         .any(|driver| driver.runtime.is_commission_active())
 }
 
-impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
+impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<'_, B, N> {
     /// Turn the wait result into the request to process, if any.
     ///
     /// A retained request is taken when the wait was `ProcessRetained`. A received request is
@@ -148,16 +148,16 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
         let commissioning_blocked = match &req.kind {
             TmcRequestKind::SetEnable(true) => {
                 !self.drivers[idx].runtime.is_calibrated()
-                    && commissioning_request_blocked(&self.drivers)
+                    && commissioning_request_blocked(self.drivers)
             }
             TmcRequestKind::Calibrate { .. }
             | TmcRequestKind::Commission { .. }
-            | TmcRequestKind::SelfTest { .. } => commissioning_request_blocked(&self.drivers),
+            | TmcRequestKind::SelfTest { .. } => commissioning_request_blocked(self.drivers),
             _ => false,
         };
         let Some(outcome) = self
             .board
-            .handle_request(channel, req, commissioning_blocked, &mut self.drivers)
+            .handle_request(channel, req, commissioning_blocked, self.drivers)
             .await
         else {
             return false;

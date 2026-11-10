@@ -32,12 +32,15 @@ fn stepper_state(ch: u8) -> &'static StepperChannelState {
 }
 
 /// Shared control loop for `N` TMC channels.
-pub struct TmcControlLoop<B: ControlBoard<N>, const N: usize> {
+///
+/// The loop borrows the channel drivers instead of owning them. They are large, and a board
+/// keeps them in a static so the task future that holds the loop stays small.
+pub struct TmcControlLoop<'d, B: ControlBoard<N>, const N: usize> {
     board: B,
     signals: TmcControlSignals<'static>,
     config: TmcControlConfig,
     homing_start_pending: &'static AtomicBool,
-    drivers: [ChannelDriver; N],
+    drivers: &'d mut [ChannelDriver; N],
     scheduler: ChannelScheduler<N>,
     homing_wake: HomingWakePolicy<TmcRequest>,
     group_all_ready: bool,
@@ -45,10 +48,12 @@ pub struct TmcControlLoop<B: ControlBoard<N>, const N: usize> {
     shutdown_handled: bool,
 }
 
-impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
-    /// Build a loop around `board`. No hardware is touched until [`Self::run`].
+impl<'d, B: ControlBoard<N>, const N: usize> TmcControlLoop<'d, B, N> {
+    /// Build a loop around `board` that drives `drivers`. No hardware is touched until
+    /// [`Self::run`].
     pub fn new(
         board: B,
+        drivers: &'d mut [ChannelDriver; N],
         signals: TmcControlSignals<'static>,
         config: TmcControlConfig,
         homing_start_pending: &'static AtomicBool,
@@ -59,7 +64,7 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
             signals,
             config,
             homing_start_pending,
-            drivers: core::array::from_fn(|ch| ChannelDriver::new(ch as u8)),
+            drivers,
             scheduler: ChannelScheduler::new(now_us, [1_000; N]),
             homing_wake: HomingWakePolicy::new(),
             group_all_ready: true,
