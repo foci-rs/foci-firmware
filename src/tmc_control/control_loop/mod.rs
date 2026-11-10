@@ -4,6 +4,7 @@ mod board;
 mod cancel;
 mod containment_phase;
 mod emergency;
+pub mod messages;
 #[cfg(test)]
 mod mock;
 mod requests;

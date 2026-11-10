@@ -14,7 +14,7 @@ use embassy_sync::signal::Signal;
 use foci_tmc4671::registers::{ADC_VM_LIMITS, CHIPINFO_DATA, STATUS_FLAGS};
 use foci_tmc4671::spi::Tmc4671Spi;
 
-use super::{ChannelHandle, ControlBoard, MaintenanceExtras, ShutdownKind};
+use super::{ChannelHandle, ControlBoard, MaintenanceExtras, ShutdownKind, messages};
 use crate::commission_dispatch::{DispatchState, ReplyPayload, StepperPostAction};
 use crate::commissioning::run_types::CommissionPhase;
 use crate::pid::InnerLoopGains;
@@ -455,10 +455,10 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
             ParkReason::SafetyBootstrap(stage) => ShutdownKind::Reason(
                 crate::tmc_control::TmcSafetyBootstrapFailure { stage }.shutdown_reason(ch),
             ),
-            ParkReason::SpiUnavailable => ShutdownKind::Message("TMC4671 SPI failed at boot"),
-            ParkReason::ChipIdMismatch(_) => ShutdownKind::Message("TMC4671 chip ID mismatch"),
+            ParkReason::SpiUnavailable => ShutdownKind::Message(messages::SPI_FAILED_AT_BOOT),
+            ParkReason::ChipIdMismatch(_) => ShutdownKind::Message(messages::CHIP_ID_MISMATCH),
             ParkReason::PiRepresentation => {
-                ShutdownKind::Message("TMC4671 PI representation failed at boot")
+                ShutdownKind::Message(messages::PI_REPRESENTATION_FAILED_AT_BOOT)
             }
         }
     }

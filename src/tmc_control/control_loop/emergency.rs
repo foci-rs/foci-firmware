@@ -2,7 +2,7 @@
 
 use core::sync::atomic::Ordering::Relaxed;
 
-use super::{ChannelHandle, ControlBoard, ShutdownKind, TmcControlLoop};
+use super::{ChannelHandle, ControlBoard, ShutdownKind, TmcControlLoop, messages};
 use crate::shutdown::ShutdownReason;
 use crate::state::stepper::{NO_STEPPER_CHANNEL, STEPPER_DEADLINE_MISS_CHANNEL};
 use crate::tmc_control::{
@@ -65,13 +65,13 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<'_, B, N> {
 
         let kind = match fault {
             EmergencyDisableFault::AdcCurrentClipped => {
-                ShutdownKind::Message("TMC4671: ADC current clipped (overcurrent)")
+                ShutdownKind::Message(messages::ADC_CURRENT_CLIPPED)
             }
             EmergencyDisableFault::StatusReadFailed => {
-                ShutdownKind::Message("TMC4671: STATUS_FLAGS read failed")
+                ShutdownKind::Message(messages::STATUS_FLAGS_READ_FAILED)
             }
             EmergencyDisableFault::Generic if deadline_channel == NO_STEPPER_CHANNEL => {
-                ShutdownKind::Message("TMC4671 fault")
+                ShutdownKind::Message(messages::FAULT)
             }
             EmergencyDisableFault::Generic => {
                 ShutdownKind::Reason(ShutdownReason::StepperTooFarInPast)
