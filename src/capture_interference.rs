@@ -7,13 +7,14 @@ use core::sync::atomic::{AtomicU32, Ordering};
 /// All fields are free-running and wrap; compare two snapshots with [`Self::delta_since`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, defmt::Format)]
 pub struct InterferenceSnapshot {
-    /// Sampled analog ticks completed.
+    /// Analog ticks completed; only ticks that read a channel are counted.
     pub analog_spans: u32,
     /// Microseconds spent in sampled analog ticks, excluding USB time that preempted them.
     pub analog_busy_us: u32,
-    /// USB pump spans completed.
+    /// USB spans completed; a span is one synchronous stretch of a pump drain quantum that moved
+    /// data.
     pub usb_spans: u32,
-    /// Microseconds spent in USB pump spans.
+    /// Microseconds summed over USB spans.
     pub usb_busy_us: u32,
 }
 
@@ -50,7 +51,7 @@ pub struct InterferenceCounters {
 }
 
 impl InterferenceCounters {
-    /// Creates zeroed counters.
+    /// Creates zeroed counters; `const` so the counters can live in a `static`.
     pub const fn new() -> Self {
         Self {
             analog_spans: AtomicU32::new(0),
@@ -95,7 +96,8 @@ impl InterferenceCounters {
             .fetch_add(duration_us(start_us, end_us), Ordering::Relaxed);
     }
 
-    /// Marks the start of an analog tick, reading the clock through `now_us`.
+    /// Marks the start of an analog tick. The clock is read through the USB-total retry so the
+    /// total and the timestamp agree.
     pub fn begin_analog_span(&self, now_us: impl Fn() -> u64) -> AnalogSpan {
         let (start_us, usb_busy_at_start_us) = self.clock_with_usb_busy(&now_us);
         AnalogSpan {
@@ -125,7 +127,8 @@ impl Default for InterferenceCounters {
     }
 }
 
-/// Process-wide interference counters.
+/// Process-wide counters: the USB pump and the boards' analog task feed them, and the
+/// gain-floor capture reads them.
 pub static CAPTURE_INTERFERENCE: InterferenceCounters = InterferenceCounters::new();
 
 fn duration_us(start_us: u64, end_us: u64) -> u32 {

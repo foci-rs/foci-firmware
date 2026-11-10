@@ -2,8 +2,9 @@
 //! yield constants, and best-effort diagnostic counters. Board crates supply
 //! the transport, protocol dispatch, wake, and yield through `UsbPumpBackend`.
 
-use crate::capture_interference::InterferenceCounters;
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+
+use crate::capture_interference::InterferenceCounters;
 
 /// Max RX bytes per drain quantum before yielding; the actual bound is this plus one 128-byte
 /// chunk.

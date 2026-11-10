@@ -117,8 +117,6 @@ where
     backend.set_enable_pin(false);
 
     *timing = GainFloorCaptureTiming {
-        capture_index: timing.capture_index,
-        result: timing.result,
         dropped_slots: overrun_slots.min(u32::from(u8::MAX)) as u8,
         valid_samples: buffer.len() as u8,
         first_dropped_slot,
@@ -126,6 +124,7 @@ where
         max_service_us: max_service_us.min(u64::from(u32::MAX)) as u32,
         max_spi_wall_us: max_spi_wall_us.min(u64::from(u32::MAX)) as u32,
         interference,
+        ..*timing
     };
 
     result

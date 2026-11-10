@@ -303,7 +303,8 @@ pub struct GainFloorCaptureTiming {
     pub interference: crate::capture_interference::InterferenceSnapshot,
 }
 
-/// Per-run record of capture timing, one entry per capture.
+/// Per-run record of capture timing, one entry per capture; capacity 4 is the seat capture plus
+/// three step captures.
 pub type GainFloorTimingLog = heapless::Vec<GainFloorCaptureTiming, 4>;
 
 /// Pack three R/L/delay timing summaries into the terminal wire bitfield.

@@ -111,6 +111,9 @@ pub struct FociCommissionTiming {
 }
 
 /// Slot timing margin and interference counters for one gain-floor capture.
+///
+/// `analog_spans`, `analog_busy_us`, `usb_spans` and `usb_busy_us` are deltas over the capture
+/// window.
 #[klipper_reply]
 pub struct FociGainFloorTiming {
     pub oid: u8,
@@ -130,13 +133,9 @@ pub struct FociGainFloorTiming {
     pub max_service_us: u32,
     /// Largest time spent in the torque and position reads of one slot.
     pub max_spi_wall_us: u32,
-    /// Sampled analog ticks completed during the capture.
     pub analog_spans: u32,
-    /// Microseconds spent in sampled analog ticks during the capture.
     pub analog_busy_us: u32,
-    /// USB pump spans completed during the capture.
     pub usb_spans: u32,
-    /// Microseconds spent in USB pump spans during the capture.
     pub usb_busy_us: u32,
 }
 
