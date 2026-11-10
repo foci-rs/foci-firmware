@@ -27,6 +27,7 @@ macro_rules! for_each_n {
 
 mod bootstrap;
 mod cancel;
+mod emergency;
 mod iteration;
 mod shutdown;
 
@@ -88,6 +89,13 @@ fn control_loop<const N: usize>(board: MockBoard<N>) -> TmcControlLoop<MockBoard
         TmcControlConfig::new(168_000_000, 25_000, 1.0, TEST_CONFIG),
         &HOMING_START_PENDING,
     )
+}
+
+/// Board whose shutdown entry raises `SHUTDOWN_ACTIVE`, like the real boards.
+fn shutdown_raising_board<const N: usize>() -> MockBoard<N> {
+    let mut board = MockBoard::new();
+    board.raise_on_shutdown(&SHUTDOWN_ACTIVE);
+    board
 }
 
 fn poll_until_blocked<const N: usize>(control: &mut TmcControlLoop<MockBoard<N>, N>) {

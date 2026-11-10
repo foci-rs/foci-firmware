@@ -37,3 +37,18 @@ for_each_n!(operator_cancel_is_consumed_when_no_emergency_is_pending, {
 
     assert!(!tmc.commissioning.cancel_requested.load(Relaxed));
 });
+
+for_each_n!(operator_cancel_is_skipped_during_emergency, {
+    let _guard = lock_and_reset();
+    let tmc = crate::state::tmc::tmc_channel(0).expect("test channel");
+    tmc.commissioning.cancel_requested.store(true, Relaxed);
+    DISABLE_SIGNAL.signal(());
+    let mut board = shutdown_raising_board::<N>();
+    board.hold_status_levels([true; N]);
+    board.script_wait(None);
+    let mut control = control_loop(board);
+
+    poll_until_blocked(&mut control);
+
+    assert!(tmc.commissioning.cancel_requested.load(Relaxed));
+});

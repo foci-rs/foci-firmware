@@ -2,10 +2,14 @@
 
 use core::future::Future;
 use core::marker::PhantomData;
+use core::sync::atomic::AtomicBool;
+use core::sync::atomic::Ordering::Relaxed;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::vec::Vec;
 
+use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
+use embassy_sync::signal::Signal;
 use foci_tmc4671::registers::{ADC_VM_LIMITS, STATUS_FLAGS};
 use foci_tmc4671::spi::Tmc4671Spi;
 
@@ -54,6 +58,10 @@ pub(super) struct MockBoard<const N: usize> {
     wait_script: heapless::Deque<Option<TmcControlEvent>, 8>,
     device_present: [bool; N],
     adc_vm_limits_write_fails: [bool; N],
+    status_flags: [Option<Result<u32, ()>>; N],
+    status_levels: [bool; N],
+    shutdown_flag: Option<&'static AtomicBool>,
+    disable_signal_on_emergency_trace: Option<&'static Signal<CriticalSectionRawMutex, ()>>,
     spi_writes: Rc<RefCell<Vec<(u8, u8, u32)>>>,
 }
 
@@ -65,6 +73,10 @@ impl<const N: usize> MockBoard<N> {
             wait_script: heapless::Deque::new(),
             device_present: [true; N],
             adc_vm_limits_write_fails: [false; N],
+            status_flags: [None; N],
+            status_levels: [false; N],
+            shutdown_flag: None,
+            disable_signal_on_emergency_trace: None,
             spi_writes: Rc::new(RefCell::new(Vec::new())),
         }
     }
@@ -85,6 +97,30 @@ impl<const N: usize> MockBoard<N> {
     /// Make every `ADC_VM_LIMITS` write on channel `ch` fail at the SPI layer.
     pub(super) fn fail_adc_vm_limits_write(&mut self, ch: usize) {
         self.adc_vm_limits_write_fails[ch] = true;
+    }
+
+    /// Make `enter_shutdown` raise `flag`, as a board's shutdown entry raises `SHUTDOWN_ACTIVE`.
+    pub(super) fn raise_on_shutdown(&mut self, flag: &'static AtomicBool) {
+        self.shutdown_flag = Some(flag);
+    }
+
+    /// Make `read_status_flags` on channel `ch` return `result` instead of reading the device.
+    pub(super) fn set_status_flags(&mut self, ch: usize, result: Result<u32, ()>) {
+        self.status_flags[ch] = Some(result);
+    }
+
+    /// Make `status_levels` return `levels` on every call.
+    pub(super) fn hold_status_levels(&mut self, levels: [bool; N]) {
+        self.status_levels = levels;
+    }
+
+    /// Make `trace_emergency_disable` signal `signal`, as a STATUS interrupt firing during
+    /// containment would.
+    pub(super) fn signal_on_emergency_trace(
+        &mut self,
+        signal: &'static Signal<CriticalSectionRawMutex, ()>,
+    ) {
+        self.disable_signal_on_emergency_trace = Some(signal);
     }
 
     /// Calls recorded so far, in order.
@@ -112,6 +148,7 @@ pub(super) struct MockChannel<'a> {
     ch: u8,
     tmc: Tmc4671Spi<RuntimeMockSpi>,
     pin: TestPin,
+    status_flags: Option<Result<u32, ()>>,
     board: PhantomData<&'a mut ()>,
 }
 
@@ -131,10 +168,14 @@ impl ChannelHandle for MockChannel<'_> {
     }
 
     async fn read_status_flags(&mut self) -> Result<u32, ()> {
-        self.tmc
-            .read_register_retried(STATUS_FLAGS)
-            .await
-            .map_err(|_| ())
+        match self.status_flags {
+            Some(result) => result,
+            None => self
+                .tmc
+                .read_register_retried(STATUS_FLAGS)
+                .await
+                .map_err(|_| ()),
+        }
     }
 }
 
@@ -167,13 +208,14 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
             ch,
             tmc: Tmc4671Spi::new(spi),
             pin: TestPin::default(),
+            status_flags: self.status_flags[usize::from(ch)],
             board: PhantomData,
         })
     }
 
     fn status_levels(&mut self) -> [bool; N] {
         self.record(BoardEvent::StatusLevels);
-        [false; N]
+        self.status_levels
     }
 
     fn now_us(&self) -> u64 {
@@ -198,6 +240,9 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
 
     fn enter_shutdown(&mut self, kind: ShutdownKind) {
         self.record(BoardEvent::EnterShutdown(kind));
+        if let Some(flag) = self.shutdown_flag {
+            flag.store(true, Relaxed);
+        }
     }
 
     fn quiesce_all(&mut self, _drivers: &mut [ChannelDriver; N]) {
@@ -295,6 +340,9 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
 
     fn trace_emergency_disable(&mut self, ch: u8, status_flags: Result<u32, ()>) {
         self.record(BoardEvent::TraceEmergencyDisable(ch, status_flags));
+        if let Some(signal) = self.disable_signal_on_emergency_trace {
+            signal.signal(());
+        }
     }
 
     fn service_trace(&mut self) {

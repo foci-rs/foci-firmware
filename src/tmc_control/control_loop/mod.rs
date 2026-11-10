@@ -2,6 +2,7 @@
 
 mod board;
 mod cancel;
+mod emergency;
 #[cfg(test)]
 mod mock;
 mod shutdown;
@@ -68,7 +69,7 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
     ///
     /// Bootstraps every channel's safety registers in channel order, then repeats one
     /// iteration: trace servicing, status-pin store, restore and operator cancel, shutdown
-    /// handling, in that order.
+    /// handling and emergency disable, in that order.
     pub async fn run(&mut self) -> ! {
         self.bootstrap_channels().await;
         loop {
@@ -96,6 +97,10 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
                 continue;
             }
             self.shutdown_handled = false;
+
+            if self.handle_emergency_disable(levels).await {
+                continue;
+            }
 
             let deadline_us = self.board.now_us() + 1_000;
             let _ = self
