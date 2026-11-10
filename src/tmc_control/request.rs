@@ -130,14 +130,14 @@ where
 
 /// Reject a queued request while commissioning exclusively owns the motor.
 pub fn handle_commission_wait_reject<Sink>(
-    req: TmcRequest,
+    req: &TmcRequest,
     sink: &mut Sink,
 ) -> TmcControlRequestOutcome
 where
     Sink: CommissionBusyReplySink,
 {
     let channel = req.channel;
-    match req {
+    match *req {
         TmcRequest {
             kind: TmcRequestKind::SetEnable(true) | TmcRequestKind::DumpRegisters { .. },
             ..
@@ -164,7 +164,7 @@ where
             commission_phase_failure_payload(oid, CommissionError::AlreadyRunning.status_code()),
         ),
         #[cfg(feature = "diagnostics")]
-        diagnostic_req @ TmcRequest {
+        TmcRequest {
             kind:
                 TmcRequestKind::CurrentStepTest { .. }
                 | TmcRequestKind::CurrentVectorStepTest { .. }
@@ -173,7 +173,7 @@ where
                 | TmcRequestKind::VoltageStepTest { .. }
                 | TmcRequestKind::ResistanceTest { .. },
             ..
-        } => sink.emit_busy_diagnostic(diagnostic_req),
+        } => sink.emit_busy_diagnostic(req.clone()),
         #[cfg(feature = "dev")]
         TmcRequest {
             kind:
@@ -1362,7 +1362,7 @@ mod tests {
                 .store(true, Relaxed);
             let tmc = Tmc4671Spi::new(RuntimeMockSpi::default());
 
-            let outcome = handle_commission_wait_reject(request.clone(), &mut board);
+            let outcome = handle_commission_wait_reject(&request, &mut board);
 
             assert_eq!(runtime.pending_commission_kind(), active_kind);
             assert!(
