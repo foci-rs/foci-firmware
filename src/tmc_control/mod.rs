@@ -9,10 +9,12 @@ pub mod bootstrap;
 mod commission_pending_config;
 pub mod commission_poll;
 pub mod config;
+pub mod containment;
 pub mod dispatch;
 pub mod driver;
 pub mod helpers;
 pub mod lifecycle;
+pub mod maintenance;
 pub mod pending_config;
 pub mod register_dispatch;
 pub mod request;
@@ -22,6 +24,7 @@ pub mod settle;
 pub mod signals;
 pub mod stall_detector;
 pub mod state;
+pub mod wake;
 
 #[cfg(test)]
 mod register_dispatch_tests;
