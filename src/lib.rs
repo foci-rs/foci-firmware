@@ -27,6 +27,7 @@ pub mod analog_in;
 pub mod ankyra;
 pub mod biquad;
 pub mod calibration;
+pub mod capture_interference;
 pub mod commission_dispatch;
 pub mod commissioning;
 pub mod config;
