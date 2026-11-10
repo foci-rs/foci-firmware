@@ -5,8 +5,8 @@ use crate::commissioning::run_types::{CommissionError, CommissionPhase, Commissi
 /// Compatibility re-export for existing `commissioning::types` backend users.
 pub use crate::commissioning::backend::CommissioningBackend;
 pub use crate::commissioning::inner_result::{
-    CandidateGains, ClosedLoopActivationEvidence, CurrentHoldEvidence, CurrentValidationEvidence,
-    EncoderAlignmentEvidence, GainsVerdict, InductanceIdentificationEvidence, ResistanceEvidence,
+    AdcCalResiduals, CandidateGains, ClosedLoopActivationEvidence, CurrentHoldEvidence,
+    CurrentValidationEvidence, GainsVerdict, InductanceIdentificationEvidence, ResistanceEvidence,
 };
 
 /// One current-axis validation evidence item for a single sample delay.
@@ -379,7 +379,7 @@ pub struct AdcCalResult {
     pub adc_i0: u16,
     pub adc_i1: u16,
     pub encoder_count: u32,
-    pub encoder_alignment: EncoderAlignmentEvidence,
+    pub residuals: AdcCalResiduals,
 }
 
 /// Result of current-loop commissioning.

@@ -683,14 +683,9 @@ fn calibrate_result_reaches_the_sender_field_for_field() {
         adc_i0: 103,
         adc_i1: 104,
         encoder_count: 105,
-        encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence {
-            electrical_residual_counts: 106,
-            stability_counts: 107,
-            movement_counts: 108,
-            min_movement_counts: 109,
-            counts_per_electrical_rev: 110,
-            adc_residual_chop0: AdcResidualEvidence::EMPTY,
-            adc_residual_chop7: AdcResidualEvidence::EMPTY,
+        residuals: crate::commissioning::types::AdcCalResiduals {
+            chop0: AdcResidualEvidence::EMPTY,
+            chop7: AdcResidualEvidence::EMPTY,
         },
     };
     let mut sender = RecordingSender::default();

@@ -708,7 +708,7 @@ async fn calibrate_done_preserves_step_epoch_after_gain_restore() {
         adc_i0: 1234,
         adc_i1: 5678,
         encoder_count: 999,
-        encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
+        residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
     };
     stepper_state().position.store(42, Ordering::Relaxed);
     tmc_state()
@@ -781,7 +781,7 @@ async fn calibrate_arm_reports_a_tripped_interlock_as_fault_interlock() {
             adc_i0: 1,
             adc_i1: 2,
             encoder_count: 3,
-            encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
+            residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
         }),
         &mut engine,
         &mut backend,

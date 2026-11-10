@@ -1,5 +1,5 @@
 calibrate once ops 1-24 | InnerFailed(Spi) Failed/Spi diag  en=0
-calibrate once ops 25-72 | CalibrateDone adc=(i0 32100 i1 32200 enc 123 resid 3) ClosedLoopActivation/StabilityCheck2 diag  en=1
+calibrate once ops 25-72 | CalibrateDone adc=(i0 32100 i1 32200 enc 123) ClosedLoopActivation/StabilityCheck2 diag  en=1
 calibrate once ops 73-99 | InnerFailed(Spi) Failed/Spi diag  en=0
 calibrate once ops 100-101 | InnerFailed(Spi) Failed/Spi diag  en=1
 calibrate from ops 1-99 | InnerFailed(Spi) Failed/Spi diag  en=0

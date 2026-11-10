@@ -140,14 +140,9 @@ fn adc_result() -> AdcCalResult {
         adc_i0: 32_100,
         adc_i1: 32_200,
         encoder_count: 123,
-        encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence {
-            electrical_residual_counts: 3,
-            stability_counts: 1,
-            movement_counts: 40,
-            min_movement_counts: 4,
-            counts_per_electrical_rev: 80,
-            adc_residual_chop0: AdcResidualEvidence::EMPTY,
-            adc_residual_chop7: AdcResidualEvidence::EMPTY,
+        residuals: crate::commissioning::types::AdcCalResiduals {
+            chop0: AdcResidualEvidence::EMPTY,
+            chop7: AdcResidualEvidence::EMPTY,
         },
     }
 }
@@ -285,11 +280,10 @@ fn result_summary(result: &StepResult) -> std::string::String {
             )
         }
         StepResult::CalibrateDone(adc) => std::format!(
-            "CalibrateDone adc=(i0 {} i1 {} enc {} resid {})",
+            "CalibrateDone adc=(i0 {} i1 {} enc {})",
             adc.adc_i0,
             adc.adc_i1,
-            adc.encoder_count,
-            adc.encoder_alignment.electrical_residual_counts
+            adc.encoder_count
         ),
         other => support::render_result(other),
     }

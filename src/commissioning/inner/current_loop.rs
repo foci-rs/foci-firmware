@@ -3038,14 +3038,9 @@ pub(in crate::commissioning::inner) mod tests {
                 adc_i0: 0,
                 adc_i1: 0,
                 encoder_count: 163,
-                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence {
-                    electrical_residual_counts: 3,
-                    stability_counts: 1,
-                    movement_counts: 37,
-                    min_movement_counts: 2,
-                    counts_per_electrical_rev: 80,
-                    adc_residual_chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
-                    adc_residual_chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+                residuals: crate::commissioning::types::AdcCalResiduals {
+                    chop0: crate::commissioning::types::AdcResidualEvidence::EMPTY,
+                    chop7: crate::commissioning::types::AdcResidualEvidence::EMPTY,
                 },
             });
 

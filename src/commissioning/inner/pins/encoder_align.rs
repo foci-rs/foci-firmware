@@ -10,7 +10,7 @@ use crate::commissioning::encoder_domain::{EncoderCount, EncoderDomain};
 use crate::commissioning::inner::encoder::step_encoder_align;
 use crate::commissioning::inner::{EncoderAlignState, InnerPhase};
 use crate::commissioning::run_types::InnerSequence;
-use crate::commissioning::types::{AdcCalResult, EncoderAlignmentEvidence, StepResult};
+use crate::commissioning::types::{AdcCalResiduals, AdcCalResult, StepResult};
 use crate::selftest::{CommissionDiagnostics, SelftestResults};
 
 const GOLDEN_TRACE: &str = include_str!("golden/encoder_align.txt");
@@ -42,7 +42,7 @@ fn adc_result() -> AdcCalResult {
         adc_i0: 1,
         adc_i1: 2,
         encoder_count: 0,
-        encoder_alignment: EncoderAlignmentEvidence::EMPTY,
+        residuals: AdcCalResiduals::EMPTY,
     }
 }
 
@@ -72,17 +72,7 @@ struct Run {
 fn adc_summary(adc: &Option<AdcCalResult>) -> std::string::String {
     adc.as_ref().map_or_else(
         || std::string::String::from("adc=None"),
-        |a| {
-            std::format!(
-                "adc=(count {} resid {} stab {} move {} min {} cper {})",
-                a.encoder_count,
-                a.encoder_alignment.electrical_residual_counts,
-                a.encoder_alignment.stability_counts,
-                a.encoder_alignment.movement_counts,
-                a.encoder_alignment.min_movement_counts,
-                a.encoder_alignment.counts_per_electrical_rev,
-            )
-        },
+        |a| std::format!("adc=(count {})", a.encoder_count),
     )
 }
 
@@ -232,11 +222,6 @@ fn stop_drive() -> InnerPhase {
     InnerPhase::EncoderAlign {
         state: EncoderAlignState::StopDrive {
             old_count: encoder_count(42),
-            electrical_residual_counts: 3,
-            stability_counts: 1,
-            movement_counts: 4,
-            min_movement_counts: 2,
-            counts_per_electrical_rev: 80,
         },
     }
 }
@@ -461,18 +446,8 @@ fn the_larger_of_the_two_movement_samples_decides_whether_the_alignment_moved() 
         assert_eq!(support::phase_label(&phase), "EncoderAlign/Commit");
         match phase {
             InnerPhase::EncoderAlign {
-                state:
-                    EncoderAlignState::Commit {
-                        movement_counts,
-                        stability_counts,
-                        min_movement_counts,
-                        old_count,
-                        ..
-                    },
+                state: EncoderAlignState::Commit { old_count, .. },
             } => {
-                assert_eq!(movement_counts, 3);
-                assert_eq!(stability_counts, 2);
-                assert_eq!(min_movement_counts, 2);
                 assert_eq!(old_count.raw_counts(), 1);
             }
             other => panic!("expected Commit, got {other:?}"),

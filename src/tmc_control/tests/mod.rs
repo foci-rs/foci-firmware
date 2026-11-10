@@ -358,6 +358,6 @@ fn zero_cal_result() -> crate::commissioning::types::AdcCalResult {
         adc_i0: 0,
         adc_i1: 0,
         encoder_count: 0,
-        encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
+        residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
     }
 }

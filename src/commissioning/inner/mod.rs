@@ -129,19 +129,9 @@ pub(crate) enum EncoderAlignState {
     },
     Commit {
         old_count: EncoderCount,
-        electrical_residual_counts: u16,
-        stability_counts: u16,
-        movement_counts: u16,
-        min_movement_counts: u16,
-        counts_per_electrical_rev: u16,
     },
     StopDrive {
         old_count: EncoderCount,
-        electrical_residual_counts: u16,
-        stability_counts: u16,
-        movement_counts: u16,
-        min_movement_counts: u16,
-        counts_per_electrical_rev: u16,
     },
 }
 

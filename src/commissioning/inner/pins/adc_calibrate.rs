@@ -51,8 +51,8 @@ fn adc_summary(adc: &Option<AdcCalResult>) -> std::string::String {
                 a.adc_i0,
                 a.adc_i1,
                 a.encoder_count,
-                a.encoder_alignment.adc_residual_chop0,
-                a.encoder_alignment.adc_residual_chop7
+                a.residuals.chop0,
+                a.residuals.chop7
             )
         },
     )

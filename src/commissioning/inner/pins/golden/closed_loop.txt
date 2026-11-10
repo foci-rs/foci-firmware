@@ -12,7 +12,7 @@ stable/Calibrate | ClosedLoopActivation/VelocitySettle | c:elapsed_us R6a | Read
 stable/Calibrate | ClosedLoopActivation/AssertEnable | R63 R6b W6b=00000000 W6d=00000004 W6c=00000000 W6d=00000005 W6c=00000000 W6d=00000006 W6c=00000000 W6d=00000007 W6c=00000000 c:interlock_tripped W7c=00000000 c:interlock_tripped EN1 c:elapsed_us | At(14000) | ClosedLoopActivation/StabilityCheck1
 stable/Calibrate | ClosedLoopActivation/StabilityCheck1 | c:elapsed_us R6b c:elapsed_us | At(34000) | ClosedLoopActivation/StabilityCheck2
 stable/Calibrate | ClosedLoopActivation/StabilityCheck2 | c:elapsed_us R6b | CalibrateDone | ClosedLoopActivation/StabilityCheck2
-end stable/Calibrate: CalibrateDone adc=(i0 32100 i1 32200 enc 123 resid 3) ClosedLoopActivation/StabilityCheck2 diag  en=1
+end stable/Calibrate: CalibrateDone adc=(i0 32100 i1 32200 enc 123) ClosedLoopActivation/StabilityCheck2 diag  en=1
 stable/Commission | ClosedLoopActivation/WriteGains | W54=02c709f0 W56=02c80a00 W58=02730001 W5a=059a0002 | ReadyNow | ClosedLoopActivation/WriteLimits
 stable/Commission | ClosedLoopActivation/WriteLimits | W60=0007a120 W5d=00007148 R5d | ReadyNow | ClosedLoopActivation/VerifyPhiE
 stable/Commission | ClosedLoopActivation/VerifyPhiE | W52=00000003 R52 | ReadyNow | ClosedLoopActivation/ZeroAndClear

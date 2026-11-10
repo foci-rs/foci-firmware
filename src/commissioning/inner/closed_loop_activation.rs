@@ -11,8 +11,7 @@ use crate::commissioning::run_types::{
     ClosedLoopActivationState, CommissionError, CommissionStatus, InnerSequence,
 };
 use crate::commissioning::types::{
-    AdcCalResult, CommissionResult, CommissioningBackend, EncoderAlignmentEvidence, InnerResult,
-    StepResult,
+    AdcCalResiduals, AdcCalResult, CommissionResult, CommissioningBackend, InnerResult, StepResult,
 };
 use crate::selftest::{CommissionDiagnostic, CommissionDiagnostics};
 use crate::tmc::{decode_signed_lower_half, decode_signed_upper_half};
@@ -812,7 +811,7 @@ fn closed_loop_stability_pass(
                 adc_i0: 0,
                 adc_i1: 0,
                 encoder_count: 0,
-                encoder_alignment: EncoderAlignmentEvidence::EMPTY,
+                residuals: AdcCalResiduals::EMPTY,
             });
             StepResult::CalibrateDone(adc_result)
         }

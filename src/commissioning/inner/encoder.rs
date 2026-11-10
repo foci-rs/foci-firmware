@@ -101,21 +101,6 @@ fn encoder_movement_current_target(current_limit: u32, attempt: u8) -> i16 {
         .min(current_limit) as i16
 }
 
-fn saturating_u16(value: u32) -> u16 {
-    value.min(u32::from(u16::MAX)) as u16
-}
-
-fn counts_per_electrical_rev(counts_per_rev: u32) -> u16 {
-    saturating_u16((counts_per_rev / ENCODER_ALIGNMENT_POLE_PAIRS).max(1))
-}
-
-fn folded_electrical_residual_counts(count: u32, counts_per_electrical_rev: u16) -> u16 {
-    let period = u32::from(counts_per_electrical_rev).max(1);
-    let remainder = count % period;
-    let folded = remainder.min(period.saturating_sub(remainder));
-    saturating_u16(folded)
-}
-
 fn push_encoder_read_unstable(
     diagnostics: &mut CommissionDiagnostics,
     phase_id: CommissionPhase,
@@ -824,19 +809,7 @@ async fn encoder_align_stability2<B: CommissioningBackend>(
         return super::fail_inner(phase, CommissionError::EncoderFault);
     }
 
-    let counts_per_elec =
-        counts_per_electrical_rev(backend.mechanical_encoder_quadrature_counts_per_rev());
-    *state = EncoderAlignState::Commit {
-        old_count: *count1,
-        electrical_residual_counts: folded_electrical_residual_counts(
-            count1.raw_counts(),
-            counts_per_elec,
-        ),
-        stability_counts: saturating_u16(stability),
-        movement_counts: saturating_u16(movement),
-        min_movement_counts: saturating_u16(*min_movement),
-        counts_per_electrical_rev: counts_per_elec,
-    };
+    *state = EncoderAlignState::Commit { old_count: *count1 };
     StepResult::ReadyNow
 }
 
@@ -851,15 +824,7 @@ async fn encoder_align_commit<B: CommissioningBackend>(
     let InnerPhase::EncoderAlign { state } = phase else {
         unreachable!("matched by the dispatcher");
     };
-    let EncoderAlignState::Commit {
-        old_count,
-        electrical_residual_counts,
-        stability_counts,
-        movement_counts,
-        min_movement_counts,
-        counts_per_electrical_rev,
-    } = state
-    else {
+    let EncoderAlignState::Commit { old_count } = state else {
         unreachable!("matched by the dispatcher");
     };
     if backend.write_register(ABN_DECODER_COUNT, 0).await.is_err()
@@ -884,11 +849,6 @@ async fn encoder_align_commit<B: CommissioningBackend>(
 
     *state = EncoderAlignState::StopDrive {
         old_count: *old_count,
-        electrical_residual_counts: *electrical_residual_counts,
-        stability_counts: *stability_counts,
-        movement_counts: *movement_counts,
-        min_movement_counts: *min_movement_counts,
-        counts_per_electrical_rev: *counts_per_electrical_rev,
     };
     StepResult::ReadyNow
 }
@@ -903,15 +863,7 @@ async fn encoder_align_stop_drive<B: CommissioningBackend>(
     let InnerPhase::EncoderAlign { state } = phase else {
         unreachable!("matched by the dispatcher");
     };
-    let EncoderAlignState::StopDrive {
-        old_count,
-        electrical_residual_counts,
-        stability_counts,
-        movement_counts,
-        min_movement_counts,
-        counts_per_electrical_rev,
-    } = state
-    else {
+    let EncoderAlignState::StopDrive { old_count } = state else {
         unreachable!("matched by the dispatcher");
     };
     if let Err(error) = stop_encoder_current_drive(backend).await {
@@ -920,11 +872,6 @@ async fn encoder_align_stop_drive<B: CommissioningBackend>(
 
     if let Some(result) = adc_cal.as_mut() {
         result.encoder_count = old_count.raw_counts();
-        result.encoder_alignment.electrical_residual_counts = *electrical_residual_counts;
-        result.encoder_alignment.stability_counts = *stability_counts;
-        result.encoder_alignment.movement_counts = *movement_counts;
-        result.encoder_alignment.min_movement_counts = *min_movement_counts;
-        result.encoder_alignment.counts_per_electrical_rev = *counts_per_electrical_rev;
     }
 
     match sequence {
@@ -1997,7 +1944,7 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
+                residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2018,15 +1965,7 @@ mod tests {
 
             assert!(matches!(result, StepResult::ReadyNow));
             let InnerPhase::EncoderAlign {
-                state:
-                    EncoderAlignState::Commit {
-                        old_count,
-                        electrical_residual_counts: 1,
-                        stability_counts: 1,
-                        movement_counts: 2,
-                        min_movement_counts: 2,
-                        counts_per_electrical_rev: 80,
-                    },
+                state: EncoderAlignState::Commit { old_count },
             } = phase
             else {
                 panic!("valid wrap crossing should advance to alignment commit");
@@ -2087,11 +2026,6 @@ mod tests {
                     InnerPhase::EncoderAlign {
                         state: EncoderAlignState::Commit {
                             old_count: encoder_count(10),
-                            electrical_residual_counts: 1,
-                            stability_counts: 1,
-                            movement_counts: 4,
-                            min_movement_counts: 2,
-                            counts_per_electrical_rev: 80,
                         },
                     }
                 };
@@ -2143,7 +2077,7 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
+                residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2193,7 +2127,7 @@ mod tests {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 77,
-                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
+                residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2233,18 +2167,13 @@ mod tests {
             let mut phase = InnerPhase::EncoderAlign {
                 state: EncoderAlignState::StopDrive {
                     old_count: encoder_count(42),
-                    electrical_residual_counts: 2,
-                    stability_counts: 1,
-                    movement_counts: 25,
-                    min_movement_counts: 2,
-                    counts_per_electrical_rev: 80,
                 },
             };
             let mut adc_cal = Some(AdcCalResult {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
+                residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2324,18 +2253,13 @@ mod tests {
             let mut phase = InnerPhase::EncoderAlign {
                 state: EncoderAlignState::StopDrive {
                     old_count: encoder_count(42),
-                    electrical_residual_counts: 2,
-                    stability_counts: 1,
-                    movement_counts: 25,
-                    min_movement_counts: 2,
-                    counts_per_electrical_rev: 80,
                 },
             };
             let mut adc_cal = Some(AdcCalResult {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
+                residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
@@ -2366,18 +2290,13 @@ mod tests {
             let mut phase = InnerPhase::EncoderAlign {
                 state: EncoderAlignState::StopDrive {
                     old_count: encoder_count(42),
-                    electrical_residual_counts: 2,
-                    stability_counts: 1,
-                    movement_counts: 25,
-                    min_movement_counts: 2,
-                    counts_per_electrical_rev: 80,
                 },
             };
             let mut adc_cal = Some(AdcCalResult {
                 adc_i0: 1,
                 adc_i1: 2,
                 encoder_count: 0,
-                encoder_alignment: crate::commissioning::types::EncoderAlignmentEvidence::EMPTY,
+                residuals: crate::commissioning::types::AdcCalResiduals::EMPTY,
             });
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
