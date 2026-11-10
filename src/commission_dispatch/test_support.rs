@@ -2,9 +2,9 @@ use crate::commissioning::backend::{
     CommissionBoardConfig, CommissionEncoderRead, CommissionMotorControl, CommissionPendingConfig,
     CommissionRegisterIo, CommissionTiming, CommissionTrace,
 };
+use crate::commissioning::lifecycle::LifecycleFlag;
 use crate::commissioning::pending_config::{PendingConfigItem, PendingConfigSink};
 use crate::config::TmcConfig;
-use crate::tmc_control::lifecycle::LifecycleFlag;
 use foci_tmc4671::current_limit::PidTorqueFluxLimit;
 use foci_tmc4671::registers::{ReadableRegister, Register};
 use heapless::Vec;

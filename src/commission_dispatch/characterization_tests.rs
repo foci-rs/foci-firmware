@@ -3,8 +3,8 @@ use super::test_support::{
 };
 use super::*;
 use crate::commissioning::backend::CommissionMotorControl;
+use crate::commissioning::lifecycle::LifecycleFlag;
 use crate::commissioning::run_types::CommissionProfile;
-use crate::tmc_control::lifecycle::LifecycleFlag;
 use foci_firmware_macros::fixture_test;
 
 mod pins;

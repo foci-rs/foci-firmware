@@ -152,7 +152,7 @@ pub trait CommissionMotorControl {
     /// Record a motor lifecycle flag transition at the exact mutation site.
     fn record_lifecycle(
         &mut self,
-        _flag: crate::tmc_control::lifecycle::LifecycleFlag,
+        _flag: crate::commissioning::lifecycle::LifecycleFlag,
         _value: bool,
     ) {
     }

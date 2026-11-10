@@ -714,7 +714,7 @@ async fn closed_loop_assert_enable<B: CommissioningBackend>(
     let ClosedLoopActivationState::AssertEnable = cle_state else {
         unreachable!("matched by the dispatcher");
     };
-    match crate::tmc_control::lifecycle::settle_closed_loop_hold_before_enable(backend).await {
+    match crate::commissioning::lifecycle::settle_closed_loop_hold_before_enable(backend).await {
         Ok(()) => {}
         Err(CommissionError::FaultInterlock) => {
             return super::fail_inner(phase, CommissionError::FaultInterlock);

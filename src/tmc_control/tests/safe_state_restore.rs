@@ -337,7 +337,7 @@ fn cancelled_mid_phase_disarms_only_the_targeted_channel_and_reports_cancelled()
 /// fixed register order starting at the motion-mode stop, and the electrical-enable flag drops
 /// last. Nothing re-asserts the enable pin along the way.
 fn assert_disarm_then_safe_state_restore(ops: &[SpiOp]) {
-    use crate::tmc_control::lifecycle::LifecycleFlag;
+    use crate::commissioning::lifecycle::LifecycleFlag;
     use foci_tmc4671::registers::{
         PHI_E_SELECTION, PID_TORQUE_FLUX_TARGET, PWM_SV_CHOP, UQ_UD_EXT,
     };

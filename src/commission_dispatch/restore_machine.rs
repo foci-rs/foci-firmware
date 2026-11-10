@@ -7,12 +7,13 @@ use crate::commission_dispatch::{
     validate_outer_gains, zero_adc_cal_result, zero_commission_result,
 };
 use crate::commissioning::CommissioningEngine;
+use crate::commissioning::lifecycle::LifecycleFlag;
 use crate::commissioning::run_types::CommissionError;
 use crate::commissioning::types::{
     AdcCalResult, CommissionResult, CommissioningBackend, EngineKind, StepResult,
 };
 use crate::pid::OuterLoopGains;
-use crate::tmc_control::lifecycle::{ArmMotorElectricalStep, LifecycleFlag};
+use crate::tmc_control::lifecycle::ArmMotorElectricalStep;
 use crate::tmc_safe_state::SafeStateRestoreStep;
 
 /// One advance of a terminal restore.
