@@ -301,11 +301,12 @@ impl UsbPumpBackend for Backend<'_> {
     fn wake(&mut self) {
         USB_WAKE.with(|w| w.set(true));
     }
-    async fn yield_now(&mut self) {
+    fn yield_now(&mut self) -> impl core::future::Future<Output = ()> {
         for _ in 0..self.host_steps_during_yield {
             self.dev.deliver();
             self.dev.isr();
         }
+        core::future::ready(())
     }
     fn final_poll(&mut self) {
         tr("final_poll".into());

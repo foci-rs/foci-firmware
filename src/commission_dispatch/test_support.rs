@@ -389,136 +389,141 @@ impl core::future::Future for YieldOnce {
 impl CommissionRegisterIo for MockBackend {
     type Error = MockSpiError;
 
-    async fn read_register(&mut self, reg: Register) -> Result<u32, Self::Error> {
-        let addr = reg.addr();
-        self.elapsed_us_value = self
-            .elapsed_us_value
-            .saturating_add(self.spi_elapsed_step_us);
-        self.addressed_reads.push((self.spi_log.len(), addr));
-        self.spi_log.push(SpiOp::Read);
-        if self.raw_op_fails() {
-            return Err(MockSpiError);
-        }
-        if let Some((failure_addr, remaining)) = self.fail_reads_remaining.as_mut()
-            && *failure_addr == addr
-            && *remaining > 0
-        {
-            *remaining -= 1;
-            return Err(MockSpiError);
-        }
-        if self.fail_on_read == Some(addr) {
-            return Err(MockSpiError);
-        }
-        if let Some((override_addr, val, remaining)) = self.read_override_remaining.as_mut()
-            && *override_addr == addr
-            && *remaining > 0
-        {
-            *remaining -= 1;
-            return Ok(*val);
-        }
-        if let Some((addr_override, val)) = self.read_override
-            && addr_override == addr
-        {
-            return Ok(val);
-        }
-        if addr
-            == foci_tmc4671::registers::CONFIG_ADVANCED_PI_REPRESENT
-                .data
-                .addr()
-            && self.config_selected_subregister
-                == foci_tmc4671::registers::CONFIG_ADVANCED_PI_REPRESENT.sub_addr
-        {
-            return Ok(self.advanced_pi_representation);
-        }
-        if addr == foci_tmc4671::registers::PID_POSITION_ACTUAL.addr()
-            && self.read_position_actual_pos < self.read_position_actual_sequence.len()
-        {
-            let val = self.read_position_actual_sequence[self.read_position_actual_pos];
-            self.read_position_actual_pos += 1;
-            return Ok(val);
-        }
-        if addr == foci_tmc4671::registers::PID_VELOCITY_ACTUAL.addr() {
-            self.pid_velocity_actual_reads += 1;
-            if let Some((selected_read, interim_value)) =
-                self.pid_velocity_actual_update_interim_on_read
-                && self.pid_velocity_actual_reads == selected_read
-            {
-                let _ = self.registers.insert(
-                    foci_tmc4671::registers::INTERIM_PIDOUT_TARGET_TORQUE
-                        .data
-                        .addr(),
-                    interim_value,
-                );
-            }
-        }
-        if addr == foci_tmc4671::registers::ABN_DECODER_COUNT.addr()
-            && self.abn_decoder_count_pos < self.abn_decoder_count_sequence.len()
-        {
-            let val = self.abn_decoder_count_sequence[self.abn_decoder_count_pos];
-            self.abn_decoder_count_pos += 1;
-            return Ok(val);
-        }
-        if addr == foci_tmc4671::registers::PID_TORQUE_FLUX_ACTUAL.addr()
-            && self.pid_torque_flux_actual_pos < self.pid_torque_flux_actual_sequence.len()
-        {
-            let val = self.pid_torque_flux_actual_sequence[self.pid_torque_flux_actual_pos];
-            self.pid_torque_flux_actual_pos += 1;
-            return Ok(val);
-        }
-        if addr == foci_tmc4671::registers::OPENLOOP_PHI.addr()
-            && self.openloop_phi_pos < self.openloop_phi_sequence.len()
-        {
-            let val = self.openloop_phi_sequence[self.openloop_phi_pos];
-            self.openloop_phi_pos += 1;
+    fn read_register(
+        &mut self,
+        reg: Register,
+    ) -> impl core::future::Future<Output = Result<u32, Self::Error>> {
+        core::future::ready((|| -> Result<u32, Self::Error> {
+            let addr = reg.addr();
             self.elapsed_us_value = self
                 .elapsed_us_value
-                .saturating_add(self.openloop_phi_elapsed_step_us);
-            return Ok(val);
-        }
-        if let Some(script) = self.script_gain_floor_capture {
-            let t = self
-                .elapsed_us_value
-                .saturating_sub(self.gain_floor_step_start_us);
-            let t = crate::lossy_float!(t, f64);
-            let target = f64::from(self.gain_floor_commanded_target);
-            if addr == foci_tmc4671::registers::PID_POSITION_ACTUAL.addr() {
-                let creep = if self.gain_floor_commanded_target <= script.creep_below_target {
-                    script.creep_excess_accel_per_us2
-                } else {
-                    0.0
-                };
-                let accel = script.accel_raw_per_us2_per_count * target
-                    + script.accel_raw_offset_per_us2
-                    + creep;
-                let position = (0.5 * accel * t * t) as i32;
-                return Ok(position as u32);
+                .saturating_add(self.spi_elapsed_step_us);
+            self.addressed_reads.push((self.spi_log.len(), addr));
+            self.spi_log.push(SpiOp::Read);
+            if self.raw_op_fails() {
+                return Err(MockSpiError);
             }
-            if addr == foci_tmc4671::registers::PID_TORQUE_FLUX_ACTUAL.addr() {
-                let rise = target * (1.0 - (-t / script.tau_current_us).exp());
-                let ring = if t >= GAIN_FLOOR_RING_ONSET_US {
-                    target
-                        * (script.overshoot_ratio - 1.0)
-                        * (-(t - GAIN_FLOOR_RING_ONSET_US) / GAIN_FLOOR_RING_DECAY_US).exp()
-                } else {
-                    0.0
-                };
-                let torque_actual = (rise + ring) as i16;
-                let packed = foci_tmc4671::registers::PidTorqueFluxActual::new()
-                    .with_pid_flux_actual(0)
-                    .with_pid_torque_actual(torque_actual);
-                return Ok(packed.into());
+            if let Some((failure_addr, remaining)) = self.fail_reads_remaining.as_mut()
+                && *failure_addr == addr
+                && *remaining > 0
+            {
+                *remaining -= 1;
+                return Err(MockSpiError);
             }
-        }
-        if self.script_resistance_current_proportional_to_ud {
-            if addr == foci_tmc4671::registers::ADC_IWY_IUX.addr() {
-                let half = u32::from((self.last_uq_ud_ext_write & 0xffff) as u16);
-                return Ok((half << 16) | half);
+            if self.fail_on_read == Some(addr) {
+                return Err(MockSpiError);
             }
-            if addr == foci_tmc4671::registers::STATUS_FLAGS.addr() {
-                return Ok(0);
+            if let Some((override_addr, val, remaining)) = self.read_override_remaining.as_mut()
+                && *override_addr == addr
+                && *remaining > 0
+            {
+                *remaining -= 1;
+                return Ok(*val);
             }
-        }
-        Ok(*self.registers.get(&addr).unwrap_or(&0))
+            if let Some((addr_override, val)) = self.read_override
+                && addr_override == addr
+            {
+                return Ok(val);
+            }
+            if addr
+                == foci_tmc4671::registers::CONFIG_ADVANCED_PI_REPRESENT
+                    .data
+                    .addr()
+                && self.config_selected_subregister
+                    == foci_tmc4671::registers::CONFIG_ADVANCED_PI_REPRESENT.sub_addr
+            {
+                return Ok(self.advanced_pi_representation);
+            }
+            if addr == foci_tmc4671::registers::PID_POSITION_ACTUAL.addr()
+                && self.read_position_actual_pos < self.read_position_actual_sequence.len()
+            {
+                let val = self.read_position_actual_sequence[self.read_position_actual_pos];
+                self.read_position_actual_pos += 1;
+                return Ok(val);
+            }
+            if addr == foci_tmc4671::registers::PID_VELOCITY_ACTUAL.addr() {
+                self.pid_velocity_actual_reads += 1;
+                if let Some((selected_read, interim_value)) =
+                    self.pid_velocity_actual_update_interim_on_read
+                    && self.pid_velocity_actual_reads == selected_read
+                {
+                    let _ = self.registers.insert(
+                        foci_tmc4671::registers::INTERIM_PIDOUT_TARGET_TORQUE
+                            .data
+                            .addr(),
+                        interim_value,
+                    );
+                }
+            }
+            if addr == foci_tmc4671::registers::ABN_DECODER_COUNT.addr()
+                && self.abn_decoder_count_pos < self.abn_decoder_count_sequence.len()
+            {
+                let val = self.abn_decoder_count_sequence[self.abn_decoder_count_pos];
+                self.abn_decoder_count_pos += 1;
+                return Ok(val);
+            }
+            if addr == foci_tmc4671::registers::PID_TORQUE_FLUX_ACTUAL.addr()
+                && self.pid_torque_flux_actual_pos < self.pid_torque_flux_actual_sequence.len()
+            {
+                let val = self.pid_torque_flux_actual_sequence[self.pid_torque_flux_actual_pos];
+                self.pid_torque_flux_actual_pos += 1;
+                return Ok(val);
+            }
+            if addr == foci_tmc4671::registers::OPENLOOP_PHI.addr()
+                && self.openloop_phi_pos < self.openloop_phi_sequence.len()
+            {
+                let val = self.openloop_phi_sequence[self.openloop_phi_pos];
+                self.openloop_phi_pos += 1;
+                self.elapsed_us_value = self
+                    .elapsed_us_value
+                    .saturating_add(self.openloop_phi_elapsed_step_us);
+                return Ok(val);
+            }
+            if let Some(script) = self.script_gain_floor_capture {
+                let t = self
+                    .elapsed_us_value
+                    .saturating_sub(self.gain_floor_step_start_us);
+                let t = crate::lossy_float!(t, f64);
+                let target = f64::from(self.gain_floor_commanded_target);
+                if addr == foci_tmc4671::registers::PID_POSITION_ACTUAL.addr() {
+                    let creep = if self.gain_floor_commanded_target <= script.creep_below_target {
+                        script.creep_excess_accel_per_us2
+                    } else {
+                        0.0
+                    };
+                    let accel = script.accel_raw_per_us2_per_count * target
+                        + script.accel_raw_offset_per_us2
+                        + creep;
+                    let position = (0.5 * accel * t * t) as i32;
+                    return Ok(position as u32);
+                }
+                if addr == foci_tmc4671::registers::PID_TORQUE_FLUX_ACTUAL.addr() {
+                    let rise = target * (1.0 - (-t / script.tau_current_us).exp());
+                    let ring = if t >= GAIN_FLOOR_RING_ONSET_US {
+                        target
+                            * (script.overshoot_ratio - 1.0)
+                            * (-(t - GAIN_FLOOR_RING_ONSET_US) / GAIN_FLOOR_RING_DECAY_US).exp()
+                    } else {
+                        0.0
+                    };
+                    let torque_actual = (rise + ring) as i16;
+                    let packed = foci_tmc4671::registers::PidTorqueFluxActual::new()
+                        .with_pid_flux_actual(0)
+                        .with_pid_torque_actual(torque_actual);
+                    return Ok(packed.into());
+                }
+            }
+            if self.script_resistance_current_proportional_to_ud {
+                if addr == foci_tmc4671::registers::ADC_IWY_IUX.addr() {
+                    let half = u32::from((self.last_uq_ud_ext_write & 0xffff) as u16);
+                    return Ok((half << 16) | half);
+                }
+                if addr == foci_tmc4671::registers::STATUS_FLAGS.addr() {
+                    return Ok(0);
+                }
+            }
+            Ok(*self.registers.get(&addr).unwrap_or(&0))
+        })())
     }
 
     async fn read_register_pair(
@@ -551,90 +556,96 @@ impl CommissionRegisterIo for MockBackend {
         .await
     }
 
-    async fn write_register(&mut self, reg: Register, val: u32) -> Result<(), Self::Error> {
-        let addr = reg.addr();
-        if addr
-            == foci_tmc4671::registers::INTERIM_PIDOUT_TARGET_TORQUE
-                .addr
-                .addr()
-            && val == u32::from(foci_tmc4671::registers::INTERIM_PIDOUT_TARGET_TORQUE.sub_addr)
-        {
-            self.velocity_controller_output_selects += 1;
-        }
-        if addr
-            == foci_tmc4671::registers::PID_ERROR_PID_VELOCITY_ERROR_SUM
-                .data
-                .addr()
-            && val == 0
-        {
-            self.pid_velocity_error_sum_clears += 1;
-        }
-        if addr == foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET.addr() {
-            let target = ((val >> 16) as u16).cast_signed();
-            if target != 0 {
-                self.gain_floor_step_start_us = self.elapsed_us_value;
-                self.gain_floor_commanded_target = target;
+    fn write_register(
+        &mut self,
+        reg: Register,
+        val: u32,
+    ) -> impl core::future::Future<Output = Result<(), Self::Error>> {
+        core::future::ready((|| -> Result<(), Self::Error> {
+            let addr = reg.addr();
+            if addr
+                == foci_tmc4671::registers::INTERIM_PIDOUT_TARGET_TORQUE
+                    .addr
+                    .addr()
+                && val == u32::from(foci_tmc4671::registers::INTERIM_PIDOUT_TARGET_TORQUE.sub_addr)
+            {
+                self.velocity_controller_output_selects += 1;
             }
-        }
-        self.elapsed_us_value = self
-            .elapsed_us_value
-            .saturating_add(self.spi_elapsed_step_us);
-        if self.assert_motor_armed_false_on_write {
-            assert!(
-                !crate::state::tmc::tmc_channel0()
-                    .arming
-                    .motor_armed
-                    .load(core::sync::atomic::Ordering::Relaxed),
-                "dispatch SPI write ran while step processing was armed"
-            );
-        }
-        if self.script_resistance_current_proportional_to_ud
-            && addr == foci_tmc4671::registers::UQ_UD_EXT.addr()
-        {
-            self.last_uq_ud_ext_write = val;
-        }
-        let address_occurrence = self
-            .spi_log
-            .iter()
-            .filter(|operation| matches!(operation, SpiOp::Write(logged, _) if *logged == addr))
-            .count();
-        self.spi_log.push(SpiOp::Write(addr, val));
-        if self.raw_op_fails() {
-            return Err(MockSpiError);
-        }
-        if self.fail_on_write_occurrence == Some((addr, address_occurrence)) {
-            return Err(MockSpiError);
-        }
-        if let Some((failure_addr, remaining)) = self.fail_writes_remaining.as_mut()
-            && *failure_addr == addr
-            && *remaining > 0
-        {
-            *remaining -= 1;
-            return Err(MockSpiError);
-        }
-        if self.fail_on_write == Some(addr) {
-            return Err(MockSpiError);
-        }
-        if addr
-            == foci_tmc4671::registers::CONFIG_ADVANCED_PI_REPRESENT
-                .addr
-                .addr()
-        {
-            self.config_selected_subregister = val as u8;
-        } else if addr
-            == foci_tmc4671::registers::CONFIG_ADVANCED_PI_REPRESENT
-                .data
-                .addr()
-            && self.config_selected_subregister
-                == foci_tmc4671::registers::CONFIG_ADVANCED_PI_REPRESENT.sub_addr
-        {
-            self.advanced_pi_representation = val;
-        }
-        let _ = self.registers.insert(addr, val);
-        if self.trip_interlock_on_write == Some(addr) {
-            self.interlock_tripped = true;
-        }
-        Ok(())
+            if addr
+                == foci_tmc4671::registers::PID_ERROR_PID_VELOCITY_ERROR_SUM
+                    .data
+                    .addr()
+                && val == 0
+            {
+                self.pid_velocity_error_sum_clears += 1;
+            }
+            if addr == foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET.addr() {
+                let target = ((val >> 16) as u16).cast_signed();
+                if target != 0 {
+                    self.gain_floor_step_start_us = self.elapsed_us_value;
+                    self.gain_floor_commanded_target = target;
+                }
+            }
+            self.elapsed_us_value = self
+                .elapsed_us_value
+                .saturating_add(self.spi_elapsed_step_us);
+            if self.assert_motor_armed_false_on_write {
+                assert!(
+                    !crate::state::tmc::tmc_channel0()
+                        .arming
+                        .motor_armed
+                        .load(core::sync::atomic::Ordering::Relaxed),
+                    "dispatch SPI write ran while step processing was armed"
+                );
+            }
+            if self.script_resistance_current_proportional_to_ud
+                && addr == foci_tmc4671::registers::UQ_UD_EXT.addr()
+            {
+                self.last_uq_ud_ext_write = val;
+            }
+            let address_occurrence = self
+                .spi_log
+                .iter()
+                .filter(|operation| matches!(operation, SpiOp::Write(logged, _) if *logged == addr))
+                .count();
+            self.spi_log.push(SpiOp::Write(addr, val));
+            if self.raw_op_fails() {
+                return Err(MockSpiError);
+            }
+            if self.fail_on_write_occurrence == Some((addr, address_occurrence)) {
+                return Err(MockSpiError);
+            }
+            if let Some((failure_addr, remaining)) = self.fail_writes_remaining.as_mut()
+                && *failure_addr == addr
+                && *remaining > 0
+            {
+                *remaining -= 1;
+                return Err(MockSpiError);
+            }
+            if self.fail_on_write == Some(addr) {
+                return Err(MockSpiError);
+            }
+            if addr
+                == foci_tmc4671::registers::CONFIG_ADVANCED_PI_REPRESENT
+                    .addr
+                    .addr()
+            {
+                self.config_selected_subregister = val as u8;
+            } else if addr
+                == foci_tmc4671::registers::CONFIG_ADVANCED_PI_REPRESENT
+                    .data
+                    .addr()
+                && self.config_selected_subregister
+                    == foci_tmc4671::registers::CONFIG_ADVANCED_PI_REPRESENT.sub_addr
+            {
+                self.advanced_pi_representation = val;
+            }
+            let _ = self.registers.insert(addr, val);
+            if self.trip_interlock_on_write == Some(addr) {
+                self.interlock_tripped = true;
+            }
+            Ok(())
+        })())
     }
 
     async fn write_register_verified(
@@ -708,49 +719,59 @@ impl CommissionMotorControl for MockBackend {
 }
 
 impl CommissionPendingConfig for MockBackend {
-    async fn drain_pending_config(
+    fn drain_pending_config(
         &mut self,
         _sink: PendingConfigSink<'_>,
-    ) -> Result<(), PendingConfigItem> {
-        use core::sync::atomic::Ordering::Relaxed;
+    ) -> impl core::future::Future<Output = Result<(), PendingConfigItem>> {
+        core::future::ready((|| -> Result<(), PendingConfigItem> {
+            use core::sync::atomic::Ordering::Relaxed;
 
-        self.spi_log.push(SpiOp::DrainPendingConfig);
-        let observed = self
-            .tmc_state
-            .host_config
-            .config_apply_pending
-            .load(Relaxed);
-        self.pending_config_result?;
-        self.tmc_state
-            .host_config
-            .config_apply_pending
-            .fetch_and(!observed, Relaxed);
-        self.tmc_state
-            .host_config
-            .config_apply_pending
-            .fetch_or(self.pending_config_set_during_drain, Relaxed);
-        Ok(())
+            self.spi_log.push(SpiOp::DrainPendingConfig);
+            let observed = self
+                .tmc_state
+                .host_config
+                .config_apply_pending
+                .load(Relaxed);
+            self.pending_config_result?;
+            self.tmc_state
+                .host_config
+                .config_apply_pending
+                .fetch_and(!observed, Relaxed);
+            self.tmc_state
+                .host_config
+                .config_apply_pending
+                .fetch_or(self.pending_config_set_during_drain, Relaxed);
+            Ok(())
+        })())
     }
 }
 
 impl CommissionEncoderRead for MockBackend {
-    async fn read_mechanical_encoder_position_counts(&mut self) -> u32 {
-        self.log_call("read_mechanical_encoder_position_counts");
-        self.mechanical_encoder_position_counts_value
+    fn read_mechanical_encoder_position_counts(
+        &mut self,
+    ) -> impl core::future::Future<Output = u32> {
+        core::future::ready({
+            self.log_call("read_mechanical_encoder_position_counts");
+            self.mechanical_encoder_position_counts_value
+        })
     }
 
-    async fn try_read_mechanical_encoder_position_counts(&mut self) -> Result<u32, Self::Error> {
-        self.log_call("try_read_mechanical_encoder_position_counts");
-        let addr = foci_tmc4671::registers::ABN_DECODER_COUNT.addr();
-        self.addressed_reads.push((self.spi_log.len(), addr));
-        self.spi_log.push(SpiOp::Read);
-        if self.raw_op_fails() {
-            return Err(MockSpiError);
-        }
-        if self.fail_on_read == Some(addr) {
-            return Err(MockSpiError);
-        }
-        Ok(self.mechanical_encoder_position_counts_value)
+    fn try_read_mechanical_encoder_position_counts(
+        &mut self,
+    ) -> impl core::future::Future<Output = Result<u32, Self::Error>> {
+        core::future::ready((|| -> Result<u32, Self::Error> {
+            self.log_call("try_read_mechanical_encoder_position_counts");
+            let addr = foci_tmc4671::registers::ABN_DECODER_COUNT.addr();
+            self.addressed_reads.push((self.spi_log.len(), addr));
+            self.spi_log.push(SpiOp::Read);
+            if self.raw_op_fails() {
+                return Err(MockSpiError);
+            }
+            if self.fail_on_read == Some(addr) {
+                return Err(MockSpiError);
+            }
+            Ok(self.mechanical_encoder_position_counts_value)
+        })())
     }
 }
 
@@ -770,12 +791,13 @@ impl CommissionTiming for MockBackend {
         self.shutdown_requested
     }
 
-    async fn delay_us(&mut self, us: u32) {
+    fn delay_us(&mut self, us: u32) -> impl core::future::Future<Output = ()> {
         self.log_call("delay_us");
         self.delay_us_log.push(us).ok();
         if self.advance_elapsed_on_delay {
             self.elapsed_us_value = self.elapsed_us_value.saturating_add(u64::from(us));
         }
+        core::future::ready(())
     }
 }
 

@@ -255,118 +255,130 @@ fn poll_runner(
 }
 
 impl ResistanceBackend for FakeResistanceBackend {
-    async fn read_register(&mut self, addr: u8) -> Result<u32, ResistanceBackendError> {
-        self.record_event(BackendEvent::Read(addr));
-        self.operations += 1;
-        self.elapsed_us += self.io_elapsed_us;
-        if self.fail_reads_at == Some(addr) {
-            return Err(ResistanceBackendError::Spi);
-        }
-        if addr == foci_tmc4671::registers::MOTOR_TYPE_N_POLE_PAIRS.addr() {
-            return Ok(MotorTypeNPolePairs::new()
-                .with_motor_type(self.motor_type)
-                .with_n_pole_pairs(50)
-                .into());
-        }
-        if addr == PIDOUT_UQ_UD_LIMITS.addr() {
-            return Ok(self.saved_voltage_limit);
-        }
-        if addr == PWM_MAXCNT.addr() {
-            return Ok(self.readback_pwm_maxcnt);
-        }
-        if addr == PWM_BBM_H_BBM_L.addr() {
-            return Ok(self.readback_pwm_bbm);
-        }
-        if addr == DSADC_MDEC_B_MDEC_A.addr() {
-            return Ok(self.readback_dsadc);
-        }
-        if addr == PWM_SV_CHOP.addr() {
-            return Ok(self.readback_pwm_sv_chop);
-        }
-        if addr == STATUS_FLAGS.addr() {
-            if let Some(&flags) = self
-                .scripted_status_reads
-                .get(self.scripted_status_read_index)
+    fn read_register(
+        &mut self,
+        addr: u8,
+    ) -> impl core::future::Future<Output = Result<u32, ResistanceBackendError>> {
+        core::future::ready((|| -> Result<u32, ResistanceBackendError> {
+            self.record_event(BackendEvent::Read(addr));
+            self.operations += 1;
+            self.elapsed_us += self.io_elapsed_us;
+            if self.fail_reads_at == Some(addr) {
+                return Err(ResistanceBackendError::Spi);
+            }
+            if addr == foci_tmc4671::registers::MOTOR_TYPE_N_POLE_PAIRS.addr() {
+                return Ok(MotorTypeNPolePairs::new()
+                    .with_motor_type(self.motor_type)
+                    .with_n_pole_pairs(50)
+                    .into());
+            }
+            if addr == PIDOUT_UQ_UD_LIMITS.addr() {
+                return Ok(self.saved_voltage_limit);
+            }
+            if addr == PWM_MAXCNT.addr() {
+                return Ok(self.readback_pwm_maxcnt);
+            }
+            if addr == PWM_BBM_H_BBM_L.addr() {
+                return Ok(self.readback_pwm_bbm);
+            }
+            if addr == DSADC_MDEC_B_MDEC_A.addr() {
+                return Ok(self.readback_dsadc);
+            }
+            if addr == PWM_SV_CHOP.addr() {
+                return Ok(self.readback_pwm_sv_chop);
+            }
+            if addr == STATUS_FLAGS.addr() {
+                if let Some(&flags) = self
+                    .scripted_status_reads
+                    .get(self.scripted_status_read_index)
+                {
+                    self.scripted_status_read_index += 1;
+                    self.scripted_status_flags = flags;
+                }
+                return Ok(self.scripted_status_flags);
+            }
+            if addr == ADC_IWY_IUX.addr() {
+                if self.last_motion_mode == MotionMode::UqUdExt as u32 {
+                    self.energized_window_current_reads += 1;
+                }
+                if self.last_motion_mode == 0 && !self.zero_window_counted {
+                    self.zero_windows_sampled += 1;
+                    self.zero_window_counted = true;
+                }
+                return Ok(self.packed_phase_current());
+            }
+            if addr == ABN_DECODER_COUNT.addr() {
+                return Ok(self.encoder_count);
+            }
+            if addr == ADC_RAW_ADDR.addr() {
+                return Ok(self.adc_raw_addr);
+            }
+            if addr == ADC_RAW_DATA.addr() {
+                let vm_selector =
+                    u32::from(foci_tmc4671::registers::ADC_AGPI_A_RAW_ADC_VM_RAW.sub_addr);
+                if self.adc_raw_addr == vm_selector {
+                    return Ok(u32::from(self.scripted_adc_vm_raw));
+                }
+                return Ok(0);
+            }
+            Ok(0)
+        })())
+    }
+
+    fn write_register(
+        &mut self,
+        addr: u8,
+        value: u32,
+    ) -> impl core::future::Future<Output = Result<(), ResistanceBackendError>> {
+        core::future::ready((|| -> Result<(), ResistanceBackendError> {
+            self.record_event(BackendEvent::Write(addr, value));
+            self.operations += 1;
+            self.elapsed_us += self.io_elapsed_us;
+            self.write_count += 1;
+            self.writes
+                .push(RecordedWrite { addr, value })
+                .expect("write log overflow");
+            if addr == UQ_UD_EXT.addr() {
+                self.last_ud = ((value & 0xffff) as u16).cast_signed();
+            }
+            if addr == MODE_RAMP_MODE_MOTION.addr() {
+                self.last_motion_mode = value;
+                if value == MotionMode::UqUdExt as u32 {
+                    self.energized_mode_write_us = Some(self.elapsed_us);
+                    self.energized_window_current_reads = 0;
+                }
+                self.zero_window_counted = false;
+            }
+            if addr == ADC_RAW_ADDR.addr() {
+                self.adc_raw_addr = value;
+            }
+            if self.fail_write_once_at == Some(addr) {
+                self.fail_write_once_at = None;
+                return Err(ResistanceBackendError::Spi);
+            }
+            if addr == STATUS_FLAGS.addr() && value == 0 {
+                self.scripted_status_flags = 0;
+            }
+            if let Some(threshold) = self.fail_after_writes
+                && self.write_count > threshold
             {
-                self.scripted_status_read_index += 1;
-                self.scripted_status_flags = flags;
+                return Err(ResistanceBackendError::Spi);
             }
-            return Ok(self.scripted_status_flags);
-        }
-        if addr == ADC_IWY_IUX.addr() {
-            if self.last_motion_mode == MotionMode::UqUdExt as u32 {
-                self.energized_window_current_reads += 1;
+            if self.fail_writes_after_trip && self.power_stage_tripped {
+                return Err(ResistanceBackendError::Spi);
             }
-            if self.last_motion_mode == 0 && !self.zero_window_counted {
-                self.zero_windows_sampled += 1;
-                self.zero_window_counted = true;
-            }
-            return Ok(self.packed_phase_current());
-        }
-        if addr == ABN_DECODER_COUNT.addr() {
-            return Ok(self.encoder_count);
-        }
-        if addr == ADC_RAW_ADDR.addr() {
-            return Ok(self.adc_raw_addr);
-        }
-        if addr == ADC_RAW_DATA.addr() {
-            let vm_selector =
-                u32::from(foci_tmc4671::registers::ADC_AGPI_A_RAW_ADC_VM_RAW.sub_addr);
-            if self.adc_raw_addr == vm_selector {
-                return Ok(u32::from(self.scripted_adc_vm_raw));
-            }
-            return Ok(0);
-        }
-        Ok(0)
+            Ok(())
+        })())
     }
 
-    async fn write_register(&mut self, addr: u8, value: u32) -> Result<(), ResistanceBackendError> {
-        self.record_event(BackendEvent::Write(addr, value));
-        self.operations += 1;
-        self.elapsed_us += self.io_elapsed_us;
-        self.write_count += 1;
-        self.writes
-            .push(RecordedWrite { addr, value })
-            .expect("write log overflow");
-        if addr == UQ_UD_EXT.addr() {
-            self.last_ud = ((value & 0xffff) as u16).cast_signed();
-        }
-        if addr == MODE_RAMP_MODE_MOTION.addr() {
-            self.last_motion_mode = value;
-            if value == MotionMode::UqUdExt as u32 {
-                self.energized_mode_write_us = Some(self.elapsed_us);
-                self.energized_window_current_reads = 0;
-            }
-            self.zero_window_counted = false;
-        }
-        if addr == ADC_RAW_ADDR.addr() {
-            self.adc_raw_addr = value;
-        }
-        if self.fail_write_once_at == Some(addr) {
-            self.fail_write_once_at = None;
-            return Err(ResistanceBackendError::Spi);
-        }
-        if addr == STATUS_FLAGS.addr() && value == 0 {
-            self.scripted_status_flags = 0;
-        }
-        if let Some(threshold) = self.fail_after_writes
-            && self.write_count > threshold
-        {
-            return Err(ResistanceBackendError::Spi);
-        }
-        if self.fail_writes_after_trip && self.power_stage_tripped {
-            return Err(ResistanceBackendError::Spi);
-        }
-        Ok(())
-    }
-
-    async fn delay_ms(&mut self, ms: u64) {
+    fn delay_ms(&mut self, ms: u64) -> impl core::future::Future<Output = ()> {
         self.elapsed_us = self.elapsed_us.saturating_add(ms.saturating_mul(1000));
         if self.last_motion_mode == 8 {
             self.encoder_count = self
                 .encoder_count
                 .wrapping_add(self.scripted_encoder_delta_count);
         }
+        core::future::ready(())
     }
 
     fn elapsed_us(&self) -> u64 {

@@ -85,57 +85,60 @@ impl ErrorType for RuntimeMockSpi {
 }
 
 impl SpiDevice<u8> for RuntimeMockSpi {
-    async fn transaction(
+    fn transaction(
         &mut self,
         operations: &mut [Operation<'_, u8>],
-    ) -> Result<(), Self::Error> {
-        for op in operations {
-            match op {
-                Operation::Write(buf) if buf.len() == 5 => {
-                    let addr = buf[0] & 0x7f;
-                    let value = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]);
-                    if let Some((race_addr, handler)) = &self.pending_config_race
-                        && *race_addr == addr
-                    {
-                        handler();
-                    }
-                    self.write_attempts.push((addr, value));
-                    if self.failed_write_addresses.contains(&addr) {
-                        return Err(MockSpiError);
-                    }
-                    self.writes.push((addr, value));
-                    self.written.insert(addr, value);
-                    if let Some(observer) = &self.write_observer {
-                        observer(addr, value);
-                    }
-                }
-                Operation::Write(buf) if buf.len() == 1 => {
-                    let addr = buf[0] & 0x7f;
-                    self.read_requests.push(buf[0]);
-                    self.last_read_request = Some(addr);
-                }
-                Operation::Read(buf) => {
-                    if self.fail_reads {
-                        return Err(MockSpiError);
-                    }
-                    let value = self.reads.pop_front().unwrap_or_else(|| {
-                        if self.echo_writes {
-                            self.last_read_request
-                                .and_then(|addr| self.written.get(&addr).copied())
-                                .unwrap_or(0)
-                        } else {
-                            0
+    ) -> impl core::future::Future<Output = Result<(), Self::Error>> {
+        core::future::ready((|| -> Result<(), Self::Error> {
+            for op in operations {
+                match op {
+                    Operation::Write(buf) if buf.len() == 5 => {
+                        let addr = buf[0] & 0x7f;
+                        let value = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]);
+                        if let Some((race_addr, handler)) = &self.pending_config_race
+                            && *race_addr == addr
+                        {
+                            handler();
                         }
-                    });
-                    buf.copy_from_slice(&value.to_be_bytes());
-                }
-                Operation::Write(_) | Operation::DelayNs(_) | Operation::TransferInPlace(_) => {}
-                Operation::Transfer(read, write) => {
-                    read.copy_from_slice(write);
+                        self.write_attempts.push((addr, value));
+                        if self.failed_write_addresses.contains(&addr) {
+                            return Err(MockSpiError);
+                        }
+                        self.writes.push((addr, value));
+                        self.written.insert(addr, value);
+                        if let Some(observer) = &self.write_observer {
+                            observer(addr, value);
+                        }
+                    }
+                    Operation::Write(buf) if buf.len() == 1 => {
+                        let addr = buf[0] & 0x7f;
+                        self.read_requests.push(buf[0]);
+                        self.last_read_request = Some(addr);
+                    }
+                    Operation::Read(buf) => {
+                        if self.fail_reads {
+                            return Err(MockSpiError);
+                        }
+                        let value = self.reads.pop_front().unwrap_or_else(|| {
+                            if self.echo_writes {
+                                self.last_read_request
+                                    .and_then(|addr| self.written.get(&addr).copied())
+                                    .unwrap_or(0)
+                            } else {
+                                0
+                            }
+                        });
+                        buf.copy_from_slice(&value.to_be_bytes());
+                    }
+                    Operation::Write(_) | Operation::DelayNs(_) | Operation::TransferInPlace(_) => {
+                    }
+                    Operation::Transfer(read, write) => {
+                        read.copy_from_slice(write);
+                    }
                 }
             }
-        }
-        Ok(())
+            Ok(())
+        })())
     }
 }
 
@@ -324,30 +327,32 @@ impl ErrorType for MockRawSpi {
 }
 
 impl SpiDevice<u8> for MockRawSpi {
-    async fn transaction(
+    fn transaction(
         &mut self,
         operations: &mut [Operation<'_, u8>],
-    ) -> Result<(), Self::Error> {
-        for op in operations {
-            match op {
-                Operation::Read(buf) => {
-                    buf.copy_from_slice(&0u32.to_be_bytes());
-                }
-                Operation::Write(buf) => {
-                    if self
-                        .fail_write_after
-                        .is_some_and(|limit| self.writes.len() >= limit)
-                    {
-                        return Err(MockRawSpiError);
+    ) -> impl core::future::Future<Output = Result<(), Self::Error>> {
+        core::future::ready((|| -> Result<(), Self::Error> {
+            for op in operations {
+                match op {
+                    Operation::Read(buf) => {
+                        buf.copy_from_slice(&0u32.to_be_bytes());
                     }
-                    self.writes.push(buf.to_vec());
+                    Operation::Write(buf) => {
+                        if self
+                            .fail_write_after
+                            .is_some_and(|limit| self.writes.len() >= limit)
+                        {
+                            return Err(MockRawSpiError);
+                        }
+                        self.writes.push(buf.to_vec());
+                    }
+                    Operation::Transfer(read, write) => {
+                        read.copy_from_slice(write);
+                    }
+                    Operation::TransferInPlace(_) | Operation::DelayNs(_) => {}
                 }
-                Operation::Transfer(read, write) => {
-                    read.copy_from_slice(write);
-                }
-                Operation::TransferInPlace(_) | Operation::DelayNs(_) => {}
             }
-        }
-        Ok(())
+            Ok(())
+        })())
     }
 }

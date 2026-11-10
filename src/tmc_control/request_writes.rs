@@ -242,26 +242,28 @@ mod tests {
     }
 
     impl SpiDevice<u8> for MockRawSpi {
-        async fn transaction(
+        fn transaction(
             &mut self,
             operations: &mut [embedded_hal_async::spi::Operation<'_, u8>],
-        ) -> Result<(), Self::Error> {
-            for op in operations {
-                match op {
-                    embedded_hal_async::spi::Operation::Read(buf) => {
-                        buf.copy_from_slice(&0u32.to_be_bytes());
+        ) -> impl core::future::Future<Output = Result<(), Self::Error>> {
+            core::future::ready({
+                for op in operations {
+                    match op {
+                        embedded_hal_async::spi::Operation::Read(buf) => {
+                            buf.copy_from_slice(&0u32.to_be_bytes());
+                        }
+                        embedded_hal_async::spi::Operation::Write(buf) => {
+                            self.writes.push(buf.to_vec());
+                        }
+                        embedded_hal_async::spi::Operation::Transfer(read, write) => {
+                            read.copy_from_slice(write);
+                        }
+                        embedded_hal_async::spi::Operation::TransferInPlace(_)
+                        | embedded_hal_async::spi::Operation::DelayNs(_) => {}
                     }
-                    embedded_hal_async::spi::Operation::Write(buf) => {
-                        self.writes.push(buf.to_vec());
-                    }
-                    embedded_hal_async::spi::Operation::Transfer(read, write) => {
-                        read.copy_from_slice(write);
-                    }
-                    embedded_hal_async::spi::Operation::TransferInPlace(_)
-                    | embedded_hal_async::spi::Operation::DelayNs(_) => {}
                 }
-            }
-            Ok(())
+                Ok(())
+            })
         }
     }
 

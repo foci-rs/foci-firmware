@@ -1020,32 +1020,35 @@ mod tests {
     }
 
     impl SpiDevice<u8> for RuntimeMockSpi {
-        async fn transaction(
+        fn transaction(
             &mut self,
             operations: &mut [Operation<'_, u8>],
-        ) -> Result<(), Self::Error> {
-            for op in operations {
-                match op {
-                    Operation::Write(buf) if buf.len() == 5 => {
-                        let addr = buf[0] & 0x7f;
-                        let value = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]);
-                        self.write_attempts.push((addr, value));
-                        if self.fail_writes_to == Some(addr) {
-                            return Err(MockSpiError);
+        ) -> impl core::future::Future<Output = Result<(), Self::Error>> {
+            core::future::ready((|| -> Result<(), Self::Error> {
+                for op in operations {
+                    match op {
+                        Operation::Write(buf) if buf.len() == 5 => {
+                            let addr = buf[0] & 0x7f;
+                            let value = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]);
+                            self.write_attempts.push((addr, value));
+                            if self.fail_writes_to == Some(addr) {
+                                return Err(MockSpiError);
+                            }
+                            self.writes.push((addr, value));
                         }
-                        self.writes.push((addr, value));
+                        Operation::Write(buf) if buf.len() == 1 => self.read_requests.push(buf[0]),
+                        Operation::Read(buf) => {
+                            let value = self.read_queue.pop_front().unwrap_or(self.read_value);
+                            buf.copy_from_slice(&value.to_be_bytes());
+                        }
+                        Operation::Write(_)
+                        | Operation::DelayNs(_)
+                        | Operation::TransferInPlace(_) => {}
+                        Operation::Transfer(read, write) => read.copy_from_slice(write),
                     }
-                    Operation::Write(buf) if buf.len() == 1 => self.read_requests.push(buf[0]),
-                    Operation::Read(buf) => {
-                        let value = self.read_queue.pop_front().unwrap_or(self.read_value);
-                        buf.copy_from_slice(&value.to_be_bytes());
-                    }
-                    Operation::Write(_) | Operation::DelayNs(_) | Operation::TransferInPlace(_) => {
-                    }
-                    Operation::Transfer(read, write) => read.copy_from_slice(write),
                 }
-            }
-            Ok(())
+                Ok(())
+            })())
         }
     }
 
@@ -1209,14 +1212,16 @@ mod tests {
             }
         }
 
-        async fn arm_motor(
+        fn arm_motor(
             &mut self,
             _runtime: &mut TmcControlRuntime,
             _tmc: &mut Tmc4671Spi<RuntimeMockSpi>,
             _post_action: StepperPostAction,
-        ) -> Result<(), CommissionError> {
-            self.arm_calls = self.arm_calls.saturating_add(1);
-            self.arm_result
+        ) -> impl core::future::Future<Output = Result<(), CommissionError>> {
+            core::future::ready({
+                self.arm_calls = self.arm_calls.saturating_add(1);
+                self.arm_result
+            })
         }
 
         async fn disarm_motor(
@@ -1227,12 +1232,14 @@ mod tests {
             self.disarm_calls = self.disarm_calls.saturating_add(1);
         }
 
-        async fn dispatch_register_request(
+        fn dispatch_register_request(
             &mut self,
             _req: TmcRequest,
             _tmc: &mut Tmc4671Spi<RuntimeMockSpi>,
-        ) -> Result<(), crate::tmc_control::dispatch::RegisterRequestError> {
-            self.register_result
+        ) -> impl core::future::Future<
+            Output = Result<(), crate::tmc_control::dispatch::RegisterRequestError>,
+        > {
+            core::future::ready(self.register_result)
         }
 
         #[cfg(feature = "diagnostics")]

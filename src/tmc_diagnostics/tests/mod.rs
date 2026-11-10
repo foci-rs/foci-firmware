@@ -81,55 +81,59 @@ impl embedded_hal_async::spi::ErrorType for DiagnosticMockSpi {
 }
 
 impl embedded_hal_async::spi::SpiDevice<u8> for DiagnosticMockSpi {
-    async fn transaction(
+    fn transaction(
         &mut self,
         operations: &mut [embedded_hal_async::spi::Operation<'_, u8>],
-    ) -> Result<(), Self::Error> {
-        self.transaction_attempts += 1;
-        let fail_this_transaction = self.fail_transaction == Some(self.transaction_attempts);
-        for op in operations {
-            match op {
-                embedded_hal_async::spi::Operation::Write(buf) if buf.len() == 5 => {
-                    let addr = buf[0] & 0x7f;
-                    let value = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]);
-                    let attempt = self.write_attempts.len();
-                    self.write_attempts.push((addr, value));
-                    let predicate_fails = self
-                        .fail_write_when
-                        .as_mut()
-                        .is_some_and(|fails| fails(attempt, addr, value));
-                    if fail_this_transaction || self.fail_writes_to == Some(addr) || predicate_fails
-                    {
-                        return Err(MockSpiError);
+    ) -> impl core::future::Future<Output = Result<(), Self::Error>> {
+        core::future::ready((|| -> Result<(), Self::Error> {
+            self.transaction_attempts += 1;
+            let fail_this_transaction = self.fail_transaction == Some(self.transaction_attempts);
+            for op in operations {
+                match op {
+                    embedded_hal_async::spi::Operation::Write(buf) if buf.len() == 5 => {
+                        let addr = buf[0] & 0x7f;
+                        let value = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]);
+                        let attempt = self.write_attempts.len();
+                        self.write_attempts.push((addr, value));
+                        let predicate_fails = self
+                            .fail_write_when
+                            .as_mut()
+                            .is_some_and(|fails| fails(attempt, addr, value));
+                        if fail_this_transaction
+                            || self.fail_writes_to == Some(addr)
+                            || predicate_fails
+                        {
+                            return Err(MockSpiError);
+                        }
+                        self.writes.push((addr, value));
+                        self.register_values.insert(addr, value);
                     }
-                    self.writes.push((addr, value));
-                    self.register_values.insert(addr, value);
-                }
-                embedded_hal_async::spi::Operation::Write(buf) if buf.len() == 1 => {
-                    let addr = buf[0];
-                    self.read_requests.push(addr);
-                    self.last_read_addr = Some(addr);
-                    if fail_this_transaction || self.fail_reads_from == Some(addr) {
-                        return Err(MockSpiError);
+                    embedded_hal_async::spi::Operation::Write(buf) if buf.len() == 1 => {
+                        let addr = buf[0];
+                        self.read_requests.push(addr);
+                        self.last_read_addr = Some(addr);
+                        if fail_this_transaction || self.fail_reads_from == Some(addr) {
+                            return Err(MockSpiError);
+                        }
                     }
-                }
-                embedded_hal_async::spi::Operation::Read(buf) => {
-                    let value = self.reads.pop_front().unwrap_or_else(|| {
-                        self.last_read_addr
-                            .and_then(|addr| self.register_values.get(&addr).copied())
-                            .unwrap_or(0)
-                    });
-                    buf.copy_from_slice(&value.to_be_bytes());
-                }
-                embedded_hal_async::spi::Operation::Write(_)
-                | embedded_hal_async::spi::Operation::DelayNs(_)
-                | embedded_hal_async::spi::Operation::TransferInPlace(_) => {}
-                embedded_hal_async::spi::Operation::Transfer(read, write) => {
-                    read.copy_from_slice(write);
+                    embedded_hal_async::spi::Operation::Read(buf) => {
+                        let value = self.reads.pop_front().unwrap_or_else(|| {
+                            self.last_read_addr
+                                .and_then(|addr| self.register_values.get(&addr).copied())
+                                .unwrap_or(0)
+                        });
+                        buf.copy_from_slice(&value.to_be_bytes());
+                    }
+                    embedded_hal_async::spi::Operation::Write(_)
+                    | embedded_hal_async::spi::Operation::DelayNs(_)
+                    | embedded_hal_async::spi::Operation::TransferInPlace(_) => {}
+                    embedded_hal_async::spi::Operation::Transfer(read, write) => {
+                        read.copy_from_slice(write);
+                    }
                 }
             }
-        }
-        Ok(())
+            Ok(())
+        })())
     }
 }
 
@@ -159,20 +163,22 @@ impl DiagnosticPowerStage for MockDiagnosticPowerStage {
 }
 
 impl DiagnosticDelay for MockDelay {
-    async fn delay_ms(&mut self, ms: u64) {
+    fn delay_ms(&mut self, ms: u64) -> impl core::future::Future<Output = ()> {
         self.delays_ms.push(ms);
         if self.advance_on_delay {
             self.now_us
                 .set(self.now_us.get().wrapping_add(ms.saturating_mul(1_000)));
         }
+        core::future::ready(())
     }
 
-    async fn delay_us(&mut self, us: u32) {
+    fn delay_us(&mut self, us: u32) -> impl core::future::Future<Output = ()> {
         self.delays_us.push(us);
         if self.advance_on_delay {
             self.now_us
                 .set(self.now_us.get().wrapping_add(u64::from(us)));
         }
+        core::future::ready(())
     }
 
     fn now_us(&self) -> u64 {

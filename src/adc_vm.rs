@@ -129,35 +129,37 @@ mod tests {
     }
 
     impl embedded_hal_async::spi::SpiDevice<u8> for MockSpi {
-        async fn transaction(
+        fn transaction(
             &mut self,
             operations: &mut [Operation<'_, u8>],
-        ) -> Result<(), Self::Error> {
-            for op in operations {
-                match op {
-                    Operation::Write(buf) if buf.len() == 5 => {
-                        let addr = buf[0] & 0x7f;
-                        let value = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]);
-                        self.writes.push((addr, value));
-                    }
-                    Operation::Write(buf) if buf.len() == 1 => {
-                        let addr = buf[0];
-                        self.read_requests.push(addr);
-                        if self.fail_reads_from == Some(addr) {
-                            return Err(MockSpiError);
+        ) -> impl core::future::Future<Output = Result<(), Self::Error>> {
+            core::future::ready((|| -> Result<(), Self::Error> {
+                for op in operations {
+                    match op {
+                        Operation::Write(buf) if buf.len() == 5 => {
+                            let addr = buf[0] & 0x7f;
+                            let value = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]);
+                            self.writes.push((addr, value));
                         }
+                        Operation::Write(buf) if buf.len() == 1 => {
+                            let addr = buf[0];
+                            self.read_requests.push(addr);
+                            if self.fail_reads_from == Some(addr) {
+                                return Err(MockSpiError);
+                            }
+                        }
+                        Operation::Read(buf) => {
+                            let value = self.reads.pop_front().unwrap_or(0);
+                            buf.copy_from_slice(&value.to_be_bytes());
+                        }
+                        Operation::Write(_)
+                        | Operation::DelayNs(_)
+                        | Operation::Transfer(_, _)
+                        | Operation::TransferInPlace(_) => {}
                     }
-                    Operation::Read(buf) => {
-                        let value = self.reads.pop_front().unwrap_or(0);
-                        buf.copy_from_slice(&value.to_be_bytes());
-                    }
-                    Operation::Write(_)
-                    | Operation::DelayNs(_)
-                    | Operation::Transfer(_, _)
-                    | Operation::TransferInPlace(_) => {}
                 }
-            }
-            Ok(())
+                Ok(())
+            })())
         }
     }
 

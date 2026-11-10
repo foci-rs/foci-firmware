@@ -762,24 +762,26 @@ mod tests {
     }
 
     impl embedded_hal_async::spi::SpiDevice<u8> for RecordingSpi {
-        async fn transaction(
+        fn transaction(
             &mut self,
             operations: &mut [Operation<'_, u8>],
-        ) -> Result<(), Self::Error> {
-            for operation in operations {
-                match operation {
-                    Operation::Write(buf) if buf.len() == 5 && (buf[0] & 0x80) != 0 => {
-                        let addr = buf[0] & 0x7F;
-                        let value = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]);
-                        self.writes.push((addr, value));
+        ) -> impl core::future::Future<Output = Result<(), Self::Error>> {
+            core::future::ready({
+                for operation in operations {
+                    match operation {
+                        Operation::Write(buf) if buf.len() == 5 && (buf[0] & 0x80) != 0 => {
+                            let addr = buf[0] & 0x7F;
+                            let value = u32::from_be_bytes([buf[1], buf[2], buf[3], buf[4]]);
+                            self.writes.push((addr, value));
+                        }
+                        Operation::Read(buf) => {
+                            buf.fill(0);
+                        }
+                        _ => {}
                     }
-                    Operation::Read(buf) => {
-                        buf.fill(0);
-                    }
-                    _ => {}
                 }
-            }
-            Ok(())
+                Ok(())
+            })
         }
     }
 
