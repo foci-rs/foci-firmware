@@ -47,7 +47,6 @@ impl<S> CommissionReplySender for S where
         + SendReply<replies::FociCurrentLoopRun>
         + SendReply<replies::FociCurrentValidationAxis>
         + SendReply<replies::FociGainFloorTiming>
-        + SendReply<replies::FociGainFloorTiming>
         + SendReply<replies::FociInductanceEstimate>
         + SendReply<replies::FociInductanceFrame>
         + SendReply<replies::FociInductanceRun>

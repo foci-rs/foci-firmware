@@ -197,7 +197,8 @@ pub trait CommissionTiming {
 
     fn is_shutdown_requested(&self) -> bool;
 
-    /// Cumulative bus-interference counters; the default reports none.
+    /// Cumulative analog and USB interference counters (see `capture_interference`); the
+    /// default reports none.
     fn interference_snapshot(&self) -> crate::capture_interference::InterferenceSnapshot {
         crate::capture_interference::InterferenceSnapshot::default()
     }
