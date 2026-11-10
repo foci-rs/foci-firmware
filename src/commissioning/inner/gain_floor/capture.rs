@@ -381,18 +381,14 @@ mod tests {
     fn overshoot_in_a_dropped_overrun_slot_still_trips() {
         let mut backend = MockBackend::new();
         backend.advance_elapsed_on_delay = true;
-        backend.set_elapsed_us_sequence(&[0, 0, 0, 70]);
+        backend.set_elapsed_us_sequence(&[0, 0, 70]);
         backend
             .pid_torque_flux_actual_sequence
-            .push(pack_torque_flux(0, 1562))
+            .push(pack_torque_flux(0, 2600))
             .unwrap();
-        let result = pollster::block_on(run_capture_untimed(
-            &mut backend,
-            &mut CaptureBuffer::new(),
-            1280,
-            4000,
-        ));
+        let (result, timing) = timed_capture(&mut backend);
         assert_eq!(result, Err(CommissionError::GainFloorStepOvershoot));
+        assert!(timing.max_lateness_us > 60);
     }
 
     #[test]
