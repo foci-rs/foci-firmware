@@ -345,6 +345,7 @@ mod tests {
             let mut adc_cal = None;
             let mut selftest_results = crate::selftest::SelftestResults::default();
             let mut diagnostics = CommissionDiagnostics::default();
+            let mut gain_floor_timing = crate::commissioning::types::GainFloorTimingLog::new();
             let mut backend = MockBackend::new();
             backend.current_limit_value = current_limit(2816);
             let raw = (u32::from(-20i16 as u16) << 16) | u32::from(120u16);
@@ -360,6 +361,7 @@ mod tests {
                     calibrate_entry_gains: None,
                     selftest_results: &mut selftest_results,
                     diagnostics: &mut diagnostics,
+                    gain_floor_timing: &mut gain_floor_timing,
                 },
                 &mut backend,
             )

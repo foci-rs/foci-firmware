@@ -137,6 +137,7 @@ pub struct CommissioningEngine {
     buf: TransientBuffer,
     selftest_results: crate::selftest::SelftestResults,
     diagnostics: crate::selftest::CommissionDiagnostics,
+    gain_floor_timing: types::GainFloorTimingLog,
     trace_run: TraceRunState,
 }
 
@@ -170,6 +171,7 @@ impl CommissioningEngine {
             buf: TransientBuffer::new(),
             selftest_results: crate::selftest::SelftestResults::default(),
             diagnostics: crate::selftest::CommissionDiagnostics::default(),
+            gain_floor_timing: types::GainFloorTimingLog::new(),
             trace_run: TraceRunState::new(trace_engine_seq),
         }
     }
@@ -196,6 +198,7 @@ impl CommissioningEngine {
             buf: TransientBuffer::new(),
             selftest_results: crate::selftest::SelftestResults::default(),
             diagnostics: crate::selftest::CommissionDiagnostics::default(),
+            gain_floor_timing: types::GainFloorTimingLog::new(),
             trace_run: TraceRunState::new(trace_engine_seq),
         }
     }
@@ -222,6 +225,7 @@ impl CommissioningEngine {
             buf: TransientBuffer::new(),
             selftest_results: crate::selftest::SelftestResults::default(),
             diagnostics: crate::selftest::CommissionDiagnostics::default(),
+            gain_floor_timing: types::GainFloorTimingLog::new(),
             trace_run: TraceRunState::new(trace_engine_seq),
         }
     }
@@ -246,6 +250,11 @@ impl CommissioningEngine {
     /// returned `StepResult::SelftestDone`.
     pub fn take_selftest_results(&mut self) -> crate::selftest::SelftestResults {
         core::mem::take(&mut self.selftest_results)
+    }
+
+    /// Consume the per-capture gain-floor timing collected during this run.
+    pub fn take_gain_floor_timing(&mut self) -> types::GainFloorTimingLog {
+        core::mem::take(&mut self.gain_floor_timing)
     }
 
     /// Consume diagnostics collected during this run.
@@ -419,6 +428,7 @@ impl CommissioningEngine {
 
         let selftest_results = &mut self.selftest_results;
         let diagnostics = &mut self.diagnostics;
+        let gain_floor_timing = &mut self.gain_floor_timing;
         let InnerRun {
             phase,
             profile,
@@ -436,6 +446,7 @@ impl CommissioningEngine {
                 calibrate_entry_gains: *calibrate_entry_gains,
                 selftest_results,
                 diagnostics,
+                gain_floor_timing,
             },
             backend,
         )
@@ -524,6 +535,7 @@ mod tests {
                 calibrate_entry_gains: *calibrate_entry_gains,
                 selftest_results: &mut engine.selftest_results,
                 diagnostics: &mut engine.diagnostics,
+                gain_floor_timing: &mut engine.gain_floor_timing,
             },
             &mut backend,
         ));
@@ -558,8 +570,8 @@ mod tests {
             3_104,
             "InnerPhase size changed; the evidence groups in InnerResult add tail padding"
         );
-        assert_eq!(size_of::<CommissioningEngine>(), 4_576);
-        assert!(size_of::<CommissioningEngine>() <= 4_576);
+        assert_eq!(size_of::<CommissioningEngine>(), 4_720);
+        assert!(size_of::<CommissioningEngine>() <= 4_720);
         assert!(size_of::<CommissioningEngine>() <= 6_144);
         assert!(size_of::<capture_timing::CaptureTiming>() <= 64);
         assert!(size_of::<capture_timing::CaptureTimingEvidence>() <= 32);
@@ -571,15 +583,15 @@ mod tests {
             size_of::<crate::commissioning::transient_buffer::DelayTimestampOffsets>(),
             514
         );
-        assert_eq!(engine_step, 3_152);
-        assert!(engine_step <= 3_152);
-        assert_eq!(step_inner, 3_104);
-        assert!(step_inner <= 3_104);
+        assert_eq!(engine_step, 3_168);
+        assert!(engine_step <= 3_168);
+        assert_eq!(step_inner, 3_120);
+        assert!(step_inner <= 3_120);
         assert_eq!(electrical_id, 640);
         assert!(electrical_id <= 640);
         assert!(electrical_id <= 720);
-        assert_eq!(scheduled_step, 3_232);
-        assert!(scheduled_step <= 3_232);
+        assert_eq!(scheduled_step, 3_248);
+        assert!(scheduled_step <= 3_248);
     }
 
     fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {

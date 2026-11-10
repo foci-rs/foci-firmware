@@ -7,7 +7,7 @@ use crate::commissioning::inner::InnerPhase;
 use crate::commissioning::run_types::{
     ClosedLoopActivationState, CommissionError, CommissionPhase,
 };
-use crate::commissioning::types::StepResult;
+use crate::commissioning::types::{GainFloorCaptureTiming, GainFloorTimingLog, StepResult};
 use crate::tmc_register_values::MOTION_TORQUE_ADVANCED_PI;
 use foci_tmc4671::pid::{PidIGain, PidPGain};
 
@@ -33,6 +33,7 @@ pub(crate) enum GainFloorState {
 pub(crate) async fn step_gain_floor_measurement<B>(
     phase: &mut InnerPhase,
     backend: &mut B,
+    gain_floor_timing: &mut GainFloorTimingLog,
 ) -> StepResult
 where
     B: CommissioningBackend,
@@ -57,6 +58,8 @@ where
                 capture,
                 i_targets[0],
                 resistance_current_ceiling_count,
+                0,
+                gain_floor_timing,
             )
             .await
             {
@@ -79,6 +82,8 @@ where
                 capture,
                 i_targets[index],
                 resistance_current_ceiling_count,
+                index as u8 + 1,
+                gain_floor_timing,
             )
             .await
             {
@@ -214,11 +219,21 @@ async fn capture_and_measure<B>(
     capture: &mut capture::CaptureBuffer,
     i_target: i16,
     resistance_current_ceiling_count: u16,
+    capture_index: u8,
+    gain_floor_timing: &mut GainFloorTimingLog,
 ) -> Result<GainFloorPoint, CommissionError>
 where
     B: CommissioningBackend,
 {
-    run_torque_step(backend, capture, i_target, resistance_current_ceiling_count).await?;
+    run_torque_step(
+        backend,
+        capture,
+        i_target,
+        resistance_current_ceiling_count,
+        capture_index,
+        gain_floor_timing,
+    )
+    .await?;
     measure_step(capture, i_target)
 }
 
@@ -227,6 +242,8 @@ async fn run_torque_step<B>(
     capture: &mut capture::CaptureBuffer,
     i_target: i16,
     resistance_current_ceiling_count: u16,
+    capture_index: u8,
+    gain_floor_timing: &mut GainFloorTimingLog,
 ) -> Result<(), CommissionError>
 where
     B: CommissioningBackend,
@@ -291,7 +308,7 @@ where
         return Err(CommissionError::Spi);
     }
 
-    let mut capture_timing = crate::commissioning::types::GainFloorCaptureTiming::default();
+    let mut capture_timing = GainFloorCaptureTiming::default();
     let capture_result = capture::run_capture(
         backend,
         capture,
@@ -300,6 +317,9 @@ where
         &mut capture_timing,
     )
     .await;
+    capture_timing.capture_index = capture_index;
+    capture_timing.result = capture_result.as_ref().err().map_or(0, |e| e.status_code());
+    let _ = gain_floor_timing.push(capture_timing);
     let zero_target_result = backend.write_register(PID_TORQUE_FLUX_TARGET, 0).await;
     let limit_result = backend
         .write_register(
@@ -769,11 +789,82 @@ mod tests {
     }
 
     async fn drive_to_completion(phase: &mut InnerPhase, backend: &mut MockBackend) -> StepResult {
-        let mut result = step_gain_floor_measurement(phase, backend).await;
+        let mut result =
+            step_gain_floor_measurement(phase, backend, &mut GainFloorTimingLog::new()).await;
         while matches!(result, StepResult::At(_)) {
-            result = step_gain_floor_measurement(phase, backend).await;
+            result =
+                step_gain_floor_measurement(phase, backend, &mut GainFloorTimingLog::new()).await;
         }
         result
+    }
+
+    #[test]
+    fn successful_run_logs_four_captures_in_order() {
+        pollster::block_on(async {
+            let mut phase = gain_floor_phase(2000, 4_000);
+            let mut backend = MockBackend::new();
+            backend.advance_elapsed_on_delay = true;
+            backend.script_gain_floor_capture = Some(ideal_plant());
+            let mut log = GainFloorTimingLog::new();
+
+            let mut result = step_gain_floor_measurement(&mut phase, &mut backend, &mut log).await;
+            while matches!(result, StepResult::At(_)) {
+                result = step_gain_floor_measurement(&mut phase, &mut backend, &mut log).await;
+            }
+
+            assert!(matches!(
+                result,
+                StepResult::PhaseChanged(CommissionPhase::ClosedLoopActivation)
+            ));
+            let indices: std::vec::Vec<u8> = log.iter().map(|t| t.capture_index).collect();
+            assert_eq!(indices, std::vec![0, 1, 2, 3]);
+            assert!(log.iter().all(|t| t.result == 0));
+        });
+    }
+
+    #[test]
+    fn coverage_failure_logs_the_failing_capture_last() {
+        pollster::block_on(async {
+            let mut phase = gain_floor_phase(2000, 4_000);
+            let mut backend = MockBackend::new();
+            backend.advance_elapsed_on_delay = true;
+            backend.script_gain_floor_capture = Some(ideal_plant());
+            let mut log = GainFloorTimingLog::new();
+
+            for _ in 0..2 {
+                let result = step_gain_floor_measurement(&mut phase, &mut backend, &mut log).await;
+                assert!(matches!(result, StepResult::At(_)));
+            }
+            backend.spi_elapsed_step_us = 35;
+            let result = step_gain_floor_measurement(&mut phase, &mut backend, &mut log).await;
+
+            assert!(matches!(
+                result,
+                StepResult::InnerFailed(CommissionError::GainFloorInsufficientCoverage)
+            ));
+            assert_eq!(log.len(), 3);
+            let last = log.last().expect("the failing capture is logged");
+            assert_eq!(last.capture_index, 2);
+            assert_eq!(last.result, 113);
+        });
+    }
+
+    #[test]
+    fn failure_before_the_first_capture_logs_nothing() {
+        pollster::block_on(async {
+            let mut phase = gain_floor_phase(2000, 4_000);
+            let mut backend = MockBackend::new();
+            backend.fail_on_write = Some(foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET.addr());
+            let mut log = GainFloorTimingLog::new();
+
+            let result = step_gain_floor_measurement(&mut phase, &mut backend, &mut log).await;
+
+            assert!(matches!(
+                result,
+                StepResult::InnerFailed(CommissionError::Spi)
+            ));
+            assert!(log.is_empty());
+        });
     }
 
     #[test]
@@ -973,7 +1064,12 @@ mod tests {
                 super::super::current_loop::CURRENT_SAFE_PIDOUT_LIMIT
             );
 
-            let result = step_gain_floor_measurement(&mut phase, &mut backend).await;
+            let result = step_gain_floor_measurement(
+                &mut phase,
+                &mut backend,
+                &mut GainFloorTimingLog::new(),
+            )
+            .await;
             assert!(matches!(result, StepResult::At(_)), "got {result:?}");
 
             let limit_addr = foci_tmc4671::registers::PIDOUT_UQ_UD_LIMITS.addr();
@@ -1022,7 +1118,12 @@ mod tests {
             backend.script_gain_floor_capture = Some(ideal_plant());
 
             for step in ["seating stroke", "first step", "second step"] {
-                let result = step_gain_floor_measurement(&mut phase, &mut backend).await;
+                let result = step_gain_floor_measurement(
+                    &mut phase,
+                    &mut backend,
+                    &mut GainFloorTimingLog::new(),
+                )
+                .await;
                 let settle_deadline = match result {
                     StepResult::At(deadline) => deadline,
                     other => panic!("expected At(_) after the {step}, got {other:?}"),
@@ -1034,7 +1135,12 @@ mod tests {
                 assert!(!backend.enable_pin, "must be de-energized while settling");
             }
 
-            let last = step_gain_floor_measurement(&mut phase, &mut backend).await;
+            let last = step_gain_floor_measurement(
+                &mut phase,
+                &mut backend,
+                &mut GainFloorTimingLog::new(),
+            )
+            .await;
             assert!(matches!(
                 last,
                 StepResult::PhaseChanged(CommissionPhase::ClosedLoopActivation)
@@ -1099,7 +1205,12 @@ mod tests {
             backend.advance_elapsed_on_delay = true;
             backend.script_gain_floor_capture = Some(ideal_plant());
 
-            let _ = step_gain_floor_measurement(&mut phase, &mut backend).await;
+            let _ = step_gain_floor_measurement(
+                &mut phase,
+                &mut backend,
+                &mut GainFloorTimingLog::new(),
+            )
+            .await;
 
             let mode_write_index = backend.spi_log.iter().position(|op| {
                 matches!(
@@ -1136,7 +1247,12 @@ mod tests {
             backend.advance_elapsed_on_delay = true;
             backend.script_gain_floor_capture = Some(ideal_plant());
 
-            let _ = step_gain_floor_measurement(&mut phase, &mut backend).await;
+            let _ = step_gain_floor_measurement(
+                &mut phase,
+                &mut backend,
+                &mut GainFloorTimingLog::new(),
+            )
+            .await;
 
             let position_selection_write_index = backend.spi_log.iter().position(|op| {
                 matches!(
@@ -1175,7 +1291,12 @@ mod tests {
             backend.script_gain_floor_capture = Some(ideal_plant());
             backend.read_override = Some((foci_tmc4671::registers::POSITION_SELECTION.addr(), 0));
 
-            let result = step_gain_floor_measurement(&mut phase, &mut backend).await;
+            let result = step_gain_floor_measurement(
+                &mut phase,
+                &mut backend,
+                &mut GainFloorTimingLog::new(),
+            )
+            .await;
 
             assert!(matches!(
                 result,
@@ -1198,7 +1319,12 @@ mod tests {
             backend.fail_on_write_occurrence =
                 Some((foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET.addr(), 2));
 
-            let result = step_gain_floor_measurement(&mut phase, &mut backend).await;
+            let result = step_gain_floor_measurement(
+                &mut phase,
+                &mut backend,
+                &mut GainFloorTimingLog::new(),
+            )
+            .await;
 
             assert!(matches!(
                 result,
@@ -1226,7 +1352,12 @@ mod tests {
                 overcurrent.into(),
             );
 
-            let result = step_gain_floor_measurement(&mut phase, &mut backend).await;
+            let result = step_gain_floor_measurement(
+                &mut phase,
+                &mut backend,
+                &mut GainFloorTimingLog::new(),
+            )
+            .await;
 
             assert!(matches!(
                 result,
@@ -1252,6 +1383,7 @@ mod tests {
         let mut adc_cal = None;
         let mut selftest_results = SelftestResults::default();
         let mut diagnostics = CommissionDiagnostics::default();
+        let mut gain_floor_timing = GainFloorTimingLog::new();
         let mut result = StepResult::At(0);
         while matches!(result, StepResult::At(_)) {
             result = pollster::block_on(super::super::step_inner(
@@ -1264,6 +1396,7 @@ mod tests {
                     calibrate_entry_gains: None,
                     selftest_results: &mut selftest_results,
                     diagnostics: &mut diagnostics,
+                    gain_floor_timing: &mut gain_floor_timing,
                 },
                 backend,
             ));

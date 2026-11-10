@@ -349,6 +349,7 @@ pub(crate) struct InnerStepContext<'a> {
     pub(crate) calibrate_entry_gains: Option<crate::commissioning::CalibrateEntryGains>,
     pub(crate) selftest_results: &'a mut crate::selftest::SelftestResults,
     pub(crate) diagnostics: &'a mut crate::selftest::CommissionDiagnostics,
+    pub(crate) gain_floor_timing: &'a mut crate::commissioning::types::GainFloorTimingLog,
 }
 
 pub(crate) async fn step_inner<B: CommissioningBackend>(
@@ -378,6 +379,7 @@ async fn step_inner_dispatch<B: CommissioningBackend>(
         calibrate_entry_gains,
         selftest_results,
         diagnostics,
+        gain_floor_timing,
     } = context;
     match phase {
         InnerPhase::AdcCalibrate(_) => {
@@ -430,7 +432,7 @@ async fn step_inner_dispatch<B: CommissioningBackend>(
             .await
         }
         InnerPhase::GainFloorMeasurement { .. } => {
-            gain_floor::step_gain_floor_measurement(phase, backend).await
+            gain_floor::step_gain_floor_measurement(phase, backend, gain_floor_timing).await
         }
         InnerPhase::ClosedLoopActivation { .. } => {
             closed_loop_activation::step_closed_loop_activation(
