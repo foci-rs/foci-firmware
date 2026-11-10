@@ -938,6 +938,7 @@ fn commission_phase_failure_payload(oid: u8, status: u8) -> ReplyPayload {
         phase: 0,
         status,
         diagnostics: CommissionDiagnostics::default(),
+        gain_floor_timing: crate::commissioning::types::GainFloorTimingLog::new(),
     }
 }
 

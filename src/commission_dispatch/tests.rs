@@ -174,6 +174,13 @@ impl CommissionReplySink for ReplyRecorder {
 
     fn foci_commission_timing(&mut self, _report: crate::tmc_diagnostics::CommissionTimingReport) {}
 
+    fn foci_gain_floor_timing(
+        &mut self,
+        _oid: u8,
+        _timing: crate::commissioning::types::GainFloorCaptureTiming,
+    ) {
+    }
+
     fn foci_commission_done(&mut self, report: crate::ankyra::replies::FociCommissionDone) {
         self.events.push(ReplyEvent::Commission {
             oid: report.oid,
@@ -335,7 +342,7 @@ async fn selftest_done_zero_stages_emits_done_only() {
 }
 
 #[fixture_test]
-async fn inner_failed_commission_emits_phase_reply() {
+async fn inner_failure_reply_carries_the_engine_gain_floor_log() {
     tmc_state()
         .commissioning
         .commission_in_flight
@@ -356,6 +363,23 @@ async fn inner_failed_commission_emits_phase_reply() {
             value2: 0,
         },
     );
+    let engine_timing = crate::commissioning::types::GainFloorCaptureTiming {
+        capture_index: 2,
+        result: 3,
+        dropped_slots: 4,
+        valid_samples: 5,
+        first_dropped_slot: 6,
+        max_lateness_us: 7,
+        max_service_us: 8,
+        max_spi_wall_us: 9,
+        interference: crate::capture_interference::InterferenceSnapshot::default(),
+    };
+    engine
+        .as_mut()
+        .expect("engine")
+        .gain_floor_timing_mut()
+        .push(engine_timing)
+        .expect("log has room");
     let err = crate::commissioning::run_types::CommissionError::NoCurrent;
     let outcome = drive_commission_result(
         crate::commissioning::types::StepResult::InnerFailed(err),
@@ -375,8 +399,10 @@ async fn inner_failed_commission_emits_phase_reply() {
                     phase,
                     status,
                     diagnostics,
+                    gain_floor_timing,
                 } => {
                     assert_eq!(oid, 5);
+                    assert_eq!(gain_floor_timing.as_slice(), [engine_timing]);
                     assert_eq!(phase, 0);
                     assert_eq!(status, err.status_code());
                     let items: heapless::Vec<_, 4> = diagnostics.iter().collect();
@@ -925,6 +951,7 @@ fn commission_result_maps_current_loop_evidence() {
         &mut sink,
         0,
         ReplyPayload::CommissionResult {
+            gain_floor_timing: crate::commissioning::types::GainFloorTimingLog::new(),
             oid: 6,
             status: 0,
             result,

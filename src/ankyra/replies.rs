@@ -110,6 +110,36 @@ pub struct FociCommissionTiming {
     pub max_spi_wall_us: u32,
 }
 
+/// Slot timing margin and interference counters for one gain-floor capture.
+#[klipper_reply]
+pub struct FociGainFloorTiming {
+    pub oid: u8,
+    /// Position of the capture within the gain-floor run.
+    pub capture: u8,
+    /// Wire code of the capture outcome.
+    pub result: u8,
+    /// Slots dropped because their reads finished after the slot deadline.
+    pub dropped_slots: u8,
+    /// Samples kept in the capture buffer.
+    pub valid_samples: u8,
+    /// Grid index of the first dropped slot, capped at 254, or 255 when none dropped.
+    pub first_dropped_slot: u8,
+    /// Largest delay from a slot's scheduled start until the task was ready to read.
+    pub max_lateness_us: u32,
+    /// Largest time from a slot's scheduled start until both reads completed.
+    pub max_service_us: u32,
+    /// Largest time spent in the torque and position reads of one slot.
+    pub max_spi_wall_us: u32,
+    /// Sampled analog ticks completed during the capture.
+    pub analog_spans: u32,
+    /// Microseconds spent in sampled analog ticks during the capture.
+    pub analog_busy_us: u32,
+    /// USB pump spans completed during the capture.
+    pub usb_spans: u32,
+    /// Microseconds spent in USB pump spans during the capture.
+    pub usb_busy_us: u32,
+}
+
 /// `foci_commission_done` reply: terminal commissioning result carrying the measured
 /// electrical values and the velocity and position gains `FOCI_SETUP` persists.
 #[klipper_reply]

@@ -113,11 +113,13 @@ pub enum ReplyPayload {
         phase: u8,
         status: u8,
         diagnostics: crate::selftest::CommissionDiagnostics,
+        gain_floor_timing: crate::commissioning::types::GainFloorTimingLog,
     },
     CommissionResult {
         oid: u8,
         status: u8,
         result: CommissionResult,
+        gain_floor_timing: crate::commissioning::types::GainFloorTimingLog,
     },
     CalibrateResult {
         oid: u8,

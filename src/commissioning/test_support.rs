@@ -64,4 +64,11 @@ impl CommissioningEngine {
     pub(crate) fn diagnostics_mut(&mut self) -> &mut crate::selftest::CommissionDiagnostics {
         &mut self.diagnostics
     }
+
+    /// Mutable access to the per-capture gain-floor timing log.
+    pub(crate) fn gain_floor_timing_mut(
+        &mut self,
+    ) -> &mut crate::commissioning::types::GainFloorTimingLog {
+        &mut self.gain_floor_timing
+    }
 }

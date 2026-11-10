@@ -7,12 +7,13 @@ use super::{CommissionReplySink, ReplyPayload};
 use crate::ankyra::replies::{
     FociCalibrateResult, FociClosedLoopActivation, FociCommissionDetail, FociCommissionDone,
     FociCommissionPhase, FociCommissionTiming, FociCurrentLoopFilters, FociCurrentLoopHold,
-    FociCurrentLoopRun, FociCurrentValidationAxis, FociInductanceEstimate, FociInductanceFrame,
-    FociInductanceRun, FociResistanceAxis, FociResistanceRun, FociSelftestDone, FociSelftestResult,
-    FociTraceModeState,
+    FociCurrentLoopRun, FociCurrentValidationAxis, FociGainFloorTiming, FociInductanceEstimate,
+    FociInductanceFrame, FociInductanceRun, FociResistanceAxis, FociResistanceRun,
+    FociSelftestDone, FociSelftestResult, FociTraceModeState,
 };
+use crate::capture_interference::InterferenceSnapshot;
 use crate::commissioning::run_types::CommissionPhase;
-use crate::commissioning::types::AdcCalResult;
+use crate::commissioning::types::{AdcCalResult, GainFloorCaptureTiming};
 use crate::selftest::{CommissionDiagnostic, SelftestStageValue};
 use crate::tmc_diagnostics::{
     ClosedLoopActivationReport, CommissionTimingReport, CurrentLoopFiltersReport,
@@ -25,6 +26,7 @@ use crate::trace::sampling::TraceMode;
 #[derive(Default)]
 struct RecordingSender {
     timing: Option<FociCommissionTiming>,
+    gain_floor_timing: Option<FociGainFloorTiming>,
     done: Option<FociCommissionDone>,
     detail: Option<FociCommissionDetail>,
     phase: Option<FociCommissionPhase>,
@@ -58,6 +60,7 @@ macro_rules! record {
 
 record! {
     FociCommissionTiming => timing,
+    FociGainFloorTiming => gain_floor_timing,
     FociCommissionDone => done,
     FociCommissionDetail => detail,
     FociCommissionPhase => phase,
@@ -112,6 +115,53 @@ fn timing_report_reaches_the_sender_field_for_field() {
         [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     );
     assert_eq!(sender.order, ["timing"]);
+}
+
+#[test]
+fn gain_floor_timing_reply_carries_every_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_gain_floor_timing(
+        1,
+        GainFloorCaptureTiming {
+            capture_index: 2,
+            result: 3,
+            dropped_slots: 4,
+            valid_samples: 5,
+            first_dropped_slot: 6,
+            max_lateness_us: 7,
+            max_service_us: 8,
+            max_spi_wall_us: 9,
+            interference: InterferenceSnapshot {
+                analog_spans: 10,
+                analog_busy_us: 11,
+                usb_spans: 12,
+                usb_busy_us: 13,
+            },
+        },
+    );
+
+    let sent = sender
+        .gain_floor_timing
+        .expect("gain-floor timing reply was not sent");
+    assert_eq!(
+        [
+            u32::from(sent.oid),
+            u32::from(sent.capture),
+            u32::from(sent.result),
+            u32::from(sent.dropped_slots),
+            u32::from(sent.valid_samples),
+            u32::from(sent.first_dropped_slot),
+            sent.max_lateness_us,
+            sent.max_service_us,
+            sent.max_spi_wall_us,
+            sent.analog_spans,
+            sent.analog_busy_us,
+            sent.usb_spans,
+            sent.usb_busy_us,
+        ],
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    );
+    assert_eq!(sender.order, ["gain_floor_timing"]);
 }
 
 #[test]
@@ -220,6 +270,7 @@ fn terminal_phase_payload_sends_its_diagnostics_before_the_phase_reply() {
         &mut sender,
         0,
         ReplyPayload::CommissionPhase {
+            gain_floor_timing: crate::commissioning::types::GainFloorTimingLog::new(),
             oid: 3,
             phase: 7,
             status: 12,

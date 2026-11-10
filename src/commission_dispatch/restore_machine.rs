@@ -313,14 +313,16 @@ impl TerminalRestoreMachine {
                 .commissioning
                 .commission_in_flight
                 .store(false, Relaxed);
-            let consumed = self.take_engine(engine);
+            let mut consumed = self.take_engine(engine);
             let oid = consumed.oid();
+            let gain_floor_timing = consumed.take_gain_floor_timing();
             defmt::error!("foci_commission failed: oid={} status={}", oid, status);
             return Some(RestoreStep::Done(CommissionOutcome::Terminal {
                 reply: ReplyPayload::CommissionResult {
                     oid,
                     status,
                     result: commission_result,
+                    gain_floor_timing,
                 },
                 actions: PostActions {
                     stop_trace: true,
@@ -436,6 +438,7 @@ impl TerminalRestoreMachine {
         let oid = consumed.oid();
         let selftest_results = consumed.take_selftest_results();
         let diagnostics = consumed.take_diagnostics();
+        let gain_floor_timing = consumed.take_gain_floor_timing();
         let reply = match kind {
             EngineKind::Calibrate => ReplyPayload::CalibrateResult {
                 oid,
@@ -454,6 +457,7 @@ impl TerminalRestoreMachine {
                 phase: 0,
                 status: error.status_code(),
                 diagnostics,
+                gain_floor_timing,
             },
         };
         RestoreStep::Done(CommissionOutcome::Terminal {
@@ -707,14 +711,16 @@ impl TerminalRestoreMachine {
                     .store(false, Relaxed);
 
                 let status = commission_status_code(inner.status);
-                let consumed = self.take_engine(engine);
+                let mut consumed = self.take_engine(engine);
                 let oid = consumed.oid();
+                let gain_floor_timing = consumed.take_gain_floor_timing();
                 defmt::info!("foci_commission complete: oid={} status={}", oid, status);
                 return RestoreStep::Done(CommissionOutcome::Terminal {
                     reply: ReplyPayload::CommissionResult {
                         oid,
                         status,
                         result: commission_result,
+                        gain_floor_timing,
                     },
                     actions: PostActions {
                         stop_trace: true,
@@ -748,12 +754,13 @@ impl TerminalRestoreMachine {
             .commissioning
             .commission_in_flight
             .store(false, Relaxed);
-        let consumed = self.take_engine(engine);
+        let mut consumed = self.take_engine(engine);
         RestoreStep::Done(CommissionOutcome::Terminal {
             reply: ReplyPayload::CommissionResult {
                 oid: consumed.oid(),
                 status,
                 result: commission_result,
+                gain_floor_timing: consumed.take_gain_floor_timing(),
             },
             actions: PostActions {
                 stop_trace: true,
@@ -776,9 +783,10 @@ impl TerminalRestoreMachine {
             .commission_in_flight
             .store(false, Relaxed);
         let status_error = self.terminal.status_error;
-        let consumed = self.take_engine(engine);
+        let mut consumed = self.take_engine(engine);
+        let gain_floor_timing = consumed.take_gain_floor_timing();
         RestoreStep::Done(CommissionOutcome::Terminal {
-            reply: self.cancelled_reply(consumed.oid(), status_error),
+            reply: self.cancelled_reply(consumed.oid(), status_error, gain_floor_timing),
             actions: PostActions {
                 stop_trace: true,
                 stepper: StepperPostAction::Stop,
@@ -820,7 +828,12 @@ impl TerminalRestoreMachine {
     }
 
     #[inline(never)]
-    fn cancelled_reply(&self, oid: u8, status_error: CommissionError) -> ReplyPayload {
+    fn cancelled_reply(
+        &self,
+        oid: u8,
+        status_error: CommissionError,
+        gain_floor_timing: crate::commissioning::types::GainFloorTimingLog,
+    ) -> ReplyPayload {
         let status = status_error.status_code();
         match self.terminal.payload.clone() {
             TerminalPayload::Selftest => ReplyPayload::Selftest {
@@ -841,6 +854,7 @@ impl TerminalRestoreMachine {
                 oid,
                 status,
                 result,
+                gain_floor_timing,
             },
         }
     }

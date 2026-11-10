@@ -313,6 +313,7 @@ fn scheduled_dispatch_preserves_accepted_commission_reply_and_actions() {
                         oid,
                         status,
                         result,
+                        ..
                     },
                 actions,
             } => {

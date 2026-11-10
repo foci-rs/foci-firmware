@@ -5,8 +5,8 @@ use crate::commission_dispatch::ReplyPayload;
 use crate::commissioning::analysis::{CURRENT_AXIS_FLUX, CURRENT_AXIS_TORQUE};
 use crate::commissioning::run_types::CommissionPhase;
 use crate::commissioning::types::{
-    AdcCalResult, CommissionResult, CurrentValidationAxisEvidence, INDUCTANCE_SOURCE_NONE,
-    InnerResult,
+    AdcCalResult, CommissionResult, CurrentValidationAxisEvidence, GainFloorCaptureTiming,
+    GainFloorTimingLog, INDUCTANCE_SOURCE_NONE, InnerResult,
 };
 use crate::selftest::{CommissionDiagnostic, CommissionDiagnostics, SelftestStageValue};
 use crate::tmc_diagnostics::{
@@ -28,6 +28,9 @@ pub trait CommissionReplySink {
 
     /// Emit timing-quality evidence for one commissioning electrical method.
     fn foci_commission_timing(&mut self, report: CommissionTimingReport);
+
+    /// Emit the slot timing and interference counters for one gain-floor capture.
+    fn foci_gain_floor_timing(&mut self, oid: u8, timing: GainFloorCaptureTiming);
 
     /// Emit the terminal commissioning result with the gains `FOCI_SETUP` persists.
     fn foci_commission_done(&mut self, report: FociCommissionDone);
@@ -73,8 +76,10 @@ pub fn emit_terminal_reply<S: CommissionReplySink>(
             phase,
             status,
             diagnostics,
+            gain_floor_timing,
         } => {
             emit_commission_diagnostics(sink, oid, &diagnostics);
+            emit_gain_floor_timing(sink, oid, &gain_floor_timing);
             sink.foci_commission_phase(oid, phase, status);
         }
         ReplyPayload::CalibrateResult {
@@ -90,6 +95,7 @@ pub fn emit_terminal_reply<S: CommissionReplySink>(
             oid,
             status,
             result,
+            gain_floor_timing,
         } => {
             let inner = &result.inner;
             sink.foci_resistance_axis(commission_resistance_axis_report(
@@ -110,6 +116,7 @@ pub fn emit_terminal_reply<S: CommissionReplySink>(
             for (method, summary) in inner.inductance_run.timing.iter().copied().enumerate() {
                 sink.foci_commission_timing(commission_timing_report(oid, method as u8, summary));
             }
+            emit_gain_floor_timing(sink, oid, &gain_floor_timing);
             sink.foci_commission_done(commission_done_reply(oid, status, &result));
         }
         ReplyPayload::Selftest {
@@ -124,6 +131,12 @@ pub fn emit_terminal_reply<S: CommissionReplySink>(
             }
             sink.foci_selftest_done(oid, done_status);
         }
+    }
+}
+
+fn emit_gain_floor_timing<S: CommissionReplySink>(sink: &mut S, oid: u8, log: &GainFloorTimingLog) {
+    for timing in log {
+        sink.foci_gain_floor_timing(oid, *timing);
     }
 }
 
@@ -486,6 +499,11 @@ mod tests {
 
     #[derive(Debug, Clone, PartialEq, Eq)]
     enum Event {
+        GainFloorTiming {
+            oid: u8,
+            capture: u8,
+            result: u8,
+        },
         Detail {
             oid: u8,
             phase: u8,
@@ -679,6 +697,14 @@ mod tests {
 
         fn foci_commission_phase(&mut self, oid: u8, phase: u8, status: u8) {
             self.events.push(Event::Phase { oid, phase, status });
+        }
+
+        fn foci_gain_floor_timing(&mut self, oid: u8, timing: GainFloorCaptureTiming) {
+            self.events.push(Event::GainFloorTiming {
+                oid,
+                capture: timing.capture_index,
+                result: timing.result,
+            });
         }
 
         fn foci_commission_done(&mut self, report: FociCommissionDone) {
@@ -1255,6 +1281,7 @@ mod tests {
             &mut sink,
             0,
             ReplyPayload::CommissionResult {
+                gain_floor_timing: GainFloorTimingLog::new(),
                 oid: 6,
                 status: 7,
                 result: commission_result(),
@@ -1344,6 +1371,7 @@ mod tests {
             &mut sink,
             0,
             ReplyPayload::CommissionResult {
+                gain_floor_timing: GainFloorTimingLog::new(),
                 oid: 6,
                 status: 0,
                 result,
@@ -1376,6 +1404,7 @@ mod tests {
             &mut sink,
             0,
             ReplyPayload::CommissionResult {
+                gain_floor_timing: GainFloorTimingLog::new(),
                 oid: 6,
                 status: 0,
                 result,
@@ -1417,6 +1446,7 @@ mod tests {
             &mut sink,
             0,
             ReplyPayload::CommissionResult {
+                gain_floor_timing: GainFloorTimingLog::new(),
                 oid: 7,
                 status: 0,
                 result,
@@ -1464,6 +1494,7 @@ mod tests {
             &mut sink,
             0,
             ReplyPayload::CommissionResult {
+                gain_floor_timing: GainFloorTimingLog::new(),
                 oid: 7,
                 status: 0,
                 result,
@@ -1513,6 +1544,7 @@ mod tests {
             &mut sink,
             0,
             ReplyPayload::CommissionResult {
+                gain_floor_timing: GainFloorTimingLog::new(),
                 oid: 6,
                 status: CommissionError::CurrentValidationFailed.status_code(),
                 result,
@@ -1558,6 +1590,7 @@ mod tests {
             &mut sink,
             0,
             ReplyPayload::CommissionPhase {
+                gain_floor_timing: GainFloorTimingLog::new(),
                 oid: 7,
                 phase: 9,
                 status: 3,
@@ -1595,6 +1628,97 @@ mod tests {
         );
     }
 
+    fn gain_floor_log() -> GainFloorTimingLog {
+        let mut log = GainFloorTimingLog::new();
+        for (capture_index, result) in [(0, 5), (1, 6)] {
+            log.push(GainFloorCaptureTiming {
+                capture_index,
+                result,
+                ..GainFloorCaptureTiming::default()
+            })
+            .expect("log has room");
+        }
+        log
+    }
+
+    #[test]
+    fn commission_failure_emits_gain_floor_timing_before_the_phase_reply() {
+        let mut sink = RecordingSink::default();
+        emit_terminal_reply(
+            &mut sink,
+            0,
+            ReplyPayload::CommissionPhase {
+                oid: 7,
+                phase: 9,
+                status: 3,
+                diagnostics: diagnostics([diagnostic(4, 1)]),
+                gain_floor_timing: gain_floor_log(),
+            },
+        );
+
+        let order: Vec<&str> = sink
+            .events
+            .iter()
+            .map(|event| match event {
+                Event::Detail { .. } => "detail",
+                Event::GainFloorTiming { capture: 0, .. } => "timing0",
+                Event::GainFloorTiming { capture: 1, .. } => "timing1",
+                Event::Phase { .. } => "phase",
+                _ => "other",
+            })
+            .collect();
+        assert_eq!(order, ["detail", "timing0", "timing1", "phase"]);
+        assert!(sink.events.contains(&Event::GainFloorTiming {
+            oid: 7,
+            capture: 1,
+            result: 6,
+        }));
+    }
+
+    #[test]
+    fn commission_result_emits_gain_floor_timing_before_done() {
+        let mut sink = RecordingSink::default();
+        emit_terminal_reply(
+            &mut sink,
+            0,
+            ReplyPayload::CommissionResult {
+                oid: 6,
+                status: 0,
+                result: commission_result(),
+                gain_floor_timing: gain_floor_log(),
+            },
+        );
+
+        let tail: Vec<&Event> = sink.events.iter().rev().take(3).rev().collect();
+        assert_eq!(
+            tail[..2],
+            [
+                &Event::GainFloorTiming {
+                    oid: 6,
+                    capture: 0,
+                    result: 5,
+                },
+                &Event::GainFloorTiming {
+                    oid: 6,
+                    capture: 1,
+                    result: 6,
+                },
+            ]
+        );
+        assert!(matches!(tail[2], Event::Commission { .. }));
+        let last_timing = sink
+            .events
+            .iter()
+            .rposition(|event| matches!(event, Event::CommissionTiming { .. }))
+            .expect("commission timing replies are emitted");
+        let first_gain_floor = sink
+            .events
+            .iter()
+            .position(|event| matches!(event, Event::GainFloorTiming { .. }))
+            .expect("gain-floor timing replies are emitted");
+        assert!(last_timing < first_gain_floor);
+    }
+
     #[test]
     fn commission_phase_prioritizes_electrical_timing_details() {
         let electrical_id = CommissionPhase::ElectricalIdentification.to_u8();
@@ -1603,6 +1727,7 @@ mod tests {
             &mut sink,
             0,
             ReplyPayload::CommissionPhase {
+                gain_floor_timing: GainFloorTimingLog::new(),
                 oid: 7,
                 phase: electrical_id,
                 status: 3,
@@ -1717,6 +1842,7 @@ mod tests {
             &mut sink,
             0,
             ReplyPayload::CommissionPhase {
+                gain_floor_timing: GainFloorTimingLog::new(),
                 oid: 9,
                 phase: 2,
                 status: 0,
@@ -1826,6 +1952,7 @@ mod tests {
             &mut sink,
             0,
             ReplyPayload::CommissionResult {
+                gain_floor_timing: GainFloorTimingLog::new(),
                 oid: 6,
                 status: 7,
                 result: commission_result(),

@@ -8,6 +8,7 @@ use ::ankyra::SendReply;
 use crate::ankyra::replies;
 use crate::commission_dispatch::{CommissionReplySink, ReplyPayload};
 use crate::commissioning::run_types::CommissionPhase;
+use crate::commissioning::types::GainFloorCaptureTiming;
 use crate::trace::sampling::TraceMode;
 
 /// A reply sender that can emit every commissioning-family reply payload.
@@ -22,6 +23,7 @@ pub trait CommissionReplySender:
     + SendReply<replies::FociCurrentLoopHold>
     + SendReply<replies::FociCurrentLoopRun>
     + SendReply<replies::FociCurrentValidationAxis>
+    + SendReply<replies::FociGainFloorTiming>
     + SendReply<replies::FociInductanceEstimate>
     + SendReply<replies::FociInductanceFrame>
     + SendReply<replies::FociInductanceRun>
@@ -44,6 +46,8 @@ impl<S> CommissionReplySender for S where
         + SendReply<replies::FociCurrentLoopHold>
         + SendReply<replies::FociCurrentLoopRun>
         + SendReply<replies::FociCurrentValidationAxis>
+        + SendReply<replies::FociGainFloorTiming>
+        + SendReply<replies::FociGainFloorTiming>
         + SendReply<replies::FociInductanceEstimate>
         + SendReply<replies::FociInductanceFrame>
         + SendReply<replies::FociInductanceRun>
@@ -83,6 +87,26 @@ impl<S: CommissionReplySender> CommissionReplySink for SenderReplySink<'_, S> {
             max_interval_us: u32 = report.max_interval_us,
             max_poll_wall_us: u32 = report.max_poll_wall_us,
             max_spi_wall_us: u32 = report.max_spi_wall_us,
+        );
+    }
+
+    fn foci_gain_floor_timing(&mut self, oid: u8, timing: GainFloorCaptureTiming) {
+        ::ankyra::klipper_reply_from!(
+            &mut *self.sender,
+            replies::FociGainFloorTiming,
+            oid: u8 = oid,
+            capture: u8 = timing.capture_index,
+            result: u8 = timing.result,
+            dropped_slots: u8 = timing.dropped_slots,
+            valid_samples: u8 = timing.valid_samples,
+            first_dropped_slot: u8 = timing.first_dropped_slot,
+            max_lateness_us: u32 = timing.max_lateness_us,
+            max_service_us: u32 = timing.max_service_us,
+            max_spi_wall_us: u32 = timing.max_spi_wall_us,
+            analog_spans: u32 = timing.interference.analog_spans,
+            analog_busy_us: u32 = timing.interference.analog_busy_us,
+            usb_spans: u32 = timing.interference.usb_spans,
+            usb_busy_us: u32 = timing.interference.usb_busy_us,
         );
     }
 
