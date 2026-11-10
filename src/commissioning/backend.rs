@@ -3,8 +3,8 @@
 use core::convert::Infallible;
 use core::marker::PhantomData;
 
+use crate::commissioning::current_limit::LimitWrite;
 use crate::config::TmcConfig;
-use crate::tmc_control::current_limit::LimitWrite;
 use crate::tmc_control::pending_config::{PendingConfigItem, PendingConfigSink};
 use embedded_hal::digital::OutputPin;
 use embedded_hal_async::spi::{ErrorType, SpiDevice};
@@ -1154,7 +1154,7 @@ mod tests {
                     .expect("a recording SPI accepts every drain write");
             }
 
-            let expected = crate::tmc_control::current_limit::current_limit_from_run_ma(
+            let expected = crate::commissioning::current_limit::current_limit_from_run_ma(
                 1_000,
                 TEST_CONFIG.current_scale_ma_per_lsb,
             )

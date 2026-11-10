@@ -3,6 +3,7 @@
 pub mod analysis;
 pub mod backend;
 pub mod capture_timing;
+pub mod current_limit;
 pub(crate) mod encoder_domain;
 pub mod helpers;
 pub mod inner;

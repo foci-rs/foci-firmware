@@ -1334,7 +1334,7 @@ async fn current_validate_write_gains<B: CommissioningBackend>(
             .is_err()
         || backend
             .write_torque_flux_limit(
-                crate::tmc_control::current_limit::LimitWrite::commissioning(
+                crate::commissioning::current_limit::LimitWrite::commissioning(
                     backend.current_limit(),
                 ),
             )

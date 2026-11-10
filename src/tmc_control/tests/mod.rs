@@ -83,7 +83,7 @@ fn due_homing_window() -> HomingClockWindow {
 }
 
 fn homing_limit_for(run_ma: u32) -> foci_tmc4671::current_limit::PidTorqueFluxLimit {
-    crate::tmc_control::current_limit::current_limit_from_run_ma(
+    crate::commissioning::current_limit::current_limit_from_run_ma(
         run_ma,
         HOMING_CURRENT_SCALE_MA_PER_LSB,
     )
@@ -313,7 +313,8 @@ impl ReservationRig {
     }
 
     fn reserved_for(limit_raw: u32) -> u32 {
-        crate::tmc_control::current_limit::reserved_limit(current_limit(limit_raw)).register_value()
+        crate::commissioning::current_limit::reserved_limit(current_limit(limit_raw))
+            .register_value()
     }
 }
 

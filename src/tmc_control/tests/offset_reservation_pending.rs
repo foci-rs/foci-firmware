@@ -411,7 +411,7 @@ impl ReservationRig {
     }
 
     fn run_limit_for(&self, run_ma: u32) -> u32 {
-        crate::tmc_control::current_limit::current_limit_from_run_ma(
+        crate::commissioning::current_limit::current_limit_from_run_ma(
             run_ma,
             self.config.tmc.current_scale_ma_per_lsb,
         )

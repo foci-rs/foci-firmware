@@ -284,7 +284,7 @@ pub(crate) async fn start_encoder_current_drive<B: CommissioningBackend>(
         .map_err(|_| CommissionError::Spi)?;
     backend
         .write_torque_flux_limit(
-            crate::tmc_control::current_limit::LimitWrite::commissioning(backend.current_limit()),
+            crate::commissioning::current_limit::LimitWrite::commissioning(backend.current_limit()),
         )
         .await
         .map_err(|_| CommissionError::Spi)?;

@@ -131,7 +131,7 @@ impl CalibrateGainsRestoreStep {
             Self::WriteCurrentLimit => {
                 if backend
                     .write_torque_flux_limit(
-                        crate::tmc_control::current_limit::LimitWrite::operational(tmc_state),
+                        crate::commissioning::current_limit::LimitWrite::operational(tmc_state),
                     )
                     .await
                     .is_err()

@@ -477,7 +477,7 @@ where
     report.torque_before = crate::tmc::decode_signed_upper_half(before);
 
     tmc.write_torque_flux_limit(
-        crate::tmc_control::current_limit::LimitWrite::offset_diagnostic_lowered(lowered_limit)
+        crate::commissioning::current_limit::LimitWrite::offset_diagnostic_lowered(lowered_limit)
             .limit(),
     )
     .await
@@ -709,7 +709,7 @@ where
         retries += 1;
     }
     tmc.write_torque_flux_limit(
-        crate::tmc_control::current_limit::LimitWrite::offset_diagnostic_restore(limit).limit(),
+        crate::commissioning::current_limit::LimitWrite::offset_diagnostic_restore(limit).limit(),
     )
     .await
     .map_err(|_| ())

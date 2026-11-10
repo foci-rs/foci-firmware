@@ -1892,7 +1892,8 @@ mod tests {
         let tmc_state = crate::state::tmc::tmc_channel0();
         let stepper_state = crate::state::stepper::stepper_channel0();
         let limit = current_limit(10_000);
-        let held_limit = crate::tmc_control::current_limit::reserved_limit(limit).register_value();
+        let held_limit =
+            crate::commissioning::current_limit::reserved_limit(limit).register_value();
         let stale_offset = 4_000u32 << 16;
         for restore in [false, true] {
             tmc_state.limits.store_current_limit(limit, Relaxed);

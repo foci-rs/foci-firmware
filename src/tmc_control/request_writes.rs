@@ -3,8 +3,8 @@
 use embedded_hal_async::spi::SpiDevice;
 use foci_tmc4671::spi::Tmc4671Spi;
 
+use crate::commissioning::current_limit::{CurrentLimitConversionError, current_limit_from_run_ma};
 use crate::state::tmc::TmcChannelState;
-use crate::tmc_control::current_limit::{CurrentLimitConversionError, current_limit_from_run_ma};
 
 /// Failure while applying a validated RMS current request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
@@ -77,7 +77,7 @@ where
     }
     if tmc
         .write_torque_flux_limit(
-            crate::tmc_control::current_limit::LimitWrite::requested(limit).limit(),
+            crate::commissioning::current_limit::LimitWrite::requested(limit).limit(),
         )
         .await
         .is_err()
@@ -381,7 +381,7 @@ mod tests {
         assert_eq!(
             result,
             Err(SetCurrentError::InvalidLimit(
-                crate::tmc_control::current_limit::CurrentLimitConversionError::OutOfRange,
+                crate::commissioning::current_limit::CurrentLimitConversionError::OutOfRange,
             )),
         );
         assert_eq!(

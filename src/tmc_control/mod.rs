@@ -8,7 +8,6 @@ pub mod actions;
 pub mod bootstrap;
 pub mod commission_poll;
 pub mod config;
-pub mod current_limit;
 pub mod dispatch;
 pub mod driver;
 pub mod filters;

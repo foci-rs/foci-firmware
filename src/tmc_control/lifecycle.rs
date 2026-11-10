@@ -333,7 +333,7 @@ impl ArmMotorElectricalStep {
                 }
                 if backend
                     .write_torque_flux_limit(
-                        crate::tmc_control::current_limit::LimitWrite::operational(state.tmc),
+                        crate::commissioning::current_limit::LimitWrite::operational(state.tmc),
                     )
                     .await
                     .is_err()
@@ -2265,7 +2265,8 @@ mod tests {
             MOTOR_TYPE_N_POLE_PAIRS, PID_TORQUE_FLUX_LIMITS, PID_TORQUE_FLUX_OFFSET,
         };
         let limit = current_limit(1_000);
-        let held_limit = crate::tmc_control::current_limit::reserved_limit(limit).register_value();
+        let held_limit =
+            crate::commissioning::current_limit::reserved_limit(limit).register_value();
         let stale_offset = 400u32 << 16;
         let tmc = crate::state::tmc::tmc_channel0();
         let stepper = crate::state::stepper::stepper_channel0();

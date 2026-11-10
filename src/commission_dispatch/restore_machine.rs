@@ -631,9 +631,9 @@ impl TerminalRestoreMachine {
         state: &mut DispatchState<'_>,
     ) -> RestoreStep {
         if backend
-            .write_torque_flux_limit(crate::tmc_control::current_limit::LimitWrite::operational(
-                state.tmc,
-            ))
+            .write_torque_flux_limit(
+                crate::commissioning::current_limit::LimitWrite::operational(state.tmc),
+            )
             .await
             .is_err()
         {

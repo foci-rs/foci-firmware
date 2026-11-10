@@ -386,7 +386,7 @@ mod tests {
             .await
             .expect("apply should succeed");
 
-            let expected = crate::tmc_control::current_limit::current_limit_from_run_ma(
+            let expected = crate::commissioning::current_limit::current_limit_from_run_ma(
                 1500,
                 config.current_scale_ma_per_lsb,
             )
@@ -428,7 +428,7 @@ mod tests {
         pollster::block_on(async {
             let config = crate::config::TmcConfig::default_for_test();
             let limit_for = |run_ma: u32| {
-                crate::tmc_control::current_limit::current_limit_from_run_ma(
+                crate::commissioning::current_limit::current_limit_from_run_ma(
                     run_ma,
                     config.current_scale_ma_per_lsb,
                 )

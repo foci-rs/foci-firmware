@@ -71,7 +71,7 @@ fn reset_runtime_state_releases_the_offset_headroom_reservation() {
     assert!(!tmc_state.limits.offset_headroom_reserved(Relaxed));
     assert!(!runtime.offset_headroom_engaged());
     assert_eq!(
-        crate::tmc_control::current_limit::operational_limit_register(tmc_state),
+        crate::commissioning::current_limit::operational_limit_register(tmc_state),
         current_limit(2_557).register_value()
     );
 }

@@ -456,7 +456,7 @@ impl TmcControlRuntime {
             (Released | Engaging, true) => {
                 refs.tmc.limits.set_offset_headroom_reserved(true, Relaxed);
                 self.offset_headroom = Engaging;
-                let reserved = crate::tmc_control::current_limit::LimitWrite::reservation_engage(
+                let reserved = crate::commissioning::current_limit::LimitWrite::reservation_engage(
                     refs.tmc.limits.load_current_limit(Relaxed),
                 );
                 if tmc_spi
@@ -542,7 +542,8 @@ impl TmcControlRuntime {
         }
         tmc_spi
             .write_torque_flux_limit(
-                crate::tmc_control::current_limit::LimitWrite::reservation_release(target).limit(),
+                crate::commissioning::current_limit::LimitWrite::reservation_release(target)
+                    .limit(),
             )
             .await
             .map_err(|_| ())?;
@@ -1113,7 +1114,7 @@ impl TmcControlRuntime {
                 .feedforward
                 .accel_feedforward_decel_gain_permille
                 .load(Relaxed);
-            let torque_limit = u32::from(crate::tmc_control::current_limit::offset_headroom(
+            let torque_limit = u32::from(crate::commissioning::current_limit::offset_headroom(
                 refs.tmc.limits.load_current_limit(Relaxed),
             ));
             let interval = refs.stepper.interval.load(Relaxed);
@@ -1320,7 +1321,7 @@ impl TmcControlRuntime {
             defmt::error!("homing: no motion scale published, refusing clamp");
             return HomingMaintenanceResult::FailClosed;
         };
-        let Ok(limit) = crate::tmc_control::current_limit::current_limit_from_run_ma(
+        let Ok(limit) = crate::commissioning::current_limit::current_limit_from_run_ma(
             homing_ma,
             config.current_scale_ma_per_lsb,
         ) else {
@@ -1336,7 +1337,7 @@ impl TmcControlRuntime {
         }
         if tmc_spi
             .write_torque_flux_limit(
-                crate::tmc_control::current_limit::LimitWrite::homing_clamp(limit).limit(),
+                crate::commissioning::current_limit::LimitWrite::homing_clamp(limit).limit(),
             )
             .await
             .is_err()
@@ -1367,7 +1368,7 @@ impl TmcControlRuntime {
         if refs.tmc.homing.homing_clamp_active.load(Relaxed) {
             if tmc_spi
                 .write_torque_flux_limit(
-                    crate::tmc_control::current_limit::LimitWrite::operational(refs.tmc).limit(),
+                    crate::commissioning::current_limit::LimitWrite::operational(refs.tmc).limit(),
                 )
                 .await
                 .is_err()

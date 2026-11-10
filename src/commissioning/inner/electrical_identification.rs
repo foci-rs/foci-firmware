@@ -448,7 +448,7 @@ impl<B: CommissioningBackend> crate::resistance_identification::ResistanceBacken
                 .tmc_config()
                 .resistance_scale_metadata_validated,
         );
-        let envelope = crate::tmc_control::current_limit::diagnostic_current_envelope(
+        let envelope = crate::commissioning::current_limit::diagnostic_current_envelope(
             self.current_limit,
             crate::resistance_identification::RESISTANCE_DIAGNOSTIC_CURRENT_FRACTION,
         );
@@ -1797,7 +1797,7 @@ async fn electrical_id_read_start_phi<B: CommissioningBackend>(
             status_flags_or: *status_flags_or,
             next_sample_us,
             timing: CaptureTiming::new(INDUCTANCE_AC_SAMPLE_PERIOD_US, TimingEnvelope::INDUCTANCE),
-            current_envelope: crate::tmc_control::current_limit::diagnostic_current_envelope(
+            current_envelope: crate::commissioning::current_limit::diagnostic_current_envelope(
                 data.current_limit,
                 INDUCTANCE_DIAGNOSTIC_CURRENT_FRACTION,
             ),
@@ -4220,7 +4220,7 @@ pub(in crate::commissioning::inner) mod tests {
                     INDUCTANCE_AC_SAMPLE_PERIOD_US,
                     TimingEnvelope::INDUCTANCE,
                 ),
-                current_envelope: crate::tmc_control::current_limit::diagnostic_current_envelope(
+                current_envelope: crate::commissioning::current_limit::diagnostic_current_envelope(
                     crate::commission_dispatch::test_support::current_limit(2816),
                     INDUCTANCE_DIAGNOSTIC_CURRENT_FRACTION,
                 ),

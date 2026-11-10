@@ -130,7 +130,7 @@ pub(crate) async fn step_coil_check<B: CommissioningBackend>(
                     value2: raw,
                 });
 
-                let envelope = crate::tmc_control::current_limit::diagnostic_current_envelope(
+                let envelope = crate::commissioning::current_limit::diagnostic_current_envelope(
                     backend.current_limit(),
                     COIL_DIAGNOSTIC_CURRENT_FRACTION,
                 );

@@ -633,7 +633,7 @@ impl CommissionRegisterIo for MockBackend {
 
     fn write_torque_flux_limit(
         &mut self,
-        limit: crate::tmc_control::current_limit::LimitWrite,
+        limit: crate::commissioning::current_limit::LimitWrite,
     ) -> impl core::future::Future<Output = Result<(), Self::Error>> {
         core::future::ready(self.write_addr(
             foci_tmc4671::registers::PID_TORQUE_FLUX_LIMITS.addr(),
