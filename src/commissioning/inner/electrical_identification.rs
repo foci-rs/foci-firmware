@@ -1468,7 +1468,7 @@ async fn electrical_id_inductance_setup_operation<B: CommissioningBackend>(
             .write_register_verified(PWM_SV_CHOP, PWM_CHOP_CENTERED_FOC)
             .await
             .map_err(|_| CommissionError::Spi),
-        _ => crate::tmc_control::interlock::clear_status_flags_via_backend(backend).await,
+        _ => crate::commissioning::interlock::clear_status_flags_via_backend(backend).await,
     };
     if let Err(error) = result {
         return begin_inductance_restore(

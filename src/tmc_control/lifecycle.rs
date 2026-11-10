@@ -226,7 +226,7 @@ impl ClosedLoopHoldSettleStep {
                 None
             }
             Self::ClearStatusFlags => {
-                Some(crate::tmc_control::interlock::clear_status_flags_via_backend(backend).await)
+                Some(crate::commissioning::interlock::clear_status_flags_via_backend(backend).await)
             }
         }
     }

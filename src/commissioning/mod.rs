@@ -8,6 +8,7 @@ pub(crate) mod encoder_domain;
 pub mod helpers;
 pub mod inner;
 pub(crate) mod inner_result;
+pub mod interlock;
 pub mod run_types;
 pub mod schedule;
 pub mod transient_buffer;

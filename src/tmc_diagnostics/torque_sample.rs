@@ -66,7 +66,7 @@ where
     clear_current_step_integrators(tmc)
         .await
         .map_err(|()| RunnerFailure::Other)?;
-    crate::tmc_control::interlock::clear_status_flags(tmc, tmc_state)
+    crate::commissioning::interlock::clear_status_flags(tmc, tmc_state)
         .await
         .map_err(|()| RunnerFailure::Other)?;
     tmc.write_register(MODE_RAMP_MODE_MOTION, MOTION_TORQUE_ADVANCED_PI)
@@ -455,7 +455,7 @@ where
     tmc.write_register(PIDOUT_UQ_UD_LIMITS, u32::from(report.voltage_limit))
         .await
         .map_err(|_| RunnerFailure::Other)?;
-    crate::tmc_control::interlock::clear_status_flags(tmc, tmc_state)
+    crate::commissioning::interlock::clear_status_flags(tmc, tmc_state)
         .await
         .map_err(|()| RunnerFailure::Other)?;
 

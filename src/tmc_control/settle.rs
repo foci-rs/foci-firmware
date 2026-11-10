@@ -73,7 +73,7 @@ where
     }
 
     clear_pid_error_sums(tmc).await?;
-    crate::tmc_control::interlock::clear_status_flags(tmc, tmc_state).await
+    crate::commissioning::interlock::clear_status_flags(tmc, tmc_state).await
 }
 
 #[cfg(test)]

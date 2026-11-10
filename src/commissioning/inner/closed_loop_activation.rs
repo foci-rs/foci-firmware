@@ -469,7 +469,7 @@ async fn closed_loop_zero_and_clear<B: CommissioningBackend>(
         )
         .await
         .map_err(|()| CommissionError::Spi)?;
-        crate::tmc_control::interlock::clear_status_flags_via_backend(backend).await
+        crate::commissioning::interlock::clear_status_flags_via_backend(backend).await
     };
     if let Err(error) = integrators_ok.await {
         return super::fail_inner(phase, error);

@@ -12,7 +12,6 @@ pub mod dispatch;
 pub mod driver;
 pub mod filters;
 pub mod helpers;
-pub mod interlock;
 pub mod lifecycle;
 pub mod pending_config;
 pub mod pi_representation;
@@ -34,6 +33,7 @@ pub(crate) mod test_spi;
 #[cfg(test)]
 mod tests;
 
+pub use crate::commissioning::interlock::fault_interlock_tripped;
 pub use actions::{
     BoardAction, BoardActions, ScheduledCommissionTickAction, ShutdownReason, StepperAction,
     TmcControlRequestOutcome, TmcControlRequestTail, push_action,
@@ -52,7 +52,6 @@ pub use driver::{
     AuditResult, BootstrapStep, ChannelDriver, CommissionNext, DriveCtx, DriverPhase, ParkReason,
     UnitOutcome,
 };
-pub use interlock::fault_interlock_tripped;
 pub use request::{TmcPreRequestDisposition, TmcRequestBoard};
 pub use scheduler::{
     ChannelMode, ChannelScheduler, MAINTENANCE_PERIOD_US, MaintenanceArm, MaintenanceArmStats,

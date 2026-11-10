@@ -83,7 +83,7 @@ where
         .map_err(|_| RunnerFailure::Other)?;
     report.torque_before = crate::tmc::decode_signed_upper_half(before);
 
-    crate::tmc_control::interlock::clear_status_flags(tmc, tmc_state)
+    crate::commissioning::interlock::clear_status_flags(tmc, tmc_state)
         .await
         .map_err(|()| RunnerFailure::Other)?;
     tmc.write_register(UQ_UD_EXT, pack_voltage_ext(uq_ext, ud_ext))

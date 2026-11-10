@@ -244,7 +244,7 @@ where
         .await
         .map_err(|_| CommissionError::Spi)?;
 
-    crate::tmc_control::interlock::clear_status_flags_via_backend(backend).await?;
+    crate::commissioning::interlock::clear_status_flags_via_backend(backend).await?;
 
     crate::commissioning::helpers::write_sub_register_checked(
         backend,

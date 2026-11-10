@@ -200,7 +200,7 @@ impl ResistanceRunner {
                 Err(_) => Err(ResistanceError::BackendIo),
             },
             9 => {
-                crate::tmc_control::interlock::clear_status_flags_via_resistance_backend(backend)
+                crate::commissioning::interlock::clear_status_flags_via_resistance_backend(backend)
                     .await
             }
             10 => match backend.read_register(STATUS_FLAGS.addr()).await {

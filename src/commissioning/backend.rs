@@ -464,7 +464,7 @@ where
     }
 
     fn interlock_tripped(&self) -> bool {
-        crate::tmc_control::interlock::fault_interlock_tripped(self.tmc_state)
+        crate::commissioning::interlock::fault_interlock_tripped(self.tmc_state)
     }
 
     fn record_safe_state_report(

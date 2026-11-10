@@ -92,7 +92,7 @@ where
 
     fn interlock_tripped(&self) -> bool {
         crate::state::tmc::tmc_channel(self.ctx.runtime.channel())
-            .is_none_or(crate::tmc_control::interlock::fault_interlock_tripped)
+            .is_none_or(crate::commissioning::interlock::fault_interlock_tripped)
     }
 
     fn trip_power_stage(&mut self) {

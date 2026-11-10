@@ -1424,7 +1424,7 @@ async fn current_validate_axis_step_setup<B: CommissioningBackend>(
     {
         return super::fail_inner(phase, CommissionError::Spi);
     }
-    match crate::tmc_control::interlock::clear_status_flags_via_backend(backend).await {
+    match crate::commissioning::interlock::clear_status_flags_via_backend(backend).await {
         Ok(()) => {}
         Err(CommissionError::FaultInterlock) => {
             return super::fail_inner(phase, CommissionError::FaultInterlock);
