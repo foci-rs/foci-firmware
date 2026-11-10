@@ -96,6 +96,18 @@ pub fn should_emit(
     elapsed >= USB_EMIT_MIN_INTERVAL_US || snap.max_activation_bytes > last_emitted_max
 }
 
+/// True if a drain quantum moved output: the TX ring holds fewer pending bytes than at wake
+/// (`tx_pending_now` is read after the final poll), or a trace write accepted bytes.
+///
+/// Bytes merely staged into the ring, or left pending behind a busy endpoint, do not count.
+pub fn quantum_moved_output(
+    tx_pending_at_wake: usize,
+    tx_pending_now: usize,
+    trace_bytes_accepted: bool,
+) -> bool {
+    tx_pending_now < tx_pending_at_wake || trace_bytes_accepted
+}
+
 /// Board-supplied hooks for the shared drain loop.
 #[allow(async_fn_in_trait)]
 pub trait UsbPumpBackend {
@@ -119,9 +131,10 @@ pub trait UsbPumpBackend {
     fn on_drain_complete(&mut self);
     /// Free-running microsecond clock used to time the synchronous spans of a drain quantum.
     fn now_us(&self) -> u64;
-    /// True if the quantum moved TX or trace bytes, whether staged by any producer since the
-    /// last call or already queued when the quantum started. Called once per quantum, after
-    /// `on_drain_complete`.
+    /// True if the quantum moved output, per [`quantum_moved_output`]: the pending TX count after
+    /// `final_poll` is below the count recorded in `on_wake`, or a trace write in
+    /// `on_drain_complete` accepted bytes. Staged-but-undrained bytes do not count. Called once per
+    /// quantum, after `on_drain_complete`.
     fn take_output_sent(&mut self) -> bool;
 }
 
@@ -193,6 +206,26 @@ pub async fn run_once<B: UsbPumpBackend>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quantum_moved_output_is_false_when_the_endpoint_is_busy() {
+        assert!(!quantum_moved_output(64, 64, false));
+    }
+
+    #[test]
+    fn quantum_moved_output_is_true_when_the_poll_drained_tx_bytes() {
+        assert!(quantum_moved_output(64, 20, false));
+    }
+
+    #[test]
+    fn quantum_moved_output_is_true_when_only_trace_bytes_were_accepted() {
+        assert!(quantum_moved_output(0, 0, true));
+    }
+
+    #[test]
+    fn quantum_moved_output_is_false_when_nothing_was_queued() {
+        assert!(!quantum_moved_output(0, 0, false));
+    }
 
     #[test]
     fn record_tracks_last_max_and_counts() {
