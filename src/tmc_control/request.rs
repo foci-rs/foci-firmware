@@ -1416,6 +1416,30 @@ mod tests {
         }
     }
 
+    #[fixture_test]
+    async fn commission_wait_reject_never_requests_velocity_refresh() {
+        let kinds = [
+            TmcRequestKind::SetEnable(true),
+            TmcRequestKind::DumpRegisters { oid: 2 },
+            TmcRequestKind::Calibrate { oid: 4 },
+            TmcRequestKind::SelfTest { oid: 5 },
+            TmcRequestKind::Commission { oid: 6, profile: 1 },
+        ];
+
+        for kind in kinds {
+            let request = TmcRequest::new(0, kind);
+            let mut board = RecordingBoard::skip_tick_tail();
+
+            let outcome = handle_commission_wait_reject(&request, &mut board);
+
+            assert!(
+                !outcome.should_refresh_velocity_scale,
+                "{request:?} requested a velocity-scale refresh"
+            );
+            assert_eq!(outcome.shutdown, None);
+        }
+    }
+
     #[derive(Debug, PartialEq, Eq)]
     struct MotionScaleSnapshot {
         configured: bool,

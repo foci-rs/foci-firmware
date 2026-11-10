@@ -6,6 +6,7 @@ mod containment_phase;
 mod emergency;
 #[cfg(test)]
 mod mock;
+mod requests;
 mod shutdown;
 mod wait;
 
@@ -72,7 +73,7 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
     /// Bootstraps every channel's safety registers in channel order, then repeats one
     /// iteration: trace servicing, status-pin store, restore and operator cancel, shutdown
     /// handling, lease check, queue flush, emergency disable, commissioning-wait exit,
-    /// scheduler mode sync and the wait for work, in that order.
+    /// scheduler mode sync, the wait for work and request admission, in that order.
     pub async fn run(&mut self) -> ! {
         self.bootstrap_channels().await;
         loop {
@@ -114,7 +115,8 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
             }
 
             self.sync_scheduler_modes();
-            let _ = self.wait_for_work().await;
+            let (wait, event) = self.wait_for_work().await;
+            let _admitted = self.admit_request(wait, event).await;
         }
     }
 

@@ -50,6 +50,7 @@ pub(super) enum BoardEvent {
     TraceAfterMaintenance(u8),
     TraceCommissionActivation(u8, u64),
     HandleRequest(u8, bool),
+    RejectCommissionWaitRequest(u8),
     VelocityScaleRefresh(u8),
 }
 
@@ -61,6 +62,7 @@ pub(super) struct MockBoard<const N: usize> {
     now_us: Cell<u64>,
     trace_mode: TraceMode,
     pending_trace_mode: Option<TraceMode>,
+    request_outcomes: heapless::Deque<TmcControlRequestOutcome, 8>,
     device_present: [bool; N],
     adc_vm_limits_write_fails: [bool; N],
     status_flags: [Option<Result<u32, ()>>; N],
@@ -81,6 +83,7 @@ impl<const N: usize> MockBoard<N> {
             now_us: Cell::new(0),
             trace_mode: TraceMode::Dormant,
             pending_trace_mode: None,
+            request_outcomes: heapless::Deque::new(),
             device_present: [true; N],
             adc_vm_limits_write_fails: [false; N],
             status_flags: [None; N],
@@ -106,6 +109,15 @@ impl<const N: usize> MockBoard<N> {
     /// Make the next `service_trace` apply `mode`, as a host trace-mode request would.
     pub(super) fn request_trace_mode(&mut self, mode: TraceMode) {
         self.pending_trace_mode = Some(mode);
+    }
+
+    /// Queue the outcome the next `handle_request` returns. Once the queue is empty,
+    /// `handle_request` returns the fall-through outcome.
+    pub(super) fn script_request_outcome(&mut self, outcome: TmcControlRequestOutcome) {
+        assert!(
+            self.request_outcomes.push_back(outcome).is_ok(),
+            "request outcome script full"
+        );
     }
 
     /// Make `channel(ch)` return `None`.
@@ -444,7 +456,16 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
         _drivers: &mut [ChannelDriver; N],
     ) -> impl Future<Output = Option<TmcControlRequestOutcome>> {
         self.record(BoardEvent::HandleRequest(ch, commissioning_blocked));
-        core::future::ready(Some(TmcControlRequestOutcome::fall_through()))
+        core::future::ready(Some(
+            self.request_outcomes
+                .pop_front()
+                .unwrap_or(TmcControlRequestOutcome::fall_through()),
+        ))
+    }
+
+    fn reject_commission_wait_request(&mut self, req: &TmcRequest) -> TmcControlRequestOutcome {
+        self.record(BoardEvent::RejectCommissionWaitRequest(req.channel));
+        TmcControlRequestOutcome::fall_through()
     }
 
     fn velocity_scale_refresh(&mut self, ch: u8, _runtime: &mut TmcControlRuntime) {

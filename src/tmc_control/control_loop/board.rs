@@ -5,6 +5,7 @@ use crate::commissioning::CommissioningBackend;
 use crate::pid::InnerLoopGains;
 use crate::shutdown::ShutdownReason;
 use crate::tmc::TmcRequest;
+use crate::tmc_control::actions::ShutdownReason as RequestShutdownReason;
 use crate::tmc_control::maintenance::ChannelMaintenanceSnapshot;
 use crate::tmc_control::wake::{HomingWait, TmcControlEvent};
 use crate::tmc_control::{
@@ -20,6 +21,9 @@ pub enum ShutdownKind {
     Message(&'static str),
     /// A stage-specific shutdown reason.
     Reason(ShutdownReason),
+    /// A board-local shutdown reason a request handler returned. The board emits the message it
+    /// already maps this reason to.
+    Request(RequestShutdownReason),
     /// A channel index with no device or no state. The board emits its invalid-channel
     /// diagnostic and the "Invalid TMC channel" shutdown.
     InvalidChannel(u8),
@@ -180,6 +184,10 @@ pub trait ControlBoard<const N: usize> {
         commissioning_blocked: bool,
         drivers: &mut [ChannelDriver; N],
     ) -> Option<TmcControlRequestOutcome>;
+
+    /// Reject `req` with the busy reply of its request family while commissioning owns the
+    /// motor. The request is not handled otherwise.
+    fn reject_commission_wait_request(&mut self, req: &TmcRequest) -> TmcControlRequestOutcome;
 
     /// Recompute the runtime velocity scale of channel `ch`.
     fn velocity_scale_refresh(&mut self, ch: u8, runtime: &mut TmcControlRuntime);

@@ -30,6 +30,7 @@ mod cancel;
 mod containment;
 mod emergency;
 mod iteration;
+mod requests;
 mod shutdown;
 mod wake;
 
@@ -117,4 +118,14 @@ fn poll_until_blocked<const N: usize>(control: &mut TmcControlLoop<MockBoard<N>,
     let mut run = pin!(control.run());
     let mut cx = Context::from_waker(Waker::noop());
     assert!(matches!(run.as_mut().poll(&mut cx), Poll::Pending));
+}
+
+/// Drive a future that needs no wake-up to completion.
+fn block_on_ready<F: Future>(future: F) -> F::Output {
+    let mut future = pin!(future);
+    let mut cx = Context::from_waker(Waker::noop());
+    match future.as_mut().poll(&mut cx) {
+        Poll::Ready(output) => output,
+        Poll::Pending => panic!("future did not complete"),
+    }
 }
