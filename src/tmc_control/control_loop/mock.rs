@@ -63,6 +63,8 @@ pub(super) enum BoardEvent {
 pub(super) struct MockBoard<const N: usize> {
     events: heapless::Vec<BoardEvent, EVENT_CAPACITY>,
     wait_script: heapless::Deque<Option<TmcControlEvent>, 64>,
+    /// Number of waits that returned a `HomingStart` doorbell.
+    doorbells_delivered: u32,
     /// Monotonic clock; `MaintenanceOnly` waits advance it to their deadline.
     now_us: Cell<u64>,
     trace_mode: TraceMode,
@@ -88,6 +90,7 @@ impl<const N: usize> MockBoard<N> {
         Self {
             events: heapless::Vec::new(),
             wait_script: heapless::Deque::new(),
+            doorbells_delivered: 0,
             now_us: Cell::new(0),
             trace_mode: TraceMode::Dormant,
             pending_trace_mode: None,
@@ -188,6 +191,11 @@ impl<const N: usize> MockBoard<N> {
         signal: &'static Signal<CriticalSectionRawMutex, ()>,
     ) {
         self.signal_on_clock_call = Some((call, signal));
+    }
+
+    /// Number of waits that have returned a `HomingStart` doorbell to the loop.
+    pub(super) fn doorbells_delivered(&self) -> u32 {
+        self.doorbells_delivered
     }
 
     /// Calls recorded so far, in order.
@@ -353,7 +361,12 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
                     self.now_us.set(self.now_us.get().max(deadline_us));
                 }
                 match self.wait_script.pop_front() {
-                    Some(result) => result,
+                    Some(result) => {
+                        if matches!(result, Some(TmcControlEvent::HomingStart)) {
+                            self.doorbells_delivered += 1;
+                        }
+                        result
+                    }
                     None => core::future::pending().await,
                 }
             }

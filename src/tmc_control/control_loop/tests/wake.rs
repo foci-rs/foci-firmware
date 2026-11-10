@@ -62,21 +62,31 @@ for_each_n!(latch_without_due_work_waits_for_maintenance_only, {
     );
 });
 
-/// Notify a homing start through `send_outcome`, then run one loop iteration in homing state 1
-/// whose maintenance group is ready to advance. `doorbell` is what the loop's wait receives.
-/// Returns the wait the loop chose and whether the latch is still set afterwards.
-fn notify_then_run_homing_group<const N: usize>(
-    send_outcome: SendOutcome,
-    doorbell: Option<TmcControlEvent>,
-) -> (HomingWait, bool) {
+/// What one loop run did after a homing-start notification.
+struct NotifiedRun {
+    /// The wait the loop chose first.
+    wait: HomingWait,
+    /// Whether the latch is still set afterwards.
+    latch_after: bool,
+    /// Number of waits that returned a `HomingStart` doorbell to the loop.
+    doorbells_delivered: u32,
+    /// Whether the loop dispatched any request to the board.
+    handled_request: bool,
+}
+
+/// Notify a homing start through a `send` that reports `send_outcome`, then run the loop in
+/// homing state 1 with a maintenance group ready to advance. The event `send` received is what the
+/// loop's wait returns when `send_outcome` is `Sent`; any other outcome drops it.
+fn notify_then_run_homing_group<const N: usize>(send_outcome: SendOutcome) -> NotifiedRun {
     HOMING_STATE.store(1, Relaxed);
-    let mut sends = 0;
-    let notified = notify_homing_start(&HOMING_START_PENDING, |_| {
-        sends += 1;
+    let mut sent = None;
+    let notified = notify_homing_start(&HOMING_START_PENDING, |event| {
+        sent = Some(event);
         Some(send_outcome)
     });
     assert_eq!(notified, Ok(()));
-    assert_eq!(sends, 1);
+    let sent = sent.expect("notify_homing_start never handed an event to send");
+    assert!(matches!(sent, TmcControlEvent::HomingStart));
 
     let mut board = MockBoard::<N>::new();
     for ch in 0..N as u8 {
@@ -88,33 +98,50 @@ fn notify_then_run_homing_group<const N: usize>(
             },
         );
     }
-    board.script_wait(doorbell);
+    board.script_wait((send_outcome == SendOutcome::Sent).then_some(sent));
     let mut drivers = ready_drivers();
     let mut control = control_loop(board, &mut drivers);
     defer_fast_ticks(&mut control);
 
     poll_until_blocked(&mut control);
 
-    (first_wait(&control).0, HOMING_START_PENDING.load(Relaxed))
+    NotifiedRun {
+        wait: first_wait(&control).0,
+        latch_after: HOMING_START_PENDING.load(Relaxed),
+        doorbells_delivered: control.board.doorbells_delivered(),
+        handled_request: control
+            .board
+            .events()
+            .iter()
+            .any(|event| matches!(event, BoardEvent::HandleRequest(..))),
+    }
 }
 
 for_each_n!(notify_then_loop_runs_urgent_homing_and_clears_latch, {
     let guard = lock_and_reset();
-    let (wait, latch_after) = notify_then_run_homing_group::<N>(SendOutcome::Full, None);
+    let dropped = notify_then_run_homing_group::<N>(SendOutcome::Full);
     assert_eq!(
-        wait,
+        dropped.wait,
         HomingWait::MaintenanceOnly,
         "a dropped doorbell must not stop the latch from taking the urgent path"
     );
-    assert!(!latch_after, "Advanced releases the latch");
+    assert!(!dropped.latch_after, "Advanced releases the latch");
+    assert_eq!(dropped.doorbells_delivered, 0);
     drop(guard);
 
     let _guard = lock_and_reset();
-    let (wait, latch_after) =
-        notify_then_run_homing_group::<N>(SendOutcome::Sent, Some(TmcControlEvent::HomingStart));
-    assert_eq!(wait, HomingWait::MaintenanceOnly);
+    let delivered = notify_then_run_homing_group::<N>(SendOutcome::Sent);
+    assert_eq!(delivered.wait, HomingWait::MaintenanceOnly);
+    assert_eq!(
+        delivered.doorbells_delivered, 1,
+        "the loop's wait returned the HomingStart that notify_homing_start sent"
+    );
     assert!(
-        !latch_after,
+        !delivered.handled_request,
+        "a doorbell is not a request and must not be dispatched"
+    );
+    assert!(
+        !delivered.latch_after,
         "the doorbell does not change who owns the latch"
     );
 });
