@@ -2,6 +2,7 @@
 
 use crate::commission_dispatch::{DispatchState, ReplyPayload, StepperPostAction};
 use crate::commissioning::CommissioningBackend;
+use crate::commissioning::run_types::CommissionPhase;
 use crate::pid::InnerLoopGains;
 use crate::shutdown::ShutdownReason;
 use crate::tmc::TmcRequest;
@@ -10,7 +11,7 @@ use crate::tmc_control::maintenance::ChannelMaintenanceSnapshot;
 use crate::tmc_control::wake::{HomingWait, TmcControlEvent};
 use crate::tmc_control::{
     ChannelDriver, DriveCtx, ParkReason, TmcControlConfig, TmcControlRequestOutcome,
-    TmcControlRuntime,
+    TmcControlRuntime, Unit, UnitOutcome,
 };
 use crate::trace::sampling::TraceMode;
 
@@ -55,6 +56,17 @@ pub trait ChannelHandle {
     /// Borrow the commissioning backend for this channel.
     fn backend(&mut self) -> Self::Backend<'_>;
 
+    /// Run one scheduler `unit` of `driver` against this channel's device.
+    ///
+    /// `ChannelDriver::drive` takes the concrete shared backend, not any
+    /// [`CommissioningBackend`], so the board forwards to it with its own backend.
+    async fn drive_unit(
+        &mut self,
+        driver: &mut ChannelDriver,
+        unit: Unit,
+        ctx: DriveCtx<'_>,
+    ) -> UnitOutcome;
+
     /// Read `STATUS_FLAGS` with the production retry policy.
     ///
     /// # Errors
@@ -94,6 +106,9 @@ pub trait ControlBoard<const N: usize> {
     ///
     /// Control-state frames are stamped with this value after every driven unit.
     fn trace_now_ticks(&self) -> u64;
+
+    /// Free-running cycle counter, in CPU cycles, that times each scheduler unit.
+    fn cycle_count(&self) -> u32;
 
     /// Wait for the source selected by `wait`.
     ///
@@ -188,6 +203,9 @@ pub trait ControlBoard<const N: usize> {
     /// Reject `req` with the busy reply of its request family while commissioning owns the
     /// motor. The request is not handled otherwise.
     fn reject_commission_wait_request(&mut self, req: &TmcRequest) -> TmcControlRequestOutcome;
+
+    /// Emit the progress reply for commissioning run `oid` entering `phase`.
+    fn emit_phase_reply(&mut self, oid: u8, phase: CommissionPhase);
 
     /// Recompute the runtime velocity scale of channel `ch`.
     fn velocity_scale_refresh(&mut self, ch: u8, runtime: &mut TmcControlRuntime);

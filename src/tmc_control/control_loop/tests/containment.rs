@@ -21,8 +21,8 @@ fn dirty_gains() -> InnerLoopGains {
     }
 }
 
-/// Channel 0 mid-commissioning, armed and in flight; every channel holds runtime and channel state a
-/// config reset must clear.
+/// Channel 0 mid-commissioning, armed and in flight; every channel holds runtime and channel
+/// state a config reset must clear.
 fn dirty_every_channel<const N: usize>(control: &mut TmcControlLoop<MockBoard<N>, N>) {
     control.drivers[0]
         .runtime
@@ -90,6 +90,19 @@ for_each_n!(queue_flush_during_active_commission_disarms_and_resets, {
     }
     assert!(!control.drivers[0].runtime.is_commission_active());
     assert_eq!(count(board.events(), &BoardEvent::DrainEvents), 1);
+    let events = &board.events()[N..];
+    let quiesce = events
+        .iter()
+        .position(|event| *event == BoardEvent::QuiesceAll)
+        .expect("quiesce_all not called");
+    let first_disarm = events
+        .iter()
+        .position(|event| *event == BoardEvent::Channel(0))
+        .expect("channel 0 was never opened for the disarm");
+    assert!(
+        quiesce < first_disarm,
+        "channel 0 was disarmed before the quiesce"
+    );
 });
 
 for_each_n!(queue_flush_is_consumed_once, {

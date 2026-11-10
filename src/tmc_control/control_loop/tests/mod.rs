@@ -32,6 +32,7 @@ mod emergency;
 mod iteration;
 mod requests;
 mod shutdown;
+mod units;
 mod wake;
 
 use core::future::Future;
@@ -49,6 +50,7 @@ use super::*;
 use crate::commission_dispatch::test_support::SHARED_STATE_MUTEX;
 use crate::state::lifecycle::{HAS_RECEIVED_VALID_CLOCK, LAST_HOST_LIVENESS_TICKS};
 use crate::state::stepper::{NO_STEPPER_CHANNEL, STEPPER_DEADLINE_MISS_CHANNEL};
+use crate::state::trsync::{HOMING_REENTER_PENDING, HOMING_STATE, HOMING_TRIGGERED};
 use crate::tmc_control::TmcControlRuntime;
 use crate::tmc_control::test_spi::TEST_CONFIG;
 use crate::tmc_control::wake::HomingWait;
@@ -70,16 +72,19 @@ fn lock_and_reset() -> MutexGuard<'static, ()> {
     HAS_RECEIVED_VALID_CLOCK.store(false, Relaxed);
     LAST_HOST_LIVENESS_TICKS.store(0, Relaxed);
     STEPPER_DEADLINE_MISS_CHANNEL.store(NO_STEPPER_CHANNEL, Relaxed);
+    HOMING_STATE.store(0, Relaxed);
+    HOMING_TRIGGERED.store(0xFF, Relaxed);
+    HOMING_REENTER_PENDING.store(false, Relaxed);
     for ch in 0..2 {
         TmcControlRuntime::reset_channel_state(
             crate::state::tmc::tmc_channel(ch).expect("test channel"),
             crate::state::stepper::stepper_channel(ch).expect("test channel"),
         );
-        crate::state::tmc::tmc_channel(ch)
+        let arming = &crate::state::tmc::tmc_channel(ch)
             .expect("test channel")
-            .arming
-            .motor_armed
-            .store(false, Relaxed);
+            .arming;
+        arming.motor_armed.store(false, Relaxed);
+        arming.enable_pin_asserted.store(false, Relaxed);
     }
     guard
 }

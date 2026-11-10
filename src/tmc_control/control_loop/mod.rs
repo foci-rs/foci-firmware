@@ -8,6 +8,7 @@ mod emergency;
 mod mock;
 mod requests;
 mod shutdown;
+mod units;
 mod wait;
 
 use core::sync::atomic::AtomicBool;
@@ -31,7 +32,6 @@ fn stepper_state(ch: u8) -> &'static StepperChannelState {
 }
 
 /// Shared control loop for `N` TMC channels.
-#[expect(dead_code)]
 pub struct TmcControlLoop<B: ControlBoard<N>, const N: usize> {
     board: B,
     signals: TmcControlSignals<'static>,
@@ -73,7 +73,8 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
     /// Bootstraps every channel's safety registers in channel order, then repeats one
     /// iteration: trace servicing, status-pin store, restore and operator cancel, shutdown
     /// handling, lease check, queue flush, emergency disable, commissioning-wait exit,
-    /// scheduler mode sync, the wait for work and request admission, in that order.
+    /// scheduler mode sync, the wait for work, request admission and one scheduler unit, in that
+    /// order.
     pub async fn run(&mut self) -> ! {
         self.bootstrap_channels().await;
         loop {
@@ -116,7 +117,11 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<B, N> {
 
             self.sync_scheduler_modes();
             let (wait, event) = self.wait_for_work().await;
-            let _admitted = self.admit_request(wait, event).await;
+            if !self.admit_request(wait, event).await {
+                continue;
+            }
+
+            self.run_scheduler_unit(levels).await;
         }
     }
 

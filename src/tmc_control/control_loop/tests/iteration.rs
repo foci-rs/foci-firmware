@@ -41,19 +41,25 @@ for_each_n!(
 
         poll_until_blocked(&mut control);
 
-        let iterations: std::vec::Vec<_> = control.board.events()[N..]
-            .split_inclusive(|event| matches!(event, BoardEvent::Wait(..)))
+        let events = &control.board.events()[N..];
+        let starts: std::vec::Vec<usize> = events
+            .iter()
+            .enumerate()
+            .filter_map(|(index, event)| (*event == BoardEvent::ServiceTrace).then_some(index))
             .collect();
-        assert_eq!(iterations.len(), 2);
-        for iteration in iterations {
-            assert_eq!(iteration[0], BoardEvent::ServiceTrace);
+        assert_eq!(starts.len(), 2, "expected two iterations");
+        for start in starts {
             for ch in 0..N as u8 {
                 assert_eq!(
-                    iteration[1 + usize::from(ch)],
+                    events[start + 1 + usize::from(ch)],
                     BoardEvent::EmitControlStateFrame(ch)
                 );
             }
-            assert!(matches!(iteration.last(), Some(BoardEvent::Wait(..))));
         }
+        let waits = events
+            .iter()
+            .filter(|event| matches!(event, BoardEvent::Wait(..)))
+            .count();
+        assert_eq!(waits, 2, "each iteration waits once");
     }
 );

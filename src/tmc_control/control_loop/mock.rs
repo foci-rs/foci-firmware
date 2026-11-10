@@ -11,11 +11,12 @@ use std::vec::Vec;
 
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
-use foci_tmc4671::registers::{ADC_VM_LIMITS, STATUS_FLAGS};
+use foci_tmc4671::registers::{ADC_VM_LIMITS, CHIPINFO_DATA, STATUS_FLAGS};
 use foci_tmc4671::spi::Tmc4671Spi;
 
 use super::{ChannelHandle, ControlBoard, MaintenanceExtras, ShutdownKind};
 use crate::commission_dispatch::{DispatchState, ReplyPayload, StepperPostAction};
+use crate::commissioning::run_types::CommissionPhase;
 use crate::pid::InnerLoopGains;
 use crate::tmc::TmcRequest;
 use crate::tmc_control::maintenance::ChannelMaintenanceSnapshot;
@@ -23,11 +24,14 @@ use crate::tmc_control::test_spi::{RuntimeMockSpi, TestBackend, TestPin};
 use crate::tmc_control::wake::{HomingWait, TmcControlEvent};
 use crate::tmc_control::{
     ChannelDriver, DriveCtx, HomingClockWindow, ParkReason, TmcControlConfig,
-    TmcControlRequestOutcome, TmcControlRuntime,
+    TmcControlRequestOutcome, TmcControlRuntime, Unit, UnitClass, UnitOutcome,
 };
 use crate::trace::sampling::TraceMode;
 
 const EVENT_CAPACITY: usize = 1024;
+
+/// Outcomes `drive_unit` returns instead of running the driver, keyed by unit class and channel.
+type UnitOutcomeScript = Rc<RefCell<Vec<(UnitClass, u8, UnitOutcome)>>>;
 
 /// One recorded call to a mutating [`ControlBoard`] method.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,6 +51,7 @@ pub(super) enum BoardEvent {
     TraceEmergencyDisable(u8, Result<u32, ()>),
     ServiceTrace,
     EmitControlStateFrame(u8),
+    EmitPhaseReply(u8, CommissionPhase),
     TraceAfterMaintenance(u8),
     TraceCommissionActivation(u8, u64),
     HandleRequest(u8, bool),
@@ -63,6 +68,9 @@ pub(super) struct MockBoard<const N: usize> {
     trace_mode: TraceMode,
     pending_trace_mode: Option<TraceMode>,
     request_outcomes: heapless::Deque<TmcControlRequestOutcome, 8>,
+    unit_outcomes: UnitOutcomeScript,
+    flag_on_wait: Option<&'static AtomicBool>,
+    commission_activation_ok: bool,
     device_present: [bool; N],
     adc_vm_limits_write_fails: [bool; N],
     status_flags: [Option<Result<u32, ()>>; N],
@@ -84,6 +92,9 @@ impl<const N: usize> MockBoard<N> {
             trace_mode: TraceMode::Dormant,
             pending_trace_mode: None,
             request_outcomes: heapless::Deque::new(),
+            unit_outcomes: Rc::new(RefCell::new(Vec::new())),
+            flag_on_wait: None,
+            commission_activation_ok: true,
             device_present: [true; N],
             adc_vm_limits_write_fails: [false; N],
             status_flags: [None; N],
@@ -118,6 +129,21 @@ impl<const N: usize> MockBoard<N> {
             self.request_outcomes.push_back(outcome).is_ok(),
             "request outcome script full"
         );
+    }
+
+    /// Make the next `class` unit on channel `ch` return `outcome` without running the driver.
+    pub(super) fn script_unit_outcome(&mut self, class: UnitClass, ch: u8, outcome: UnitOutcome) {
+        self.unit_outcomes.borrow_mut().push((class, ch, outcome));
+    }
+
+    /// Make every `wait` raise `flag`, as a producer setting a latch while the loop waits.
+    pub(super) fn raise_during_wait(&mut self, flag: &'static AtomicBool) {
+        self.flag_on_wait = Some(flag);
+    }
+
+    /// Make `trace_commission_activation` report that the channel has no device.
+    pub(super) fn fail_commission_activation_trace(&mut self) {
+        self.commission_activation_ok = false;
     }
 
     /// Make `channel(ch)` return `None`.
@@ -200,6 +226,7 @@ pub(super) struct MockChannel<'a> {
     tmc: Tmc4671Spi<RuntimeMockSpi>,
     pin: TestPin,
     status_flags: Option<Result<u32, ()>>,
+    unit_outcomes: UnitOutcomeScript,
     board: PhantomData<&'a mut ()>,
 }
 
@@ -216,6 +243,25 @@ impl ChannelHandle for MockChannel<'_> {
             &mut self.pin,
             crate::state::tmc::tmc_channel(self.ch).expect("validated TMC channel"),
         )
+    }
+
+    async fn drive_unit(
+        &mut self,
+        driver: &mut ChannelDriver,
+        unit: Unit,
+        ctx: DriveCtx<'_>,
+    ) -> UnitOutcome {
+        let scripted = {
+            let mut script = self.unit_outcomes.borrow_mut();
+            script
+                .iter()
+                .position(|(class, ch, _)| *class == unit.class && *ch == self.ch)
+                .map(|index| script.remove(index).2)
+        };
+        match scripted {
+            Some(outcome) => outcome,
+            None => driver.drive(unit, &mut self.backend(), ctx).await,
+        }
     }
 
     async fn read_status_flags(&mut self) -> Result<u32, ()> {
@@ -252,6 +298,8 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
         let mut spi = RuntimeMockSpi::default()
             .echo_writes()
             .observe_writes(move |addr, value| log.borrow_mut().push((ch, addr, value)));
+        spi.written
+            .insert(CHIPINFO_DATA.addr(), foci_tmc4671::CHIP_ID);
         if self.adc_vm_limits_write_fails[usize::from(ch)] {
             spi = spi.fail_writes_to(ADC_VM_LIMITS.addr());
         }
@@ -260,6 +308,7 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
             tmc: Tmc4671Spi::new(spi),
             pin: TestPin::default(),
             status_flags: self.status_flags[usize::from(ch)],
+            unit_outcomes: Rc::clone(&self.unit_outcomes),
             board: PhantomData,
         })
     }
@@ -288,8 +337,15 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
         0
     }
 
+    fn cycle_count(&self) -> u32 {
+        0
+    }
+
     async fn wait(&mut self, wait: HomingWait, deadline_us: u64) -> Option<TmcControlEvent> {
         self.record(BoardEvent::Wait(wait, deadline_us));
+        if let Some(flag) = self.flag_on_wait {
+            flag.store(true, Relaxed);
+        }
         match wait {
             HomingWait::RunScheduler | HomingWait::ProcessRetained => None,
             HomingWait::ReceiverOrDeadline | HomingWait::MaintenanceOnly => {
@@ -441,10 +497,12 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
     ) -> impl Future<Output = bool> {
         self.record(BoardEvent::TraceCommissionActivation(ch, deadline_us));
         core::future::ready(
-            self.device_present
-                .get(usize::from(ch))
-                .copied()
-                .unwrap_or(false),
+            self.commission_activation_ok
+                && self
+                    .device_present
+                    .get(usize::from(ch))
+                    .copied()
+                    .unwrap_or(false),
         )
     }
 
@@ -461,6 +519,10 @@ impl<const N: usize> ControlBoard<N> for MockBoard<N> {
                 .pop_front()
                 .unwrap_or(TmcControlRequestOutcome::fall_through()),
         ))
+    }
+
+    fn emit_phase_reply(&mut self, oid: u8, phase: CommissionPhase) {
+        self.record(BoardEvent::EmitPhaseReply(oid, phase));
     }
 
     fn reject_commission_wait_request(&mut self, req: &TmcRequest) -> TmcControlRequestOutcome {
