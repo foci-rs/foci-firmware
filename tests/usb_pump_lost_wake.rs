@@ -326,9 +326,6 @@ impl UsbPumpBackend for Backend<'_> {
     fn now_us(&self) -> u64 {
         0
     }
-    fn take_output_sent(&mut self) -> bool {
-        false
-    }
 }
 
 struct Host {
