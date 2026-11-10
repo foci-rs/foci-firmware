@@ -291,8 +291,15 @@ where
         return Err(CommissionError::Spi);
     }
 
-    let capture_result =
-        capture::run_capture(backend, capture, i_target, resistance_current_ceiling_count).await;
+    let mut capture_timing = crate::commissioning::types::GainFloorCaptureTiming::default();
+    let capture_result = capture::run_capture(
+        backend,
+        capture,
+        i_target,
+        resistance_current_ceiling_count,
+        &mut capture_timing,
+    )
+    .await;
     let zero_target_result = backend.write_register(PID_TORQUE_FLUX_TARGET, 0).await;
     let limit_result = backend
         .write_register(

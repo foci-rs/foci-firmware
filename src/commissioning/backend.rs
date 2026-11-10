@@ -197,6 +197,11 @@ pub trait CommissionTiming {
 
     fn is_shutdown_requested(&self) -> bool;
 
+    /// Cumulative bus-interference counters; the default reports none.
+    fn interference_snapshot(&self) -> crate::capture_interference::InterferenceSnapshot {
+        crate::capture_interference::InterferenceSnapshot::default()
+    }
+
     /// Cooperative microsecond delay that yields to higher-priority tasks.
     ///
     /// Implementations must override; the default panics.
@@ -631,6 +636,10 @@ where
 
     fn is_shutdown_requested(&self) -> bool {
         Hooks::commission_is_shutdown_requested()
+    }
+
+    fn interference_snapshot(&self) -> crate::capture_interference::InterferenceSnapshot {
+        crate::capture_interference::CAPTURE_INTERFERENCE.snapshot()
     }
 
     async fn delay_us(&mut self, us: u32) {

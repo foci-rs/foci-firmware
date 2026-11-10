@@ -275,6 +275,37 @@ impl CommissionTimingSummary {
     }
 }
 
+/// Sentinel for `GainFloorCaptureTiming::first_dropped_slot` when no slot was dropped.
+pub const NO_DROPPED_SLOT: u8 = u8::MAX;
+
+/// Slot timing margin and interference counters recorded for one gain-floor capture.
+///
+/// All times are microseconds and cover dropped slots as well as kept ones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, defmt::Format)]
+pub struct GainFloorCaptureTiming {
+    /// Position of this capture within the gain-floor run.
+    pub capture_index: u8,
+    /// Wire code of the capture outcome.
+    pub result: u8,
+    /// Slots dropped because their reads finished after the slot deadline.
+    pub dropped_slots: u8,
+    /// Samples kept in the capture buffer.
+    pub valid_samples: u8,
+    /// Grid index of the first dropped slot, capped at 254, or [`NO_DROPPED_SLOT`].
+    pub first_dropped_slot: u8,
+    /// Largest delay from a slot's scheduled start until the task was ready to read.
+    pub max_lateness_us: u32,
+    /// Largest time from a slot's scheduled start until both reads completed.
+    pub max_service_us: u32,
+    /// Largest time spent in the torque and position reads of one slot.
+    pub max_spi_wall_us: u32,
+    /// Interference counter growth across the capture.
+    pub interference: crate::capture_interference::InterferenceSnapshot,
+}
+
+/// Per-run record of capture timing, one entry per capture.
+pub type GainFloorTimingLog = heapless::Vec<GainFloorCaptureTiming, 4>;
+
 /// Pack three R/L/delay timing summaries into the terminal wire bitfield.
 #[must_use]
 pub fn pack_commission_timing_summary(summaries: [CommissionTimingSummary; 3]) -> u32 {

@@ -113,6 +113,9 @@ pub struct MockBackend {
     elapsed_us_pos: core::cell::Cell<usize>,
     pub advance_elapsed_on_delay: bool,
     pub spi_elapsed_step_us: u64,
+    /// Snapshots returned by `interference_snapshot` in order; the default once exhausted.
+    pub interference_snapshots: Vec<crate::capture_interference::InterferenceSnapshot, 4>,
+    interference_snapshot_pos: core::cell::Cell<usize>,
     pub shutdown_requested: bool,
     pub current_limit_value: PidTorqueFluxLimit,
     pub pwm_maxcnt_value: u16,
@@ -239,6 +242,8 @@ impl MockBackend {
             elapsed_us_pos: core::cell::Cell::new(0),
             advance_elapsed_on_delay: false,
             spi_elapsed_step_us: 0,
+            interference_snapshots: Vec::new(),
+            interference_snapshot_pos: core::cell::Cell::new(0),
             shutdown_requested: false,
             current_limit_value: PidTorqueFluxLimit::ZERO,
             pwm_maxcnt_value: 4095,
@@ -786,6 +791,15 @@ impl CommissionTiming for MockBackend {
     fn is_shutdown_requested(&self) -> bool {
         self.log_call("is_shutdown_requested");
         self.shutdown_requested
+    }
+
+    fn interference_snapshot(&self) -> crate::capture_interference::InterferenceSnapshot {
+        let position = self.interference_snapshot_pos.get();
+        self.interference_snapshot_pos.set(position + 1);
+        self.interference_snapshots
+            .get(position)
+            .copied()
+            .unwrap_or_default()
     }
 
     fn delay_us(&mut self, us: u32) -> impl core::future::Future<Output = ()> {
