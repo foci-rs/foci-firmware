@@ -8,5 +8,10 @@ pub const SET_NEXT_STEP_DIR: u8 = 2;
 pub const TMC_CONTROL: u8 = 4;
 /// Stepper OID/channel lookup before a motion command.
 pub const STEPPER_LOOKUP: u8 = 6;
+/// Step-timer compare state at a queue overflow: `data0` is compare minus counter as signed ticks,
+/// `data1` bit 0 the compare interrupt enable and bit 1 the compare flag.
+pub const STEP_TIMER_COMPARE: u8 = 7;
+/// Step queue lengths at a queue overflow: `data0` is channel 0, `data1` channel 1.
+pub const STEP_QUEUE_DEPTH: u8 = 8;
 
 // Retired operation codes, never reassigned: 3 (ResetStepClock), 5 (StepperStop).

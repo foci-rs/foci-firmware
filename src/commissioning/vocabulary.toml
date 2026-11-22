@@ -1151,3 +1151,15 @@ ident = "StepperLookup"
 wire_code = 6
 doc = "Stepper OID/channel lookup before a motion command."
 retired = false
+
+[[operation]]
+ident = "StepTimerCompare"
+wire_code = 7
+doc = "Step-timer compare state at a queue overflow: `data0` is compare minus counter as signed ticks, `data1` bit 0 the compare interrupt enable and bit 1 the compare flag."
+retired = false
+
+[[operation]]
+ident = "StepQueueDepth"
+wire_code = 8
+doc = "Step queue lengths at a queue overflow: `data0` is channel 0, `data1` channel 1."
+retired = false

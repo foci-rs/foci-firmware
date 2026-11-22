@@ -78,6 +78,10 @@ pub enum StepperEventReason {
     P1Stop = 5,
     ResetStepClock = 6,
     TmcDisableSignal = 7,
+    /// The step-timer compare was programmed behind the counter and its
+    /// event was forced. `data0` is how many ticks late, `data1` the number
+    /// of forced compares since boot.
+    CompareForced = 8,
 }
 
 impl StepperEventReason {
@@ -91,7 +95,48 @@ impl StepperEventReason {
             Self::P1Stop => "p1_stop",
             Self::ResetStepClock => "reset_step_clock",
             Self::TmcDisableSignal => "tmc_disable_signal",
+            Self::CompareForced => "compare_forced",
         }
+    }
+}
+
+/// Counts forced step-timer compares and limits how often they are reported.
+///
+/// Not safe against concurrent `record` calls: the step ISR and the
+/// interrupt-masked command path are its only callers.
+pub struct CompareForcedLog {
+    count: AtomicU32,
+    last_report_clock: AtomicU32,
+}
+
+impl CompareForcedLog {
+    /// Create a log with no forced compares recorded.
+    pub const fn new() -> Self {
+        Self {
+            count: AtomicU32::new(0),
+            last_report_clock: AtomicU32::new(0),
+        }
+    }
+
+    /// Count one forced compare at timer clock `clock`.
+    ///
+    /// Returns the number of forced compares since boot when a report is
+    /// due: for the first one, then at most once per `min_interval_ticks`.
+    pub fn record(&self, clock: u32, min_interval_ticks: u32) -> Option<u32> {
+        let count = self.count.load(Relaxed).wrapping_add(1);
+        self.count.store(count, Relaxed);
+        let since_report = clock.wrapping_sub(self.last_report_clock.load(Relaxed));
+        if count != 1 && since_report < min_interval_ticks {
+            return None;
+        }
+        self.last_report_clock.store(clock, Relaxed);
+        Some(count)
+    }
+}
+
+impl Default for CompareForcedLog {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -600,6 +645,8 @@ mod tests {
         assert_eq!(operation::SET_NEXT_STEP_DIR, 2);
         assert_eq!(operation::TMC_CONTROL, 4);
         assert_eq!(operation::STEPPER_LOOKUP, 6);
+        assert_eq!(operation::STEP_TIMER_COMPARE, 7);
+        assert_eq!(operation::STEP_QUEUE_DEPTH, 8);
     }
 
     #[test]
@@ -653,6 +700,40 @@ mod tests {
         assert_eq!(StepperEventReason::P1Stop as u8, 5);
         assert_eq!(StepperEventReason::ResetStepClock as u8, 6);
         assert_eq!(StepperEventReason::TmcDisableSignal as u8, 7);
+        assert_eq!(StepperEventReason::CompareForced as u8, 8);
+    }
+
+    #[test]
+    fn compare_forced_log_reports_the_first_forced_compare() {
+        let log = CompareForcedLog::new();
+
+        assert_eq!(log.record(5_000, 1_000), Some(1));
+    }
+
+    #[test]
+    fn compare_forced_log_suppresses_reports_inside_the_interval() {
+        let log = CompareForcedLog::new();
+        log.record(5_000, 1_000);
+
+        assert_eq!(log.record(5_999, 1_000), None);
+    }
+
+    #[test]
+    fn compare_forced_log_reports_the_running_count_after_the_interval() {
+        let log = CompareForcedLog::new();
+        log.record(5_000, 1_000);
+        log.record(5_400, 1_000);
+
+        assert_eq!(log.record(6_000, 1_000), Some(3));
+    }
+
+    #[test]
+    fn compare_forced_log_measures_the_interval_across_a_counter_wrap() {
+        let log = CompareForcedLog::new();
+        log.record(u32::MAX - 99, 1_000);
+
+        assert_eq!(log.record(400, 1_000), None);
+        assert_eq!(log.record(900, 1_000), Some(3));
     }
 
     #[test]
@@ -676,6 +757,7 @@ mod tests {
             StepperEventReason::TmcDisableSignal.name(),
             "tmc_disable_signal"
         );
+        assert_eq!(StepperEventReason::CompareForced.name(), "compare_forced");
     }
 
     #[test]
