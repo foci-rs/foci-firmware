@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn tmc_channel_state_size_is_pinned() {
-        assert_eq!(size_of::<TmcChannelState>(), 328);
+        assert_eq!(size_of::<TmcChannelState>(), 332);
     }
 
     #[test]
@@ -587,6 +587,7 @@ mod reset_tests {
         state.host_config.velocity_limit_cfg.store(123_456, Relaxed);
         state.host_config.voltage_limit_cfg.store(12_345, Relaxed);
         state.host_config.run_current_ma_cfg.store(1_500, Relaxed);
+        state.host_config.idle_flux_ma_cfg.store(425, Relaxed);
         state
             .host_config
             .encoder_invert_cfg
@@ -838,6 +839,10 @@ mod reset_tests {
             (
                 "run_current_ma_cfg",
                 state.host_config.run_current_ma_cfg.load(Relaxed)
+            ),
+            (
+                "idle_flux_ma_cfg",
+                state.host_config.idle_flux_ma_cfg.load(Relaxed)
             ),
             (
                 "encoder_invert_cfg",

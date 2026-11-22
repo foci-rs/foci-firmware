@@ -102,6 +102,20 @@ pub fn tmc_set_current(ctx: &mut dyn TmcWriteHost, oid: u8, run_ma: u32) {
         .raise_pending(crate::state::tmc::PENDING_CURRENT);
 }
 
+/// Set the standing flux hold in milliamps RMS, written to `PID_TORQUE_FLUX_TARGET` when the motor
+/// is armed. Zero disables the hold. The value is only stored: it arrives in the connect sequence
+/// before any arm, and the arm step clamps it to half the committed current limit.
+#[klipper_command]
+pub fn tmc_set_idle_flux(ctx: &mut dyn TmcWriteHost, oid: u8, flux_ma: u32) {
+    let Some((_channel, state)) = foci_tmc_state_or_shutdown(ctx, oid) else {
+        return;
+    };
+    state
+        .host_config
+        .idle_flux_ma_cfg
+        .store(flux_ma, Ordering::Relaxed);
+}
+
 /// Configure independent encoder-feedback and planner-motion scales while idle.
 #[klipper_command]
 pub fn tmc_set_motion_scale(
@@ -868,6 +882,24 @@ mod tests {
             tmc_state.host_config.pending_bits() & crate::state::tmc::PENDING_CURRENT,
             0
         );
+        assert!(ctx.last_request.borrow().is_none());
+        assert_eq!(ctx.last_shutdown, None);
+    }
+
+    #[test]
+    fn tmc_set_idle_flux_stores_milliamps() {
+        let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.blocking_lock();
+        let mut ctx = MockCtx::new(2);
+        let mut sender = ();
+        config_stepper_channel(ctx.state(), 10, 1).unwrap();
+        let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
+        tmc_state.host_config.idle_flux_ma_cfg.store(0, Relaxed);
+        tmc_state.host_config.set_pending_for_test(0);
+
+        tmc_set_idle_flux(&mut ctx, &mut sender, 10, 425);
+
+        assert_eq!(tmc_state.host_config.idle_flux_ma_cfg.load(Relaxed), 425);
+        assert_eq!(tmc_state.host_config.pending_bits(), 0);
         assert!(ctx.last_request.borrow().is_none());
         assert_eq!(ctx.last_shutdown, None);
     }

@@ -46,6 +46,9 @@ pub struct HostConfigState {
     pub voltage_limit_cfg: AtomicU32,
     /// Requested RMS run current in milliamps, applied on the control tick.
     pub run_current_ma_cfg: AtomicU32,
+    /// Requested RMS standing flux hold in milliamps, written to `PID_TORQUE_FLUX_TARGET` when the
+    /// motor is armed. Zero disables the hold.
+    pub idle_flux_ma_cfg: AtomicU32,
     /// Requested encoder-direction invert flag, applied on the control tick.
     pub encoder_invert_cfg: AtomicOptionalInvert,
 }
@@ -83,6 +86,7 @@ impl HostConfigState {
             velocity_limit_cfg: AtomicU32::new(500_000),
             voltage_limit_cfg: AtomicU32::new(DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT),
             run_current_ma_cfg: AtomicU32::new(0),
+            idle_flux_ma_cfg: AtomicU32::new(0),
             encoder_invert_cfg: AtomicOptionalInvert::new(None),
         }
     }
@@ -114,6 +118,7 @@ impl HostConfigState {
         self.voltage_limit_cfg
             .store(DEFAULT_OPERATIONAL_PIDOUT_UQ_UD_LIMIT, Ordering::Relaxed);
         self.run_current_ma_cfg.store(0, Ordering::Relaxed);
+        self.idle_flux_ma_cfg.store(0, Ordering::Relaxed);
         self.encoder_invert_cfg.store(None, Ordering::Relaxed);
         self.config_apply_pending.store(0, Ordering::Relaxed);
     }
