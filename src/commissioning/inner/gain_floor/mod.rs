@@ -16,7 +16,7 @@ const REST_POLL_US: u64 = 10_000;
 /// Consecutive reads, each within `REST_TOLERANCE_UNITS` of the previous, that count as at rest.
 const REST_STABLE_READS: u8 = 3;
 /// Largest position change between two reads that still counts as at rest, in position units.
-const REST_TOLERANCE_UNITS: i32 = 16;
+const REST_TOLERANCE_UNITS: u32 = 16;
 /// Longest wait for rest after a pulse, measured from the end of that pulse.
 const REST_TIMEOUT_US: u64 = 500_000;
 
@@ -94,7 +94,7 @@ where
                 Err(_) => return super::fail_inner(phase, CommissionError::Spi),
             };
             let stable_reads = if stable_reads > 0
-                && position.wrapping_sub(last_position).abs() <= REST_TOLERANCE_UNITS
+                && position.wrapping_sub(last_position).unsigned_abs() <= REST_TOLERANCE_UNITS
             {
                 stable_reads + 1
             } else {
@@ -1353,6 +1353,45 @@ mod tests {
             assert!(backend.elapsed_us_value >= settle_start + REST_TIMEOUT_US);
             assert!(!backend.enable_pin, "must stay de-energized");
             assert_eq!(nonzero_torque_targets(&backend), std::vec![1500]);
+        });
+    }
+
+    #[test]
+    fn a_position_jump_of_i32_min_is_not_counted_as_rest() {
+        pollster::block_on(async {
+            let mut phase = gain_floor_phase(2000, 4_000);
+            let mut backend = MockBackend::new();
+            backend.advance_elapsed_on_delay = true;
+            backend.script_gain_floor_capture = Some(ideal_plant());
+
+            let seat_deadline = deadline_of(step_once(&mut phase, &mut backend).await);
+            let InnerPhase::GainFloorMeasurement { state, .. } = &mut phase else {
+                panic!("expected GainFloorMeasurement phase");
+            };
+            let GainFloorState::Settle {
+                last_position,
+                stable_reads,
+                ..
+            } = state
+            else {
+                panic!("expected Settle state");
+            };
+            *last_position = i32::MIN;
+            *stable_reads = 1;
+            backend.read_position_actual_sequence.push(0).unwrap();
+            backend.read_position_actual_pos = 0;
+            backend.elapsed_us_value = seat_deadline;
+
+            step_once(&mut phase, &mut backend).await;
+
+            let InnerPhase::GainFloorMeasurement {
+                state: GainFloorState::Settle { stable_reads, .. },
+                ..
+            } = phase
+            else {
+                panic!("expected to keep settling");
+            };
+            assert_eq!(stable_reads, 1);
         });
     }
 
