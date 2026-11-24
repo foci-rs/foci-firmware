@@ -16,6 +16,8 @@ use foci_tmc4671::pid::{PidIGain, PidPGain};
 const REST_POLL_US: u64 = 10_000;
 /// Consecutive reads, each within `rest_tolerance_units` of the previous, that count as at rest.
 const REST_STABLE_READS: u8 = 3;
+/// Longest wait for rest after a pulse, measured from the end of that pulse.
+const REST_TIMEOUT_US: u64 = 500_000;
 /// Rest tolerance used when the encoder resolution is not configured, in position units.
 const REST_TOLERANCE_FALLBACK_UNITS: u32 = 16;
 
@@ -32,8 +34,6 @@ fn rest_tolerance_units(quadrature_counts_per_rev: u32) -> u32 {
     let per_count = POSITION_UNITS_PER_REV.div_ceil(u64::from(quadrature_counts_per_rev));
     u32::try_from(per_count).unwrap_or(u32::MAX).max(1)
 }
-/// Longest wait for rest after a pulse, measured from the end of that pulse.
-const REST_TIMEOUT_US: u64 = 500_000;
 
 const PLANT_GAIN_STEP_DEVIATION_FAIL_PERMILLE: i64 = 250;
 
