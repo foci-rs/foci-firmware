@@ -288,6 +288,7 @@ mod tests {
             ("CurrentValidationEnvelopeUnreachable", 120),
             ("CurrentGainUnrepresentable", 121),
             ("ResistanceBusVoltageOutOfRange", 122),
+            ("GainFloorAxisNotAtRest", 125),
         ];
         assert_eq!(CommissionError::ALL_LIVE.len(), frozen.len());
         for (&(error, code), &(name, frozen_code)) in CommissionError::ALL_LIVE.iter().zip(frozen) {

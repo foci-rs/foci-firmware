@@ -325,6 +325,10 @@ pub enum CommissionError {
     /// Resistance identification read a bus voltage outside 18 to 60 V.
     /// Code 122.
     ResistanceBusVoltageOutOfRange,
+    /// The axis kept moving between gain-floor measurement pulses and did not settle within the
+    /// rest timeout.
+    /// Code 125.
+    GainFloorAxisNotAtRest,
 }
 
 impl CommissionError {
@@ -405,6 +409,7 @@ impl CommissionError {
             Self::CurrentValidationEnvelopeUnreachable => 120,
             Self::CurrentGainUnrepresentable => 121,
             Self::ResistanceBusVoltageOutOfRange => 122,
+            Self::GainFloorAxisNotAtRest => 125,
         }
     }
 
@@ -485,5 +490,6 @@ impl CommissionError {
         (Self::CurrentValidationEnvelopeUnreachable, 120),
         (Self::CurrentGainUnrepresentable, 121),
         (Self::ResistanceBusVoltageOutOfRange, 122),
+        (Self::GainFloorAxisNotAtRest, 125),
     ];
 }
