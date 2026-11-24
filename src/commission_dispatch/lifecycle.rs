@@ -8,8 +8,8 @@ use crate::commissioning::types::CommissioningBackend;
 ///
 /// Drains pending configuration, verifies the calibration sentinel, zeroes
 /// `PID_TORQUE_FLUX_OFFSET`, rewrites `PID_TORQUE_FLUX_LIMITS` with the operational limit,
-/// then raises the enable pin and
-/// sets `state.motor_enabled`. Does not arm stepping; see [`arm_motor_for_steps`].
+/// then raises the enable pin, sets `state.motor_enabled`, and writes and verifies the standing
+/// flux hold in `PID_TORQUE_FLUX_TARGET`. Does not arm stepping; see [`arm_motor_for_steps`].
 ///
 /// # Panics
 ///
@@ -25,9 +25,13 @@ use crate::commissioning::types::CommissioningBackend;
 /// stored run-current limit is zero (unconfigured).
 /// Returns [`crate::commissioning::run_types::CommissionError::Spi`] if the pending-config
 /// drain fails (the failed item is named in the log), if the torque-flux
-/// offset clear or limit rewrite fails, or if configuration was recorded after the drain.
+/// offset clear or limit rewrite fails, if configuration was recorded after the drain, or if
+/// the standing flux target write or its readback fails after the enable pin is up.
 /// Returns [`crate::commissioning::run_types::CommissionError::FaultInterlock`] if the fault
-/// interlock is tripped when the enable pin would be raised.
+/// interlock is tripped when the enable pin would be raised or after the flux target is written.
+///
+/// An error from the last two steps returns with the enable pin already up. Callers answer any
+/// arm error with [`disarm_motor`], which lowers the pin and writes the flux target to zero.
 pub async fn arm_motor_electrical<B: CommissioningBackend>(
     backend: &mut B,
     state: &mut DispatchState<'_>,
@@ -86,6 +90,12 @@ pub(crate) enum ArmMotorElectricalStep {
     ClearTorqueOffset,
     WriteCurrentLimit,
     Settle(ClosedLoopHoldSettleStep),
+    /// Runs after the enable pin is up. A failure here returns the arm error with the stage
+    /// energized and the hold unconfirmed, and every production caller answers an arm error with
+    /// `disarm_motor`, which lowers the pin and clears the target.
+    WriteIdleFlux,
+    /// Carries the register value just written so the readback can compare against it.
+    VerifyIdleFlux(u32),
     FinalizeEnable,
 }
 
@@ -197,6 +207,36 @@ impl ArmMotorElectricalStep {
                 }
                 Some(Err(error)) => Some(Err(error)),
             },
+            Self::WriteIdleFlux => {
+                let target = idle_flux_target(state.tmc, backend.tmc_config());
+                if backend
+                    .write_register(foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET, target)
+                    .await
+                    .is_err()
+                {
+                    return Some(Err(CommissionError::Spi));
+                }
+                *self = Self::VerifyIdleFlux(target);
+                None
+            }
+            Self::VerifyIdleFlux(target) => {
+                if backend
+                    .read_register_verified(
+                        foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET,
+                        *target,
+                    )
+                    .await
+                    .is_err()
+                {
+                    return Some(Err(CommissionError::Spi));
+                }
+                // The interlock was last read before the pin rose, and the write and readback
+                // above yielded. A fault latched in between must not end in a successful arm.
+                if backend.interlock_tripped() {
+                    return Some(Err(CommissionError::FaultInterlock));
+                }
+                Some(Ok(()))
+            }
             Self::FinalizeEnable => {
                 if backend.interlock_tripped() {
                     return Some(Err(CommissionError::FaultInterlock));
@@ -209,8 +249,48 @@ impl ArmMotorElectricalStep {
                 }
                 *state.motor_enabled = true;
                 backend.record_lifecycle(LifecycleFlag::MotorEnabled, true);
-                Some(Ok(()))
+                *self = Self::WriteIdleFlux;
+                None
             }
+        }
+    }
+}
+
+/// Standing flux target for the arm step, in `PID_TORQUE_FLUX_TARGET` layout (torque field zero,
+/// flux counts in the low half).
+///
+/// Converts the stored RMS milliamps to counts like the run-current limit and clamps the result to
+/// `offset_headroom` of the committed limit, which is also what acceleration feedforward leaves of
+/// the operational limit when it reserves headroom. A value too large for the register uses the
+/// cap. A board scale that cannot convert gives zero, so a broken board profile never fails the
+/// arm.
+fn idle_flux_target(
+    tmc: &crate::state::tmc::TmcChannelState,
+    config: &crate::config::TmcConfig,
+) -> u32 {
+    use crate::commissioning::current_limit::{
+        CurrentLimitConversionError, current_limit_from_run_ma, offset_headroom,
+    };
+    use core::sync::atomic::Ordering::Relaxed;
+
+    let cap = u32::from(offset_headroom(tmc.limits.load_current_limit(Relaxed)));
+    let requested_ma = tmc.host_config.idle_flux_ma_cfg.load(Relaxed);
+    let requested = match current_limit_from_run_ma(requested_ma, config.current_scale_ma_per_lsb) {
+        Ok(counts) => Some(counts.register_value()),
+        Err(CurrentLimitConversionError::OutOfRange) => None,
+        Err(_) => {
+            defmt::error!("arm_motor_electrical: idle flux conversion failed, hold disabled");
+            return 0;
+        }
+    };
+    match requested {
+        Some(counts) if counts <= cap => counts,
+        _ => {
+            defmt::warn!(
+                "arm_motor_electrical: idle flux hold reduced to the cap of {} counts",
+                cap
+            );
+            cap
         }
     }
 }
@@ -1085,6 +1165,15 @@ mod tests {
         ]
     }
 
+    /// The write and readback of the standing flux target that follow the enable pin. The default
+    /// test state stores no hold, so the target is written as zero.
+    fn arm_idle_flux_ops() -> [SpiOp; 2] {
+        [
+            SpiOp::Write(foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET.addr(), 0),
+            SpiOp::Read,
+        ]
+    }
+
     fn arm_suffix() -> [SpiOp; 2] {
         [
             SpiOp::EnablePin(true),
@@ -1097,7 +1186,11 @@ mod tests {
 
     #[fixture_test]
     async fn arm_motor_electrical_op_log_not_in_position_mode() {
-        let expected: std::vec::Vec<SpiOp> = arm_prefix().into_iter().chain(arm_suffix()).collect();
+        let expected: std::vec::Vec<SpiOp> = arm_prefix()
+            .into_iter()
+            .chain(arm_suffix())
+            .chain(arm_idle_flux_ops())
+            .collect();
 
         assert_eq!(arm_op_log(false).await, expected);
     }
@@ -1123,8 +1216,291 @@ mod tests {
         }
         expected.push(SpiOp::Write(STATUS_FLAGS.addr(), 0));
         expected.extend(arm_suffix());
+        expected.extend(arm_idle_flux_ops());
 
         assert_eq!(arm_op_log(true).await, expected);
+    }
+
+    const REAL_SCALE_MA_PER_LSB: f32 = 1.272;
+
+    /// Result and register traffic of one arm against a healthy mock with the given stored hold,
+    /// committed current limit (counts) and board scale. `tweak` adjusts the mock before the arm.
+    async fn arm_with_hold(
+        hold_ma: u32,
+        limit_counts: u16,
+        scale: f32,
+        tweak: impl FnOnce(&mut MockBackend),
+    ) -> (
+        Result<(), crate::commissioning::run_types::CommissionError>,
+        MockBackend,
+    ) {
+        use core::sync::atomic::Ordering;
+        use foci_tmc4671::current_limit::PidTorqueFluxLimit;
+
+        let mut backend = MockBackend::new();
+        backend.tmc_config.current_scale_ma_per_lsb = scale;
+        let (_, mut en, mut gains) = fresh_state_locals();
+        let mut cal = true;
+        let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0x0002_0032, Ordering::Relaxed);
+        tmc_state().limits.store_current_limit(
+            PidTorqueFluxLimit::new(u32::from(limit_counts)).unwrap(),
+            Ordering::Relaxed,
+        );
+        tmc_state()
+            .host_config
+            .idle_flux_ma_cfg
+            .store(hold_ma, Ordering::Relaxed);
+        let _ = backend
+            .write_register(
+                foci_tmc4671::registers::MOTOR_TYPE_N_POLE_PAIRS,
+                0x0002_0032,
+            )
+            .await;
+        tweak(&mut backend);
+        backend.spi_log.clear();
+
+        let result = arm_motor_electrical(&mut backend, &mut state).await;
+        tmc_state()
+            .arming
+            .motor_sentinel
+            .store(0, Ordering::Relaxed);
+        tmc_state()
+            .host_config
+            .idle_flux_ma_cfg
+            .store(0, Ordering::Relaxed);
+        (result, backend)
+    }
+
+    fn flux_target_writes(backend: &MockBackend) -> std::vec::Vec<u32> {
+        let target = foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET.addr();
+        backend
+            .spi_log
+            .iter()
+            .filter_map(|op| match op {
+                SpiOp::Write(addr, value) if *addr == target => Some(*value),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[fixture_test]
+    async fn arm_motor_electrical_writes_idle_flux_target_after_enable() {
+        let (result, backend) = arm_with_hold(425, 2557, REAL_SCALE_MA_PER_LSB, |_| {}).await;
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(flux_target_writes(&backend), std::vec![472]);
+        let target_at = backend
+            .spi_log
+            .iter()
+            .position(|op| matches!(op, SpiOp::Write(addr, 472) if *addr == foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET.addr()))
+            .unwrap();
+        let pin_at = backend
+            .spi_log
+            .iter()
+            .position(|op| matches!(op, SpiOp::EnablePin(true)))
+            .unwrap();
+        assert!(target_at > pin_at, "the hold is written once the pin is up");
+        assert!(matches!(backend.spi_log[target_at + 1], SpiOp::Read));
+    }
+
+    #[fixture_test]
+    async fn arm_motor_electrical_writes_zero_flux_when_hold_unset() {
+        let (result, backend) = arm_with_hold(0, 2557, REAL_SCALE_MA_PER_LSB, |_| {}).await;
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(flux_target_writes(&backend), std::vec![0]);
+    }
+
+    #[fixture_test]
+    async fn arm_motor_electrical_clamps_idle_flux_to_half_the_limit() {
+        let (result, backend) = arm_with_hold(2000, 300, REAL_SCALE_MA_PER_LSB, |_| {}).await;
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(flux_target_writes(&backend), std::vec![150]);
+    }
+
+    #[fixture_test]
+    async fn arm_motor_electrical_oversized_idle_flux_uses_the_cap() {
+        let (result, backend) = arm_with_hold(u32::MAX, 2557, REAL_SCALE_MA_PER_LSB, |_| {}).await;
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(flux_target_writes(&backend), std::vec![1278]);
+    }
+
+    #[fixture_test]
+    async fn arm_motor_electrical_invalid_scale_writes_zero_flux() {
+        let (result, backend) = arm_with_hold(425, 2557, 0.0, |_| {}).await;
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(flux_target_writes(&backend), std::vec![0]);
+    }
+
+    #[fixture_test]
+    async fn arm_motor_electrical_overwrites_stale_flux_target() {
+        let target = foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET;
+        let (result, backend) = arm_with_hold(0, 2557, REAL_SCALE_MA_PER_LSB, |backend| {
+            backend
+                .registers
+                .insert(target.addr(), 0x0000_1234)
+                .unwrap();
+        })
+        .await;
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(flux_target_writes(&backend), std::vec![0]);
+        assert_eq!(backend.registers.get(&target.addr()), Some(&0));
+    }
+
+    #[fixture_test]
+    async fn arm_motor_electrical_idle_flux_write_failure_returns_the_spi_error() {
+        let target = foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET;
+        let (result, _backend) = arm_with_hold(425, 2557, REAL_SCALE_MA_PER_LSB, |backend| {
+            backend.fail_on_write = Some(target.addr());
+        })
+        .await;
+
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::Spi)
+        );
+    }
+
+    #[fixture_test]
+    async fn arm_motor_electrical_interlock_trip_during_the_hold_write_returns_the_interlock_error()
+    {
+        let target = foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET;
+        let (result, _backend) = arm_with_hold(425, 2557, REAL_SCALE_MA_PER_LSB, |backend| {
+            backend.trip_interlock_on_write = Some(target.addr());
+        })
+        .await;
+
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::FaultInterlock)
+        );
+    }
+
+    #[fixture_test]
+    async fn arm_motor_electrical_idle_flux_readback_failure_returns_the_spi_error() {
+        let target = foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET;
+        let (result, _backend) = arm_with_hold(425, 2557, REAL_SCALE_MA_PER_LSB, |backend| {
+            backend.fail_on_read = Some(target.addr());
+        })
+        .await;
+
+        assert_eq!(
+            result,
+            Err(crate::commissioning::run_types::CommissionError::Spi)
+        );
+    }
+
+    #[fixture_test]
+    async fn disarm_motor_recovers_from_a_failed_idle_flux_arm() {
+        let target = foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET;
+        let mut backend = MockBackend::new();
+        backend.tmc_config.current_scale_ma_per_lsb = REAL_SCALE_MA_PER_LSB;
+        backend.fail_on_read = Some(target.addr());
+        let (_, mut en, mut gains) = fresh_state_locals();
+        let mut cal = true;
+        let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
+        arm_state_for_hold(&mut state, &mut backend, 425, 2557).await;
+
+        let result = arm_motor_electrical(&mut backend, &mut state).await;
+
+        // The hold is written after the enable pin, so an arm that fails at the readback leaves
+        // the stage energized with the target set. The restore machine and the request handler
+        // both answer an arm error with `disarm_motor`, which must undo all of it.
+        assert!(result.is_err());
+        assert!(backend.enable_pin);
+        assert_eq!(backend.registers.get(&target.addr()), Some(&472));
+        backend.fail_on_read = None;
+        disarm_motor(&mut backend, &mut state).await;
+        assert!(!backend.enable_pin);
+        assert!(!*state.motor_enabled);
+        assert_eq!(backend.registers.get(&target.addr()), Some(&0));
+        finish_hold_test(&state);
+    }
+
+    #[fixture_test]
+    async fn disarm_motor_clears_idle_flux_target() {
+        let target = foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET;
+        let mut backend = MockBackend::new();
+        backend.tmc_config.current_scale_ma_per_lsb = REAL_SCALE_MA_PER_LSB;
+        let (_, mut en, mut gains) = fresh_state_locals();
+        let mut cal = true;
+        let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
+        arm_state_for_hold(&mut state, &mut backend, 425, 2557).await;
+        arm_motor_electrical(&mut backend, &mut state)
+            .await
+            .unwrap();
+        assert_eq!(backend.registers.get(&target.addr()), Some(&472));
+
+        disarm_motor(&mut backend, &mut state).await;
+
+        assert_eq!(backend.registers.get(&target.addr()), Some(&0));
+        finish_hold_test(&state);
+    }
+
+    #[fixture_test]
+    async fn second_arm_rewrites_idle_flux_target() {
+        use core::sync::atomic::Ordering::Relaxed;
+        let mut backend = MockBackend::new();
+        backend.tmc_config.current_scale_ma_per_lsb = REAL_SCALE_MA_PER_LSB;
+        let (_, mut en, mut gains) = fresh_state_locals();
+        let mut cal = true;
+        let mut state = dispatch_state(&mut cal, &mut en, &mut gains);
+        arm_state_for_hold(&mut state, &mut backend, 425, 2557).await;
+        arm_motor_electrical(&mut backend, &mut state)
+            .await
+            .unwrap();
+        disarm_motor(&mut backend, &mut state).await;
+
+        // A real disarm clears `calibrated`, and the restore path sets it again before the next arm.
+        *state.calibrated = true;
+        state.tmc.arming.motor_sentinel.store(0x0002_0032, Relaxed);
+        backend.spi_log.clear();
+        arm_motor_electrical(&mut backend, &mut state)
+            .await
+            .unwrap();
+
+        assert_eq!(flux_target_writes(&backend), std::vec![472]);
+        finish_hold_test(&state);
+    }
+
+    async fn arm_state_for_hold(
+        state: &mut DispatchState<'_>,
+        backend: &mut MockBackend,
+        hold_ma: u32,
+        limit_counts: u16,
+    ) {
+        use core::sync::atomic::Ordering::Relaxed;
+        use foci_tmc4671::current_limit::PidTorqueFluxLimit;
+        state.tmc.arming.motor_sentinel.store(0x0002_0032, Relaxed);
+        state.tmc.limits.store_current_limit(
+            PidTorqueFluxLimit::new(u32::from(limit_counts)).unwrap(),
+            Relaxed,
+        );
+        state
+            .tmc
+            .host_config
+            .idle_flux_ma_cfg
+            .store(hold_ma, Relaxed);
+        let _ = backend
+            .write_register(
+                foci_tmc4671::registers::MOTOR_TYPE_N_POLE_PAIRS,
+                0x0002_0032,
+            )
+            .await;
+    }
+
+    fn finish_hold_test(state: &DispatchState<'_>) {
+        use core::sync::atomic::Ordering::Relaxed;
+        state.tmc.arming.motor_sentinel.store(0, Relaxed);
+        state.tmc.host_config.idle_flux_ma_cfg.store(0, Relaxed);
     }
 
     #[fixture_test]

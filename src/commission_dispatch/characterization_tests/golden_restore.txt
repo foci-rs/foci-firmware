@@ -12,7 +12,9 @@ calibrate_done_success | CalibrateArm | R4d | Pending
 calibrate_done_success | CalibrateArm | W65=00000000 | Pending
 calibrate_done_success | CalibrateArm | W5e=00001234 | Pending
 calibrate_done_success | CalibrateArm | R63 | Pending
-calibrate_done_success | CalibrateArm | EN1 LCMotorEnabled=1 | Done status=Some(0) stop_trace=false stepper=ArmPreservePosition
+calibrate_done_success | CalibrateArm | EN1 LCMotorEnabled=1 | Pending
+calibrate_done_success | CalibrateArm | W64=00000000 | Pending
+calibrate_done_success | CalibrateArm | R64 | Done status=Some(0) stop_trace=false stepper=ArmPreservePosition
 calibrate_done_gain_restore_failure | CalibrateRestoreGains | W4e=0000003e | Pending
 calibrate_done_gain_restore_failure | CalibrateRestoreGains | R4d | Pending
 calibrate_done_gain_restore_failure | CalibrateRestoreGains | W54=0064000a | Pending
@@ -139,7 +141,9 @@ commission_done_success | CommissionArm | R4d | Pending
 commission_done_success | CommissionArm | W65=00000000 | Pending
 commission_done_success | CommissionArm | W5e=00001234 | Pending
 commission_done_success | CommissionArm | R63 | Pending
-commission_done_success | CommissionArm | EN1 LCMotorEnabled=1 | Done status=Some(0) stop_trace=true stepper=ArmPreservePosition
+commission_done_success | CommissionArm | EN1 LCMotorEnabled=1 | Pending
+commission_done_success | CommissionArm | W64=00000000 | Pending
+commission_done_success | CommissionArm | R64 | Done status=Some(0) stop_trace=true stepper=ArmPreservePosition
 commission_done_failed_status | CommissionClassify |  | Done status=Some(9) stop_trace=true stepper=Stop
 commission_done_arm_failure | CommissionClassify | W5e=00000000 | Pending
 commission_done_arm_failure | CommissionArm | DRAIN | Pending

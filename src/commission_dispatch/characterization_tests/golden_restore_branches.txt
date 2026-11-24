@@ -78,7 +78,9 @@ calibrate_done_filter_restore_pending | CalibrateArm | R4d | Pending
 calibrate_done_filter_restore_pending | CalibrateArm | W65=00000000 | Pending
 calibrate_done_filter_restore_pending | CalibrateArm | W5e=00001234 | Pending
 calibrate_done_filter_restore_pending | CalibrateArm | R63 | Pending
-calibrate_done_filter_restore_pending | CalibrateArm | EN1 LCMotorEnabled=1 | Done status=Some(0) stop_trace=false stepper=ArmPreservePosition
+calibrate_done_filter_restore_pending | CalibrateArm | EN1 LCMotorEnabled=1 | Pending
+calibrate_done_filter_restore_pending | CalibrateArm | W64=00000000 | Pending
+calibrate_done_filter_restore_pending | CalibrateArm | R64 | Done status=Some(0) stop_trace=false stepper=ArmPreservePosition
 calibrate_done_filter_restore_failure | CalibrateRestoreGains | W4e=0000003e | Pending
 calibrate_done_filter_restore_failure | CalibrateRestoreGains | R4d | Pending
 calibrate_done_filter_restore_failure | CalibrateRestoreGains | W58=00000000 | Pending
