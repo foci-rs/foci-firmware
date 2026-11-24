@@ -8,15 +8,30 @@ use crate::commissioning::run_types::{
     ClosedLoopActivationState, CommissionError, CommissionPhase,
 };
 use crate::commissioning::types::{GainFloorCaptureTiming, GainFloorTimingLog, StepResult};
+use crate::motion_scale::POSITION_UNITS_PER_REV;
 use crate::tmc_register_values::MOTION_TORQUE_ADVANCED_PI;
 use foci_tmc4671::pid::{PidIGain, PidPGain};
 
 /// Interval between position reads while waiting for the axis to come to rest.
 const REST_POLL_US: u64 = 10_000;
-/// Consecutive reads, each within `REST_TOLERANCE_UNITS` of the previous, that count as at rest.
+/// Consecutive reads, each within `rest_tolerance_units` of the previous, that count as at rest.
 const REST_STABLE_READS: u8 = 3;
+/// Rest tolerance used when the encoder resolution is not configured, in position units.
+const REST_TOLERANCE_FALLBACK_UNITS: u32 = 16;
+
 /// Largest position change between two reads that still counts as at rest, in position units.
-const REST_TOLERANCE_UNITS: u32 = 16;
+///
+/// One encoder count spans `POSITION_UNITS_PER_REV / quadrature_counts_per_rev` position units,
+/// rounded up so that a stopped axis flickering between two adjacent counts still reads as at
+/// rest. A count of zero (resolution not configured) yields `REST_TOLERANCE_FALLBACK_UNITS`; the
+/// result is never below 1.
+fn rest_tolerance_units(quadrature_counts_per_rev: u32) -> u32 {
+    if quadrature_counts_per_rev == 0 {
+        return REST_TOLERANCE_FALLBACK_UNITS;
+    }
+    let per_count = POSITION_UNITS_PER_REV.div_ceil(u64::from(quadrature_counts_per_rev));
+    u32::try_from(per_count).unwrap_or(u32::MAX).max(1)
+}
 /// Longest wait for rest after a pulse, measured from the end of that pulse.
 const REST_TIMEOUT_US: u64 = 500_000;
 
@@ -93,8 +108,10 @@ where
                 Ok(raw) => raw.cast_signed(),
                 Err(_) => return super::fail_inner(phase, CommissionError::Spi),
             };
+            let rest_tolerance =
+                rest_tolerance_units(backend.mechanical_encoder_quadrature_counts_per_rev());
             let stable_reads = if stable_reads > 0
-                && position.wrapping_sub(last_position).unsigned_abs() <= REST_TOLERANCE_UNITS
+                && position.wrapping_sub(last_position).unsigned_abs() <= rest_tolerance
             {
                 stable_reads + 1
             } else {
@@ -1353,6 +1370,84 @@ mod tests {
             assert!(backend.elapsed_us_value >= settle_start + REST_TIMEOUT_US);
             assert!(!backend.enable_pin, "must stay de-energized");
             assert_eq!(nonzero_torque_targets(&backend), std::vec![1500]);
+        });
+    }
+
+    #[test]
+    fn rest_tolerance_spans_one_encoder_count_rounded_up() {
+        assert_eq!(rest_tolerance_units(4000), 17);
+        assert_eq!(rest_tolerance_units(4096), 16);
+        assert_eq!(rest_tolerance_units(1024), 64);
+        assert_eq!(rest_tolerance_units(0), REST_TOLERANCE_FALLBACK_UNITS);
+        assert_eq!(rest_tolerance_units(u32::MAX), 1);
+    }
+
+    #[test]
+    fn axis_flickering_one_count_apart_at_4000_counts_still_releases_the_next_pulse() {
+        pollster::block_on(async {
+            let mut phase = gain_floor_phase(2000, 4_000);
+            let mut backend = MockBackend::new();
+            backend.mechanical_encoder_quadrature_counts_per_rev_value = 4000;
+            backend.advance_elapsed_on_delay = true;
+            backend.script_gain_floor_capture = Some(ideal_plant());
+
+            let mut deadline = deadline_of(step_once(&mut phase, &mut backend).await);
+            for position in [1000, 1017, 1000, 1017] {
+                backend
+                    .read_position_actual_sequence
+                    .push(position)
+                    .unwrap();
+            }
+            backend.read_position_actual_pos = 0;
+
+            let mut polls = 0;
+            while nonzero_torque_targets(&backend).len() < 2 {
+                assert!(
+                    polls < 6,
+                    "flicker of one count must not block the next pulse"
+                );
+                backend.elapsed_us_value = deadline;
+                match step_once(&mut phase, &mut backend).await {
+                    StepResult::At(next) => deadline = next,
+                    other => panic!("unexpected {other:?}"),
+                }
+                polls += 1;
+            }
+        });
+    }
+
+    #[test]
+    fn a_40_unit_step_at_4000_counts_is_still_moving() {
+        pollster::block_on(async {
+            let mut phase = gain_floor_phase(2000, 4_000);
+            let mut backend = MockBackend::new();
+            backend.mechanical_encoder_quadrature_counts_per_rev_value = 4000;
+            backend.advance_elapsed_on_delay = true;
+            backend.script_gain_floor_capture = Some(ideal_plant());
+
+            let mut deadline = deadline_of(step_once(&mut phase, &mut backend).await);
+            for position in [1000, 1040, 1080, 1120, 1160] {
+                backend
+                    .read_position_actual_sequence
+                    .push(position)
+                    .unwrap();
+            }
+            backend.read_position_actual_pos = 0;
+
+            for _ in 0..5 {
+                backend.elapsed_us_value = deadline;
+                deadline = deadline_of(step_once(&mut phase, &mut backend).await);
+            }
+
+            assert_eq!(nonzero_torque_targets(&backend), std::vec![1500]);
+            let InnerPhase::GainFloorMeasurement {
+                state: GainFloorState::Settle { stable_reads, .. },
+                ..
+            } = phase
+            else {
+                panic!("expected to keep settling");
+            };
+            assert_eq!(stable_reads, 1);
         });
     }
 
