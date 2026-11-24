@@ -150,6 +150,10 @@ pub struct MockBackend {
     pub script_gain_floor_capture: Option<GainFloorCaptureScript>,
     pub gain_floor_step_start_us: u64,
     pub gain_floor_commanded_target: i16,
+    /// `elapsed_us` at which the enable pin last dropped; the scripted position holds here.
+    pub gain_floor_released_us: u64,
+    /// While de-energized, keep the scripted position moving until this `elapsed_us`.
+    pub gain_floor_position_moves_until_us: Option<u64>,
     pub safe_state_incomplete: bool,
     pub safe_state_last_pass_failed: bool,
     pub safe_state_report: Option<crate::tmc_safe_state::SafeStateRestoreReport>,
@@ -280,6 +284,8 @@ impl MockBackend {
             script_gain_floor_capture: None,
             gain_floor_step_start_us: 0,
             gain_floor_commanded_target: 0,
+            gain_floor_released_us: 0,
+            gain_floor_position_moves_until_us: None,
             safe_state_incomplete: false,
             safe_state_last_pass_failed: false,
             safe_state_report: None,
@@ -574,9 +580,16 @@ impl CommissionRegisterIo for MockBackend {
                 return Ok(val);
             }
             if let Some(script) = self.script_gain_floor_capture {
-                let t = self
-                    .elapsed_us_value
-                    .saturating_sub(self.gain_floor_step_start_us);
+                let mut now = self.elapsed_us_value;
+                if !self.enable_pin {
+                    let hold = self
+                        .gain_floor_position_moves_until_us
+                        .map_or(self.gain_floor_released_us, |until| {
+                            until.max(self.gain_floor_released_us)
+                        });
+                    now = now.min(hold);
+                }
+                let t = now.saturating_sub(self.gain_floor_step_start_us);
                 let t = crate::lossy_float!(t, f64);
                 let target = f64::from(self.gain_floor_commanded_target);
                 if addr == foci_tmc4671::registers::PID_POSITION_ACTUAL.addr() {
@@ -703,6 +716,9 @@ impl CommissionMotorControl for MockBackend {
     }
 
     fn set_enable_pin(&mut self, state: bool) {
+        if self.enable_pin && !state {
+            self.gain_floor_released_us = self.elapsed_us_value;
+        }
         self.enable_pin = state;
         self.spi_log.push(SpiOp::EnablePin(state));
     }

@@ -11,7 +11,14 @@ use crate::commissioning::types::{GainFloorCaptureTiming, GainFloorTimingLog, St
 use crate::tmc_register_values::MOTION_TORQUE_ADVANCED_PI;
 use foci_tmc4671::pid::{PidIGain, PidPGain};
 
-const INTER_STEP_SETTLE_US: u64 = 100_000;
+/// Interval between position reads while waiting for the axis to come to rest.
+const REST_POLL_US: u64 = 10_000;
+/// Consecutive reads, each within `REST_TOLERANCE_UNITS` of the previous, that count as at rest.
+const REST_STABLE_READS: u8 = 3;
+/// Largest position change between two reads that still counts as at rest, in position units.
+const REST_TOLERANCE_UNITS: i32 = 16;
+/// Longest wait for rest after a pulse, measured from the end of that pulse.
+const REST_TIMEOUT_US: u64 = 500_000;
 
 const PLANT_GAIN_STEP_DEVIATION_FAIL_PERMILLE: i64 = 250;
 
@@ -24,9 +31,14 @@ pub(crate) struct GainFloorPoint {
 #[derive(Debug, Clone, Copy, defmt::Format)]
 pub(crate) enum GainFloorState {
     Seat,
-    Step {
-        index: usize,
+    /// De-energized wait for the axis to stop before pulse `next_index`.
+    Settle {
+        next_index: u8,
         points: [GainFloorPoint; 3],
+        started_us: u64,
+        /// Previous position read; meaningful only once `stable_reads` is at least 1.
+        last_position: i32,
+        stable_reads: u8,
     },
 }
 
@@ -48,7 +60,7 @@ where
         _ => return StepResult::ReadyNow,
     };
 
-    let points = match state {
+    let (index, mut points) = match state {
         GainFloorState::Seat => {
             let InnerPhase::GainFloorMeasurement { capture, .. } = phase else {
                 return StepResult::ReadyNow;
@@ -65,44 +77,75 @@ where
             {
                 return super::fail_inner(phase, e);
             }
-            if let InnerPhase::GainFloorMeasurement { state, .. } = phase {
-                *state = GainFloorState::Step {
-                    index: 0,
-                    points: [GainFloorPoint::default(); 3],
-                };
-            }
-            return StepResult::At(backend.elapsed_us() + INTER_STEP_SETTLE_US);
+            return begin_settle(phase, backend, 0, [GainFloorPoint::default(); 3]);
         }
-        GainFloorState::Step { index, mut points } => {
-            let InnerPhase::GainFloorMeasurement { capture, .. } = phase else {
-                return StepResult::ReadyNow;
-            };
-            let point = match capture_and_measure(
-                backend,
-                capture,
-                i_targets[index],
-                resistance_current_ceiling_count,
-                index as u8 + 1,
-                gain_floor_timing,
-            )
-            .await
+        GainFloorState::Settle {
+            next_index,
+            points,
+            started_us,
+            last_position,
+            stable_reads,
+        } => {
+            let position = match backend
+                .read_register(foci_tmc4671::registers::PID_POSITION_ACTUAL)
+                .await
             {
-                Ok(v) => v,
-                Err(e) => return super::fail_inner(phase, e),
+                Ok(raw) => raw.cast_signed(),
+                Err(_) => return super::fail_inner(phase, CommissionError::Spi),
             };
-            points[index] = point;
-            if index + 1 < i_targets.len() {
+            let stable_reads = if stable_reads > 0
+                && position.wrapping_sub(last_position).abs() <= REST_TOLERANCE_UNITS
+            {
+                stable_reads + 1
+            } else {
+                1
+            };
+            let now = backend.elapsed_us();
+            let settle_us = now.saturating_sub(started_us);
+            if stable_reads < REST_STABLE_READS {
+                if settle_us >= REST_TIMEOUT_US {
+                    defmt::warn!(
+                        "gain-floor: axis still moving {} us after the pulse",
+                        settle_us
+                    );
+                    return super::fail_inner(phase, CommissionError::GainFloorAxisNotAtRest);
+                }
                 if let InnerPhase::GainFloorMeasurement { state, .. } = phase {
-                    *state = GainFloorState::Step {
-                        index: index + 1,
+                    *state = GainFloorState::Settle {
+                        next_index,
                         points,
+                        started_us,
+                        last_position: position,
+                        stable_reads,
                     };
                 }
-                return StepResult::At(backend.elapsed_us() + INTER_STEP_SETTLE_US);
+                return StepResult::At(now + REST_POLL_US);
             }
-            points
+            defmt::info!("gain-floor: axis at rest after {} us", settle_us);
+            (usize::from(next_index), points)
         }
     };
+
+    let InnerPhase::GainFloorMeasurement { capture, .. } = phase else {
+        return StepResult::ReadyNow;
+    };
+    let point = match capture_and_measure(
+        backend,
+        capture,
+        i_targets[index],
+        resistance_current_ceiling_count,
+        index as u8 + 1,
+        gain_floor_timing,
+    )
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => return super::fail_inner(phase, e),
+    };
+    points[index] = point;
+    if index + 1 < i_targets.len() {
+        return begin_settle(phase, backend, index as u8 + 1, points);
+    }
 
     let plant_gain = match fit_plant_gain(&points) {
         Ok(v) => v,
@@ -180,6 +223,28 @@ where
         attempt: 0,
     };
     StepResult::PhaseChanged(CommissionPhase::ClosedLoopActivation)
+}
+
+fn begin_settle<B>(
+    phase: &mut InnerPhase,
+    backend: &B,
+    next_index: u8,
+    points: [GainFloorPoint; 3],
+) -> StepResult
+where
+    B: CommissioningBackend,
+{
+    let started_us = backend.elapsed_us();
+    if let InnerPhase::GainFloorMeasurement { state, .. } = phase {
+        *state = GainFloorState::Settle {
+            next_index,
+            points,
+            started_us,
+            last_position: 0,
+            stable_reads: 0,
+        };
+    }
+    StepResult::At(started_us + REST_POLL_US)
 }
 
 fn fit_plant_gain(points: &[GainFloorPoint; 3]) -> Result<f64, CommissionError> {
@@ -437,7 +502,7 @@ fn window_displacement_and_impulse(
 mod tests {
     use super::*;
     use crate::commission_dispatch::test_support::{GainFloorCaptureScript, MockBackend, SpiOp};
-    use crate::commissioning::backend::{CommissionBoardConfig, CommissionTiming};
+    use crate::commissioning::backend::CommissionBoardConfig;
     use crate::commissioning::run_types::{CommissionProfile, CommissionStatus, InnerSequence};
     use crate::commissioning::transient_buffer::TransientBuffer;
     use crate::commissioning::types::{
@@ -791,7 +856,8 @@ mod tests {
     async fn drive_to_completion(phase: &mut InnerPhase, backend: &mut MockBackend) -> StepResult {
         let mut result =
             step_gain_floor_measurement(phase, backend, &mut GainFloorTimingLog::new()).await;
-        while matches!(result, StepResult::At(_)) {
+        while let StepResult::At(deadline) = result {
+            backend.elapsed_us_value = backend.elapsed_us_value.max(deadline);
             result =
                 step_gain_floor_measurement(phase, backend, &mut GainFloorTimingLog::new()).await;
         }
@@ -831,12 +897,14 @@ mod tests {
             backend.script_gain_floor_capture = Some(ideal_plant());
             let mut log = GainFloorTimingLog::new();
 
-            for _ in 0..2 {
-                let result = step_gain_floor_measurement(&mut phase, &mut backend, &mut log).await;
-                assert!(matches!(result, StepResult::At(_)));
+            let mut result = step_gain_floor_measurement(&mut phase, &mut backend, &mut log).await;
+            while let StepResult::At(deadline) = result {
+                backend.elapsed_us_value = backend.elapsed_us_value.max(deadline);
+                if log.len() == 2 {
+                    backend.spi_elapsed_step_us = 35;
+                }
+                result = step_gain_floor_measurement(&mut phase, &mut backend, &mut log).await;
             }
-            backend.spi_elapsed_step_us = 35;
-            let result = step_gain_floor_measurement(&mut phase, &mut backend, &mut log).await;
 
             assert!(matches!(
                 result,
@@ -1109,6 +1177,31 @@ mod tests {
         });
     }
 
+    fn nonzero_torque_targets(backend: &MockBackend) -> std::vec::Vec<i16> {
+        let target_addr = foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET.addr();
+        backend
+            .spi_log
+            .iter()
+            .filter_map(|op| match op {
+                SpiOp::Write(a, v) if *a == target_addr && *v != 0 => {
+                    Some(((*v >> 16) as u16).cast_signed())
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    async fn step_once(phase: &mut InnerPhase, backend: &mut MockBackend) -> StepResult {
+        step_gain_floor_measurement(phase, backend, &mut GainFloorTimingLog::new()).await
+    }
+
+    fn deadline_of(result: StepResult) -> u64 {
+        match result {
+            StepResult::At(deadline) => deadline,
+            other => panic!("expected At(_), got {other:?}"),
+        }
+    }
+
     #[test]
     fn seat_and_three_steps_are_commanded_in_order_with_a_settle_between() {
         pollster::block_on(async {
@@ -1117,47 +1210,143 @@ mod tests {
             backend.advance_elapsed_on_delay = true;
             backend.script_gain_floor_capture = Some(ideal_plant());
 
-            for step in ["seating stroke", "first step", "second step"] {
-                let result = step_gain_floor_measurement(
-                    &mut phase,
-                    &mut backend,
-                    &mut GainFloorTimingLog::new(),
-                )
-                .await;
-                let settle_deadline = match result {
-                    StepResult::At(deadline) => deadline,
-                    other => panic!("expected At(_) after the {step}, got {other:?}"),
-                };
-                assert!(
-                    settle_deadline >= backend.elapsed_us() + INTER_STEP_SETTLE_US,
-                    "the next step must wait for the axis to settle after the {step}"
-                );
+            let mut result = step_once(&mut phase, &mut backend).await;
+            let mut polls = 0;
+            while let StepResult::At(deadline) = result {
                 assert!(!backend.enable_pin, "must be de-energized while settling");
+                backend.elapsed_us_value = deadline;
+                polls += 1;
+                result = step_once(&mut phase, &mut backend).await;
             }
 
-            let last = step_gain_floor_measurement(
-                &mut phase,
-                &mut backend,
-                &mut GainFloorTimingLog::new(),
-            )
-            .await;
             assert!(matches!(
-                last,
+                result,
                 StepResult::PhaseChanged(CommissionPhase::ClosedLoopActivation)
             ));
+            assert_eq!(
+                polls,
+                3 * 3,
+                "each gap returns after the pulse and after two early reads"
+            );
+            assert_eq!(
+                nonzero_torque_targets(&backend),
+                std::vec![1500, 1500, 1750, 2000]
+            );
+        });
+    }
 
-            let target_addr = foci_tmc4671::registers::PID_TORQUE_FLUX_TARGET.addr();
-            let commanded: std::vec::Vec<i16> = backend
-                .spi_log
-                .iter()
-                .filter_map(|op| match op {
-                    SpiOp::Write(a, v) if *a == target_addr && *v != 0 => {
-                        Some(((*v >> 16) as u16).cast_signed())
-                    }
-                    _ => None,
-                })
-                .collect();
-            assert_eq!(commanded, std::vec![1500, 1500, 1750, 2000]);
+    #[test]
+    fn axis_already_at_rest_releases_the_next_pulse_after_three_stable_reads() {
+        pollster::block_on(async {
+            let mut phase = gain_floor_phase(2000, 4_000);
+            let mut backend = MockBackend::new();
+            backend.advance_elapsed_on_delay = true;
+            backend.script_gain_floor_capture = Some(ideal_plant());
+
+            let seat_deadline = deadline_of(step_once(&mut phase, &mut backend).await);
+            assert_eq!(nonzero_torque_targets(&backend), std::vec![1500]);
+
+            let mut previous = seat_deadline;
+            for poll in 1..=2 {
+                backend.elapsed_us_value = previous;
+                let next = deadline_of(step_once(&mut phase, &mut backend).await);
+                assert_eq!(next, previous + REST_POLL_US, "poll {poll} spacing");
+                assert!(!backend.enable_pin);
+                assert_eq!(nonzero_torque_targets(&backend), std::vec![1500]);
+                previous = next;
+            }
+
+            backend.elapsed_us_value = previous;
+            let released = deadline_of(step_once(&mut phase, &mut backend).await);
+            assert!(released > previous);
+            assert_eq!(nonzero_torque_targets(&backend), std::vec![1500, 1500]);
+        });
+    }
+
+    #[test]
+    fn axis_still_moving_releases_the_next_pulse_once_it_stops() {
+        pollster::block_on(async {
+            let mut phase = gain_floor_phase(2000, 4_000);
+            let mut backend = MockBackend::new();
+            backend.advance_elapsed_on_delay = true;
+            backend.script_gain_floor_capture = Some(ideal_plant());
+
+            let mut deadline = deadline_of(step_once(&mut phase, &mut backend).await);
+            let stops_at = deadline + 100_000;
+            backend.gain_floor_position_moves_until_us = Some(stops_at);
+
+            while nonzero_torque_targets(&backend).len() < 2 {
+                assert!(
+                    backend.elapsed_us_value < stops_at + 4 * REST_POLL_US,
+                    "pulse must be released shortly after the axis stops"
+                );
+                backend.elapsed_us_value = deadline;
+                deadline = deadline_of(step_once(&mut phase, &mut backend).await);
+            }
+
+            assert!(
+                backend.elapsed_us_value >= stops_at + REST_POLL_US,
+                "released at {} before the axis stopped at {stops_at}",
+                backend.elapsed_us_value
+            );
+        });
+    }
+
+    #[test]
+    fn axis_that_never_stops_fails_with_gain_floor_axis_not_at_rest() {
+        pollster::block_on(async {
+            let mut phase = gain_floor_phase(2000, 4_000);
+            let mut backend = MockBackend::new();
+            backend.advance_elapsed_on_delay = true;
+            backend.script_gain_floor_capture = Some(ideal_plant());
+
+            let seat_deadline = deadline_of(step_once(&mut phase, &mut backend).await);
+            let settle_start = backend.elapsed_us_value;
+            backend.gain_floor_position_moves_until_us = Some(u64::MAX);
+
+            let mut deadline = seat_deadline;
+            let result = loop {
+                backend.elapsed_us_value = deadline;
+                match step_once(&mut phase, &mut backend).await {
+                    StepResult::At(next) => deadline = next,
+                    other => break other,
+                }
+            };
+
+            assert!(matches!(
+                result,
+                StepResult::InnerFailed(CommissionError::GainFloorAxisNotAtRest)
+            ));
+            assert!(matches!(
+                phase,
+                InnerPhase::Failed(CommissionError::GainFloorAxisNotAtRest)
+            ));
+            assert!(backend.elapsed_us_value >= settle_start + REST_TIMEOUT_US);
+            assert!(!backend.enable_pin, "must stay de-energized");
+            assert_eq!(nonzero_torque_targets(&backend), std::vec![1500]);
+        });
+    }
+
+    #[test]
+    fn position_read_failure_during_the_rest_check_is_an_spi_error() {
+        pollster::block_on(async {
+            let mut phase = gain_floor_phase(2000, 4_000);
+            let mut backend = MockBackend::new();
+            backend.advance_elapsed_on_delay = true;
+            backend.script_gain_floor_capture = Some(ideal_plant());
+
+            let seat_deadline = deadline_of(step_once(&mut phase, &mut backend).await);
+            backend.fail_on_read = Some(foci_tmc4671::registers::PID_POSITION_ACTUAL.addr());
+            backend.elapsed_us_value = seat_deadline;
+            let result = step_once(&mut phase, &mut backend).await;
+
+            assert!(matches!(
+                result,
+                StepResult::InnerFailed(CommissionError::Spi)
+            ));
+            assert!(matches!(phase, InnerPhase::Failed(CommissionError::Spi)));
+            assert!(!backend.enable_pin);
+            assert_eq!(nonzero_torque_targets(&backend), std::vec![1500]);
         });
     }
 
