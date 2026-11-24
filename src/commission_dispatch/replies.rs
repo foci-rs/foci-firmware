@@ -32,6 +32,9 @@ pub trait CommissionReplySink {
     /// Emit the slot timing and interference counters for one gain-floor capture.
     fn foci_gain_floor_timing(&mut self, oid: u8, timing: GainFloorCaptureTiming);
 
+    /// Emit the identified plant gain in milli-units; 0 means not measured.
+    fn foci_commission_plant_gain(&mut self, oid: u8, plant_gain_milli: u32);
+
     /// Emit the terminal commissioning result with the gains `FOCI_SETUP` persists.
     fn foci_commission_done(&mut self, report: FociCommissionDone);
 
@@ -117,6 +120,7 @@ pub fn emit_terminal_reply<S: CommissionReplySink>(
                 sink.foci_commission_timing(commission_timing_report(oid, method as u8, summary));
             }
             emit_gain_floor_timing(sink, oid, &gain_floor_timing);
+            sink.foci_commission_plant_gain(oid, result.plant_gain_milli);
             sink.foci_commission_done(commission_done_reply(oid, status, &result));
         }
         ReplyPayload::Selftest {
@@ -525,6 +529,10 @@ mod tests {
             adc_i1: u16,
             encoder_count: u32,
         },
+        PlantGain {
+            oid: u8,
+            plant_gain_milli: u32,
+        },
         Commission {
             oid: u8,
             status: u8,
@@ -704,6 +712,13 @@ mod tests {
                 oid,
                 capture: timing.capture_index,
                 result: timing.result,
+            });
+        }
+
+        fn foci_commission_plant_gain(&mut self, oid: u8, plant_gain_milli: u32) {
+            self.events.push(Event::PlantGain {
+                oid,
+                plant_gain_milli,
             });
         }
 
@@ -1346,6 +1361,10 @@ mod tests {
                 status: 0,
             },
         ]);
+        expected.push(Event::PlantGain {
+            oid: 6,
+            plant_gain_milli: 16_700,
+        });
         expected.push(Event::Commission {
             oid: 6,
             status: 7,
@@ -1690,7 +1709,7 @@ mod tests {
             },
         );
 
-        let tail: Vec<&Event> = sink.events.iter().rev().take(3).rev().collect();
+        let tail: Vec<&Event> = sink.events.iter().rev().take(4).rev().collect();
         assert_eq!(
             tail[..2],
             [
@@ -1706,7 +1725,8 @@ mod tests {
                 },
             ]
         );
-        assert!(matches!(tail[2], Event::Commission { .. }));
+        assert!(matches!(tail[2], Event::PlantGain { .. }));
+        assert!(matches!(tail[3], Event::Commission { .. }));
         let last_timing = sink
             .events
             .iter()
@@ -1718,6 +1738,35 @@ mod tests {
             .position(|event| matches!(event, Event::GainFloorTiming { .. }))
             .expect("gain-floor timing replies are emitted");
         assert!(last_timing < first_gain_floor);
+    }
+
+    #[test]
+    fn commission_result_emits_plant_gain_immediately_before_done() {
+        for gain in [16_700, 0] {
+            let mut result = commission_result();
+            result.plant_gain_milli = gain;
+            let mut sink = RecordingSink::default();
+            emit_terminal_reply(
+                &mut sink,
+                0,
+                ReplyPayload::CommissionResult {
+                    oid: 6,
+                    status: 0,
+                    result,
+                    gain_floor_timing: gain_floor_log(),
+                },
+            );
+
+            let tail: Vec<&Event> = sink.events.iter().rev().take(2).rev().collect();
+            assert_eq!(
+                tail[0],
+                &Event::PlantGain {
+                    oid: 6,
+                    plant_gain_milli: gain,
+                }
+            );
+            assert!(matches!(tail[1], Event::Commission { .. }));
+        }
     }
 
     #[test]
@@ -2022,6 +2071,10 @@ mod tests {
                 oid: 6,
                 method: 2,
                 status: 0,
+            },
+            Event::PlantGain {
+                oid: 6,
+                plant_gain_milli: 16_700,
             },
             Event::Commission {
                 oid: 6,

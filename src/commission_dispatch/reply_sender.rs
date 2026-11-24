@@ -18,6 +18,7 @@ pub trait CommissionReplySender:
     + SendReply<replies::FociCommissionDetail>
     + SendReply<replies::FociCommissionDone>
     + SendReply<replies::FociCommissionPhase>
+    + SendReply<replies::FociCommissionPlantGain>
     + SendReply<replies::FociCommissionTiming>
     + SendReply<replies::FociCurrentLoopFilters>
     + SendReply<replies::FociCurrentLoopHold>
@@ -41,6 +42,7 @@ impl<S> CommissionReplySender for S where
         + SendReply<replies::FociCommissionDetail>
         + SendReply<replies::FociCommissionDone>
         + SendReply<replies::FociCommissionPhase>
+        + SendReply<replies::FociCommissionPlantGain>
         + SendReply<replies::FociCommissionTiming>
         + SendReply<replies::FociCurrentLoopFilters>
         + SendReply<replies::FociCurrentLoopHold>
@@ -86,6 +88,15 @@ impl<S: CommissionReplySender> CommissionReplySink for SenderReplySink<'_, S> {
             max_interval_us: u32 = report.max_interval_us,
             max_poll_wall_us: u32 = report.max_poll_wall_us,
             max_spi_wall_us: u32 = report.max_spi_wall_us,
+        );
+    }
+
+    fn foci_commission_plant_gain(&mut self, oid: u8, plant_gain_milli: u32) {
+        ::ankyra::klipper_reply_from!(
+            &mut *self.sender,
+            replies::FociCommissionPlantGain,
+            oid: u8 = oid,
+            plant_gain_milli: u32 = plant_gain_milli,
         );
     }
 

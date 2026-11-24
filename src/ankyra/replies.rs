@@ -168,6 +168,14 @@ pub struct FociCommissionDone {
     pub timing_summary: u32,
 }
 
+/// Identified plant gain of a completed commissioning run, sent just before
+/// `foci_commission_done`. `plant_gain_milli` is `accel_per_count * 1000`; 0 means not measured.
+#[klipper_reply]
+pub struct FociCommissionPlantGain {
+    pub oid: u8,
+    pub plant_gain_milli: u32,
+}
+
 /// Run-level production inductance evidence.
 #[klipper_reply]
 pub struct FociInductanceRun {
@@ -801,6 +809,16 @@ pub struct Uptime {
 
 #[cfg(test)]
 mod commission_done_wire_tests {
+    #[test]
+    fn foci_commission_plant_gain_wire_format_matches_the_host_reply_contract() {
+        let reply = super::__ankyra_descriptor_FociCommissionPlantGain();
+
+        assert_eq!(
+            reply.message_format(),
+            "foci_commission_plant_gain oid=%c plant_gain_milli=%u"
+        );
+    }
+
     #[test]
     fn foci_commission_done_wire_format_matches_the_host_reply_contract() {
         let reply = super::__ankyra_descriptor_FociCommissionDone();

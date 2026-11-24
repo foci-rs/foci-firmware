@@ -6,10 +6,10 @@ use super::reply_sender::{
 use super::{CommissionReplySink, ReplyPayload};
 use crate::ankyra::replies::{
     FociCalibrateResult, FociClosedLoopActivation, FociCommissionDetail, FociCommissionDone,
-    FociCommissionPhase, FociCommissionTiming, FociCurrentLoopFilters, FociCurrentLoopHold,
-    FociCurrentLoopRun, FociCurrentValidationAxis, FociGainFloorTiming, FociInductanceEstimate,
-    FociInductanceFrame, FociInductanceRun, FociResistanceAxis, FociResistanceRun,
-    FociSelftestDone, FociSelftestResult, FociTraceModeState,
+    FociCommissionPhase, FociCommissionPlantGain, FociCommissionTiming, FociCurrentLoopFilters,
+    FociCurrentLoopHold, FociCurrentLoopRun, FociCurrentValidationAxis, FociGainFloorTiming,
+    FociInductanceEstimate, FociInductanceFrame, FociInductanceRun, FociResistanceAxis,
+    FociResistanceRun, FociSelftestDone, FociSelftestResult, FociTraceModeState,
 };
 use crate::capture_interference::InterferenceSnapshot;
 use crate::commissioning::run_types::CommissionPhase;
@@ -27,6 +27,7 @@ use crate::trace::sampling::TraceMode;
 struct RecordingSender {
     timing: Option<FociCommissionTiming>,
     gain_floor_timing: Option<FociGainFloorTiming>,
+    plant_gain: Option<FociCommissionPlantGain>,
     done: Option<FociCommissionDone>,
     detail: Option<FociCommissionDetail>,
     phase: Option<FociCommissionPhase>,
@@ -61,6 +62,7 @@ macro_rules! record {
 record! {
     FociCommissionTiming => timing,
     FociGainFloorTiming => gain_floor_timing,
+    FociCommissionPlantGain => plant_gain,
     FociCommissionDone => done,
     FociCommissionDetail => detail,
     FociCommissionPhase => phase,
@@ -115,6 +117,16 @@ fn timing_report_reaches_the_sender_field_for_field() {
         [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     );
     assert_eq!(sender.order, ["timing"]);
+}
+
+#[test]
+fn plant_gain_reply_reaches_the_sender_field_for_field() {
+    let mut sender = RecordingSender::default();
+    SenderReplySink::new(&mut sender).foci_commission_plant_gain(3, 16_700);
+
+    let sent = sender.plant_gain.expect("plant gain reply was not sent");
+    assert_eq!((sent.oid, sent.plant_gain_milli), (3, 16_700));
+    assert_eq!(sender.order, ["plant_gain"]);
 }
 
 #[test]

@@ -181,6 +181,8 @@ impl CommissionReplySink for ReplyRecorder {
     ) {
     }
 
+    fn foci_commission_plant_gain(&mut self, _oid: u8, _plant_gain_milli: u32) {}
+
     fn foci_commission_done(&mut self, report: crate::ankyra::replies::FociCommissionDone) {
         self.events.push(ReplyEvent::Commission {
             oid: report.oid,
