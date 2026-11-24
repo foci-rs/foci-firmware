@@ -4,6 +4,7 @@ const REFERENCE_TO_VELOCITY_BANDWIDTH_RATIO: f32 = 17.0;
 const VELOCITY_I_TO_P_NUMERATOR: u32 = 1;
 const VELOCITY_I_TO_P_DENOMINATOR: u32 = 2;
 
+// Homing runs without velocity feedforward, so its lag scales inversely with `position_p`.
 const REFERENCE_TO_POSITION_BANDWIDTH_RATIO: f32 = 9.0;
 
 pub(crate) fn compute_velocity_p(
