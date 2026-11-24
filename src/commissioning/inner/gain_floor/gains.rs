@@ -36,6 +36,16 @@ pub(crate) fn compute_velocity_p(
     Ok(gain)
 }
 
+/// Plant gain in milli rad/s^2 per commanded current count, rounded and saturating.
+///
+/// Non-finite and non-positive inputs return 0, which the host reads as "not measured".
+pub(crate) fn plant_gain_milli(accel_per_count: f32) -> u32 {
+    if !accel_per_count.is_finite() || accel_per_count <= 0.0 {
+        return 0;
+    }
+    libm::roundf(accel_per_count * 1000.0) as u32
+}
+
 pub(crate) fn compute_velocity_i(
     velocity_p: foci_tmc4671::pid::PidPGain,
 ) -> Result<foci_tmc4671::pid::PidIGain, crate::commissioning::run_types::CommissionError> {
@@ -160,5 +170,14 @@ mod tests {
             accel_raw_per_count_to_accel_per_count(f64::NAN, 4000.0),
             None
         );
+    }
+
+    #[test]
+    fn plant_gain_milli_rounds_and_saturates() {
+        assert_eq!(plant_gain_milli(16.7004), 16_700);
+        assert_eq!(plant_gain_milli(0.0004), 0);
+        assert_eq!(plant_gain_milli(f32::NAN), 0);
+        assert_eq!(plant_gain_milli(-1.0), 0);
+        assert_eq!(plant_gain_milli(5e9), u32::MAX);
     }
 }

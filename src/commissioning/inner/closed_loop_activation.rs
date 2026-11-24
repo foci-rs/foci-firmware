@@ -171,6 +171,7 @@ struct TerminalState {
     torque_filter_hz: u16,
     position_filter_hz: u16,
     flux_filter_hz: u16,
+    plant_gain_milli: u32,
 }
 
 fn finish_commission(inner: InnerResult, terminal: TerminalState) -> StepResult {
@@ -185,6 +186,7 @@ fn finish_commission(inner: InnerResult, terminal: TerminalState) -> StepResult 
         torque_filter_hz: terminal.torque_filter_hz,
         position_filter_hz: terminal.position_filter_hz,
         flux_filter_hz: terminal.flux_filter_hz,
+        plant_gain_milli: terminal.plant_gain_milli,
     })
 }
 
@@ -854,6 +856,7 @@ async fn closed_loop_stability_check2<B: CommissioningBackend>(
         torque_filter_hz,
         position_filter_hz,
         flux_filter_hz,
+        plant_gain_milli,
         inner_result,
         attempt,
         ..
@@ -877,6 +880,7 @@ async fn closed_loop_stability_check2<B: CommissioningBackend>(
     let torque_filter_hz = *torque_filter_hz;
     let position_filter_hz = *position_filter_hz;
     let flux_filter_hz = *flux_filter_hz;
+    let plant_gain_milli = *plant_gain_milli;
     let attempt = *attempt;
     if backend.elapsed_us() < *deadline_us {
         return StepResult::At(*deadline_us);
@@ -926,6 +930,7 @@ async fn closed_loop_stability_check2<B: CommissioningBackend>(
                     torque_filter_hz,
                     position_filter_hz,
                     flux_filter_hz,
+                    plant_gain_milli,
                 },
             )
             .await
@@ -1014,6 +1019,7 @@ async fn closed_loop_stability_check2<B: CommissioningBackend>(
                     torque_filter_hz,
                     position_filter_hz,
                     flux_filter_hz,
+                    plant_gain_milli,
                 },
             )
             .await
@@ -1084,6 +1090,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
         torque_filter_hz,
         position_filter_hz,
         flux_filter_hz,
+        plant_gain_milli,
         inner_result,
     ) = match phase {
         InnerPhase::ClosedLoopActivation {
@@ -1097,6 +1104,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
             torque_filter_hz,
             position_filter_hz,
             flux_filter_hz,
+            plant_gain_milli,
             inner_result,
             ..
         } => (
@@ -1110,6 +1118,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
             *torque_filter_hz,
             *position_filter_hz,
             *flux_filter_hz,
+            *plant_gain_milli,
             inner_result,
         ),
         _ => return StepResult::ReadyNow,
@@ -1240,6 +1249,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
                         torque_filter_hz,
                         position_filter_hz,
                         flux_filter_hz,
+                        plant_gain_milli,
                     },
                 )
                 .await;
@@ -1257,6 +1267,7 @@ pub(crate) async fn step_closed_loop_activation<B: CommissioningBackend>(
                     torque_filter_hz,
                     position_filter_hz,
                     flux_filter_hz,
+                    plant_gain_milli,
                 },
             )
         }
@@ -1318,6 +1329,7 @@ pub(in crate::commissioning::inner) mod tests {
             torque_filter_hz: 0,
             position_filter_hz: 0,
             flux_filter_hz: 0,
+            plant_gain_milli: 0,
             inner_result: Some(sample_inner_result(CommissionStatus::Accepted)),
             attempt: 0,
         }
@@ -2735,6 +2747,65 @@ pub(in crate::commissioning::inner) mod tests {
             assert_eq!(result.inner.hold.position_span_count, 2);
             assert_eq!(result.inner.hold.torque_mean_count, 22);
             assert_eq!(result.inner.hold.flux_mean_count, -3);
+        });
+    }
+
+    #[test]
+    fn commission_done_carries_the_plant_gain_from_the_phase() {
+        pollster::block_on(async {
+            let mut accumulator = HoldGateAccumulator::new(
+                0,
+                current_loop_actionable_status_mask(crate::config::FeedbackConfig::abn_abn()),
+            );
+            accumulator.push(HoldGateSample {
+                elapsed_us: 0,
+                position_count: 4,
+                torque_count: 20,
+                flux_count: -4,
+                status_flags: 0,
+            });
+            let mut phase = closed_loop_phase_at(ClosedLoopActivationState::SustainedHoldSample {
+                accumulator,
+                started_us: 0,
+                next_sample_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US),
+                deadline_us: u64::from(HOLD_GATE_SAMPLE_PERIOD_US),
+                requested_sample_period_us: HOLD_GATE_SAMPLE_PERIOD_US as u16,
+                sample_overrun: false,
+            });
+            let InnerPhase::ClosedLoopActivation {
+                plant_gain_milli, ..
+            } = &mut phase
+            else {
+                unreachable!();
+            };
+            *plant_gain_milli = 16_700;
+            let mut adc_cal = None;
+            let mut backend = MockBackend::new();
+            backend.enable_pin = true;
+            backend.elapsed_us_value = u64::from(HOLD_GATE_SAMPLE_PERIOD_US);
+            backend.registers.insert(PID_POSITION_ACTUAL.addr(), 6).ok();
+            backend
+                .registers
+                .insert(
+                    PID_TORQUE_FLUX_ACTUAL.addr(),
+                    pack_torque_flux_actual(24, -2),
+                )
+                .ok();
+            backend.registers.insert(STATUS_FLAGS.addr(), 0).ok();
+
+            let result = step_closed_loop_activation(
+                &mut phase,
+                InnerSequence::Commission,
+                &mut adc_cal,
+                &mut CommissionDiagnostics::default(),
+                &mut backend,
+            )
+            .await;
+
+            let StepResult::CommissionDone(result) = result else {
+                panic!("expected CommissionDone");
+            };
+            assert_eq!(result.plant_gain_milli, 16_700);
         });
     }
 

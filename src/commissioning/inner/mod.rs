@@ -307,6 +307,7 @@ pub(crate) enum InnerPhase {
         torque_filter_hz: u16,
         position_filter_hz: u16,
         flux_filter_hz: u16,
+        plant_gain_milli: u32,
         inner_result: Option<InnerResult>,
         attempt: u8,
     },

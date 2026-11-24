@@ -897,6 +897,7 @@ async fn encoder_align_stop_drive<B: CommissioningBackend>(
                 torque_filter_hz: gains.torque_filter_hz,
                 position_filter_hz: gains.position_filter_hz,
                 flux_filter_hz: gains.flux_filter_hz,
+                plant_gain_milli: 0,
                 inner_result: None,
                 attempt: 0,
             };

@@ -391,6 +391,8 @@ pub struct CommissionResult {
     pub position_filter_hz: u16,
     /// Applied flux-filter cutoff in Hz (0 = disabled).
     pub flux_filter_hz: u16,
+    /// Measured plant gain in milli rad/s^2 per commanded current count (0 = not measured).
+    pub plant_gain_milli: u32,
 }
 
 #[cfg(test)]

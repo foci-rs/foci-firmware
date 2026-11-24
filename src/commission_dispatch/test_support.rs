@@ -1071,6 +1071,7 @@ pub fn accepted_commission_result() -> crate::commissioning::types::CommissionRe
         torque_filter_hz: 0,
         position_filter_hz: 0,
         flux_filter_hz: 0,
+        plant_gain_milli: 0,
     }
 }
 

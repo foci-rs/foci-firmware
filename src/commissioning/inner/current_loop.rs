@@ -2004,6 +2004,7 @@ fn current_validate_finalize(
                     torque_filter_hz: 0,
                     position_filter_hz: 0,
                     flux_filter_hz: 0,
+                    plant_gain_milli: 0,
                 });
             }
 
@@ -3990,6 +3991,7 @@ pub(in crate::commissioning::inner) mod tests {
                 result.inner.gains.failure_reason,
                 crate::commissioning::analysis::CURRENT_LOOP_FAILURE_MOTION
             );
+            assert_eq!(result.plant_gain_milli, 0);
         });
     }
 

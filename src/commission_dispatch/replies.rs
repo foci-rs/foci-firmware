@@ -1090,6 +1090,7 @@ mod tests {
             torque_filter_hz: 3000,
             position_filter_hz: 0,
             flux_filter_hz: 3000,
+            plant_gain_milli: 16_700,
         }
     }
 

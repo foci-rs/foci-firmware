@@ -219,6 +219,7 @@ where
         torque_filter_hz,
         position_filter_hz: 0,
         flux_filter_hz,
+        plant_gain_milli: gains::plant_gain_milli(accel_per_count),
         inner_result: Some(inner_result),
         attempt: 0,
     };
@@ -932,6 +933,34 @@ mod tests {
                 StepResult::InnerFailed(CommissionError::Spi)
             ));
             assert!(log.is_empty());
+        });
+    }
+
+    #[test]
+    fn completed_gain_floor_hands_the_plant_gain_to_closed_loop_activation() {
+        pollster::block_on(async {
+            let mut phase = gain_floor_phase(2000, 4_000);
+            let mut backend = MockBackend::new();
+            backend.advance_elapsed_on_delay = true;
+            backend.script_gain_floor_capture = Some(ideal_plant());
+
+            drive_to_completion(&mut phase, &mut backend).await;
+
+            let InnerPhase::ClosedLoopActivation {
+                plant_gain_milli, ..
+            } = phase
+            else {
+                panic!("expected ClosedLoopActivation phase");
+            };
+            let expected = f64::from(gains::plant_gain_milli(
+                gains::accel_raw_per_count_to_accel_per_count(1e-6, 65536.0).unwrap(),
+            ));
+            let actual = f64::from(plant_gain_milli);
+            // 6%: the fit window's late-onset bias, as in the step-ratio test above.
+            assert!(
+                ((actual - expected) / expected).abs() < 0.06,
+                "{actual} vs {expected}"
+            );
         });
     }
 

@@ -583,15 +583,15 @@ mod tests {
             size_of::<crate::commissioning::transient_buffer::DelayTimestampOffsets>(),
             514
         );
-        assert_eq!(engine_step, 3_168);
-        assert!(engine_step <= 3_168);
-        assert_eq!(step_inner, 3_120);
-        assert!(step_inner <= 3_120);
+        assert_eq!(engine_step, 3_184);
+        assert!(engine_step <= 3_184);
+        assert_eq!(step_inner, 3_136);
+        assert!(step_inner <= 3_136);
         assert_eq!(electrical_id, 640);
         assert!(electrical_id <= 640);
         assert!(electrical_id <= 720);
-        assert_eq!(scheduled_step, 3_248);
-        assert!(scheduled_step <= 3_248);
+        assert_eq!(scheduled_step, 3_264);
+        assert!(scheduled_step <= 3_264);
     }
 
     fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {
@@ -721,6 +721,7 @@ mod tests {
             torque_filter_hz: 0,
             position_filter_hz: 0,
             flux_filter_hz: 0,
+            plant_gain_milli: 0,
         }
     }
 
@@ -753,6 +754,7 @@ mod tests {
                 torque_filter_hz: 0,
                 position_filter_hz: 0,
                 flux_filter_hz: 0,
+                plant_gain_milli: 0,
                 inner_result: Some(sample_inner_result(
                     crate::commissioning::run_types::CommissionStatus::Accepted,
                 )),
