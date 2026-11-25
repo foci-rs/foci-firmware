@@ -329,6 +329,10 @@ pub enum CommissionError {
     /// rest timeout.
     /// Code 125.
     GainFloorAxisNotAtRest,
+    /// The gain-floor phase started without the inner result it needs; an internal state error,
+    /// not a hardware fault.
+    /// Code 126.
+    GainFloorStateMissing,
 }
 
 impl CommissionError {
@@ -410,6 +414,7 @@ impl CommissionError {
             Self::CurrentGainUnrepresentable => 121,
             Self::ResistanceBusVoltageOutOfRange => 122,
             Self::GainFloorAxisNotAtRest => 125,
+            Self::GainFloorStateMissing => 126,
         }
     }
 
@@ -491,5 +496,6 @@ impl CommissionError {
         (Self::CurrentGainUnrepresentable, 121),
         (Self::ResistanceBusVoltageOutOfRange, 122),
         (Self::GainFloorAxisNotAtRest, 125),
+        (Self::GainFloorStateMissing, 126),
     ];
 }

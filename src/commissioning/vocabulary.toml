@@ -1025,6 +1025,14 @@ reason = "gain floor axis not at rest"
 retired = false
 phrase = "the axis kept moving between the gain-floor measurement pulses; leave it free to settle and try again"
 
+[[error]]
+ident = "GainFloorStateMissing"
+wire_code = 126
+doc = "The gain-floor phase started without the inner result it needs; an internal state error, not a hardware fault."
+reason = "gain floor state missing (internal error)"
+retired = false
+phrase = "an internal firmware state error occurred in the gain-floor phase; this is not a wiring fault, please report it"
+
 [[level]]
 ident = "Info"
 wire_code = 1

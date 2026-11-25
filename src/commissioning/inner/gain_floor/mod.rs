@@ -213,7 +213,7 @@ where
         _ => None,
     };
     let Some(inner_result) = inner_result else {
-        return super::fail_inner(phase, CommissionError::Spi);
+        return super::fail_inner(phase, CommissionError::GainFloorStateMissing);
     };
 
     let flux_p = PidPGain::new(inner_result.flux_p).unwrap_or(PidPGain::ZERO);
@@ -950,6 +950,26 @@ mod tests {
                 StepResult::InnerFailed(CommissionError::Spi)
             ));
             assert!(log.is_empty());
+        });
+    }
+
+    #[test]
+    fn a_missing_inner_result_fails_as_an_internal_state_error_not_a_bus_error() {
+        pollster::block_on(async {
+            let mut phase = gain_floor_phase(2000, 4_000);
+            if let InnerPhase::GainFloorMeasurement { inner_result, .. } = &mut phase {
+                *inner_result = None;
+            }
+            let mut backend = MockBackend::new();
+            backend.advance_elapsed_on_delay = true;
+            backend.script_gain_floor_capture = Some(ideal_plant());
+
+            let result = drive_to_completion(&mut phase, &mut backend).await;
+
+            assert!(matches!(
+                result,
+                StepResult::InnerFailed(CommissionError::GainFloorStateMissing)
+            ));
         });
     }
 
