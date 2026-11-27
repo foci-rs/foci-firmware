@@ -1,8 +1,13 @@
 pub(crate) const OUTER_FLOOR_REFERENCE_BANDWIDTH_HZ: u32 = 1000;
 
-const REFERENCE_TO_VELOCITY_BANDWIDTH_RATIO: f32 = 17.0;
+// A calibration against tuned belt axes, not a physical bandwidth: the plant gain comes from the
+// first milliseconds of a torque pulse, which see mostly the rotor. A ratio of 17 reproduced the
+// original hand tune; tuned axes sit about 1.5 times higher.
+const REFERENCE_TO_VELOCITY_BANDWIDTH_RATIO: f32 = 17.0 / 1.5;
 const VELOCITY_I_TO_P_NUMERATOR: u32 = 1;
-const VELOCITY_I_TO_P_DENOMINATOR: u32 = 2;
+// Tied to the 1.5 above: `velocity_i` is calibrated at half of the hand-tune `velocity_p`, so
+// the denominator is twice that factor.
+const VELOCITY_I_TO_P_DENOMINATOR: u32 = 3;
 
 // Homing runs without velocity feedforward, so its lag scales inversely with `position_p`.
 const REFERENCE_TO_POSITION_BANDWIDTH_RATIO: f32 = 9.0;
@@ -106,29 +111,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn live_rig_plant_lands_inside_the_expected_velocity_p_range() {
-        let velocity_p =
-            compute_velocity_p(16.7, OUTER_FLOOR_REFERENCE_BANDWIDTH_HZ).expect("representable");
-        assert!(
-            (350..=900).contains(&velocity_p.raw()),
-            "{}",
-            velocity_p.raw()
-        );
+    fn velocity_p_is_one_and_a_half_times_the_original_calibration() {
+        let x =
+            compute_velocity_p(19.5, OUTER_FLOOR_REFERENCE_BANDWIDTH_HZ).expect("representable");
+        let y =
+            compute_velocity_p(19.2, OUTER_FLOOR_REFERENCE_BANDWIDTH_HZ).expect("representable");
+        assert_eq!(x.raw(), 763);
+        assert_eq!(y.raw(), 775);
     }
 
     #[test]
-    fn velocity_i_is_half_of_velocity_p_rounded_up() {
-        let velocity_p = foci_tmc4671::pid::PidPGain::new(441).expect("valid");
-        assert_eq!(
-            compute_velocity_i(velocity_p).expect("representable").raw(),
-            221
-        );
+    fn velocity_i_is_a_third_of_velocity_p_rounded_up() {
+        let i = |p: u16| {
+            compute_velocity_i(foci_tmc4671::pid::PidPGain::new(p).expect("valid"))
+                .expect("representable")
+                .raw()
+        };
+        assert_eq!(i(441), 147);
+        assert_eq!(i(763), 255);
+        assert_eq!(i(1), 1);
     }
 
     #[test]
     fn velocity_p_round_up_never_down() {
         let velocity_p = compute_velocity_p(28.9, 600).expect("representable");
-        assert_eq!(velocity_p.raw(), 206);
+        assert_eq!(velocity_p.raw(), 309);
+    }
+
+    #[test]
+    fn a_low_plant_gain_still_gives_a_representable_velocity_p() {
+        let velocity_p =
+            compute_velocity_p(0.5, OUTER_FLOOR_REFERENCE_BANDWIDTH_HZ).expect("representable");
+        assert_eq!(velocity_p.raw(), 29_725);
     }
 
     #[test]

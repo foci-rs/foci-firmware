@@ -1035,7 +1035,7 @@ mod tests {
                         position_p.raw(),
                         crate::pid::DEFAULT_OUTER_GAINS.position_p.raw()
                     );
-                    assert_eq!(velocity_p.raw(), 100);
+                    assert_eq!(velocity_p.raw(), 150);
                     assert_eq!(velocity_i.raw(), 50);
                     assert_eq!(position_i, PidIGain::ZERO);
                     assert_eq!(position_p.raw(), 164);
@@ -1177,7 +1177,7 @@ mod tests {
                     position_p,
                     ..
                 } => {
-                    assert_eq!(velocity_p.raw(), 100);
+                    assert_eq!(velocity_p.raw(), 150);
                     assert_eq!(position_p.raw(), 164);
                 }
                 other => panic!("expected ClosedLoopActivation phase, got {other:?}"),
