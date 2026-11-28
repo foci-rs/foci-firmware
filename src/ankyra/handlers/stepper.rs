@@ -90,7 +90,11 @@ pub fn queue_step(ctx: &mut dyn StepperQueue, oid: u8, interval: u32, count: u16
         defmt::error!("queue_step: oid={} channel={} {}", oid, channel, error);
         if ctx.enter_shutdown() {
             let clock = ctx.now();
-            ctx.send_shutdown(ShutdownReason::QueueStepFailed, clock);
+            let reason = match error {
+                crate::context::StepperEnqueueError::FaultPending(fault) => fault.shutdown_reason(),
+                _ => ShutdownReason::QueueStepFailed,
+            };
+            ctx.send_shutdown(reason, clock);
         }
     }
 }
@@ -541,6 +545,38 @@ mod tests {
         );
         assert_eq!(ctx.last_shutdown, None);
         assert_eq!(sender.diagnostics.as_slice(), &[]);
+    }
+
+    #[test]
+    fn queue_step_shuts_down_with_the_fault_that_stopped_the_timer() {
+        use crate::context::{PendingFault, StepperEnqueueError};
+
+        for (error, reason) in [
+            (
+                StepperEnqueueError::FaultPending(PendingFault::DeadlineMiss),
+                ShutdownReason::StepperTooFarInPast,
+            ),
+            (
+                StepperEnqueueError::FaultPending(PendingFault::TmcFault),
+                ShutdownReason::Tmc4671Fault,
+            ),
+            (
+                StepperEnqueueError::QueueFull {
+                    channel: 0,
+                    queue_len: 1023,
+                },
+                ShutdownReason::QueueStepFailed,
+            ),
+        ] {
+            let mut ctx = MockCtx::new();
+            let mut sender = MockSender::new();
+            foci_klipper::commands::stepper::config_stepper_channel(ctx.state(), 10, 0).unwrap();
+            ctx.queue_result = Err(error);
+
+            queue_step(&mut ctx, &mut sender, 10, 100, 7, 0);
+
+            assert_eq!(ctx.last_shutdown, Some(reason));
+        }
     }
 
     fn commissioning_owned_channel0() -> &'static crate::state::tmc::TmcChannelState {

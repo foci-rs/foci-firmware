@@ -5,6 +5,7 @@ use foci_klipper::commands::stepper::{QueueStepResult, queue_step_hw, reset_step
 use foci_klipper::stepper::StepMove;
 
 use super::trsync::TriggerDomainState;
+pub use crate::state::stepper::PendingFault;
 
 /// Handler-facing stepper operations; step-timer and stop-check helpers used only by the RTIC task
 /// graph live in the board-hook traits.
@@ -35,9 +36,18 @@ impl StepperDrainStats {
 #[derive(Debug, Clone, PartialEq, Eq, defmt::Format)]
 pub enum StepperEnqueueError {
     Command(CommandError),
-    QueueFull { channel: u8, queue_len: usize },
-    ZeroCount { channel: u8 },
-    MissingMotionScale { channel: u8 },
+    QueueFull {
+        channel: u8,
+        queue_len: usize,
+    },
+    ZeroCount {
+        channel: u8,
+    },
+    MissingMotionScale {
+        channel: u8,
+    },
+    /// The queue is full because a raised fault stopped the step timer.
+    FaultPending(PendingFault),
 }
 
 /// Board hook that keeps `TriggerDomain` timer state and the P1 mirror in sync.
@@ -59,6 +69,11 @@ pub trait StepperQueueBoard: StepperTimerStateBoard {
     fn prepare_and_enqueue(&mut self, channel: u8, move_: StepMove) -> Result<usize, usize>;
 
     fn motor_armed(&self, channel: u8) -> bool;
+
+    /// The fault the step ISR raised that the control loop has not yet contained.
+    fn pending_fault(&self) -> Option<PendingFault> {
+        crate::state::stepper::pending_fault()
+    }
 
     fn record_discarded_segment(&mut self, _channel: u8, _steps: u32) {}
 
@@ -145,7 +160,10 @@ pub fn queue_step_move<B: StepperQueueBoard + ?Sized>(
         .prepare_and_enqueue(channel, move_)
         .map_err(|queue_len| {
             board.record_queue_full(channel, queue_len);
-            StepperEnqueueError::QueueFull { channel, queue_len }
+            board.pending_fault().map_or(
+                StepperEnqueueError::QueueFull { channel, queue_len },
+                StepperEnqueueError::FaultPending,
+            )
         })?;
 
     board.record_queued_segment(channel, u32::from(move_.count), queue_len);
@@ -245,6 +263,7 @@ mod tests {
         queue_len: usize,
         motor_armed: bool,
         queue_has_moves: bool,
+        fault: Option<PendingFault>,
         drain_stats: StepperDrainStats,
         mirror: [bool; foci_klipper::state::NUM_STEPPERS],
         events: heapless::Vec<Event, 16>,
@@ -261,6 +280,7 @@ mod tests {
                 queue_len: 1,
                 motor_armed: false,
                 queue_has_moves: false,
+                fault: None,
                 drain_stats: StepperDrainStats::ZERO,
                 mirror: [false; foci_klipper::state::NUM_STEPPERS],
                 events: heapless::Vec::new(),
@@ -302,6 +322,10 @@ mod tests {
 
         fn motor_armed(&self, _channel: u8) -> bool {
             self.motor_armed
+        }
+
+        fn pending_fault(&self) -> Option<PendingFault> {
+            self.fault
         }
 
         fn record_discarded_segment(&mut self, channel: u8, steps: u32) {
@@ -571,6 +595,39 @@ mod tests {
             })
         );
         assert_eq!(board.events.as_slice(), &[Event::QueueFull(0, 7)]);
+    }
+
+    #[test]
+    fn queue_full_with_a_pending_fault_reports_the_fault() {
+        for fault in [PendingFault::DeadlineMiss, PendingFault::TmcFault] {
+            let mut state = TriggerDomainState::new();
+            let mut board = MockStepperBoard {
+                enqueue_full: true,
+                queue_len: 7,
+                fault: Some(fault),
+                ..MockStepperBoard::default()
+            };
+
+            assert_eq!(
+                queue_step_move(&mut state, &mut board, 0, StepMove::new(100, 4, 0)),
+                Err(StepperEnqueueError::FaultPending(fault))
+            );
+            assert_eq!(board.events.as_slice(), &[Event::QueueFull(0, 7)]);
+        }
+    }
+
+    #[test]
+    fn a_pending_fault_does_not_fail_a_move_that_fits() {
+        let mut state = TriggerDomainState::new();
+        let mut board = MockStepperBoard {
+            fault: Some(PendingFault::DeadlineMiss),
+            ..MockStepperBoard::default()
+        };
+
+        assert_eq!(
+            queue_step_move(&mut state, &mut board, 0, StepMove::new(100, 4, 0)),
+            Ok(())
+        );
     }
 
     #[test]

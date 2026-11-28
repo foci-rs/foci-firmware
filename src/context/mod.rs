@@ -6,7 +6,7 @@ pub mod stepper_reconcile;
 pub mod tmc;
 pub mod trsync;
 
-pub use stepper::{StepperEnqueueError, StepperHost};
+pub use stepper::{PendingFault, StepperEnqueueError, StepperHost};
 pub use tmc::TmcHost;
 pub use trsync::TrsyncHost;
 

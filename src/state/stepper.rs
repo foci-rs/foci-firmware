@@ -11,6 +11,38 @@ pub const NO_STEPPER_CHANNEL: u8 = u8::MAX;
 /// Channel that first observed a fatal step deadline miss.
 pub static STEPPER_DEADLINE_MISS_CHANNEL: AtomicU8 = AtomicU8::new(NO_STEPPER_CHANNEL);
 
+/// A fatal fault the step ISR has raised and the control loop has not yet contained.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
+pub enum PendingFault {
+    /// A step deadline was missed and the step timer was stopped.
+    DeadlineMiss,
+    /// A TMC4671 STATUS interrupt raised the disable signal.
+    TmcFault,
+}
+
+impl PendingFault {
+    /// The shutdown the control loop will report for this fault.
+    pub const fn shutdown_reason(self) -> crate::shutdown::ShutdownReason {
+        match self {
+            Self::DeadlineMiss => crate::shutdown::ShutdownReason::StepperTooFarInPast,
+            Self::TmcFault => crate::shutdown::ShutdownReason::Tmc4671Fault,
+        }
+    }
+}
+
+/// The fault raised but not yet contained, if any. A missed deadline takes precedence.
+pub fn pending_fault() -> Option<PendingFault> {
+    use core::sync::atomic::Ordering::Relaxed;
+
+    if STEPPER_DEADLINE_MISS_CHANNEL.load(Relaxed) != NO_STEPPER_CHANNEL {
+        Some(PendingFault::DeadlineMiss)
+    } else if crate::state::tmc::TMC_DISABLE_SIGNAL.signaled() {
+        Some(PendingFault::TmcFault)
+    } else {
+        None
+    }
+}
+
 /// Cross-priority runtime state for one stepper channel.
 pub struct StepperChannelState {
     pub position_target: AtomicI32,
