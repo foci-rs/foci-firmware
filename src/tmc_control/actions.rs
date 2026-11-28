@@ -24,6 +24,14 @@ pub enum ShutdownReason {
     AdcCurrentClipped,
     /// `STATUS_FLAGS` reported a non-clipping TMC fault.
     TmcFault,
+    /// An enable was rejected because the PI representation could not be verified.
+    EnableRejectedPiRepresentation,
+    /// An enable was rejected because the arm-time TMC state verify failed.
+    EnableRejectedSentinelVerify,
+    /// An enable was rejected because releasing the offset headroom failed.
+    EnableRejectedHeadroomRelease,
+    /// An enable was rejected because the motor is not calibrated and the host gate is closed.
+    EnableRejectedNotCalibrated,
 }
 
 /// Whether a board-local request handler should run the tick tail after a request.

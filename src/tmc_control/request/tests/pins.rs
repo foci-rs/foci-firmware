@@ -1,6 +1,6 @@
 //! Characterization pins for the request handler's refusal and admission branches.
 //!
-//! Every test here passes on the unchanged handler. Each guards one branch that no other test
+//! Each test guards one branch that no other test
 //! reaches, so that splitting the handler cannot reorder, drop or reclassify it unnoticed.
 
 use super::*;
@@ -96,6 +96,14 @@ fn assert_refused(observed: &Observed) {
     assert_eq!(observed.board.arm_calls, 0);
 }
 
+fn assert_enable_shuts_down(observed: &Observed, reason: ShutdownReason) {
+    assert_eq!(observed.outcome.tail, TmcControlRequestTail::SkipTickTail);
+    assert_eq!(observed.outcome.shutdown, Some(reason));
+    assert_eq!(observed.runtime.pending_commission_kind(), None);
+    assert_eq!(observed.board.arm_calls, 0);
+    assert!(!observed.runtime.is_motor_enabled());
+}
+
 fn assert_single_reply_on_channel_zero(observed: &Observed) {
     assert_eq!(observed.board.replies.len(), 1);
     assert_eq!(observed.board.reply_channels, std::vec![0]);
@@ -171,7 +179,7 @@ async fn enable_is_refused_while_the_host_auto_calibrate_gate_is_closed() {
     ))
     .await;
 
-    assert_refused(&observed);
+    assert_enable_shuts_down(&observed, ShutdownReason::EnableRejectedNotCalibrated);
     assert!(observed.board.replies.is_empty());
     assert!(observed.spi.write_attempts.is_empty() && observed.spi.read_requests.is_empty());
 }
@@ -194,10 +202,34 @@ async fn enable_is_refused_without_a_verified_pi_representation_and_does_not_arm
     ))
     .await;
 
-    assert_refused(&observed);
-    assert!(!observed.runtime.is_motor_enabled());
+    assert_enable_shuts_down(&observed, ShutdownReason::EnableRejectedPiRepresentation);
     assert_eq!(observed.board.motor_arm_events, 0);
     assert!(observed.board.replies.is_empty());
+}
+
+#[fixture_test]
+async fn enable_that_fails_the_sentinel_verify_disarms_and_shuts_down() {
+    let mut board = RecordingBoard::fall_through();
+    board.arm_result = Err(CommissionError::ChipResetDetected);
+    let mut runtime = fresh_runtime();
+    runtime.seed().calibrated(true).apply();
+
+    let observed = std::boxed::Box::pin(drive(
+        request(TmcRequestKind::SetEnable(true)),
+        runtime,
+        board,
+        RuntimeMockSpi::default(),
+    ))
+    .await;
+
+    assert_eq!(observed.outcome.tail, TmcControlRequestTail::SkipTickTail);
+    assert_eq!(
+        observed.outcome.shutdown,
+        Some(ShutdownReason::EnableRejectedSentinelVerify)
+    );
+    assert_eq!(observed.board.disarm_calls, 1);
+    assert_eq!(observed.board.motor_arm_events, 0);
+    assert!(!observed.runtime.is_motor_enabled());
 }
 
 #[fixture_test]
@@ -737,8 +769,7 @@ async fn enable_is_refused_when_the_auto_calibrate_headroom_release_fails() {
     ))
     .await;
 
-    assert_refused(&observed);
-    assert!(!observed.runtime.is_motor_enabled());
+    assert_enable_shuts_down(&observed, ShutdownReason::EnableRejectedHeadroomRelease);
     assert!(observed.board.replies.is_empty());
 }
 

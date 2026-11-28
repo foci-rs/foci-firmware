@@ -321,6 +321,14 @@ where
     }
 }
 
+/// Outcome of an enable that left the motor unarmed with no calibration started.
+///
+/// The host has no reply for an enable and would keep sending moves to a motor that never steps,
+/// so the rejection shuts the MCU down with its own reason.
+const fn enable_rejected(reason: ShutdownReason) -> TmcControlRequestOutcome {
+    TmcControlRequestOutcome::shutdown(reason, TmcControlRequestTail::SkipTickTail)
+}
+
 /// Handle a motor enable or disable request.
 async fn handle_set_enable_request<Spi, Board>(
     enabled: bool,
@@ -339,21 +347,21 @@ where
                 return TmcControlRequestOutcome::skip_tick_tail();
             }
             if !crate::tmc::auto_calibrate_on_enable_allowed(board.channel()) {
-                defmt::warn!("Auto-calibrate rejected: host gate closed");
-                return TmcControlRequestOutcome::skip_tick_tail();
+                defmt::error!("Motor enable rejected: not calibrated and host gate closed");
+                return enable_rejected(ShutdownReason::EnableRejectedNotCalibrated);
             }
             if runtime
                 .release_offset_headroom(tmc, board.tmc_state())
                 .await
                 .is_err()
             {
-                defmt::warn!("Auto-calibrate rejected: offset headroom release failed");
-                return TmcControlRequestOutcome::skip_tick_tail();
+                defmt::error!("Motor enable rejected: offset headroom release failed");
+                return enable_rejected(ShutdownReason::EnableRejectedHeadroomRelease);
             }
         }
         if !pi_representation_available(tmc, board.tmc_state()).await {
             defmt::error!("Motor enable rejected: PI representation unavailable");
-            return TmcControlRequestOutcome::skip_tick_tail();
+            return enable_rejected(ShutdownReason::EnableRejectedPiRepresentation);
         }
         if !runtime.is_calibrated() {
             if board
@@ -392,7 +400,7 @@ where
             if let Err(error) = board.arm_motor(runtime, tmc, post_action).await {
                 defmt::error!("Motor enable rejected by sentinel verify: {}", error);
                 board.disarm_motor(runtime, tmc).await;
-                return TmcControlRequestOutcome::skip_tick_tail();
+                return enable_rejected(ShutdownReason::EnableRejectedSentinelVerify);
             }
 
             defmt::info!("Motor enabled (calibrated, step/dir armed)");
