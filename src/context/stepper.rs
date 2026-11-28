@@ -168,7 +168,10 @@ pub fn queue_step_move<B: StepperQueueBoard + ?Sized>(
 
     board.record_queued_segment(channel, u32::from(move_.count), queue_len);
 
-    if !state.stepper_stop[stepper_idx].timer_active && board.motor_armed(channel) {
+    if !state.stepper_stop[stepper_idx].timer_active
+        && board.motor_armed(channel)
+        && board.pending_fault().is_none()
+    {
         board.arm_queue_step_timer(state, stepper_idx, channel);
     }
     Ok(())
@@ -628,6 +631,24 @@ mod tests {
             queue_step_move(&mut state, &mut board, 0, StepMove::new(100, 4, 0)),
             Ok(())
         );
+    }
+
+    #[test]
+    fn a_stopped_step_timer_is_not_rearmed_while_a_fault_is_pending() {
+        let mut state = TriggerDomainState::new();
+        let mut board = MockStepperBoard {
+            motor_armed: true,
+            fault: Some(PendingFault::DeadlineMiss),
+            ..MockStepperBoard::default()
+        };
+
+        assert_eq!(
+            queue_step_move(&mut state, &mut board, 0, StepMove::new(100, 8, 0)),
+            Ok(())
+        );
+
+        assert_eq!(board.events.as_slice(), &[Event::Queued(0, 8, 1)]);
+        assert!(!state.stepper_stop[0].timer_active);
     }
 
     #[test]
