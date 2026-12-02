@@ -149,7 +149,13 @@ impl<'d, B: ControlBoard<N>, const N: usize> TmcControlLoop<'d, B, N> {
                 None => None,
             };
             match result {
-                Some(Ok(())) => {}
+                Some(Ok(cleared)) => {
+                    if let Some(flags) = cleared {
+                        tmc_state(ch)
+                            .commissioning
+                            .store_bootstrap_cleared_flags(flags);
+                    }
+                }
                 Some(Err(failure)) => self
                     .board
                     .enter_shutdown(ShutdownKind::Reason(failure.shutdown_reason(ch))),

@@ -317,7 +317,10 @@ impl ChannelDriver {
             }
             BootstrapStep::SafetyBootstrap => {
                 match bootstrap_tmc_safety(backend, self.channel(), ctx.status_mask).await {
-                    Ok(()) => {
+                    Ok(cleared) => {
+                        if let Some(flags) = cleared {
+                            tmc_state.commissioning.store_bootstrap_cleared_flags(flags);
+                        }
                         self.phase = DriverPhase::Ready;
                         return UnitOutcome::Ready;
                     }

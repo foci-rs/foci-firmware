@@ -1,6 +1,6 @@
 //! Commissioning-run flags and the cached `ADC_VM` offset for one TMC4671 channel.
 
-use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, Ordering};
 
 /// Cached `ADC_VM` mode-5 offset evidence for one TMC channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
@@ -11,10 +11,12 @@ pub struct AdcVmOffsetSnapshot {
     pub sample_count: u8,
 }
 
-/// Commissioning-run flags, encoder direction and the cached `ADC_VM` startup offset.
+/// Commissioning-run flags, encoder direction, the cached `ADC_VM` startup offset and the
+/// critical `STATUS_FLAGS` the boot bootstrap cleared.
 pub struct CommissioningState {
     adc_vm_offset_raw: AtomicU16,
     adc_vm_offset_sample_count: AtomicU8,
+    bootstrap_cleared_flags: AtomicU32,
     /// Encoder direction last written to `ABN_DECODER_MODE`.
     pub encoder_reversed: AtomicBool,
     /// Set while a commissioning run is in progress on this channel.
@@ -33,6 +35,7 @@ impl CommissioningState {
         Self {
             adc_vm_offset_raw: AtomicU16::new(0),
             adc_vm_offset_sample_count: AtomicU8::new(0),
+            bootstrap_cleared_flags: AtomicU32::new(0),
             encoder_reversed: AtomicBool::new(false),
             commission_in_flight: AtomicBool::new(false),
             cancel_requested: AtomicBool::new(false),
@@ -40,7 +43,8 @@ impl CommissioningState {
         }
     }
 
-    /// Restore the run flags to their defaults; the `ADC_VM` offset cache is left untouched.
+    /// Restore the run flags to their defaults; the `ADC_VM` offset cache and the cleared boot
+    /// flags are left untouched.
     pub fn reset(&self) {
         self.encoder_reversed.store(false, Ordering::Relaxed);
         self.commission_in_flight.store(false, Ordering::Relaxed);
@@ -54,6 +58,19 @@ impl CommissioningState {
         self.adc_vm_offset_raw.store(offset_raw, Ordering::Relaxed);
         self.adc_vm_offset_sample_count
             .store(sample_count, Ordering::Relaxed);
+    }
+
+    /// Record the critical `STATUS_FLAGS` the boot bootstrap found latched and cleared.
+    pub fn store_bootstrap_cleared_flags(&self, flags: u32) {
+        self.bootstrap_cleared_flags.store(flags, Ordering::Relaxed);
+    }
+
+    /// Take the cleared boot flags so they are reported to the host once.
+    pub fn take_bootstrap_cleared_flags(&self) -> Option<u32> {
+        match self.bootstrap_cleared_flags.swap(0, Ordering::Relaxed) {
+            0 => None,
+            flags => Some(flags),
+        }
     }
 
     /// Return the cached `ADC_VM` startup offset when one has been captured.

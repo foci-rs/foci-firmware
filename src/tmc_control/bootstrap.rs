@@ -17,8 +17,8 @@ pub enum TmcSafetyBootstrapStage {
     /// Clearing pending `STATUS_FLAGS` failed.
     StatusFlagsClear,
     /// `STATUS_FLAGS` still has a bit set that the corrected `status_mask`
-    /// considers critical: a genuinely live fault, not a masked-out stale
-    /// bit. Carries the observed flags for diagnostics.
+    /// considers critical after the flags were cleared: a genuinely live fault,
+    /// not a latch or a masked-out stale bit. Carries the flags read back.
     RetainedCriticalFault { flags: u32 },
 }
 
@@ -86,8 +86,8 @@ async fn retry_plain_read<B: CommissionRegisterIo>(
 /// Permit for the boot-time `STATUS_FLAGS` clear.
 ///
 /// The bootstrap clear runs before the fault interlock has any state to consult, so it does not go
-/// through `commissioning::interlock`. Its precondition is the retained-critical-fault check in
-/// [`bootstrap_tmc_safety`], and only that function constructs this token.
+/// through `commissioning::interlock`. Its precondition is that the stage is still disabled at
+/// boot, which [`bootstrap_tmc_safety`] runs under, and only that function constructs this token.
 struct BootstrapClear(());
 
 impl StatusClearPermit for BootstrapClear {}
@@ -111,20 +111,23 @@ async fn retry_status_flags_clear<B: CommissionRegisterIo>(
 ///
 /// Writes `ADC_VM_LIMITS` to its maximum-safe value, writes `status_mask`
 /// to `STATUS_MASK`, then reads back `STATUS_FLAGS`. A critical bit set in the
-/// readback fails with `RetainedCriticalFault` without clearing the flags;
-/// otherwise `STATUS_FLAGS` is cleared. `channel` is used for diagnostics only.
+/// readback is a latch the chip kept across a reset: the stage is disabled at
+/// this point, so the flags are cleared and read back. A latch that stays down
+/// is recovered and its flags are returned; one that re-asserts is a live fault
+/// and fails with `RetainedCriticalFault`. `STATUS_FLAGS` is then cleared.
+/// `channel` is used for diagnostics only.
 ///
 /// # Errors
 ///
 /// Returns `Err` if any SPI write-verify or read exhausts its retry
 /// budget (`AdcVmLimitsWrite`, `StatusMaskWrite`, `StatusFlagsRead`,
-/// `StatusFlagsClear`), or if a retained critical fault is detected
-/// (`RetainedCriticalFault`).
+/// `StatusFlagsClear`), or if a critical fault survives the clear
+/// (`RetainedCriticalFault`, carrying the flags read back).
 pub async fn bootstrap_tmc_safety<B: CommissionRegisterIo>(
     backend: &mut B,
     channel: u8,
     status_mask: u32,
-) -> Result<(), TmcSafetyBootstrapFailure> {
+) -> Result<Option<u32>, TmcSafetyBootstrapFailure> {
     backend
         .write_register_verified(ADC_VM_LIMITS, u32::MAX)
         .await
@@ -142,21 +145,41 @@ pub async fn bootstrap_tmc_safety<B: CommissionRegisterIo>(
         .map_err(|()| TmcSafetyBootstrapFailure {
             stage: TmcSafetyBootstrapStage::StatusFlagsRead,
         })?;
+    let mut cleared = None;
     if flags & status_mask != 0 {
         defmt::error!(
-            "TMC4671 channel {} safety bootstrap: retained critical fault, STATUS_FLAGS={:#010x}",
+            "TMC4671 channel {} safety bootstrap: latched critical fault, STATUS_FLAGS={:#010x}",
             channel,
             flags
         );
-        return Err(TmcSafetyBootstrapFailure {
-            stage: TmcSafetyBootstrapStage::RetainedCriticalFault { flags },
-        });
+        retry_status_flags_clear(backend, &BootstrapClear(()))
+            .await
+            .map_err(|()| TmcSafetyBootstrapFailure {
+                stage: TmcSafetyBootstrapStage::StatusFlagsClear,
+            })?;
+        let after = retry_plain_read(backend, STATUS_FLAGS)
+            .await
+            .map_err(|()| TmcSafetyBootstrapFailure {
+                stage: TmcSafetyBootstrapStage::StatusFlagsRead,
+            })?;
+        if after & status_mask != 0 {
+            defmt::error!(
+                "TMC4671 channel {} safety bootstrap: fault persists after clear, STATUS_FLAGS={:#010x}",
+                channel,
+                after
+            );
+            return Err(TmcSafetyBootstrapFailure {
+                stage: TmcSafetyBootstrapStage::RetainedCriticalFault { flags: after },
+            });
+        }
+        cleared = Some(flags);
     }
     retry_status_flags_clear(backend, &BootstrapClear(()))
         .await
         .map_err(|()| TmcSafetyBootstrapFailure {
             stage: TmcSafetyBootstrapStage::StatusFlagsClear,
-        })
+        })?;
+    Ok(cleared)
 }
 
 /// Return the lowest channel whose bootstrap failed without consuming results.
@@ -196,7 +219,7 @@ mod tests {
                 let mut backend = MockBackend::new();
                 let result = bootstrap_tmc_safety(&mut backend, 0, mask).await;
 
-                assert_eq!(result, Ok(()));
+                assert_eq!(result, Ok(None));
                 assert_eq!(backend.spi_log.len(), 6);
                 assert!(
                     matches!(backend.spi_log[0], SpiOp::Write(addr, u32::MAX) if addr == ADC_VM_LIMITS.addr())
@@ -234,7 +257,7 @@ mod tests {
 
                 let result = bootstrap_tmc_safety(&mut backend, 0, MASKS[0]).await;
 
-                assert_eq!(result, Ok(()), "transient stage {index}");
+                assert_eq!(result, Ok(None), "transient stage {index}");
                 assert_eq!(backend.spi_log.len(), 7, "transient stage {index}");
             }
         });
@@ -287,7 +310,25 @@ mod tests {
     }
 
     #[test]
-    fn tmc_safety_bootstrap_detects_retained_critical_fault_and_skips_clear() {
+    fn tmc_safety_bootstrap_clears_a_latched_critical_fault_and_reports_its_flags() {
+        pollster::block_on(async {
+            let mut backend = MockBackend::new();
+            backend.read_override_remaining = Some((STATUS_FLAGS.addr(), MASKS[0], 1));
+
+            let result = bootstrap_tmc_safety(&mut backend, 0, MASKS[0]).await;
+
+            assert_eq!(result, Ok(Some(MASKS[0])));
+            assert_eq!(backend.spi_log.len(), 8);
+            assert!(
+                matches!(backend.spi_log[5], SpiOp::Write(addr, 0) if addr == STATUS_FLAGS.addr()),
+                "the latch is cleared before it is read back"
+            );
+            assert!(matches!(backend.spi_log[6], SpiOp::Read));
+        });
+    }
+
+    #[test]
+    fn tmc_safety_bootstrap_fails_when_a_critical_fault_survives_the_clear() {
         pollster::block_on(async {
             let mut backend = MockBackend::new();
             backend.read_override = Some((STATUS_FLAGS.addr(), MASKS[0]));
@@ -300,8 +341,24 @@ mod tests {
                     stage: TmcSafetyBootstrapStage::RetainedCriticalFault { flags: MASKS[0] },
                 })
             );
-            assert_eq!(backend.spi_log.len(), 5);
-            assert!(matches!(backend.spi_log[4], SpiOp::Read));
+            assert_eq!(backend.spi_log.len(), 7);
+            assert!(matches!(backend.spi_log[6], SpiOp::Read));
+        });
+    }
+
+    #[test]
+    fn tmc_safety_bootstrap_fails_when_the_latched_fault_cannot_be_cleared() {
+        pollster::block_on(async {
+            let mut backend = MockBackend::new();
+            backend.read_override = Some((STATUS_FLAGS.addr(), MASKS[0]));
+            backend.fail_on_write = Some(STATUS_FLAGS.addr());
+
+            let result = bootstrap_tmc_safety(&mut backend, 0, MASKS[0]).await;
+
+            assert_eq!(
+                result,
+                Err(failure(TmcSafetyBootstrapStage::StatusFlagsClear))
+            );
         });
     }
 
@@ -313,7 +370,7 @@ mod tests {
 
             let result = bootstrap_tmc_safety(&mut backend, 0, MASKS[0]).await;
 
-            assert_eq!(result, Ok(()));
+            assert_eq!(result, Ok(None));
             assert_eq!(backend.spi_log.len(), 6);
             assert!(
                 matches!(backend.spi_log[5], SpiOp::Write(addr, 0) if addr == STATUS_FLAGS.addr())

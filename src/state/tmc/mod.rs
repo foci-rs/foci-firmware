@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn tmc_channel_state_size_is_pinned() {
-        assert_eq!(size_of::<TmcChannelState>(), 332);
+        assert_eq!(size_of::<TmcChannelState>(), 336);
     }
 
     #[test]
@@ -285,6 +285,23 @@ mod tests {
         channel.reset();
 
         assert_eq!(channel.arming.motor_sentinel.load(Relaxed), 0);
+    }
+
+    #[test]
+    fn cleared_boot_flags_are_taken_once_and_survive_a_reset() {
+        let channel = TmcChannelState::new();
+        assert_eq!(channel.commissioning.take_bootstrap_cleared_flags(), None);
+
+        channel
+            .commissioning
+            .store_bootstrap_cleared_flags(0x0400_0000);
+        channel.reset();
+
+        assert_eq!(
+            channel.commissioning.take_bootstrap_cleared_flags(),
+            Some(0x0400_0000)
+        );
+        assert_eq!(channel.commissioning.take_bootstrap_cleared_flags(), None);
     }
 
     #[test]
