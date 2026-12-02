@@ -10,6 +10,9 @@ pub mod last_panic_kind {
     pub const RUST_PANIC: u8 = 1;
     /// CPU `HardFault`; `pc` locates it.
     pub const HARD_FAULT: u8 = 2;
+    /// A critical TMC4671 `STATUS_FLAGS` latch was cleared at boot; `line` is the channel and
+    /// `pc` the cleared flags.
+    pub const RETAINED_TMC_FAULT_CLEARED: u8 = 3;
 }
 
 /// Previous-boot fault record recovered from no-init RAM. `line` and `file_hash` (FNV-1a of the

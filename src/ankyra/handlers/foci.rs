@@ -124,12 +124,23 @@ pub fn foci_dump_registers(ctx: &mut dyn FociRuntimeHost, oid: u8) {
     }
 }
 
-/// Return the cached `ADC_VM` mode-5 startup offset; does not touch TMC registers.
+/// Return the cached `ADC_VM` mode-5 startup offset; does not touch TMC registers. The first call
+/// per channel also reports a critical `STATUS_FLAGS` latch the boot bootstrap cleared.
 #[klipper_command]
 pub fn foci_adc_vm_offset(ctx: &mut dyn FociRuntimeHost, oid: u8) {
-    let Some((_channel, state)) = foci_tmc_state_or_shutdown(ctx, oid) else {
+    let Some((channel, state)) = foci_tmc_state_or_shutdown(ctx, oid) else {
         return;
     };
+    if let Some(flags) = state.commissioning.take_bootstrap_cleared_flags() {
+        ::ankyra::klipper_reply!(
+            crate::ankyra::replies::FociLastBootDiagnostic,
+            oid: u8 = oid,
+            fault_kind: u8 = crate::diagnostic::last_panic_kind::RETAINED_TMC_FAULT_CLEARED,
+            line: u32 = u32::from(channel),
+            pc: u32 = flags,
+            file_hash: u32 = 0
+        );
+    }
     let Some(offset) = state.commissioning.adc_vm_offset_snapshot() else {
         ::ankyra::klipper_reply!(
             crate::ankyra::replies::FociAdcVmOffsetResult,
@@ -636,6 +647,36 @@ mod tests {
         );
         assert!(ctx.last_request.borrow().is_none());
         assert_eq!(ctx.last_shutdown, None);
+    }
+
+    #[test]
+    fn foci_adc_vm_offset_reports_a_cleared_boot_fault_once_on_its_channel() {
+        let _guard = crate::commission_dispatch::test_support::SHARED_STATE_MUTEX.blocking_lock();
+        let mut ctx = MockCtx::new(2);
+        let mut sender = MockSender::new();
+        config_stepper_channel(ctx.state(), 10, 1).unwrap();
+        let tmc_state = crate::state::tmc::tmc_channel(1).unwrap();
+        tmc_state.commissioning.store_adc_vm_offset(33_662, 8);
+        tmc_state
+            .commissioning
+            .store_bootstrap_cleared_flags(0x0400_0000);
+
+        foci_adc_vm_offset(&mut ctx, &mut sender, 10);
+        foci_adc_vm_offset(&mut ctx, &mut sender, 10);
+
+        let [reply] = sender.last_boot_diagnostics.as_slice() else {
+            panic!("a cleared boot fault is reported once");
+        };
+        assert_eq!(
+            (reply.oid, reply.fault_kind, reply.line, reply.pc),
+            (
+                10,
+                crate::diagnostic::last_panic_kind::RETAINED_TMC_FAULT_CLEARED,
+                1,
+                0x0400_0000
+            )
+        );
+        assert_eq!(sender.adc_vm_offsets.len(), 2);
     }
 
     #[test]
