@@ -528,7 +528,7 @@ mod tests {
         assert_eq!(ctx.last_shutdown, Some(ShutdownReason::ConfigStepperFailed));
     }
 
-    #[test]
+    #[fixture_test]
     fn queue_step_routes_by_stepper_oid_channel() {
         let mut ctx = MockCtx::new();
         let mut sender = MockSender::new();
@@ -547,7 +547,7 @@ mod tests {
         assert_eq!(sender.diagnostics.as_slice(), &[]);
     }
 
-    #[test]
+    #[fixture_test]
     fn queue_step_shuts_down_with_the_fault_that_stopped_the_timer() {
         use crate::context::{PendingFault, StepperEnqueueError};
 
@@ -656,7 +656,7 @@ mod tests {
         assert_eq!(ctx.last_shutdown, None);
     }
 
-    #[test]
+    #[fixture_test]
     fn set_next_step_dir_routes_by_stepper_oid_channel() {
         let mut ctx = MockCtx::new();
         let mut sender = MockSender::new();
@@ -674,7 +674,7 @@ mod tests {
         assert_eq!(sender.diagnostics.as_slice(), &[]);
     }
 
-    #[test]
+    #[fixture_test]
     fn reset_step_clock_routes_by_stepper_oid_channel() {
         let mut ctx = MockCtx::new();
         let mut sender = MockSender::new();
