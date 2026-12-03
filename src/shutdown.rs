@@ -52,6 +52,11 @@ pub enum ShutdownReason {
     TmcBootstrapCh0RetainedCriticalFault,
     TmcBootstrapCh1RetainedCriticalFault,
     TmcRequestValidationFailed,
+    TmcMotionScaleInvalid,
+    TmcMotionScaleNotIdle,
+    TmcGainOutOfRange,
+    TmcVoltageLimitOutOfRange,
+    TmcRetainedSlotOccupied,
     Tmc4671PllNotLocked,
     Tmc4671AdcCurrentClipped,
     Tmc4671Fault,
@@ -130,6 +135,11 @@ impl ShutdownReason {
                 "TMC4671 ch1 bootstrap: retained critical fault"
             }
             Self::TmcRequestValidationFailed => "TMC request validation failed",
+            Self::TmcMotionScaleInvalid => "tmc_set_motion_scale: invalid scale",
+            Self::TmcMotionScaleNotIdle => "tmc_set_motion_scale: motor armed or stepping",
+            Self::TmcGainOutOfRange => "TMC gain out of range",
+            Self::TmcVoltageLimitOutOfRange => "tmc_set_voltage_limit out of range",
+            Self::TmcRetainedSlotOccupied => "TMC request raced homing start",
             Self::Tmc4671PllNotLocked => "TMC4671: PLL not locked (clock lost)",
             Self::Tmc4671AdcCurrentClipped => "TMC4671: ADC current clipped (overcurrent)",
             Self::Tmc4671Fault => "TMC4671 fault",
@@ -363,6 +373,33 @@ macro_rules! dispatch_shutdown {
             $crate::shutdown::ShutdownReason::TmcRequestValidationFailed => {
                 ::ankyra::klipper_shutdown_from!($sender, "TMC request validation failed", $clock);
             }
+            $crate::shutdown::ShutdownReason::TmcMotionScaleInvalid => {
+                ::ankyra::klipper_shutdown_from!(
+                    $sender,
+                    "tmc_set_motion_scale: invalid scale",
+                    $clock
+                );
+            }
+            $crate::shutdown::ShutdownReason::TmcMotionScaleNotIdle => {
+                ::ankyra::klipper_shutdown_from!(
+                    $sender,
+                    "tmc_set_motion_scale: motor armed or stepping",
+                    $clock
+                );
+            }
+            $crate::shutdown::ShutdownReason::TmcGainOutOfRange => {
+                ::ankyra::klipper_shutdown_from!($sender, "TMC gain out of range", $clock);
+            }
+            $crate::shutdown::ShutdownReason::TmcVoltageLimitOutOfRange => {
+                ::ankyra::klipper_shutdown_from!(
+                    $sender,
+                    "tmc_set_voltage_limit out of range",
+                    $clock
+                );
+            }
+            $crate::shutdown::ShutdownReason::TmcRetainedSlotOccupied => {
+                ::ankyra::klipper_shutdown_from!($sender, "TMC request raced homing start", $clock);
+            }
             $crate::shutdown::ShutdownReason::Tmc4671PllNotLocked => {
                 ::ankyra::klipper_shutdown_from!(
                     $sender,
@@ -465,6 +502,15 @@ macro_rules! foci_ankyra_config {
                 "TMC4671 ch0 bootstrap: retained critical fault",
                 "TMC4671 ch1 bootstrap: retained critical fault",
                 "TMC request validation failed",
+                "tmc_set_motion_scale: invalid scale",
+                "tmc_set_motion_scale: motor armed or stepping",
+                "TMC gain out of range",
+                "tmc_set_voltage_limit out of range",
+                "TMC request raced homing start",
+                "TMC task: motion scale invalid",
+                "TMC task: motion scale not idle",
+                "TMC task: motion scale apply failed",
+                "TMC task: register request failed",
                 "TMC current limit invalid",
                 "Live gain application failed",
                 "TMC pending config apply failed",

@@ -134,14 +134,14 @@ pub fn tmc_set_motion_scale(
         Err(error) => {
             defmt::error!("tmc_set_motion_scale rejected: {}", error);
             ctx.report_motion_scale_rejection(oid, error.into());
-            shutdown_request_validation(ctx);
+            shutdown_with(ctx, ShutdownReason::TmcMotionScaleInvalid);
             return;
         }
     };
     if let Err(rejection) = ctx.motion_scale_idle(channel) {
         defmt::error!("tmc_set_motion_scale requires disarmed motor, empty queue, inactive timer");
         ctx.report_motion_scale_rejection(oid, rejection);
-        shutdown_request_validation(ctx);
+        shutdown_with(ctx, ShutdownReason::TmcMotionScaleNotIdle);
         return;
     }
     if ctx.enqueue_request(req).is_err() {
@@ -190,7 +190,7 @@ pub fn tmc_set_pid_gains(
         PidPGain::new(torque_p),
         PidIGain::new(torque_i),
     ) else {
-        shutdown_request_validation(ctx);
+        shutdown_with(ctx, ShutdownReason::TmcGainOutOfRange);
         return;
     };
     state.host_config.store_pending_inner_gains(
@@ -302,7 +302,7 @@ pub fn tmc_set_position_gains(
         PidPGain::new(velocity_p),
         PidIGain::new(velocity_i),
     ) else {
-        shutdown_request_validation(ctx);
+        shutdown_with(ctx, ShutdownReason::TmcGainOutOfRange);
         return;
     };
     state.host_config.store_pending_outer_gains(
@@ -406,10 +406,7 @@ pub fn tmc_set_voltage_limit(ctx: &mut dyn TmcWriteHost, oid: u8, voltage_limit:
         ..=crate::state::tmc::MAX_OPERATIONAL_PIDOUT_UQ_UD_LIMIT)
         .contains(&voltage_limit)
     {
-        if ctx.enter_shutdown() {
-            let clock = ctx.now();
-            ctx.send_shutdown(ShutdownReason::TmcRequestValidationFailed, clock);
-        }
+        shutdown_with(ctx, ShutdownReason::TmcVoltageLimitOutOfRange);
         return;
     }
     state
@@ -720,10 +717,10 @@ fn shutdown_invalid_tmc_channel(ctx: &mut dyn ShutdownRecovery) {
     }
 }
 
-fn shutdown_request_validation(ctx: &mut dyn ShutdownRecovery) {
+fn shutdown_with(ctx: &mut dyn ShutdownRecovery, reason: ShutdownReason) {
     if ctx.enter_shutdown() {
         let clock = ctx.now();
-        ctx.send_shutdown(ShutdownReason::TmcRequestValidationFailed, clock);
+        ctx.send_shutdown(reason, clock);
     }
 }
 
@@ -1101,7 +1098,7 @@ mod tests {
         assert!(rejected.last_request.borrow().is_none());
         assert_eq!(
             rejected.last_shutdown,
-            Some(ShutdownReason::TmcRequestValidationFailed)
+            Some(ShutdownReason::TmcGainOutOfRange)
         );
     }
 
@@ -1218,7 +1215,7 @@ mod tests {
         assert!(rejected.last_request.borrow().is_none());
         assert_eq!(
             rejected.last_shutdown,
-            Some(ShutdownReason::TmcRequestValidationFailed)
+            Some(ShutdownReason::TmcGainOutOfRange)
         );
         assert_eq!(
             tmc_state.host_config.load_outer_gains(Relaxed),
@@ -1335,6 +1332,20 @@ mod tests {
         );
         assert!(ctx.last_request.borrow().is_none());
         assert_eq!(ctx.last_shutdown, None);
+    }
+
+    #[test]
+    fn tmc_set_voltage_limit_above_the_chip_range_names_its_shutdown_reason() {
+        let mut ctx = MockCtx::new(2);
+        let mut sender = ();
+        config_stepper_channel(ctx.state(), 10, 1).unwrap();
+
+        tmc_set_voltage_limit(&mut ctx, &mut sender, 10, 32_768);
+
+        assert_eq!(
+            ctx.last_shutdown,
+            Some(ShutdownReason::TmcVoltageLimitOutOfRange)
+        );
     }
 
     #[test]
@@ -1650,6 +1661,11 @@ mod tests {
             assert!(ctx.last_request.borrow().is_none());
             assert_eq!(tmc_state.motion_scale.configured(), before_configured);
             assert_eq!(ctx.motion_scale_rejections.last(), Some(&expected));
+            assert_eq!(
+                ctx.last_shutdown,
+                Some(ShutdownReason::TmcMotionScaleInvalid)
+            );
+            ctx.last_shutdown = None;
         }
 
         for (motor_disarmed, queue_empty, timer_inactive, expected) in [
@@ -1678,6 +1694,11 @@ mod tests {
             tmc_set_motion_scale(&mut ctx, &mut sender, 10, 1, 1000, 3200);
             assert!(ctx.last_request.borrow().is_none());
             assert_eq!(ctx.motion_scale_rejections.last(), Some(&expected));
+            assert_eq!(
+                ctx.last_shutdown,
+                Some(ShutdownReason::TmcMotionScaleNotIdle)
+            );
+            ctx.last_shutdown = None;
         }
 
         ctx.motor_disarmed = true;

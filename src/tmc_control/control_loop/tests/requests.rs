@@ -63,7 +63,7 @@ for_each_n!(retained_slot_overflow_enters_validation_shutdown, {
     assert_eq!(
         control.board.events(),
         [BoardEvent::EnterShutdown(ShutdownKind::Reason(
-            ShutdownReason::TmcRequestValidationFailed
+            ShutdownReason::TmcRetainedSlotOccupied
         ))]
     );
 });
@@ -220,7 +220,7 @@ for_each_n!(request_outcome_shutdown_and_velocity_refresh_are_applied, {
         TmcControlRequestTail::FallThrough,
     ));
     board.script_request_outcome(TmcControlRequestOutcome::shutdown(
-        RequestShutdownReason::RequestValidationFailed,
+        RequestShutdownReason::RegisterRequestFailed,
         TmcControlRequestTail::FallThrough,
     ));
     board.script_wait(Some(request(0, TmcRequestKind::SetEnable(false))));
@@ -236,7 +236,7 @@ for_each_n!(request_outcome_shutdown_and_velocity_refresh_are_applied, {
         count(
             events,
             &BoardEvent::EnterShutdown(ShutdownKind::Request(
-                RequestShutdownReason::RequestValidationFailed
+                RequestShutdownReason::RegisterRequestFailed
             ))
         ),
         1

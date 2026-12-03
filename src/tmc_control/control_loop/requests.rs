@@ -77,7 +77,7 @@ impl<B: ControlBoard<N>, const N: usize> TmcControlLoop<'_, B, N> {
             RequestSelection::Request(req) => req,
             RequestSelection::RetainedSlotOccupied => {
                 self.board.enter_shutdown(ShutdownKind::Reason(
-                    ShutdownReason::TmcRequestValidationFailed,
+                    ShutdownReason::TmcRetainedSlotOccupied,
                 ));
                 return false;
             }

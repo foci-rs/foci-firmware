@@ -830,7 +830,7 @@ where
         Err(error) => {
             board.report_motion_scale_rejection(oid, error.into());
             return TmcControlRequestOutcome::shutdown(
-                ShutdownReason::RequestValidationFailed,
+                ShutdownReason::MotionScaleInvalid,
                 board.normal_tail(),
             );
         }
@@ -858,7 +858,7 @@ where
     if let Some(rejection) = rejection {
         board.report_motion_scale_rejection(oid, rejection);
         return TmcControlRequestOutcome::shutdown(
-            ShutdownReason::RequestValidationFailed,
+            ShutdownReason::MotionScaleNotIdle,
             board.normal_tail(),
         );
     }
@@ -871,7 +871,7 @@ where
     {
         board.report_motion_scale_rejection(oid, rejection);
         return TmcControlRequestOutcome::shutdown_then_refresh_velocity_scale(
-            ShutdownReason::RequestValidationFailed,
+            ShutdownReason::MotionScaleApplyFailed,
             board.normal_tail(),
         );
     }
@@ -891,7 +891,7 @@ where
     if let Err(error) = board.dispatch_register_request(req, tmc).await {
         let reason = match error {
             RegisterRequestError::CurrentLimitInvalid => ShutdownReason::CurrentLimitInvalid,
-            RegisterRequestError::Other => ShutdownReason::RequestValidationFailed,
+            RegisterRequestError::Other => ShutdownReason::RegisterRequestFailed,
         };
         return TmcControlRequestOutcome::shutdown(reason, board.normal_tail());
     }
@@ -1493,6 +1493,10 @@ mod tests {
         let before = motion_scale_snapshot();
         let mut encoder_ppr = 2000;
 
+        let expected_shutdown = match rejection {
+            MotionScaleRevalidationRejection::InvalidScale(_) => ShutdownReason::MotionScaleInvalid,
+            _ => ShutdownReason::MotionScaleNotIdle,
+        };
         let expected = match rejection {
             MotionScaleRevalidationRejection::InvalidScale(expected) => {
                 encoder_ppr = 0;
@@ -1536,10 +1540,7 @@ mod tests {
 
         assert!(spi.write_attempts.is_empty());
         assert_eq!(motion_scale_snapshot(), before);
-        assert_eq!(
-            outcome.shutdown,
-            Some(ShutdownReason::RequestValidationFailed)
-        );
+        assert_eq!(outcome.shutdown, Some(expected_shutdown));
         assert_eq!(outcome.tail, TmcControlRequestTail::FallThrough);
         assert!(!outcome.should_refresh_velocity_scale);
         assert_eq!(board.arm_calls, 0);
@@ -1587,7 +1588,7 @@ mod tests {
         assert_eq!(tmc_channel0().motion_scale.physical_step_width(), None);
         assert_eq!(
             outcome.shutdown,
-            Some(ShutdownReason::RequestValidationFailed)
+            Some(ShutdownReason::MotionScaleApplyFailed)
         );
         assert_eq!(outcome.tail, TmcControlRequestTail::FallThrough);
         assert!(outcome.should_refresh_velocity_scale);
@@ -1988,7 +1989,7 @@ mod tests {
         );
         assert_eq!(
             outcome.shutdown,
-            Some(ShutdownReason::RequestValidationFailed)
+            Some(ShutdownReason::MotionScaleApplyFailed)
         );
         assert!(outcome.should_refresh_velocity_scale);
     }
@@ -2071,7 +2072,7 @@ mod tests {
         assert_eq!(outcome.tail, TmcControlRequestTail::FallThrough);
         assert_eq!(
             outcome.shutdown,
-            Some(ShutdownReason::RequestValidationFailed)
+            Some(ShutdownReason::RegisterRequestFailed)
         );
         assert!(!outcome.should_refresh_velocity_scale);
     }

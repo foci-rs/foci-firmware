@@ -12,8 +12,15 @@ pub enum ShutdownReason {
     ChipIdMismatch,
     /// A request referenced a channel unsupported by this board.
     InvalidTmcChannel,
-    /// A core TMC request failed validation.
-    RequestValidationFailed,
+    /// The control task rejected a motion-scale request whose scale values are invalid.
+    MotionScaleInvalid,
+    /// The control task rejected a motion-scale request because the motor is enabled, armed,
+    /// has queued steps or has an active step timer.
+    MotionScaleNotIdle,
+    /// Writing or installing a validated motion scale failed.
+    MotionScaleApplyFailed,
+    /// A plain register or configuration request failed, typically on an SPI error.
+    RegisterRequestFailed,
     /// The requested current exceeds the TMC4671 torque/flux limit field.
     CurrentLimitInvalid,
     /// Applying a live inner- or outer-loop gain pair failed.
