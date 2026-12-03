@@ -276,6 +276,9 @@ fn emit_inductance_evidence<S: CommissionReplySink>(sink: &mut S, oid: u8, inner
         sample_count: evidence.run.sample_count,
         encoder_delta_counts: evidence.run.encoder_delta_counts,
         status_flags_or: evidence.run.status_flags_or,
+        ramp_entry_velocity: evidence.run.ramp.entry_velocity,
+        ramp_wait_us: evidence.run.ramp.wait_us,
+        ramp_polls: evidence.run.ramp.polls,
     });
     sink.foci_inductance_frame(InductanceFrameReport {
         oid,
@@ -583,6 +586,9 @@ mod tests {
             sample_count: u16,
             encoder_delta_counts: i32,
             status_flags_or: u32,
+            ramp_entry_velocity: i32,
+            ramp_wait_us: u32,
+            ramp_polls: u16,
         },
         InductanceFrame {
             oid: u8,
@@ -785,6 +791,9 @@ mod tests {
                 sample_count: report.sample_count,
                 encoder_delta_counts: report.encoder_delta_counts,
                 status_flags_or: report.status_flags_or,
+                ramp_entry_velocity: report.ramp_entry_velocity,
+                ramp_wait_us: report.ramp_wait_us,
+                ramp_polls: report.ramp_polls,
             });
         }
 
@@ -1246,6 +1255,9 @@ mod tests {
                 sample_count: evidence.run.sample_count,
                 encoder_delta_counts: evidence.run.encoder_delta_counts,
                 status_flags_or: evidence.run.status_flags_or,
+                ramp_entry_velocity: -3,
+                ramp_wait_us: 1_150,
+                ramp_polls: 6,
             },
             Event::InductanceFrame {
                 oid,

@@ -224,6 +224,9 @@ impl<S: CommissionReplySender> CommissionReplySink for SenderReplySink<'_, S> {
             sample_count: u16 = report.sample_count,
             encoder_delta_counts: i32 = report.encoder_delta_counts,
             status_flags_or: u32 = report.status_flags_or,
+            ramp_entry_velocity: i32 = report.ramp_entry_velocity,
+            ramp_wait_us: u32 = report.ramp_wait_us,
+            ramp_polls: u16 = report.ramp_polls,
         );
     }
 

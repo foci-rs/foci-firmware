@@ -413,6 +413,9 @@ fn inductance_run_reaches_the_sender_field_for_field() {
         sample_count: 109,
         encoder_delta_counts: -110,
         status_flags_or: 111,
+        ramp_entry_velocity: -112,
+        ramp_wait_us: 113,
+        ramp_polls: 114,
     });
 
     let sent = sender
@@ -431,8 +434,13 @@ fn inductance_run_reaches_the_sender_field_for_field() {
             i64::from(sent.sample_count),
             i64::from(sent.encoder_delta_counts),
             i64::from(sent.status_flags_or),
+            i64::from(sent.ramp_entry_velocity),
+            i64::from(sent.ramp_wait_us),
+            i64::from(sent.ramp_polls),
         ],
-        [101, 102, 103, 104, -105, 106, 107, 108, 109, -110, 111]
+        [
+            101, 102, 103, 104, -105, 106, 107, 108, 109, -110, 111, -112, 113, 114
+        ]
     );
     assert_eq!(sender.order, ["inductance_run"]);
 }

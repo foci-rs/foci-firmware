@@ -191,6 +191,12 @@ pub struct FociInductanceRun {
     pub sample_count: u16,
     pub encoder_delta_counts: i32,
     pub status_flags_or: u32,
+    /// `OPENLOOP_VELOCITY_ACTUAL` before the open-loop target was rewritten, in rpm.
+    pub ramp_entry_velocity: i32,
+    /// Time from the enable to the read that saw the open-loop target velocity.
+    pub ramp_wait_us: u32,
+    /// Open-loop velocity reads taken while waiting for the target.
+    pub ramp_polls: u16,
 }
 
 /// Rotating-frame current evidence.
