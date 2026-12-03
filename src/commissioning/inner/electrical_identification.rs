@@ -15,7 +15,8 @@ use crate::commissioning::types::{
     COMMISSION_TIMING_METHOD_INDUCTANCE, COMMISSION_TIMING_METHOD_RESISTANCE, CommissioningBackend,
     INDUCTANCE_SOURCE_ROTATING_FIELD, INDUCTANCE_WARN_DRIFT, INDUCTANCE_WARN_HIGH_RMS,
     INDUCTANCE_WARN_MAG_CROSSCHECK, INDUCTANCE_WARN_STATUS_FLAGS, InductanceEstimateEvidence,
-    InductanceEvidence, InductanceFrameEvidence, InductanceRunEvidence, StepResult,
+    InductanceEvidence, InductanceFrameEvidence, InductanceRampEvidence, InductanceRunEvidence,
+    StepResult,
 };
 use crate::electrical_capture::{
     PhaseDelayEstimate, PhaseDelayInput, PhaseDelayRejection, estimate_phase_delay,
@@ -74,6 +75,7 @@ const DIAG_ELECTRICAL_ID_REJECT_THETA_TOO_LARGE: u8 = 29;
 const DIAG_ELECTRICAL_ID_REJECT_INDUCTANCE_FREQUENCY: u8 = 32;
 const DIAG_ELECTRICAL_ID_REJECT_INDUCTANCE_CAPTURE: u8 = 33;
 const DIAG_ELECTRICAL_ID_INDUCTANCE_STATUS_REJECT: u8 = 41;
+const DIAG_ELECTRICAL_ID_INDUCTANCE_RAMP: u8 = 42;
 
 pub(crate) const INNER_WARN_BIT_RESISTANCE_MISMATCH: u8 = 1 << 0;
 pub(crate) const INNER_WARN_BIT_THETA_TAU: u8 = 1 << 3;
@@ -1192,6 +1194,7 @@ fn finish_inductance_evidence(
             sample_count: frame.sample_count,
             encoder_delta_counts,
             status_flags_or,
+            ramp: data.inductance_ramp,
         },
         frame: InductanceFrameEvidence {
             id_mean_milli_count: frame.id_mean_milli_count,
@@ -1421,8 +1424,8 @@ async fn electrical_id_inductance_setup_operation<B: CommissioningBackend>(
     backend: &mut B,
 ) -> StepResult {
     use foci_tmc4671::registers::{
-        MODE_RAMP_MODE_MOTION, OPENLOOP_ACCELERATION, OPENLOOP_MODE, OPENLOOP_VELOCITY_TARGET,
-        PHI_E_SELECTION, PIDOUT_UQ_UD_LIMITS, PWM_SV_CHOP, UQ_UD_EXT,
+        MODE_RAMP_MODE_MOTION, OPENLOOP_ACCELERATION, OPENLOOP_MODE, OPENLOOP_VELOCITY_ACTUAL,
+        OPENLOOP_VELOCITY_TARGET, PHI_E_SELECTION, PIDOUT_UQ_UD_LIMITS, PWM_SV_CHOP, UQ_UD_EXT,
     };
 
     let InnerPhase::ElectricalIdentification {
@@ -1447,10 +1450,19 @@ async fn electrical_id_inductance_setup_operation<B: CommissioningBackend>(
             .write_register(UQ_UD_EXT, 0)
             .await
             .map_err(|_| CommissionError::Spi),
-        2 => backend
-            .write_register(OPENLOOP_VELOCITY_TARGET, 0)
-            .await
-            .map_err(|_| CommissionError::Spi),
+        2 => match backend.read_register(OPENLOOP_VELOCITY_ACTUAL).await {
+            Ok(velocity) => {
+                data.inductance_ramp = InductanceRampEvidence {
+                    entry_velocity: velocity.cast_signed(),
+                    ..InductanceRampEvidence::EMPTY
+                };
+                backend
+                    .write_register(OPENLOOP_VELOCITY_TARGET, 0)
+                    .await
+                    .map_err(|_| CommissionError::Spi)
+            }
+            Err(_) => Err(CommissionError::Spi),
+        },
         3 => backend
             .write_register(OPENLOOP_MODE, 0)
             .await
@@ -1514,31 +1526,42 @@ async fn electrical_id_inductance_setup_operation<B: CommissioningBackend>(
             None,
         );
     }
+    let enabled_at_us = backend.elapsed_us();
     backend.set_enable_pin(true);
-    *electrical_identification_state =
-        ElectricalIdentificationState::InductanceWaitVelocity { deadline_us };
+    *electrical_identification_state = ElectricalIdentificationState::InductanceWaitVelocity {
+        deadline_us,
+        enabled_at_us,
+        polls: 0,
+    };
     StepResult::ReadyNow
 }
 
 async fn electrical_id_wait_velocity<B: CommissioningBackend>(
     phase: &mut InnerPhase,
+    diagnostics: &mut crate::selftest::CommissionDiagnostics,
     backend: &mut B,
 ) -> StepResult {
     use foci_tmc4671::registers::OPENLOOP_VELOCITY_ACTUAL;
 
     let InnerPhase::ElectricalIdentification {
         state: electrical_identification_state,
-        ..
+        data,
     } = phase
     else {
         unreachable!("matched by the dispatcher");
     };
-    let ElectricalIdentificationState::InductanceWaitVelocity { deadline_us } =
-        electrical_identification_state
+    let ElectricalIdentificationState::InductanceWaitVelocity {
+        deadline_us,
+        enabled_at_us,
+        polls,
+    } = electrical_identification_state
     else {
         unreachable!("matched by the dispatcher");
     };
-    let Ok(velocity) = backend.read_register(OPENLOOP_VELOCITY_ACTUAL).await else {
+    let read = backend.read_register(OPENLOOP_VELOCITY_ACTUAL).await;
+    let now_us = backend.elapsed_us();
+    *polls = polls.saturating_add(1);
+    let Ok(velocity) = read else {
         return begin_inductance_restore(
             electrical_identification_state,
             backend,
@@ -1547,8 +1570,11 @@ async fn electrical_id_wait_velocity<B: CommissioningBackend>(
             None,
         );
     };
+    let ramp = &mut data.inductance_ramp;
+    ramp.wait_us = u32::try_from(now_us.saturating_sub(*enabled_at_us)).unwrap_or(u32::MAX);
+    ramp.polls = *polls;
+    ramp.last_velocity = velocity.cast_signed();
     if velocity != INDUCTANCE_OPENLOOP_VELOCITY_TARGET_RPM {
-        let now_us = backend.elapsed_us();
         if now_us < *deadline_us {
             return StepResult::At(
                 now_us
@@ -1556,6 +1582,7 @@ async fn electrical_id_wait_velocity<B: CommissioningBackend>(
                     .min(*deadline_us),
             );
         }
+        push_ramp_timeout_diagnostic(diagnostics, data.inductance_ramp);
         return begin_inductance_restore(
             electrical_identification_state,
             backend,
@@ -1566,6 +1593,20 @@ async fn electrical_id_wait_velocity<B: CommissioningBackend>(
     }
     *electrical_identification_state = ElectricalIdentificationState::InductanceReadEncoderStart;
     StepResult::ReadyNow
+}
+
+fn push_ramp_timeout_diagnostic(
+    diagnostics: &mut crate::selftest::CommissionDiagnostics,
+    ramp: InductanceRampEvidence,
+) {
+    diagnostics.push(crate::selftest::CommissionDiagnostic {
+        phase: CommissionPhase::ElectricalIdentification.to_u8(),
+        code: DIAG_ELECTRICAL_ID_INDUCTANCE_RAMP,
+        status: u8::try_from(ramp.polls).unwrap_or(u8::MAX),
+        value0: ramp.wait_us,
+        value1: ramp.entry_velocity.cast_unsigned(),
+        value2: ramp.last_velocity.cast_unsigned(),
+    });
 }
 
 async fn electrical_id_read_encoder_start<B: CommissioningBackend>(
@@ -2296,7 +2337,7 @@ pub(crate) async fn step_electrical_identification<B: CommissioningBackend>(
         }
 
         ElectricalIdentificationState::InductanceWaitVelocity { .. } => {
-            electrical_id_wait_velocity(phase, backend).await
+            electrical_id_wait_velocity(phase, diagnostics, backend).await
         }
 
         ElectricalIdentificationState::InductanceReadEncoderStart => {
@@ -2444,6 +2485,7 @@ pub(in crate::commissioning::inner) mod tests {
                 sample_count: 104,
                 encoder_delta_counts: 0,
                 status_flags_or: 0,
+                ramp: InductanceRampEvidence::EMPTY,
             },
             frame: InductanceFrameEvidence {
                 id_mean_milli_count: 20_000,
@@ -3182,7 +3224,11 @@ pub(in crate::commissioning::inner) mod tests {
     fn inductance_velocity_timeout_tears_down_openloop_drive() {
         pollster::block_on(async {
             let mut phase = InnerPhase::ElectricalIdentification {
-                state: ElectricalIdentificationState::InductanceWaitVelocity { deadline_us: 10 },
+                state: ElectricalIdentificationState::InductanceWaitVelocity {
+                    deadline_us: 10,
+                    enabled_at_us: 0,
+                    polls: 0,
+                },
                 data: representative_data(),
             };
             let mut backend = MockBackend::new();
@@ -3216,12 +3262,171 @@ pub(in crate::commissioning::inner) mod tests {
     }
 
     #[test]
+    fn inductance_setup_records_the_entry_velocity_before_retargeting_the_ramp() {
+        pollster::block_on(async {
+            let mut phase = InnerPhase::ElectricalIdentification {
+                state: ElectricalIdentificationState::InductanceSetupOperation { operation: 2 },
+                data: representative_data(),
+            };
+            let mut backend = MockBackend::new();
+            backend
+                .registers
+                .insert(OPENLOOP_VELOCITY_ACTUAL.addr(), 1_187)
+                .ok();
+            let mut selftest_results = crate::selftest::SelftestResults::default();
+            let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
+
+            let result = step_electrical_identification(
+                &mut phase,
+                InnerSequence::Commission,
+                &mut selftest_results,
+                &mut diagnostics,
+                &mut backend,
+            )
+            .await;
+
+            assert!(matches!(result, StepResult::ReadyNow));
+            let InnerPhase::ElectricalIdentification { data, .. } = &phase else {
+                panic!("expected electrical identification, got {phase:?}");
+            };
+            assert_eq!(data.inductance_ramp.entry_velocity, 1_187);
+            let read = backend
+                .spi_log
+                .iter()
+                .position(|op| matches!(op, SpiOp::Read))
+                .expect("the entry velocity was read");
+            let retarget = write_position(&backend.spi_log, OPENLOOP_VELOCITY_TARGET, 0);
+            assert!(
+                read < retarget,
+                "the entry velocity must be read before the target is rewritten"
+            );
+        });
+    }
+
+    #[test]
+    fn inductance_velocity_wait_records_the_ramp_it_observed() {
+        pollster::block_on(async {
+            let mut data = representative_data();
+            data.inductance_ramp.entry_velocity = 37;
+            let mut phase = InnerPhase::ElectricalIdentification {
+                state: ElectricalIdentificationState::InductanceWaitVelocity {
+                    deadline_us: 2_100,
+                    enabled_at_us: 100,
+                    polls: 0,
+                },
+                data,
+            };
+            let mut backend = MockBackend::new();
+            backend.elapsed_us_value = 150;
+            backend
+                .registers
+                .insert(OPENLOOP_VELOCITY_ACTUAL.addr(), 600)
+                .ok();
+            let mut selftest_results = crate::selftest::SelftestResults::default();
+            let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
+
+            let waiting = step_electrical_identification(
+                &mut phase,
+                InnerSequence::Commission,
+                &mut selftest_results,
+                &mut diagnostics,
+                &mut backend,
+            )
+            .await;
+            assert!(matches!(waiting, StepResult::At(_)));
+            backend.elapsed_us_value = 1_340;
+            backend
+                .registers
+                .insert(
+                    OPENLOOP_VELOCITY_ACTUAL.addr(),
+                    INDUCTANCE_OPENLOOP_VELOCITY_TARGET_RPM,
+                )
+                .ok();
+            let ready = step_electrical_identification(
+                &mut phase,
+                InnerSequence::Commission,
+                &mut selftest_results,
+                &mut diagnostics,
+                &mut backend,
+            )
+            .await;
+
+            assert!(matches!(ready, StepResult::ReadyNow));
+            let InnerPhase::ElectricalIdentification { data, .. } = &phase else {
+                panic!("expected electrical identification, got {phase:?}");
+            };
+            assert_eq!(
+                data.inductance_ramp,
+                InductanceRampEvidence {
+                    entry_velocity: 37,
+                    wait_us: 1_240,
+                    polls: 2,
+                    last_velocity: 1_200,
+                }
+            );
+        });
+    }
+
+    #[test]
+    fn inductance_velocity_timeout_reports_the_ramp_it_observed() {
+        pollster::block_on(async {
+            let mut data = representative_data();
+            data.inductance_ramp.entry_velocity = -5;
+            let mut phase = InnerPhase::ElectricalIdentification {
+                state: ElectricalIdentificationState::InductanceWaitVelocity {
+                    deadline_us: 2_100,
+                    enabled_at_us: 100,
+                    polls: 3,
+                },
+                data,
+            };
+            let mut backend = MockBackend::new();
+            backend.enable_pin = true;
+            backend.elapsed_us_value = 2_150;
+            backend
+                .registers
+                .insert(OPENLOOP_VELOCITY_ACTUAL.addr(), 845)
+                .ok();
+            let mut selftest_results = crate::selftest::SelftestResults::default();
+            let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
+
+            let result = step_electrical_identification(
+                &mut phase,
+                InnerSequence::Commission,
+                &mut selftest_results,
+                &mut diagnostics,
+                &mut backend,
+            )
+            .await;
+
+            assert!(matches!(result, StepResult::ReadyNow));
+            let ramp: std::vec::Vec<_> = diagnostics
+                .iter()
+                .filter(|event| event.code == DIAG_ELECTRICAL_ID_INDUCTANCE_RAMP)
+                .collect();
+            assert_eq!(
+                ramp,
+                [crate::selftest::CommissionDiagnostic {
+                    phase: CommissionPhase::ElectricalIdentification.to_u8(),
+                    code: DIAG_ELECTRICAL_ID_INDUCTANCE_RAMP,
+                    status: 4,
+                    value0: 2_050,
+                    value1: -5_i32 as u32,
+                    value2: 845,
+                }]
+            );
+        });
+    }
+
+    #[test]
     fn inductance_velocity_wait_repolls_before_final_deadline() {
         pollster::block_on(async {
             let final_deadline_us = 2_000;
             let mut phase = InnerPhase::ElectricalIdentification {
                 state: ElectricalIdentificationState::InductanceWaitVelocity {
                     deadline_us: final_deadline_us,
+                    enabled_at_us: 0,
+                    polls: 0,
                 },
                 data: representative_data(),
             };

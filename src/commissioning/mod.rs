@@ -564,14 +564,14 @@ mod tests {
 
         // These sizes include tail padding from the nested evidence groups in `InnerResult`.
         assert_eq!(size_of::<TraceRunState>(), 12);
-        assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 640);
+        assert_eq!(size_of::<crate::commissioning::types::StepResult>(), 656);
         assert_eq!(
             size_of::<inner::InnerPhase>(),
-            3_104,
+            3_120,
             "InnerPhase size changed; the evidence groups in InnerResult add tail padding"
         );
-        assert_eq!(size_of::<CommissioningEngine>(), 4_720);
-        assert!(size_of::<CommissioningEngine>() <= 4_720);
+        assert_eq!(size_of::<CommissioningEngine>(), 4_736);
+        assert!(size_of::<CommissioningEngine>() <= 4_736);
         assert!(size_of::<CommissioningEngine>() <= 6_144);
         assert!(size_of::<capture_timing::CaptureTiming>() <= 64);
         assert!(size_of::<capture_timing::CaptureTimingEvidence>() <= 32);
@@ -583,15 +583,15 @@ mod tests {
             size_of::<crate::commissioning::transient_buffer::DelayTimestampOffsets>(),
             514
         );
-        assert_eq!(engine_step, 3_184);
-        assert!(engine_step <= 3_184);
-        assert_eq!(step_inner, 3_136);
-        assert!(step_inner <= 3_136);
+        assert_eq!(engine_step, 3_248);
+        assert!(engine_step <= 3_248);
+        assert_eq!(step_inner, 3_200);
+        assert!(step_inner <= 3_200);
         assert_eq!(electrical_id, 640);
         assert!(electrical_id <= 640);
         assert!(electrical_id <= 720);
-        assert_eq!(scheduled_step, 3_264);
-        assert!(scheduled_step <= 3_264);
+        assert_eq!(scheduled_step, 3_328);
+        assert!(scheduled_step <= 3_328);
     }
 
     fn tmc_state() -> &'static crate::state::tmc::TmcChannelState {

@@ -119,6 +119,7 @@ pub(crate) struct ElectricalIdentificationData {
     pub(crate) timing_states: u8,
     pub(crate) timing_overflow_mask: u8,
     pub(crate) encoder_domain: Option<crate::commissioning::encoder_domain::EncoderDomain>,
+    pub(crate) inductance_ramp: crate::commissioning::types::InductanceRampEvidence,
 }
 
 impl ElectricalIdentificationData {
@@ -136,6 +137,7 @@ impl ElectricalIdentificationData {
             timing_states: 0,
             timing_overflow_mask: 0,
             encoder_domain: None,
+            inductance_ramp: crate::commissioning::types::InductanceRampEvidence::EMPTY,
         }
     }
 }
@@ -200,6 +202,8 @@ pub(crate) enum ElectricalIdentificationState {
     },
     InductanceWaitVelocity {
         deadline_us: u64,
+        enabled_at_us: u64,
+        polls: u16,
     },
     InductanceReadEncoderStart,
     InductanceApplyDrive {

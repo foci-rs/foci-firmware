@@ -66,6 +66,29 @@ pub const INDUCTANCE_WARN_MAG_CROSSCHECK: u16 = 1 << 2;
 /// TMC4671 status flags were observed during the AC window; warning only.
 pub const INDUCTANCE_WARN_STATUS_FLAGS: u16 = 1 << 3;
 
+/// What the inductance setup saw of the TMC4671 open-loop velocity ramp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
+pub struct InductanceRampEvidence {
+    /// `OPENLOOP_VELOCITY_ACTUAL` before the setup rewrote the open-loop target, in rpm.
+    pub entry_velocity: i32,
+    /// Time from the enable to the read that ended the wait, in microseconds.
+    pub wait_us: u32,
+    /// `OPENLOOP_VELOCITY_ACTUAL` reads taken during the wait.
+    pub polls: u16,
+    /// The last `OPENLOOP_VELOCITY_ACTUAL` read, in rpm.
+    pub last_velocity: i32,
+}
+
+impl InductanceRampEvidence {
+    /// No ramp observed.
+    pub const EMPTY: Self = Self {
+        entry_velocity: 0,
+        wait_us: 0,
+        polls: 0,
+        last_velocity: 0,
+    };
+}
+
 /// Run-level production inductance evidence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
 pub struct InductanceRunEvidence {
@@ -81,6 +104,8 @@ pub struct InductanceRunEvidence {
     pub encoder_delta_counts: i32,
     /// OR of pre/post TMC status flags.
     pub status_flags_or: u32,
+    /// The open-loop velocity ramp observed before the AC window.
+    pub ramp: InductanceRampEvidence,
 }
 
 /// Rotating-frame current evidence for production inductance.
@@ -132,6 +157,7 @@ impl InductanceEvidence {
             sample_count: 0,
             encoder_delta_counts: 0,
             status_flags_or: 0,
+            ramp: InductanceRampEvidence::EMPTY,
         },
         frame: InductanceFrameEvidence {
             id_mean_milli_count: 0,
@@ -171,6 +197,12 @@ impl InductanceEvidence {
                 sample_count: 104,
                 encoder_delta_counts: 0,
                 status_flags_or: 0,
+                ramp: InductanceRampEvidence {
+                    entry_velocity: -3,
+                    wait_us: 1_150,
+                    polls: 6,
+                    last_velocity: 1_200,
+                },
             },
             frame: InductanceFrameEvidence {
                 id_mean_milli_count: 20_000,

@@ -1,17 +1,17 @@
-Selftest once ops 1-8 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag  en=0
-Selftest once ops 9-10 | SelftestDone ElectricalIdentification/Validate  selftest[r=Some((0, 1706)) l=Some((0, 1377))] diag [5 36 0][5 37 0] en=0
-Selftest once ops 11-16 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag  en=0
-Selftest once ops 17-216 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag [5 36 1][5 37 0] en=0
-Selftest once ops 217-218 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag [5 36 0][5 37 0] en=0
-Selftest once ops 219-282 | SelftestDone ElectricalIdentification/Validate  selftest[r=Some((0, 1706)) l=Some((0, 1377))] diag [5 36 0][5 37 0] en=0
-Selftest from ops 1-16 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag  en=0
-Selftest from ops 17-258 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag [5 36 1][5 37 0] en=0
-Selftest from ops 259-282 | SelftestDone ElectricalIdentification/Validate  selftest[r=Some((0, 1706)) l=Some((0, 1377))] diag [5 36 0][5 37 0] en=0
-Commission once ops 1-8 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag  en=0
-Commission once ops 9-10 | PhaseChanged(CurrentTune) CurrentTune/ElectricalModel evidence(warn 0 status_or 0 freq 1000000 elapsed 20000 enc_delta 2) selftest[r=None l=None] diag [5 36 0][5 37 0] en=0
-Commission once ops 11-16 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag  en=0
-Commission once ops 17-216 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag [5 36 1][5 37 0] en=0
-Commission once ops 217-218 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag [5 36 0][5 37 0] en=0
-Commission once ops 219-258 | PhaseChanged(CurrentTune) CurrentTune/ElectricalModel evidence(warn 0 status_or 0 freq 1000000 elapsed 20000 enc_delta 2) selftest[r=None l=None] diag [5 36 0][5 37 0] en=0
-Commission from ops 1-16 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag  en=0
-Commission from ops 17-258 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag [5 36 1][5 37 0] en=0
+Selftest once ops 1-9 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag  en=0
+Selftest once ops 10-11 | SelftestDone ElectricalIdentification/Validate  selftest[r=Some((0, 1706)) l=Some((0, 1377))] diag [5 36 0][5 37 0] en=0
+Selftest once ops 12-17 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag  en=0
+Selftest once ops 18-217 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag [5 36 1][5 37 0] en=0
+Selftest once ops 218-219 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag [5 36 0][5 37 0] en=0
+Selftest once ops 220-283 | SelftestDone ElectricalIdentification/Validate  selftest[r=Some((0, 1706)) l=Some((0, 1377))] diag [5 36 0][5 37 0] en=0
+Selftest from ops 1-17 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag  en=0
+Selftest from ops 18-259 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag [5 36 1][5 37 0] en=0
+Selftest from ops 260-283 | SelftestDone ElectricalIdentification/Validate  selftest[r=Some((0, 1706)) l=Some((0, 1377))] diag [5 36 0][5 37 0] en=0
+Commission once ops 1-9 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag  en=0
+Commission once ops 10-11 | PhaseChanged(CurrentTune) CurrentTune/ElectricalModel evidence(warn 0 status_or 0 freq 1000000 elapsed 20000 enc_delta 2) selftest[r=None l=None] diag [5 36 0][5 37 0] en=0
+Commission once ops 12-17 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag  en=0
+Commission once ops 18-217 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag [5 36 1][5 37 0] en=0
+Commission once ops 218-219 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag [5 36 0][5 37 0] en=0
+Commission once ops 220-259 | PhaseChanged(CurrentTune) CurrentTune/ElectricalModel evidence(warn 0 status_or 0 freq 1000000 elapsed 20000 enc_delta 2) selftest[r=None l=None] diag [5 36 0][5 37 0] en=0
+Commission from ops 1-17 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag  en=0
+Commission from ops 18-259 | InnerFailed(Spi) Failed/Spi  selftest[r=None l=None] diag [5 36 1][5 37 0] en=0
