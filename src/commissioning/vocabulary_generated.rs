@@ -499,3 +499,81 @@ impl CommissionError {
         (Self::GainFloorStateMissing, 126),
     ];
 }
+
+/// CoilCheck detail: Coil A sample: value0 expected-coil current, value1 other-coil current (both
+/// i16 bits), value2 raw ADC word; status 1 when the expected current is too low.
+pub const DETAIL_COIL_A_SAMPLE: u8 = 1;
+/// CoilCheck detail: Coil B sample, same layout as the coil A sample.
+pub const DETAIL_COIL_B_SAMPLE: u8 = 2;
+/// EncoderCheck detail: ABN count reads did not settle during the encoder check: value0..value2 are
+/// the last three samples.
+pub const DETAIL_ENCODER_CHECK_READ_UNSTABLE: u8 = 1;
+/// EncoderCheck detail: Encoder direction sweep: value0 start count, value1 end count, value2
+/// absolute delta; status 1 on failure.
+pub const DETAIL_ENCODER_DIRECTION_SWEEP: u8 = 2;
+/// EncoderCheck detail: Encoder direction mismatch: value0 commanded PHI_E displacement, value1
+/// expected signed counts, value2 observed signed counts.
+pub const DETAIL_ENCODER_DIRECTION_EXPECTED: u8 = 40;
+/// EncoderCheck detail: Accepted encoder direction window: value0 minimum and value1 maximum signed
+/// counts, value2 pole pairs.
+pub const DETAIL_ENCODER_DIRECTION_BOUNDS: u8 = 41;
+/// ElectricalIdentification detail: Electrical ID excitation: value0 voltage limit, value1 AC UD
+/// count, value2 open-loop velocity target in rpm.
+pub const DETAIL_EXCITATION: u8 = 1;
+/// ElectricalIdentification detail: Coil A resistance: value0 average current count, value1
+/// r_count_milli, value2 sample count.
+pub const DETAIL_COIL_A_RESISTANCE: u8 = 2;
+/// ElectricalIdentification detail: Coil B resistance, same layout as coil A.
+pub const DETAIL_COIL_B_RESISTANCE: u8 = 3;
+/// ElectricalIdentification detail: The electrical model had no usable per-coil samples.
+pub const DETAIL_NO_USABLE_SAMPLES: u8 = 20;
+/// ElectricalIdentification detail: The electrical model scale rounded to zero: value0
+/// l_count_micro.
+pub const DETAIL_MODEL_SCALE_ZERO: u8 = 22;
+/// ElectricalIdentification detail: Transport delay too large for the model: value0 theta_us,
+/// value1 tau_us.
+pub const DETAIL_TRANSPORT_DELAY_TOO_LARGE: u8 = 29;
+/// ElectricalIdentification detail: Realized inductance frequency out of range: value0 millihertz,
+/// value1 elapsed microseconds, value2 samples.
+pub const DETAIL_INDUCTANCE_FREQUENCY_OUT_OF_RANGE: u8 = 32;
+/// ElectricalIdentification detail: Inductance AC capture rejected: value0 reason, value1 samples,
+/// value2 reason-specific.
+pub const DETAIL_INDUCTANCE_CAPTURE_REJECTED: u8 = 33;
+/// ElectricalIdentification detail: Resistance capture timing summary: value0 period and valid
+/// samples, value1 misses and status, value2 maximum lateness.
+pub const DETAIL_RESISTANCE_CAPTURE_TIMING: u8 = 34;
+/// ElectricalIdentification detail: Resistance capture timing continued: value0 maximum interval,
+/// value1 maximum poll wall time, value2 maximum SPI wall time.
+pub const DETAIL_RESISTANCE_CAPTURE_TIMING_CONT: u8 = 35;
+/// ElectricalIdentification detail: Inductance capture timing summary, same layout as the
+/// resistance summary.
+pub const DETAIL_INDUCTANCE_CAPTURE_TIMING: u8 = 36;
+/// ElectricalIdentification detail: Inductance capture timing continued, same layout as the
+/// resistance continuation.
+pub const DETAIL_INDUCTANCE_CAPTURE_TIMING_CONT: u8 = 37;
+/// ElectricalIdentification detail: Delay capture timing summary, same layout as the resistance
+/// summary.
+pub const DETAIL_DELAY_CAPTURE_TIMING: u8 = 38;
+/// ElectricalIdentification detail: Delay capture timing continued, same layout as the resistance
+/// continuation.
+pub const DETAIL_DELAY_CAPTURE_TIMING_CONT: u8 = 39;
+/// ElectricalIdentification detail: Resistance excitation current: value0 peak absolute current,
+/// value1 largest steady mean current, value2 current ceiling (counts); status 1 when the power
+/// stage tripped.
+pub const DETAIL_RESISTANCE_CURRENT: u8 = 40;
+/// ElectricalIdentification detail: TMC status flags rejected the inductance capture: value0 status
+/// flags, value1 entry mask.
+pub const DETAIL_INDUCTANCE_STATUS_REJECTED: u8 = 41;
+/// ElectricalIdentification detail: The open-loop velocity ramp did not reach its target: value0
+/// wait in microseconds, value1 entry velocity, value2 last velocity (rpm, i32 bits); status is the
+/// read count.
+pub const DETAIL_INDUCTANCE_RAMP: u8 = 42;
+/// EncoderAlign detail: Encoder alignment movement: value0 movement, value1 minimum movement,
+/// value2 stability; status 1 on failure.
+pub const DETAIL_ENCODER_ALIGN_MOVEMENT: u8 = 1;
+/// EncoderAlign detail: ABN count reads did not settle during encoder alignment: value0..value2 are
+/// the last three samples.
+pub const DETAIL_ENCODER_ALIGN_READ_UNSTABLE: u8 = 2;
+/// ClosedLoopActivation detail: Closed-loop entry check: value0 and value1 positions, value2 drift;
+/// status 2 for runaway, otherwise drift.
+pub const DETAIL_CLOSED_LOOP_ENTRY: u8 = 1;

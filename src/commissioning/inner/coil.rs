@@ -8,8 +8,7 @@ use crate::permille::Permille;
 use crate::selftest::{CommissionDiagnostic, CommissionDiagnostics};
 use crate::tmc_register_values::{MOTION_STOPPED, MOTION_UQ_UD_EXT};
 
-const DIAG_COIL_CHECK_A_SAMPLE: u8 = 1;
-const DIAG_COIL_CHECK_B_SAMPLE: u8 = 2;
+use crate::commissioning::vocabulary_generated::{DETAIL_COIL_A_SAMPLE, DETAIL_COIL_B_SAMPLE};
 
 const MOTOR_CURRENT_THRESHOLD: u16 = 200;
 
@@ -120,9 +119,9 @@ pub(crate) async fn step_coil_check<B: CommissioningBackend>(
                 diagnostics.push(CommissionDiagnostic {
                     phase: CommissionPhase::CoilCheck.to_u8(),
                     code: if p == 0 {
-                        DIAG_COIL_CHECK_A_SAMPLE
+                        DETAIL_COIL_A_SAMPLE
                     } else {
-                        DIAG_COIL_CHECK_B_SAMPLE
+                        DETAIL_COIL_B_SAMPLE
                     },
                     status: u8::from(sample_failed),
                     value0: u32::from(obs.expected as u16),

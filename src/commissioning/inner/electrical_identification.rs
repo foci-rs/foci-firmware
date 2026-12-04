@@ -66,16 +66,15 @@ const fn scheduled_samples_for_fixed_window(frequency_millihz: u32) -> u32 {
     (window_us / INDUCTANCE_AC_SAMPLE_PERIOD_US as u64) as u32
 }
 
-const DIAG_ELECTRICAL_ID_EXCITATION: u8 = 1;
-const DIAG_ELECTRICAL_ID_RESISTANCE_A: u8 = 2;
-const DIAG_ELECTRICAL_ID_RESISTANCE_B: u8 = 3;
-const DIAG_ELECTRICAL_ID_REJECT_NO_SAMPLES: u8 = 20;
-const DIAG_ELECTRICAL_ID_REJECT_MODEL_SCALE_ZERO: u8 = 22;
-const DIAG_ELECTRICAL_ID_REJECT_THETA_TOO_LARGE: u8 = 29;
-const DIAG_ELECTRICAL_ID_REJECT_INDUCTANCE_FREQUENCY: u8 = 32;
-const DIAG_ELECTRICAL_ID_REJECT_INDUCTANCE_CAPTURE: u8 = 33;
-const DIAG_ELECTRICAL_ID_INDUCTANCE_STATUS_REJECT: u8 = 41;
-const DIAG_ELECTRICAL_ID_INDUCTANCE_RAMP: u8 = 42;
+use crate::commissioning::vocabulary_generated::{
+    DETAIL_COIL_A_RESISTANCE, DETAIL_COIL_B_RESISTANCE, DETAIL_DELAY_CAPTURE_TIMING,
+    DETAIL_DELAY_CAPTURE_TIMING_CONT, DETAIL_EXCITATION, DETAIL_INDUCTANCE_CAPTURE_REJECTED,
+    DETAIL_INDUCTANCE_CAPTURE_TIMING, DETAIL_INDUCTANCE_CAPTURE_TIMING_CONT,
+    DETAIL_INDUCTANCE_FREQUENCY_OUT_OF_RANGE, DETAIL_INDUCTANCE_RAMP,
+    DETAIL_INDUCTANCE_STATUS_REJECTED, DETAIL_MODEL_SCALE_ZERO, DETAIL_NO_USABLE_SAMPLES,
+    DETAIL_RESISTANCE_CAPTURE_TIMING, DETAIL_RESISTANCE_CAPTURE_TIMING_CONT,
+    DETAIL_RESISTANCE_CURRENT, DETAIL_TRANSPORT_DELAY_TOO_LARGE,
+};
 
 pub(crate) const INNER_WARN_BIT_RESISTANCE_MISMATCH: u8 = 1 << 0;
 pub(crate) const INNER_WARN_BIT_THETA_TAU: u8 = 1 << 3;
@@ -120,19 +119,13 @@ fn diagnostic_for_model_assembly_failure(
     err: ModelAssemblyError,
 ) -> crate::selftest::CommissionDiagnostic {
     let (code, value0, value1, value2) = match err {
-        ModelAssemblyError::SampleCount => (DIAG_ELECTRICAL_ID_REJECT_NO_SAMPLES, 0, 0, 0),
-        ModelAssemblyError::ModelScaleZero { l_count_micro } => (
-            DIAG_ELECTRICAL_ID_REJECT_MODEL_SCALE_ZERO,
-            l_count_micro,
-            l_count_micro,
-            0,
-        ),
-        ModelAssemblyError::ThetaTooLarge { theta_us, tau_us } => (
-            DIAG_ELECTRICAL_ID_REJECT_THETA_TOO_LARGE,
-            theta_us,
-            tau_us,
-            0,
-        ),
+        ModelAssemblyError::SampleCount => (DETAIL_NO_USABLE_SAMPLES, 0, 0, 0),
+        ModelAssemblyError::ModelScaleZero { l_count_micro } => {
+            (DETAIL_MODEL_SCALE_ZERO, l_count_micro, l_count_micro, 0)
+        }
+        ModelAssemblyError::ThetaTooLarge { theta_us, tau_us } => {
+            (DETAIL_TRANSPORT_DELAY_TOO_LARGE, theta_us, tau_us, 0)
+        }
     };
     crate::selftest::CommissionDiagnostic {
         phase: CommissionPhase::ElectricalIdentification.to_u8(),
@@ -214,7 +207,7 @@ fn record_electrical_id_measurement_diagnostics(
     diagnostics: &mut crate::selftest::CommissionDiagnostics,
 ) {
     diagnostics.push(electrical_id_measurement_diagnostic(
-        DIAG_ELECTRICAL_ID_EXCITATION,
+        DETAIL_EXCITATION,
         data.voltage,
         INDUCTANCE_AC_UD_EXT as u32,
         INDUCTANCE_OPENLOOP_VELOCITY_TARGET_RPM,
@@ -224,9 +217,9 @@ fn record_electrical_id_measurement_diagnostics(
         {
             diagnostics.push(electrical_id_measurement_diagnostic(
                 if coil_idx == 0 {
-                    DIAG_ELECTRICAL_ID_RESISTANCE_A
+                    DETAIL_COIL_A_RESISTANCE
                 } else {
-                    DIAG_ELECTRICAL_ID_RESISTANCE_B
+                    DETAIL_COIL_B_RESISTANCE
                 },
                 avg_current,
                 r_count_milli,
@@ -631,7 +624,7 @@ fn inductance_frequency_rejection_diagnostic(
 ) -> crate::selftest::CommissionDiagnostic {
     crate::selftest::CommissionDiagnostic {
         phase: CommissionPhase::ElectricalIdentification.to_u8(),
-        code: DIAG_ELECTRICAL_ID_REJECT_INDUCTANCE_FREQUENCY,
+        code: DETAIL_INDUCTANCE_FREQUENCY_OUT_OF_RANGE,
         status: 1,
         value0: realized_frequency_millihz,
         value1: elapsed_us,
@@ -676,7 +669,7 @@ fn inductance_capture_rejection_diagnostic(
 ) -> crate::selftest::CommissionDiagnostic {
     crate::selftest::CommissionDiagnostic {
         phase: CommissionPhase::ElectricalIdentification.to_u8(),
-        code: DIAG_ELECTRICAL_ID_REJECT_INDUCTANCE_CAPTURE,
+        code: DETAIL_INDUCTANCE_CAPTURE_REJECTED,
         status: 1,
         value0: reason.code(),
         value1: u32::from(sample_count),
@@ -1245,6 +1238,22 @@ fn set_timing_state(data: &mut ElectricalIdentificationData, method: u8, status:
     data.timing_states = (data.timing_states & !(0x03 << shift)) | ((status & 0x03) << shift);
 }
 
+/// Summary and continuation detail codes per timing method, indexed by method.
+const TIMING_DETAIL_CODES: [(u8, u8); 3] = [
+    (
+        DETAIL_RESISTANCE_CAPTURE_TIMING,
+        DETAIL_RESISTANCE_CAPTURE_TIMING_CONT,
+    ),
+    (
+        DETAIL_INDUCTANCE_CAPTURE_TIMING,
+        DETAIL_INDUCTANCE_CAPTURE_TIMING_CONT,
+    ),
+    (
+        DETAIL_DELAY_CAPTURE_TIMING,
+        DETAIL_DELAY_CAPTURE_TIMING_CONT,
+    ),
+];
+
 fn push_timing_diagnostics(
     diagnostics: &mut crate::selftest::CommissionDiagnostics,
     summaries: [crate::commissioning::types::CommissionTimingSummary; 3],
@@ -1254,7 +1263,7 @@ fn push_timing_diagnostics(
             continue;
         }
         let evidence = summary.evidence;
-        let code = 34 + (method as u8 * 2);
+        let (code, continuation_code) = TIMING_DETAIL_CODES[method];
         diagnostics.push(crate::selftest::CommissionDiagnostic {
             phase: CommissionPhase::ElectricalIdentification.to_u8(),
             code,
@@ -1271,7 +1280,7 @@ fn push_timing_diagnostics(
         });
         diagnostics.push(crate::selftest::CommissionDiagnostic {
             phase: CommissionPhase::ElectricalIdentification.to_u8(),
-            code: code + 1,
+            code: continuation_code,
             status: 0,
             value0: evidence.max_interval_us,
             value1: evidence.max_poll_wall_us,
@@ -1286,7 +1295,7 @@ fn push_resistance_current_diagnostic(
 ) {
     diagnostics.push(crate::selftest::CommissionDiagnostic {
         phase: CommissionPhase::ElectricalIdentification.to_u8(),
-        code: 40,
+        code: DETAIL_RESISTANCE_CURRENT,
         status: u8::from(current.power_stage_tripped()),
         value0: u32::from(current.peak_abs_current_count()),
         value1: u32::from(current.max_abs_steady_mean_current_count()),
@@ -1601,7 +1610,7 @@ fn push_ramp_timeout_diagnostic(
 ) {
     diagnostics.push(crate::selftest::CommissionDiagnostic {
         phase: CommissionPhase::ElectricalIdentification.to_u8(),
-        code: DIAG_ELECTRICAL_ID_INDUCTANCE_RAMP,
+        code: DETAIL_INDUCTANCE_RAMP,
         status: u8::try_from(ramp.polls).unwrap_or(u8::MAX),
         value0: ramp.wait_us,
         value1: ramp.entry_velocity.cast_unsigned(),
@@ -1761,7 +1770,7 @@ async fn electrical_id_read_pre_status<B: CommissioningBackend>(
         );
         diagnostics.push(crate::selftest::CommissionDiagnostic {
             phase: CommissionPhase::ElectricalIdentification.to_u8(),
-            code: DIAG_ELECTRICAL_ID_INDUCTANCE_STATUS_REJECT,
+            code: DETAIL_INDUCTANCE_STATUS_REJECTED,
             status: 1,
             value0: status_flags_or,
             value1: entry_mask,
@@ -1948,7 +1957,7 @@ async fn electrical_id_read_status<B: CommissioningBackend>(
         );
         diagnostics.push(crate::selftest::CommissionDiagnostic {
             phase: CommissionPhase::ElectricalIdentification.to_u8(),
-            code: DIAG_ELECTRICAL_ID_INDUCTANCE_STATUS_REJECT,
+            code: DETAIL_INDUCTANCE_STATUS_REJECTED,
             status: 1,
             value0: status,
             value1: entry_mask,
@@ -3402,13 +3411,13 @@ pub(in crate::commissioning::inner) mod tests {
             assert!(matches!(result, StepResult::ReadyNow));
             let ramp: std::vec::Vec<_> = diagnostics
                 .iter()
-                .filter(|event| event.code == DIAG_ELECTRICAL_ID_INDUCTANCE_RAMP)
+                .filter(|event| event.code == DETAIL_INDUCTANCE_RAMP)
                 .collect();
             assert_eq!(
                 ramp,
                 [crate::selftest::CommissionDiagnostic {
                     phase: CommissionPhase::ElectricalIdentification.to_u8(),
-                    code: DIAG_ELECTRICAL_ID_INDUCTANCE_RAMP,
+                    code: DETAIL_INDUCTANCE_RAMP,
                     status: 4,
                     value0: 2_050,
                     value1: -5_i32 as u32,
@@ -4127,7 +4136,7 @@ pub(in crate::commissioning::inner) mod tests {
             ));
             let detail = diagnostics
                 .iter()
-                .find(|event| event.code == DIAG_ELECTRICAL_ID_REJECT_INDUCTANCE_FREQUENCY)
+                .find(|event| event.code == DETAIL_INDUCTANCE_FREQUENCY_OUT_OF_RANGE)
                 .expect("frequency rejection should retain realized-frequency evidence");
             assert_eq!(
                 detail.phase,

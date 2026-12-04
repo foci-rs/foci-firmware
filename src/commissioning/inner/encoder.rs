@@ -45,12 +45,11 @@ const ENCODER_READ_SAMPLES: usize = 3;
 const ENCODER_READ_MAX_JITTER: u32 = 2;
 const ENCODER_READ_ATTEMPTS: usize = 3;
 
-const DIAG_ENCODER_READ_UNSTABLE: u8 = 1;
-const DIAG_ENCODER_DIRECTION_RESULT: u8 = 2;
-const DIAG_ENCODER_ALIGN_RESULT: u8 = 1;
-const DIAG_ENCODER_ALIGN_READ_UNSTABLE: u8 = 2;
-const DIAG_ENCODER_DIRECTION_EXPECTED: u8 = 40;
-const DIAG_ENCODER_DIRECTION_BOUNDS: u8 = 41;
+use crate::commissioning::vocabulary_generated::{
+    DETAIL_ENCODER_ALIGN_MOVEMENT, DETAIL_ENCODER_ALIGN_READ_UNSTABLE,
+    DETAIL_ENCODER_CHECK_READ_UNSTABLE, DETAIL_ENCODER_DIRECTION_BOUNDS,
+    DETAIL_ENCODER_DIRECTION_EXPECTED, DETAIL_ENCODER_DIRECTION_SWEEP,
+};
 
 const PHI_E_UNITS_PER_ELECTRICAL_REV: u32 = 65_536;
 
@@ -110,9 +109,9 @@ fn push_encoder_read_unstable(
     diagnostics.push(CommissionDiagnostic {
         phase: phase_id.to_u8(),
         code: if phase_id == CommissionPhase::EncoderAlign {
-            DIAG_ENCODER_ALIGN_READ_UNSTABLE
+            DETAIL_ENCODER_ALIGN_READ_UNSTABLE
         } else {
-            DIAG_ENCODER_READ_UNSTABLE
+            DETAIL_ENCODER_CHECK_READ_UNSTABLE
         },
         status: 1,
         value0: samples[0],
@@ -130,7 +129,7 @@ fn push_encoder_direction_result(
 ) {
     diagnostics.push(CommissionDiagnostic {
         phase: CommissionPhase::EncoderCheck.to_u8(),
-        code: DIAG_ENCODER_DIRECTION_RESULT,
+        code: DETAIL_ENCODER_DIRECTION_SWEEP,
         status: u8::from(failed),
         value0: count_start.raw_counts(),
         value1: count_end.raw_counts(),
@@ -146,7 +145,7 @@ fn push_encoder_direction_expected(
 ) {
     diagnostics.push(CommissionDiagnostic {
         phase: CommissionPhase::EncoderCheck.to_u8(),
-        code: DIAG_ENCODER_DIRECTION_EXPECTED,
+        code: DETAIL_ENCODER_DIRECTION_EXPECTED,
         status: 1,
         value0: commanded_electrical_displacement,
         value1: expected_signed_counts as u32,
@@ -162,7 +161,7 @@ fn push_encoder_direction_bounds(
 ) {
     diagnostics.push(CommissionDiagnostic {
         phase: CommissionPhase::EncoderCheck.to_u8(),
-        code: DIAG_ENCODER_DIRECTION_BOUNDS,
+        code: DETAIL_ENCODER_DIRECTION_BOUNDS,
         status: 1,
         value0: min_signed_counts as u32,
         value1: max_signed_counts as u32,
@@ -179,7 +178,7 @@ fn push_encoder_align_result(
 ) {
     diagnostics.push(CommissionDiagnostic {
         phase: CommissionPhase::EncoderAlign.to_u8(),
-        code: DIAG_ENCODER_ALIGN_RESULT,
+        code: DETAIL_ENCODER_ALIGN_MOVEMENT,
         status: u8::from(failed),
         value0: movement,
         value1: min_movement,
@@ -1215,7 +1214,7 @@ mod tests {
             );
             let events: heapless::Vec<_, 4> = diagnostics.iter().collect();
             assert_eq!(events.len(), 1);
-            assert_eq!(events[0].code, DIAG_ENCODER_READ_UNSTABLE);
+            assert_eq!(events[0].code, DETAIL_ENCODER_CHECK_READ_UNSTABLE);
         });
     }
 
@@ -1239,8 +1238,8 @@ mod tests {
             let events: heapless::Vec<_, 4> = diagnostics.iter().collect();
             assert_eq!(events.len(), 1);
             assert_eq!(events[0].phase, CommissionPhase::EncoderAlign.to_u8());
-            assert_eq!(events[0].code, DIAG_ENCODER_ALIGN_READ_UNSTABLE);
-            assert_ne!(events[0].code, DIAG_ENCODER_ALIGN_RESULT);
+            assert_eq!(events[0].code, DETAIL_ENCODER_ALIGN_READ_UNSTABLE);
+            assert_ne!(events[0].code, DETAIL_ENCODER_ALIGN_MOVEMENT);
         });
     }
 
@@ -1265,7 +1264,7 @@ mod tests {
             let events: heapless::Vec<_, 4> = diagnostics.iter().collect();
             assert_eq!(events.len(), 1);
             assert_eq!(events[0].phase, CommissionPhase::EncoderCheck.to_u8());
-            assert_eq!(events[0].code, DIAG_ENCODER_READ_UNSTABLE);
+            assert_eq!(events[0].code, DETAIL_ENCODER_CHECK_READ_UNSTABLE);
             assert_eq!(events[0].status, 1);
             assert_eq!(events[0].value0, 500);
             assert_eq!(events[0].value1, 600);
@@ -1311,7 +1310,7 @@ mod tests {
             ));
             let events: heapless::Vec<_, 4> = diagnostics.iter().collect();
             assert_eq!(events.len(), 1);
-            assert_eq!(events[0].code, DIAG_ENCODER_DIRECTION_RESULT);
+            assert_eq!(events[0].code, DETAIL_ENCODER_DIRECTION_SWEEP);
             assert_eq!(events[0].status, 1);
         });
     }
@@ -1348,7 +1347,7 @@ mod tests {
             let events: heapless::Vec<_, 4> = diagnostics.iter().collect();
             assert_eq!(events.len(), 1);
             assert_eq!(events[0].phase, CommissionPhase::EncoderCheck.to_u8());
-            assert_eq!(events[0].code, DIAG_ENCODER_DIRECTION_RESULT);
+            assert_eq!(events[0].code, DETAIL_ENCODER_DIRECTION_SWEEP);
             assert_eq!(events[0].status, 1);
             assert_eq!(events[0].value0, 1234);
             assert_eq!(events[0].value1, 1234);
@@ -1542,15 +1541,15 @@ mod tests {
 
             let events: heapless::Vec<_, 4> = diagnostics.iter().collect();
             assert_eq!(events.len(), 3);
-            assert_eq!(events[0].code, DIAG_ENCODER_DIRECTION_RESULT);
+            assert_eq!(events[0].code, DETAIL_ENCODER_DIRECTION_SWEEP);
             assert_eq!(events[0].value0, 0);
             assert_eq!(events[0].value1, 10);
             assert_eq!(events[0].value2, 10);
-            assert_eq!(events[1].code, DIAG_ENCODER_DIRECTION_EXPECTED);
+            assert_eq!(events[1].code, DETAIL_ENCODER_DIRECTION_EXPECTED);
             assert_eq!(events[1].value0, ENCODER_DIRECTION_TARGET_PHI_E);
             assert_eq!(events[1].value1, 40);
             assert_eq!(events[1].value2, 10);
-            assert_eq!(events[2].code, DIAG_ENCODER_DIRECTION_BOUNDS);
+            assert_eq!(events[2].code, DETAIL_ENCODER_DIRECTION_BOUNDS);
             assert_eq!(events[2].value0, 30);
             assert_eq!(events[2].value1, 50);
             assert_eq!(events[2].value2, 50);
@@ -1828,7 +1827,7 @@ mod tests {
             assert!(!backend.enable_pin);
             let events: heapless::Vec<_, 4> = diagnostics.iter().collect();
             assert_eq!(events.len(), 1);
-            assert_eq!(events[0].code, DIAG_ENCODER_DIRECTION_RESULT);
+            assert_eq!(events[0].code, DETAIL_ENCODER_DIRECTION_SWEEP);
         });
     }
 
@@ -2132,7 +2131,7 @@ mod tests {
             let events: heapless::Vec<_, 4> = diagnostics.iter().collect();
             assert_eq!(events.len(), 1);
             assert_eq!(events[0].phase, CommissionPhase::EncoderAlign.to_u8());
-            assert_eq!(events[0].code, DIAG_ENCODER_ALIGN_RESULT);
+            assert_eq!(events[0].code, DETAIL_ENCODER_ALIGN_MOVEMENT);
             assert_eq!(events[0].status, 1);
             assert_eq!(events[0].value0, 1);
             assert_eq!(events[0].value1, 4);

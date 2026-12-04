@@ -35,12 +35,21 @@
 # host's miss value for level, subsystem and operation, and the event_ranges are retired commissioning
 # event ids with no recorded names; none of them may be reused. tools/vocabulary_baseline.json must
 # change with any new code or retirement.
+# [[detail]] entries are the commissioning diagnostic detail codes (`CommissionDiagnostic.code`),
+# sent in foci_commission_detail and logged by the host when a setup fails. A code is scoped by its
+# phase: the same number may mean different things in different phases, never twice in one phase.
+# Entries are ordered by phase wire code, then by detail code. The Rust constant is DETAIL_ plus
+# the upper snake case of ident; label is the host's name for the line. retired = true means no
+# firmware producer remains; the host still names the code. Code 0 is reserved. A code is never
+# reused or renumbered, and tools/vocabulary_baseline.json must change with any new code or
+# retirement.
 [reserved]
 phase = [0]
 error = [0, 41]
 level = [0]
 subsystem = [0]
 operation = [0]
+detail = [0]
 event_ranges = [[110, 164], [200, 200]]
 
 [[phase]]
@@ -1178,4 +1187,278 @@ retired = false
 ident = "StepQueueDepth"
 wire_code = 8
 doc = "Step queue lengths at a queue overflow: `data0` is channel 0, `data1` channel 1."
+retired = false
+
+[[detail]]
+ident = "CoilASample"
+phase = "CoilCheck"
+wire_code = 1
+label = "coil A sample"
+doc = "Coil A sample: value0 expected-coil current, value1 other-coil current (both i16 bits), value2 raw ADC word; status 1 when the expected current is too low."
+retired = false
+[[detail]]
+ident = "CoilBSample"
+phase = "CoilCheck"
+wire_code = 2
+label = "coil B sample"
+doc = "Coil B sample, same layout as the coil A sample."
+retired = false
+[[detail]]
+ident = "EncoderCheckReadUnstable"
+phase = "EncoderCheck"
+wire_code = 1
+label = "ABN read unstable"
+doc = "ABN count reads did not settle during the encoder check: value0..value2 are the last three samples."
+retired = false
+[[detail]]
+ident = "EncoderDirectionSweep"
+phase = "EncoderCheck"
+wire_code = 2
+label = "direction sweep"
+doc = "Encoder direction sweep: value0 start count, value1 end count, value2 absolute delta; status 1 on failure."
+retired = false
+[[detail]]
+ident = "EncoderDirectionExpected"
+phase = "EncoderCheck"
+wire_code = 40
+label = "encoder direction"
+doc = "Encoder direction mismatch: value0 commanded PHI_E displacement, value1 expected signed counts, value2 observed signed counts."
+retired = false
+[[detail]]
+ident = "EncoderDirectionBounds"
+phase = "EncoderCheck"
+wire_code = 41
+label = "encoder direction bounds"
+doc = "Accepted encoder direction window: value0 minimum and value1 maximum signed counts, value2 pole pairs."
+retired = false
+[[detail]]
+ident = "Excitation"
+phase = "ElectricalIdentification"
+wire_code = 1
+label = "excitation"
+doc = "Electrical ID excitation: value0 voltage limit, value1 AC UD count, value2 open-loop velocity target in rpm."
+retired = false
+[[detail]]
+ident = "CoilAResistance"
+phase = "ElectricalIdentification"
+wire_code = 2
+label = "coil A resistance"
+doc = "Coil A resistance: value0 average current count, value1 r_count_milli, value2 sample count."
+retired = false
+[[detail]]
+ident = "CoilBResistance"
+phase = "ElectricalIdentification"
+wire_code = 3
+label = "coil B resistance"
+doc = "Coil B resistance, same layout as coil A."
+retired = false
+[[detail]]
+ident = "NoUsableSamples"
+phase = "ElectricalIdentification"
+wire_code = 20
+label = "no usable per-coil samples"
+doc = "The electrical model had no usable per-coil samples."
+retired = false
+[[detail]]
+ident = "SingleCoilTau"
+phase = "ElectricalIdentification"
+wire_code = 21
+label = "only one coil produced non-zero control-model tau"
+doc = "Only one coil produced a non-zero control-model tau."
+retired = true
+[[detail]]
+ident = "ModelScaleZero"
+phase = "ElectricalIdentification"
+wire_code = 22
+label = "model scale rounded to zero"
+doc = "The electrical model scale rounded to zero: value0 l_count_micro."
+retired = false
+[[detail]]
+ident = "ResistanceBelowShort"
+phase = "ElectricalIdentification"
+wire_code = 23
+label = "resistance below short threshold"
+doc = "Resistance below the short threshold: value0 r_count_milli, value1 limit."
+retired = true
+[[detail]]
+ident = "ResistanceAboveOpen"
+phase = "ElectricalIdentification"
+wire_code = 24
+label = "resistance above open threshold"
+doc = "Resistance above the open threshold: value0 r_count_milli, value1 limit."
+retired = true
+[[detail]]
+ident = "CoilResistanceMismatch"
+phase = "ElectricalIdentification"
+wire_code = 25
+label = "coil resistance mismatch"
+doc = "Coil resistances disagree: value0 permille, value1 limit."
+retired = true
+[[detail]]
+ident = "CoilTauMismatch"
+phase = "ElectricalIdentification"
+wire_code = 26
+label = "coil control-model tau mismatch"
+doc = "Coil control-model taus disagree: value0 permille, value1 limit."
+retired = true
+[[detail]]
+ident = "LegacyInductanceFitRejected"
+phase = "ElectricalIdentification"
+wire_code = 28
+label = "legacy inductance fit rejected"
+doc = "The legacy inductance fit was rejected."
+retired = true
+[[detail]]
+ident = "TransportDelayTooLarge"
+phase = "ElectricalIdentification"
+wire_code = 29
+label = "transport delay too large"
+doc = "Transport delay too large for the model: value0 theta_us, value1 tau_us."
+retired = false
+[[detail]]
+ident = "LegacyInductanceFitPoint"
+phase = "ElectricalIdentification"
+wire_code = 30
+label = "legacy inductance fit point"
+doc = "One point of the legacy inductance fit."
+retired = true
+[[detail]]
+ident = "LegacyInductanceFitCorrection"
+phase = "ElectricalIdentification"
+wire_code = 31
+label = "legacy inductance fit correction"
+doc = "A correction applied to one legacy inductance fit point."
+retired = true
+[[detail]]
+ident = "InductanceFrequencyOutOfRange"
+phase = "ElectricalIdentification"
+wire_code = 32
+label = "inductance frequency out of range"
+doc = "Realized inductance frequency out of range: value0 millihertz, value1 elapsed microseconds, value2 samples."
+retired = false
+[[detail]]
+ident = "InductanceCaptureRejected"
+phase = "ElectricalIdentification"
+wire_code = 33
+label = "inductance AC capture rejected"
+doc = "Inductance AC capture rejected: value0 reason, value1 samples, value2 reason-specific."
+retired = false
+[[detail]]
+ident = "ResistanceCaptureTiming"
+phase = "ElectricalIdentification"
+wire_code = 34
+label = "resistance capture timing"
+doc = "Resistance capture timing summary: value0 period and valid samples, value1 misses and status, value2 maximum lateness."
+retired = false
+[[detail]]
+ident = "ResistanceCaptureTimingCont"
+phase = "ElectricalIdentification"
+wire_code = 35
+label = "resistance capture timing (cont.)"
+doc = "Resistance capture timing continued: value0 maximum interval, value1 maximum poll wall time, value2 maximum SPI wall time."
+retired = false
+[[detail]]
+ident = "InductanceCaptureTiming"
+phase = "ElectricalIdentification"
+wire_code = 36
+label = "inductance capture timing"
+doc = "Inductance capture timing summary, same layout as the resistance summary."
+retired = false
+[[detail]]
+ident = "InductanceCaptureTimingCont"
+phase = "ElectricalIdentification"
+wire_code = 37
+label = "inductance capture timing (cont.)"
+doc = "Inductance capture timing continued, same layout as the resistance continuation."
+retired = false
+[[detail]]
+ident = "DelayCaptureTiming"
+phase = "ElectricalIdentification"
+wire_code = 38
+label = "delay capture timing"
+doc = "Delay capture timing summary, same layout as the resistance summary."
+retired = false
+[[detail]]
+ident = "DelayCaptureTimingCont"
+phase = "ElectricalIdentification"
+wire_code = 39
+label = "delay capture timing (cont.)"
+doc = "Delay capture timing continued, same layout as the resistance continuation."
+retired = false
+[[detail]]
+ident = "ResistanceCurrent"
+phase = "ElectricalIdentification"
+wire_code = 40
+label = "resistance current"
+doc = "Resistance excitation current: value0 peak absolute current, value1 largest steady mean current, value2 current ceiling (counts); status 1 when the power stage tripped."
+retired = false
+[[detail]]
+ident = "InductanceStatusRejected"
+phase = "ElectricalIdentification"
+wire_code = 41
+label = "inductance status rejected"
+doc = "TMC status flags rejected the inductance capture: value0 status flags, value1 entry mask."
+retired = false
+[[detail]]
+ident = "InductanceRamp"
+phase = "ElectricalIdentification"
+wire_code = 42
+label = "inductance open-loop ramp"
+doc = "The open-loop velocity ramp did not reach its target: value0 wait in microseconds, value1 entry velocity, value2 last velocity (rpm, i32 bits); status is the read count."
+retired = false
+[[detail]]
+ident = "InvalidSchedule"
+phase = "ElectricalIdentification"
+wire_code = 47
+label = "invalid_schedule"
+doc = "Invalid capture schedule."
+retired = true
+[[detail]]
+ident = "ResistanceTiming"
+phase = "ElectricalIdentification"
+wire_code = 48
+label = "resistance_timing"
+doc = "Resistance capture timing rejected."
+retired = true
+[[detail]]
+ident = "ResistanceTimeout"
+phase = "ElectricalIdentification"
+wire_code = 49
+label = "resistance_timeout"
+doc = "Resistance capture timed out."
+retired = true
+[[detail]]
+ident = "InductanceTiming"
+phase = "ElectricalIdentification"
+wire_code = 50
+label = "inductance_timing"
+doc = "Inductance capture timing rejected."
+retired = true
+[[detail]]
+ident = "DelayTiming"
+phase = "ElectricalIdentification"
+wire_code = 51
+label = "delay_timing"
+doc = "Delay capture timing rejected."
+retired = true
+[[detail]]
+ident = "EncoderAlignMovement"
+phase = "EncoderAlign"
+wire_code = 1
+label = "alignment movement"
+doc = "Encoder alignment movement: value0 movement, value1 minimum movement, value2 stability; status 1 on failure."
+retired = false
+[[detail]]
+ident = "EncoderAlignReadUnstable"
+phase = "EncoderAlign"
+wire_code = 2
+label = "ABN read unstable"
+doc = "ABN count reads did not settle during encoder alignment: value0..value2 are the last three samples."
+retired = false
+[[detail]]
+ident = "ClosedLoopEntry"
+phase = "ClosedLoopActivation"
+wire_code = 1
+label = "closed-loop entry"
+doc = "Closed-loop entry check: value0 and value1 positions, value2 drift; status 2 for runaway, otherwise drift."
 retired = false

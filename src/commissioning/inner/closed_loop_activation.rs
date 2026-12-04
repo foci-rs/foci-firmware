@@ -37,7 +37,7 @@ const CLOSED_LOOP_ACTIVATION_VELOCITY_QUIET_SAMPLES: u8 = 3;
 const CLOSED_LOOP_ACTIVATION_VELOCITY_SAMPLE_PERIOD_US: u64 = 2_000;
 const CLOSED_LOOP_ACTIVATION_VELOCITY_SETTLE_CAP_US: u64 = 100_000;
 
-const DIAG_CLOSED_LOOP_ACTIVATION_RESULT: u8 = 1;
+use crate::commissioning::vocabulary_generated::DETAIL_CLOSED_LOOP_ENTRY;
 
 fn push_closed_loop_activation_result(
     diagnostics: &mut CommissionDiagnostics,
@@ -48,7 +48,7 @@ fn push_closed_loop_activation_result(
 ) {
     diagnostics.push(CommissionDiagnostic {
         phase: crate::commissioning::run_types::CommissionPhase::ClosedLoopActivation.to_u8(),
-        code: DIAG_CLOSED_LOOP_ACTIVATION_RESULT,
+        code: DETAIL_CLOSED_LOOP_ENTRY,
         status: entry_status,
         value0: position_1 as u32,
         value1: position_2 as u32,
@@ -2459,7 +2459,7 @@ pub(in crate::commissioning::inner) mod tests {
                 events[0].phase,
                 crate::commissioning::run_types::CommissionPhase::ClosedLoopActivation.to_u8()
             );
-            assert_eq!(events[0].code, DIAG_CLOSED_LOOP_ACTIVATION_RESULT);
+            assert_eq!(events[0].code, DETAIL_CLOSED_LOOP_ENTRY);
             assert_eq!(events[0].status, CLOSED_LOOP_ACTIVATION_STATUS_FAIL_DRIFT);
             assert_eq!(events[0].value1, 100);
             assert_eq!(events[0].value2, 100);
