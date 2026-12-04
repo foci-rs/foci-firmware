@@ -48,6 +48,7 @@ const ENCODER_READ_ATTEMPTS: usize = 3;
 const DIAG_ENCODER_READ_UNSTABLE: u8 = 1;
 const DIAG_ENCODER_DIRECTION_RESULT: u8 = 2;
 const DIAG_ENCODER_ALIGN_RESULT: u8 = 1;
+const DIAG_ENCODER_ALIGN_READ_UNSTABLE: u8 = 2;
 const DIAG_ENCODER_DIRECTION_EXPECTED: u8 = 40;
 const DIAG_ENCODER_DIRECTION_BOUNDS: u8 = 41;
 
@@ -108,7 +109,11 @@ fn push_encoder_read_unstable(
 ) {
     diagnostics.push(CommissionDiagnostic {
         phase: phase_id.to_u8(),
-        code: DIAG_ENCODER_READ_UNSTABLE,
+        code: if phase_id == CommissionPhase::EncoderAlign {
+            DIAG_ENCODER_ALIGN_READ_UNSTABLE
+        } else {
+            DIAG_ENCODER_READ_UNSTABLE
+        },
         status: 1,
         value0: samples[0],
         value1: samples[1],
@@ -1211,6 +1216,31 @@ mod tests {
             let events: heapless::Vec<_, 4> = diagnostics.iter().collect();
             assert_eq!(events.len(), 1);
             assert_eq!(events[0].code, DIAG_ENCODER_READ_UNSTABLE);
+        });
+    }
+
+    #[test]
+    fn unstable_read_during_alignment_does_not_reuse_the_alignment_result_code() {
+        pollster::block_on(async {
+            let _guard = SHARED_STATE_MUTEX.lock().await;
+            let mut backend = MockBackend::new();
+            backend.mechanical_encoder_quadrature_counts_per_rev_value = 4000;
+            backend.set_abn_decoder_count_sequence(&[500, 600, 500, 600, 500, 600, 500, 600, 500]);
+            let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
+
+            let result = read_mechanical_encoder_position_counts_stable(
+                &mut backend,
+                Some(&mut diagnostics),
+                CommissionPhase::EncoderAlign,
+            )
+            .await;
+
+            assert_eq!(result, Err(CommissionError::EncoderFault));
+            let events: heapless::Vec<_, 4> = diagnostics.iter().collect();
+            assert_eq!(events.len(), 1);
+            assert_eq!(events[0].phase, CommissionPhase::EncoderAlign.to_u8());
+            assert_eq!(events[0].code, DIAG_ENCODER_ALIGN_READ_UNSTABLE);
+            assert_ne!(events[0].code, DIAG_ENCODER_ALIGN_RESULT);
         });
     }
 
