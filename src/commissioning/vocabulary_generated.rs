@@ -568,6 +568,14 @@ pub const DETAIL_INDUCTANCE_STATUS_REJECTED: u8 = 41;
 /// wait in microseconds, value1 entry velocity, value2 last velocity (rpm, i32 bits); status is the
 /// read count.
 pub const DETAIL_INDUCTANCE_RAMP: u8 = 42;
+/// ElectricalIdentification detail: Open-loop generator registers read back when the velocity ramp
+/// timed out: value0 OPENLOOP_ACCELERATION, value1 OPENLOOP_VELOCITY_TARGET, value2 OPENLOOP_MODE;
+/// status bit n set when read n failed (value u32::MAX).
+pub const DETAIL_INDUCTANCE_OPEN_LOOP_SETUP: u8 = 43;
+/// ElectricalIdentification detail: Drive registers read back when the velocity ramp timed out:
+/// value0 PHI_E_SELECTION, value1 MODE_RAMP_MODE_MOTION, value2 PWM_SV_CHOP; status bit n set when
+/// read n failed (value u32::MAX).
+pub const DETAIL_INDUCTANCE_OPEN_LOOP_DRIVE: u8 = 44;
 /// EncoderAlign detail: Encoder alignment movement: value0 movement, value1 minimum movement,
 /// value2 stability; status 1 on failure.
 pub const DETAIL_ENCODER_ALIGN_MOVEMENT: u8 = 1;

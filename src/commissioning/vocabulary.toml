@@ -1407,6 +1407,22 @@ label = "inductance open-loop ramp"
 doc = "The open-loop velocity ramp did not reach its target: value0 wait in microseconds, value1 entry velocity, value2 last velocity (rpm, i32 bits); status is the read count."
 retired = false
 [[detail]]
+ident = "InductanceOpenLoopSetup"
+phase = "ElectricalIdentification"
+wire_code = 43
+label = "inductance open-loop setup"
+doc = "Open-loop generator registers read back when the velocity ramp timed out: value0 OPENLOOP_ACCELERATION, value1 OPENLOOP_VELOCITY_TARGET, value2 OPENLOOP_MODE; status bit n set when read n failed (value u32::MAX)."
+retired = false
+
+[[detail]]
+ident = "InductanceOpenLoopDrive"
+phase = "ElectricalIdentification"
+wire_code = 44
+label = "inductance open-loop drive"
+doc = "Drive registers read back when the velocity ramp timed out: value0 PHI_E_SELECTION, value1 MODE_RAMP_MODE_MOTION, value2 PWM_SV_CHOP; status bit n set when read n failed (value u32::MAX)."
+retired = false
+
+[[detail]]
 ident = "InvalidSchedule"
 phase = "ElectricalIdentification"
 wire_code = 47

@@ -212,7 +212,7 @@ no-velocity/Commission | ElectricalIdentification/InductanceSetupOperation | c:i
 no-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us | At(200) | ElectricalIdentification/InductanceWaitVelocity
   ... 10 identical-shape polls, digest ab7e68e57cb24992, last:
 no-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us | At(2000) | ElectricalIdentification/InductanceWaitVelocity
-no-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
+no-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us R20 R21 R1f R52 R63 R1a EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
 no-velocity/Commission | ElectricalIdentification/InductanceRestore | W24=00000000 R24 | ReadyNow | ElectricalIdentification/InductanceRestore
   ... 9 identical-shape polls, digest fbbef377b7e9bf79, last:
 no-velocity/Commission | ElectricalIdentification/InductanceRestore | W52=00000000 R52 | ReadyNow | ElectricalIdentification/InductanceRestore
@@ -228,7 +228,7 @@ no-velocity/Commission | ElectricalIdentification/InductanceRestore | W6d=000000
 no-velocity/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
 no-velocity/Commission | ElectricalIdentification/InductanceRestore | W6d=00000007 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
 no-velocity/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | InnerFailed(InductanceVelocityTimeout) | Failed/InductanceVelocityTimeout
-end no-velocity: InnerFailed(InductanceVelocityTimeout) Failed/InductanceVelocityTimeout  selftest[r=None l=None] diag [5 42 11 2000 0 0] en=0
+end no-velocity: InnerFailed(InductanceVelocityTimeout) Failed/InductanceVelocityTimeout  selftest[r=None l=None] diag [5 42 11 2000 0 0][5 43 0 1048575 1200 0][5 44 0 2 8 7] en=0
 no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetup |  | ReadyNow | ElectricalIdentification/InductanceSetupOperation
 no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetupOperation | W5d=00000200 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
 no-quadrature-signal/Commission | ElectricalIdentification/InductanceSetupOperation | W24=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
@@ -326,7 +326,7 @@ ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceSetupOp
 ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us | At(200) | ElectricalIdentification/InductanceWaitVelocity
   ... 10 identical-shape polls, digest cdc7b6d98bcf97c2, last:
 ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us | At(2000) | ElectricalIdentification/InductanceWaitVelocity
-ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
+ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceWaitVelocity | R22 c:elapsed_us R20 R21 R1f R52 R63 R1a EN0 | ReadyNow | ElectricalIdentification/InductanceRestore
 ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W24=00000000 R24 | ReadyNow | ElectricalIdentification/InductanceRestore
   ... 9 identical-shape polls, digest 8402cad6c16805f1, last:
 ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W52=00000000 R52 | ReadyNow | ElectricalIdentification/InductanceRestore
@@ -342,7 +342,7 @@ ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore
 ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | ReadyNow | ElectricalIdentification/InductanceRestore
 ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W6d=00000007 R6d | ReadyNow | ElectricalIdentification/InductanceRestore
 ramp-overshoots-velocity/Commission | ElectricalIdentification/InductanceRestore | W6c=00000000 R6c | InnerFailed(InductanceVelocityTimeout) | Failed/InductanceVelocityTimeout
-end ramp-overshoots-velocity: InnerFailed(InductanceVelocityTimeout) Failed/InductanceVelocityTimeout  selftest[r=None l=None] diag [5 42 11 2000 1300 1300] en=0
+end ramp-overshoots-velocity: InnerFailed(InductanceVelocityTimeout) Failed/InductanceVelocityTimeout  selftest[r=None l=None] diag [5 42 11 2000 1300 1300][5 43 0 1048575 1200 0][5 44 0 2 8 7] en=0
 tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetup |  | ReadyNow | ElectricalIdentification/InductanceSetupOperation
 tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetupOperation | W5d=00000200 | ReadyNow | ElectricalIdentification/InductanceSetupOperation
 tolerated-status-bit/Commission | ElectricalIdentification/InductanceSetupOperation | W24=00000000 | ReadyNow | ElectricalIdentification/InductanceSetupOperation

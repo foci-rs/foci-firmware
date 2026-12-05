@@ -70,10 +70,11 @@ use crate::commissioning::vocabulary_generated::{
     DETAIL_COIL_A_RESISTANCE, DETAIL_COIL_B_RESISTANCE, DETAIL_DELAY_CAPTURE_TIMING,
     DETAIL_DELAY_CAPTURE_TIMING_CONT, DETAIL_EXCITATION, DETAIL_INDUCTANCE_CAPTURE_REJECTED,
     DETAIL_INDUCTANCE_CAPTURE_TIMING, DETAIL_INDUCTANCE_CAPTURE_TIMING_CONT,
-    DETAIL_INDUCTANCE_FREQUENCY_OUT_OF_RANGE, DETAIL_INDUCTANCE_RAMP,
-    DETAIL_INDUCTANCE_STATUS_REJECTED, DETAIL_MODEL_SCALE_ZERO, DETAIL_NO_USABLE_SAMPLES,
-    DETAIL_RESISTANCE_CAPTURE_TIMING, DETAIL_RESISTANCE_CAPTURE_TIMING_CONT,
-    DETAIL_RESISTANCE_CURRENT, DETAIL_TRANSPORT_DELAY_TOO_LARGE,
+    DETAIL_INDUCTANCE_FREQUENCY_OUT_OF_RANGE, DETAIL_INDUCTANCE_OPEN_LOOP_DRIVE,
+    DETAIL_INDUCTANCE_OPEN_LOOP_SETUP, DETAIL_INDUCTANCE_RAMP, DETAIL_INDUCTANCE_STATUS_REJECTED,
+    DETAIL_MODEL_SCALE_ZERO, DETAIL_NO_USABLE_SAMPLES, DETAIL_RESISTANCE_CAPTURE_TIMING,
+    DETAIL_RESISTANCE_CAPTURE_TIMING_CONT, DETAIL_RESISTANCE_CURRENT,
+    DETAIL_TRANSPORT_DELAY_TOO_LARGE,
 };
 
 pub(crate) const INNER_WARN_BIT_RESISTANCE_MISMATCH: u8 = 1 << 0;
@@ -1592,6 +1593,7 @@ async fn electrical_id_wait_velocity<B: CommissioningBackend>(
             );
         }
         push_ramp_timeout_diagnostic(diagnostics, data.inductance_ramp);
+        push_open_loop_readback(diagnostics, backend).await;
         return begin_inductance_restore(
             electrical_identification_state,
             backend,
@@ -1616,6 +1618,51 @@ fn push_ramp_timeout_diagnostic(
         value1: ramp.entry_velocity.cast_unsigned(),
         value2: ramp.last_velocity.cast_unsigned(),
     });
+}
+
+/// Reads back the open-loop setup when the velocity ramp timed out, before the drive is torn
+/// down, so the failure shows which register did not take. A failed read sets its bit in the
+/// status byte and reports `u32::MAX`; it does not change the failure.
+async fn push_open_loop_readback<B: CommissioningBackend>(
+    diagnostics: &mut crate::selftest::CommissionDiagnostics,
+    backend: &mut B,
+) {
+    use foci_tmc4671::registers::{
+        MODE_RAMP_MODE_MOTION, OPENLOOP_ACCELERATION, OPENLOOP_MODE, OPENLOOP_VELOCITY_TARGET,
+        PHI_E_SELECTION, PWM_SV_CHOP,
+    };
+
+    for (code, registers) in [
+        (
+            DETAIL_INDUCTANCE_OPEN_LOOP_SETUP,
+            [
+                OPENLOOP_ACCELERATION,
+                OPENLOOP_VELOCITY_TARGET,
+                OPENLOOP_MODE,
+            ],
+        ),
+        (
+            DETAIL_INDUCTANCE_OPEN_LOOP_DRIVE,
+            [PHI_E_SELECTION, MODE_RAMP_MODE_MOTION, PWM_SV_CHOP],
+        ),
+    ] {
+        let mut values = [u32::MAX; 3];
+        let mut failed = 0u8;
+        for (index, register) in registers.into_iter().enumerate() {
+            match backend.read_register(register).await {
+                Ok(value) => values[index] = value,
+                Err(_) => failed |= 1 << index,
+            }
+        }
+        diagnostics.push(crate::selftest::CommissionDiagnostic {
+            phase: CommissionPhase::ElectricalIdentification.to_u8(),
+            code,
+            status: failed,
+            value0: values[0],
+            value1: values[1],
+            value2: values[2],
+        });
+    }
 }
 
 async fn electrical_id_read_encoder_start<B: CommissioningBackend>(
@@ -3425,6 +3472,103 @@ pub(in crate::commissioning::inner) mod tests {
                 }]
             );
         });
+    }
+
+    fn timed_out_ramp(backend: &mut MockBackend) -> crate::selftest::CommissionDiagnostics {
+        pollster::block_on(async {
+            let mut phase = InnerPhase::ElectricalIdentification {
+                state: ElectricalIdentificationState::InductanceWaitVelocity {
+                    deadline_us: 2_100,
+                    enabled_at_us: 100,
+                    polls: 3,
+                },
+                data: representative_data(),
+            };
+            backend.enable_pin = true;
+            backend.elapsed_us_value = 2_150;
+            let mut selftest_results = crate::selftest::SelftestResults::default();
+            let mut diagnostics = crate::selftest::CommissionDiagnostics::default();
+            let result = step_electrical_identification(
+                &mut phase,
+                InnerSequence::Commission,
+                &mut selftest_results,
+                &mut diagnostics,
+                backend,
+            )
+            .await;
+            assert!(matches!(result, StepResult::ReadyNow));
+            diagnostics
+        })
+    }
+
+    fn detail(
+        diagnostics: &crate::selftest::CommissionDiagnostics,
+        code: u8,
+    ) -> crate::selftest::CommissionDiagnostic {
+        diagnostics
+            .iter()
+            .find(|event| event.code == code)
+            .unwrap_or_else(|| panic!("no detail {code}"))
+    }
+
+    #[test]
+    fn inductance_velocity_timeout_reports_the_open_loop_register_state() {
+        use foci_tmc4671::registers::{
+            MODE_RAMP_MODE_MOTION, OPENLOOP_ACCELERATION, OPENLOOP_MODE, OPENLOOP_VELOCITY_TARGET,
+            PHI_E_SELECTION, PWM_SV_CHOP,
+        };
+        let mut backend = MockBackend::new();
+        for (register, value) in [
+            (OPENLOOP_ACCELERATION, 0x000f_ffff),
+            (OPENLOOP_VELOCITY_TARGET, 1_200),
+            (OPENLOOP_MODE, 0),
+            (PHI_E_SELECTION, 2),
+            (MODE_RAMP_MODE_MOTION, 8),
+            (PWM_SV_CHOP, 7),
+            (OPENLOOP_VELOCITY_ACTUAL, 0),
+        ] {
+            backend.registers.insert(register.addr(), value).ok();
+        }
+
+        let diagnostics = timed_out_ramp(&mut backend);
+
+        let setup = detail(&diagnostics, DETAIL_INDUCTANCE_OPEN_LOOP_SETUP);
+        assert_eq!(
+            (setup.status, setup.value0, setup.value1, setup.value2),
+            (0, 0x000f_ffff, 1_200, 0)
+        );
+        let drive = detail(&diagnostics, DETAIL_INDUCTANCE_OPEN_LOOP_DRIVE);
+        assert_eq!(
+            (drive.status, drive.value0, drive.value1, drive.value2),
+            (0, 2, 8, 7)
+        );
+        assert!(
+            enable_position(&backend.spi_log, false)
+                > backend
+                    .addressed_reads
+                    .iter()
+                    .rfind(|(_, addr)| *addr == PWM_SV_CHOP.addr())
+                    .map(|(at, _)| *at)
+                    .expect("PWM_SV_CHOP was read"),
+            "the registers are read before the drive is torn down"
+        );
+    }
+
+    #[test]
+    fn a_failed_open_loop_register_read_is_flagged_not_fatal() {
+        let mut backend = MockBackend::new();
+        backend
+            .registers
+            .insert(OPENLOOP_VELOCITY_ACTUAL.addr(), 0)
+            .ok();
+        backend.fail_on_read = Some(foci_tmc4671::registers::OPENLOOP_VELOCITY_TARGET.addr());
+
+        let diagnostics = timed_out_ramp(&mut backend);
+
+        let setup = detail(&diagnostics, DETAIL_INDUCTANCE_OPEN_LOOP_SETUP);
+        assert_eq!(setup.status, 0b010, "the second read of the group failed");
+        assert_eq!(setup.value1, u32::MAX);
+        detail(&diagnostics, DETAIL_INDUCTANCE_RAMP);
     }
 
     #[test]
